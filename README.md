@@ -146,7 +146,7 @@ Interactive documentation is at `/api/docs`, and the OpenAPI 3.1 spec at `/api/v
 
 ## Development
 
-Requires Node.js 22.
+Requires Node.js 24 (see `.nvmrc`).
 
 ```bash
 npm install

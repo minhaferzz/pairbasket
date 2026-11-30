@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
 
 # Build tools needed for better-sqlite3 native addon on amd64 & arm64
@@ -24,7 +24,7 @@ RUN npm run build
 # Prune dev dependencies for lean production image
 RUN npm prune --omit=dev
 
-FROM node:22-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 
 RUN apk add --no-cache su-exec openssl
