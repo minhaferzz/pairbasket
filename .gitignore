@@ -8,3 +8,6 @@ data/
 .env.local
 coverage/
 .DS_Store
+
+# Internal planning notes (kept locally, not published)
+docs/

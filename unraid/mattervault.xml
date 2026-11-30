@@ -1,14 +1,14 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>MatterVault</Name>
-  <Repository>ghcr.io/emptytea/mattervault:latest</Repository>
+  <Repository>ghcr.io/minhaferzz/mattervault:latest</Repository>
   <Registry>https://ghcr.io/</Registry>
   <Network>bridge</Network>
   <MyIP/>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/emptytea/mattervault</Support>
-  <Project>https://github.com/emptytea/mattervault</Project>
+  <Support>https://github.com/minhaferzz/mattervault</Support>
+  <Project>https://github.com/minhaferzz/mattervault</Project>
   <Overview>Self-hosted vault for storing, decoding, organizing, and printing Matter pairing QR codes and manual setup codes. Stores data in SQLite with an automatic human-readable /data/vault.json mirror.</Overview>
   <Category>HomeAutomation: Tools:</Category>
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>
