@@ -34,7 +34,9 @@ COPY shared/package.json ./shared/package.json
 COPY server/package.json ./server/package.json
 COPY web/package.json ./web/package.json
 
-RUN npm ci --omit=dev
+# Workspaces can get their own node_modules when versions differ; make sure the
+# folders exist so the runtime stage can copy them either way.
+RUN npm ci --omit=dev && mkdir -p shared/node_modules server/node_modules
 
 FROM node:24-alpine AS runner
 WORKDIR /app
@@ -53,6 +55,8 @@ ENV PGID=100
 
 COPY --from=builder /app/package.json ./
 COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/shared/node_modules ./shared/node_modules
+COPY --from=deps /app/server/node_modules ./server/node_modules
 COPY --from=builder /app/shared/package.json ./shared/package.json
 COPY --from=builder /app/shared/dist ./shared/dist
 COPY --from=builder /app/server/package.json ./server/package.json
