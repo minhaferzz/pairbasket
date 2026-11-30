@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24-alpine AS builder
+# The JavaScript build is the same on every architecture, so it runs once on the
+# build machine's own platform. Only the production install (which includes the
+# native better-sqlite3 addon) runs per target platform, which keeps multi-arch
+# builds fast instead of emulating the whole build under QEMU.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS builder
 WORKDIR /app
-
-# Build tools needed for better-sqlite3 native addon on amd64 & arm64
-RUN apk add --no-cache python3 make g++
 
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY shared/package.json ./shared/package.json
@@ -13,7 +14,8 @@ COPY web/package.json ./web/package.json
 
 # Strict lockfile install: fail the build if package-lock.json is out of sync
 # with package.json rather than silently resolving different versions.
-RUN npm ci
+# Native addons aren't needed to compile TypeScript or bundle the web app.
+RUN npm ci --ignore-scripts
 
 COPY shared ./shared
 COPY server ./server
@@ -21,8 +23,18 @@ COPY web ./web
 
 RUN npm run build
 
-# Prune dev dependencies for lean production image
-RUN npm prune --omit=dev
+FROM node:24-alpine AS deps
+WORKDIR /app
+
+# Build tools for better-sqlite3, used only when no prebuilt binary matches.
+RUN apk add --no-cache python3 make g++
+
+COPY package.json package-lock.json ./
+COPY shared/package.json ./shared/package.json
+COPY server/package.json ./server/package.json
+COPY web/package.json ./web/package.json
+
+RUN npm ci --omit=dev
 
 FROM node:24-alpine AS runner
 WORKDIR /app
@@ -40,7 +52,7 @@ ENV PUID=99
 ENV PGID=100
 
 COPY --from=builder /app/package.json ./
-COPY --from=builder /app/node_modules ./node_modules
+COPY --from=deps /app/node_modules ./node_modules
 COPY --from=builder /app/shared/package.json ./shared/package.json
 COPY --from=builder /app/shared/dist ./shared/dist
 COPY --from=builder /app/server/package.json ./server/package.json
