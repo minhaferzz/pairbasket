@@ -1,0 +1,1046 @@
+import {
+  isIncomplete,
+  matchesSearch,
+  type Category,
+  type Device,
+  type MetaResponse,
+  type Room,
+  type Tag,
+} from '@mattervault/shared';
+import {
+  AlertCircle,
+  CheckSquare,
+  ChevronDown,
+  ChevronRight,
+  Layers,
+  LayoutGrid,
+  List,
+  Monitor,
+  Moon,
+  Pencil,
+  Plus,
+  Printer,
+  QrCode,
+  Search,
+  Settings,
+  Sun,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AddScanModal } from './components/AddScanModal.js';
+import { BulkEditModal } from './components/BulkEditModal.js';
+import { DeviceCard } from './components/DeviceCard.js';
+import { EditDeviceModal } from './components/EditDeviceModal.js';
+import { MultiSelectDropdown } from './components/MultiSelectDropdown.js';
+import { PrintSheet } from './components/PrintSheet.js';
+import { RepairModal } from './components/RepairModal.js';
+import { SettingsModal } from './components/SettingsModal.js';
+import { useTheme } from './hooks/useTheme.js';
+import { UnlockScreen } from './components/UnlockScreen.js';
+import { ApiClientError, api } from './lib/api.js';
+import {
+  canSwitchToHttps,
+  consumeScanParam,
+  httpsScanUrl,
+  isTouchDevice,
+  navigateTo,
+  probeHttpsTrusted,
+} from './lib/secureScan.js';
+
+function describeDevice(d: Device): string {
+  return d.name?.trim() || d.model || d.manufacturer || d.manualCode || 'Unnamed device';
+}
+
+function errorMessage(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
+type Notice = {
+  kind: 'info' | 'error';
+  message: string;
+  /** Offered after a delete: puts the devices back from Trash. */
+  undoIds?: string[];
+};
+
+export function App() {
+  const { preference, cycleTheme } = useTheme();
+  const [meta, setMeta] = useState<MetaResponse | null>(null);
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [tags, setTags] = useState<Tag[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [locked, setLocked] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [incompleteOnly, setIncompleteOnly] = useState(false);
+  const [showRetired, setShowRetired] = useState(false);
+  const [sortBy, setSortBy] = useState<'updated' | 'name' | 'room' | 'newest'>('updated');
+  const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
+  const [selectedTagNames, setSelectedTagNames] = useState<string[]>([]);
+  const [search, setSearch] = useState('');
+  const [viewMode, setViewMode] = useState<'grid' | 'list' | 'room'>('grid');
+  const [collapsedRooms, setCollapsedRooms] = useState<Set<string>>(() => new Set());
+  const [printMode, setPrintMode] = useState(false);
+
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [activeDevice, setActiveDevice] = useState<Device | null>(null);
+  const [editingDevice, setEditingDevice] = useState<Device | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [showBulkEditModal, setShowBulkEditModal] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  // Notices dismiss themselves; an undo offer stays a little longer than plain info,
+  // and errors stay until dismissed so they cannot be missed.
+  useEffect(() => {
+    if (!notice || notice.kind === 'error') return;
+    const timer = setTimeout(() => setNotice(null), notice.undoIds ? 10_000 : 5_000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const refreshAll = useCallback(async () => {
+    try {
+      const [m, d, r, c, t] = await Promise.all([
+        api.getMeta(),
+        api.listDevices(),
+        api.listRooms(),
+        api.listCategories(),
+        api.listTags(),
+      ]);
+      setMeta(m);
+      setDevices(d);
+      setRooms(r);
+      setCategories(c);
+      setTags(t);
+      setLocked(false);
+      setLoadError(null);
+    } catch (err) {
+      // A locked vault is not a failure — it is the normal first contact under
+      // AUTH_MODE=apikey, and must never be mistaken for an empty or broken vault.
+      if (err instanceof ApiClientError && err.status === 401) {
+        setLocked(true);
+        setLoadError(null);
+      } else {
+        setLoadError(err instanceof Error ? err.message : 'Could not reach your vault.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshAll();
+  }, [refreshAll]);
+
+  // Live camera on a phone needs HTTPS. When this page is plain HTTP and the phone already
+  // trusts the built-in HTTPS port, Add goes straight to the HTTPS scanner; otherwise the
+  // scanner offers the switch itself. The check is a quiet background request.
+  const httpsPort = meta?.httpsEnabled ? meta.publicHttpsPort : null;
+  const [httpsTrusted, setHttpsTrusted] = useState(false);
+  const shouldProbeHttps = canSwitchToHttps(httpsPort) && isTouchDevice();
+  useEffect(() => {
+    if (!shouldProbeHttps || !httpsPort) return;
+    let live = true;
+    void probeHttpsTrusted(httpsPort).then((ok) => {
+      if (live) setHttpsTrusted(ok);
+    });
+    return () => {
+      live = false;
+    };
+  }, [shouldProbeHttps, httpsPort]);
+
+  // Arrived from that switch (?scan=camera): open the scanner straight away.
+  useEffect(() => {
+    if (consumeScanParam()) setShowAddModal(true);
+  }, []);
+
+  const openAddModal = () => {
+    if (httpsTrusted && canSwitchToHttps(httpsPort)) {
+      navigateTo(httpsScanUrl(httpsPort));
+      return;
+    }
+    setShowAddModal(true);
+  };
+
+  const roomMap = useMemo(() => new Map(rooms.map((r) => [r.id, r])), [rooms]);
+  const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+
+  const unassignedCount = useMemo(
+    () => devices.filter((d) => !d.roomId).length,
+    [devices]
+  );
+
+  const incompleteCount = useMemo(
+    () => devices.filter(isIncomplete).length,
+    [devices]
+  );
+
+  const retiredCount = useMemo(
+    () => devices.filter((d) => d.status === 'retired').length,
+    [devices]
+  );
+
+  const roomOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const d of devices) {
+      if (d.roomId) counts.set(d.roomId, (counts.get(d.roomId) ?? 0) + 1);
+    }
+    return [
+      { value: '__unassigned__', label: 'Unassigned', count: unassignedCount },
+      ...rooms.map((r) => ({ value: r.id, label: r.name, count: counts.get(r.id) ?? 0 })),
+    ];
+  }, [devices, rooms, unassignedCount]);
+
+  const categoryOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const d of devices) {
+      if (d.categoryId) counts.set(d.categoryId, (counts.get(d.categoryId) ?? 0) + 1);
+    }
+    return categories.map((c) => ({ value: c.id, label: c.name, count: counts.get(c.id) ?? 0 }));
+  }, [devices, categories]);
+
+  const tagOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const d of devices) {
+      for (const t of d.tags) counts.set(t.name, (counts.get(t.name) ?? 0) + 1);
+    }
+    return tags.map((t) => ({ value: t.name, label: t.name, count: counts.get(t.name) ?? 0 }));
+  }, [devices, tags]);
+
+  const filteredDevices = useMemo(() => {
+    const filtered = devices.filter((d) => {
+      if (!showRetired && d.status === 'retired') {
+        return false;
+      }
+      if (incompleteOnly && !isIncomplete(d)) {
+        return false;
+      }
+      if (selectedRoomIds.length > 0) {
+        const matchesUnassigned = !d.roomId && selectedRoomIds.includes('__unassigned__');
+        const matchesRoom = Boolean(d.roomId && selectedRoomIds.includes(d.roomId));
+        if (!matchesUnassigned && !matchesRoom) return false;
+      }
+      if (
+        selectedCategoryIds.length > 0 &&
+        (!d.categoryId || !selectedCategoryIds.includes(d.categoryId))
+      ) {
+        return false;
+      }
+      if (
+        selectedTagNames.length > 0 &&
+        !d.tags.some((t) => selectedTagNames.includes(t.name))
+      ) {
+        return false;
+      }
+      if (search.trim()) {
+        const ctx = {
+          roomName: d.roomId ? roomMap.get(d.roomId)?.name : null,
+          categoryName: d.categoryId ? catMap.get(d.categoryId)?.name : null,
+        };
+        if (!matchesSearch(d, search, ctx)) return false;
+      }
+      return true;
+    });
+
+    const displayName = (d: Device) =>
+      (d.name || d.model || d.manufacturer || '').toLowerCase();
+
+    return [...filtered].sort((a, b) => {
+      if (a.isFavorite !== b.isFavorite) return a.isFavorite ? -1 : 1;
+      if (sortBy === 'name') {
+        return displayName(a).localeCompare(displayName(b));
+      }
+      if (sortBy === 'room') {
+        const rA = a.roomId ? (roomMap.get(a.roomId)?.name ?? '') : '\uffff';
+        const rB = b.roomId ? (roomMap.get(b.roomId)?.name ?? '') : '\uffff';
+        const cmp = rA.localeCompare(rB);
+        return cmp !== 0 ? cmp : displayName(a).localeCompare(displayName(b));
+      }
+      if (sortBy === 'newest') {
+        return b.createdAt.localeCompare(a.createdAt);
+      }
+      return b.updatedAt.localeCompare(a.updatedAt);
+    });
+  }, [
+    devices,
+    showRetired,
+    incompleteOnly,
+    selectedRoomIds,
+    selectedCategoryIds,
+    selectedTagNames,
+    search,
+    sortBy,
+    roomMap,
+    catMap,
+  ]);
+
+  const groupedByRoom = useMemo(() => {
+    const groups = new Map<string, { key: string; name: string; devices: Device[] }>();
+    for (const d of filteredDevices) {
+      const key = d.roomId ?? '__unassigned__';
+      const name = d.roomId ? (roomMap.get(d.roomId)?.name ?? 'Unknown Room') : 'Unassigned';
+      const existing = groups.get(key);
+      if (existing) {
+        existing.devices.push(d);
+      } else {
+        groups.set(key, { key, name, devices: [d] });
+      }
+    }
+    return [...groups.values()].sort((a, b) => {
+      if (a.key === '__unassigned__') return 1;
+      if (b.key === '__unassigned__') return -1;
+      return a.name.localeCompare(b.name);
+    });
+  }, [filteredDevices, roomMap]);
+
+  // Bulk actions are destructive and irreversible, so a selection must never outlive
+  // its visibility: changing a filter, the search, or refreshing after an edit can all
+  // drop a selected device out of view. Prune so the counter can never exceed the list.
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      const visible = new Set(filteredDevices.map((d) => d.id));
+      const next = new Set([...prev].filter((id) => visible.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [filteredDevices]);
+
+  // The intersection, not the raw Set, is what every bulk action and counter reads from.
+  const selectedDevices = useMemo(
+    () => filteredDevices.filter((d) => selectedIds.has(d.id)),
+    [filteredDevices, selectedIds]
+  );
+
+  const toggleRoomCollapse = (roomKey: string) => {
+    setCollapsedRooms((prev) => {
+      const next = new Set(prev);
+      if (next.has(roomKey)) next.delete(roomKey);
+      else next.add(roomKey);
+      return next;
+    });
+  };
+
+  const hasActiveFilters =
+    incompleteOnly ||
+    showRetired ||
+    selectedRoomIds.length > 0 ||
+    selectedCategoryIds.length > 0 ||
+    selectedTagNames.length > 0;
+
+  const clearAllFilters = () => {
+    setIncompleteOnly(false);
+    setShowRetired(false);
+    setSelectedRoomIds([]);
+    setSelectedCategoryIds([]);
+    setSelectedTagNames([]);
+  };
+
+  const handleToggleFavorite = async (device: Device) => {
+    try {
+      const updated = await api.updateDevice(device.id, { isFavorite: !device.isFavorite });
+      setDevices((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+      setActiveDevice((prev) => (prev && prev.id === updated.id ? updated : prev));
+    } catch (err) {
+      setNotice({
+        kind: 'error',
+        message: `Couldn't update favorite for ${describeDevice(device)}: ${errorMessage(err, 'request failed')}`,
+      });
+    }
+  };
+
+  const handleUndoDelete = async (ids: string[]) => {
+    setNotice(null);
+    try {
+      const res = await api.restoreDevices(ids);
+      await refreshAll();
+      if (res.conflicts.length > 0) {
+        setNotice({
+          kind: 'error',
+          message:
+            `Restored ${res.restored.length} of ${ids.length}. ${res.conflicts.length} could not come back ` +
+            'because another device now uses the same pairing code.',
+        });
+      }
+    } catch (err) {
+      setNotice({
+        kind: 'error',
+        message: `Undo failed: ${errorMessage(err, 'request failed')}. The devices are still in Trash (Settings → Trash).`,
+      });
+    }
+  };
+
+  const toggleSelected = (device: Device) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(device.id)) next.delete(device.id);
+      else next.add(device.id);
+      return next;
+    });
+  };
+
+  const handleBulkDelete = async () => {
+    const targets = selectedDevices;
+    if (targets.length === 0) return;
+
+    const shown = targets.slice(0, 5).map((d) => `  • ${describeDevice(d)}`);
+    const rest = targets.length > shown.length ? `\n  …and ${targets.length - shown.length} more` : '';
+    const retention = meta?.trashRetentionDays ?? 30;
+    const confirmed = window.confirm(
+      `Move ${targets.length} device${targets.length === 1 ? '' : 's'} to Trash?\n\n` +
+        `${shown.join('\n')}${rest}\n\n` +
+        `You can restore them from Settings → Trash for ${retention} days. After that they are deleted for good.`
+    );
+    if (!confirmed) return;
+
+    const ids = targets.map((d) => d.id);
+    try {
+      const res = await api.bulkDeleteDevices(ids);
+      setSelectedIds(new Set());
+      setSelectMode(false);
+      setNotice({
+        kind: 'info',
+        message: `Moved ${res.deleted} device${res.deleted === 1 ? '' : 's'} to Trash.`,
+        undoIds: ids,
+      });
+    } catch (err) {
+      setNotice({ kind: 'error', message: `Delete failed: ${errorMessage(err, 'request failed')}. Nothing was moved.` });
+    }
+    await refreshAll();
+  };
+
+  const handleDeleteDevice = async (device: Device) => {
+    const retention = meta?.trashRetentionDays ?? 30;
+    if (
+      !window.confirm(
+        `Move ${describeDevice(device)} to Trash?\n\nYou can restore it from Settings → Trash for ${retention} days.`
+      )
+    ) {
+      return;
+    }
+    try {
+      await api.deleteDevice(device.id);
+      setActiveDevice(null);
+      setNotice({ kind: 'info', message: `Moved ${describeDevice(device)} to Trash.`, undoIds: [device.id] });
+    } catch (err) {
+      setNotice({
+        kind: 'error',
+        message: `Couldn't delete ${describeDevice(device)}: ${errorMessage(err, 'request failed')}`,
+      });
+    }
+    await refreshAll();
+  };
+
+  const ThemeIcon = preference === 'dark' ? Moon : preference === 'light' ? Sun : Monitor;
+
+  if (locked) {
+    return <UnlockScreen onUnlocked={() => void refreshAll()} />;
+  }
+
+  if (loadError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div
+          role="alert"
+          className="w-full max-w-sm bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl p-6 shadow-xl space-y-3 text-center"
+        >
+          <AlertCircle className="w-8 h-8 mx-auto text-amber-500" />
+          <h1 className="font-semibold text-sm">Couldn't reach your vault</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 break-words">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoadError(null);
+              setLoading(true);
+              void refreshAll();
+            }}
+            className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      {/* Top Navbar */}
+      <header className="no-print sticky top-0 z-20 border-b border-slate-200 dark:border-[#263148] bg-white/85 dark:bg-[#121826]/85 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-xs bg-gradient-to-br from-blue-600 to-cyan-500">
+              <QrCode className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="font-semibold text-sm leading-tight tracking-tight">MatterVault</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 leading-tight">
+                {meta ? `v${meta.appVersion} · ${meta.deviceCount} devices` : 'Loading...'}
+              </div>
+            </div>
+          </div>
+
+          {/* Search Desktop */}
+          <div className="hidden md:flex flex-1 max-w-md relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search devices, rooms, manual codes, notes..."
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPrintMode((p) => !p)}
+              className="px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
+              title="Toggle Printable Reference Sheet"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{printMode ? 'Vault' : 'Print Sheet'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={cycleTheme}
+              className="px-2.5 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] hover:opacity-90 flex items-center gap-1.5 cursor-pointer capitalize"
+              title="Cycle theme (Dark / Light / System)"
+            >
+              <ThemeIcon className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{preference}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowSettingsModal(true)}
+              className="p-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] hover:opacity-90 cursor-pointer"
+              title="Settings, Export & API Docs"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={openAddModal}
+              className="px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 flex items-center gap-1.5 shadow-xs cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {printMode ? (
+        <PrintSheet
+          devices={filteredDevices}
+          rooms={rooms}
+          categories={categories}
+          onBack={() => setPrintMode(false)}
+        />
+      ) : (
+        <main className="no-print flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+          {/* Filter Bar & View Controls */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar min-w-0 py-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIncompleteOnly(false);
+                    setSelectedRoomIds([]);
+                  }}
+                  className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
+                    !incompleteOnly && selectedRoomIds.length === 0
+                      ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
+                      : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  <span>All</span>
+                  <span className="hidden sm:inline"> ({devices.length})</span>
+                </button>
+
+                {incompleteCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setIncompleteOnly((prev) => !prev)}
+                    title={`${incompleteCount} incomplete device${incompleteCount === 1 ? '' : 's'}`}
+                    aria-label={`${incompleteCount} incomplete device${incompleteCount === 1 ? '' : 's'}`}
+                    className={`shrink-0 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium border flex items-center gap-1 cursor-pointer ${
+                      incompleteOnly
+                        ? 'bg-amber-500/15 border-amber-500 text-amber-600 dark:text-amber-400'
+                        : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span className="sm:hidden font-semibold tabular-nums">{incompleteCount}</span>
+                    <span className="hidden sm:inline">Incomplete ({incompleteCount})</span>
+                  </button>
+                )}
+
+                <MultiSelectDropdown
+                  label="Rooms"
+                  options={roomOptions}
+                  selected={selectedRoomIds}
+                  onChange={setSelectedRoomIds}
+                />
+
+                <MultiSelectDropdown
+                  label="Categories"
+                  options={categoryOptions}
+                  selected={selectedCategoryIds}
+                  onChange={setSelectedCategoryIds}
+                />
+
+                {tags.length > 0 && (
+                  <MultiSelectDropdown
+                    label="Tags"
+                    options={tagOptions}
+                    selected={selectedTagNames}
+                    onChange={setSelectedTagNames}
+                  />
+                )}
+
+                {retiredCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowRetired((prev) => !prev)}
+                    className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
+                      showRetired
+                        ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
+                        : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    Retired ({retiredCount})
+                  </button>
+                )}
+
+                <div className="relative shrink-0">
+                  <select
+                    value={sortBy}
+                    onChange={(e) =>
+                      setSortBy(e.target.value as 'updated' | 'name' | 'room' | 'newest')
+                    }
+                    aria-label="Sort devices"
+                    className="appearance-none pl-2.5 pr-7 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none"
+                  >
+                    <option value="updated">Sort: Updated</option>
+                    <option value="name">Sort: Name</option>
+                    <option value="room">Sort: Room</option>
+                    <option value="newest">Sort: Newest</option>
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+                </div>
+              </div>
+
+              <div className="shrink-0 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectMode((prev) => !prev);
+                    setSelectedIds(new Set());
+                  }}
+                  title={selectMode ? 'Exit bulk select' : 'Select multiple devices'}
+                  aria-label={selectMode ? 'Exit bulk select' : 'Select multiple devices'}
+                  className={`p-2 rounded-lg border cursor-pointer ${
+                    selectMode
+                      ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
+                      : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  <CheckSquare className="w-3.5 h-3.5" />
+                </button>
+
+                <div className="inline-flex rounded-lg border border-slate-200 dark:border-[#263148] p-0.5 bg-slate-100 dark:bg-[#1a2234]">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('grid')}
+                    className={`p-1.5 rounded-md cursor-pointer ${
+                      viewMode === 'grid'
+                        ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white'
+                        : 'text-slate-500'
+                    }`}
+                    title="Grid view"
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('list')}
+                    className={`p-1.5 rounded-md cursor-pointer ${
+                      viewMode === 'list'
+                        ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white'
+                        : 'text-slate-500'
+                    }`}
+                    title="List view"
+                  >
+                    <List className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('room')}
+                    className={`p-1.5 rounded-md cursor-pointer ${
+                      viewMode === 'room'
+                        ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white'
+                        : 'text-slate-500'
+                    }`}
+                    title="Group by room"
+                    aria-label="Group by room"
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {hasActiveFilters && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {incompleteOnly && (
+                  <button
+                    type="button"
+                    onClick={() => setIncompleteOnly(false)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 cursor-pointer"
+                  >
+                    <span>Incomplete</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+                {selectedRoomIds.map((rid) => (
+                  <button
+                    key={rid}
+                    type="button"
+                    onClick={() => setSelectedRoomIds((prev) => prev.filter((id) => id !== rid))}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/30 cursor-pointer"
+                  >
+                    <span>
+                      Room: {rid === '__unassigned__' ? 'Unassigned' : (roomMap.get(rid)?.name ?? rid)}
+                    </span>
+                    <X className="w-3 h-3" />
+                  </button>
+                ))}
+                {selectedCategoryIds.map((cid) => (
+                  <button
+                    key={cid}
+                    type="button"
+                    onClick={() =>
+                      setSelectedCategoryIds((prev) => prev.filter((id) => id !== cid))
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/30 cursor-pointer"
+                  >
+                    <span>Category: {catMap.get(cid)?.name ?? cid}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                ))}
+                {selectedTagNames.map((tname) => (
+                  <button
+                    key={tname}
+                    type="button"
+                    onClick={() => setSelectedTagNames((prev) => prev.filter((t) => t !== tname))}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/30 cursor-pointer"
+                  >
+                    <span>Tag: {tname}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  Clear all
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Mobile Search */}
+          <div className="md:hidden relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search devices, rooms, manual codes..."
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826]"
+            />
+          </div>
+
+          {/* Device List / Grid / Empty State */}
+          {loading ? (
+            <div className="py-16 text-center text-sm text-slate-500">Loading your vault...</div>
+          ) : filteredDevices.length === 0 ? (
+            <div className="py-16 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-[#263148] bg-white/50 dark:bg-[#121826]/50 space-y-3">
+              <QrCode className="w-10 h-10 mx-auto text-slate-400" />
+              <div className="text-sm font-semibold">
+                {devices.length === 0 ? 'Your MatterVault is empty' : 'No matching devices'}
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                {devices.length === 0
+                  ? 'Scan a Matter QR sticker with your camera, upload a photo of a box label, or type an 11/21-digit setup code to get started.'
+                  : 'Try clearing your search or switching room/category filters.'}
+              </p>
+              {devices.length === 0 && (
+                <button
+                  type="button"
+                  onClick={openAddModal}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 cursor-pointer"
+                >
+                  Scan First Matter Code
+                </button>
+              )}
+            </div>
+          ) : viewMode === 'room' ? (
+            <div className="space-y-5">
+              {groupedByRoom.map((group) => {
+                const isCollapsed = collapsedRooms.has(group.key);
+                return (
+                  <section key={group.key} className="space-y-3">
+                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200 dark:border-[#263148]">
+                      <button
+                        type="button"
+                        onClick={() => toggleRoomCollapse(group.key)}
+                        className="flex items-center gap-2 text-left cursor-pointer group"
+                      >
+                        {isCollapsed ? (
+                          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200" />
+                        )}
+                        <h2 className="text-sm font-semibold">{group.name}</h2>
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-[#1a2234] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-[#263148]">
+                          {group.devices.length}
+                        </span>
+                      </button>
+                      {selectMode && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedIds((prev) => {
+                              const next = new Set(prev);
+                              for (const d of group.devices) next.add(d.id);
+                              return next;
+                            })
+                          }
+                          className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                        >
+                          Select room
+                        </button>
+                      )}
+                    </div>
+                    {!isCollapsed && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {group.devices.map((d) => (
+                          <DeviceCard
+                            key={d.id}
+                            device={d}
+                            room={d.roomId ? roomMap.get(d.roomId) : undefined}
+                            category={d.categoryId ? catMap.get(d.categoryId) : undefined}
+                            viewMode="grid"
+                            selectMode={selectMode}
+                            selected={selectedIds.has(d.id)}
+                            onSelect={selectMode ? toggleSelected : setActiveDevice}
+                            onToggleFavorite={(dev) => void handleToggleFavorite(dev)}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          ) : (
+            <div
+              className={
+                viewMode === 'grid'
+                  ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'
+                  : 'flex flex-col gap-2'
+              }
+            >
+              {filteredDevices.map((d) => (
+                <DeviceCard
+                  key={d.id}
+                  device={d}
+                  room={d.roomId ? roomMap.get(d.roomId) : undefined}
+                  category={d.categoryId ? catMap.get(d.categoryId) : undefined}
+                  viewMode={viewMode}
+                  selectMode={selectMode}
+                  selected={selectedIds.has(d.id)}
+                  onSelect={selectMode ? toggleSelected : setActiveDevice}
+                  onToggleFavorite={(dev) => void handleToggleFavorite(dev)}
+                />
+              ))}
+            </div>
+          )}
+        </main>
+      )}
+
+      {selectMode && !printMode && (
+        <div className="no-print fixed bottom-4 inset-x-4 max-w-2xl mx-auto z-30">
+          <div className="bg-white/95 dark:bg-[#121826]/95 backdrop-blur-md border border-slate-200 dark:border-[#263148] rounded-2xl shadow-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2.5">
+              <span className="font-semibold">{selectedDevices.length} selected</span>
+              <button
+                type="button"
+                onClick={() => setSelectedIds(new Set(filteredDevices.map((d) => d.id)))}
+                className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+              >
+                Select all ({filteredDevices.length})
+              </button>
+              {selectedDevices.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds(new Set())}
+                  className="text-slate-500 hover:text-slate-800 dark:text-slate-400 cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={selectedDevices.length === 0}
+                onClick={() => setShowBulkEditModal(true)}
+                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Edit</span>
+              </button>
+              <button
+                type="button"
+                disabled={selectedDevices.length === 0}
+                onClick={() => void handleBulkDelete()}
+                className="px-3 py-1.5 rounded-lg bg-red-600/10 hover:bg-red-600/20 disabled:opacity-40 text-red-600 dark:text-red-400 font-semibold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectMode(false);
+                  setSelectedIds(new Set());
+                }}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] font-medium cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showBulkEditModal && (
+        <BulkEditModal
+          selectedIds={selectedDevices.map((d) => d.id)}
+          rooms={rooms}
+          categories={categories}
+          onClose={() => setShowBulkEditModal(false)}
+          onSaved={() => {
+            setShowBulkEditModal(false);
+            setSelectedIds(new Set());
+            setSelectMode(false);
+            void refreshAll();
+          }}
+          onTaxonomyChanged={() => void refreshAll()}
+        />
+      )}
+
+      {showAddModal && (
+        <AddScanModal
+          rooms={rooms}
+          categories={categories}
+          httpsPort={httpsPort}
+          onClose={() => setShowAddModal(false)}
+          onSaved={() => void refreshAll()}
+          onTaxonomyChanged={() => void refreshAll()}
+          onReviewIncomplete={() => {
+            setShowAddModal(false);
+            clearAllFilters();
+            setSearch('');
+            setIncompleteOnly(true);
+          }}
+        />
+      )}
+
+      {activeDevice && (
+        <RepairModal
+          device={activeDevice}
+          room={activeDevice.roomId ? roomMap.get(activeDevice.roomId) : undefined}
+          category={activeDevice.categoryId ? catMap.get(activeDevice.categoryId) : undefined}
+          onClose={() => setActiveDevice(null)}
+          onEdit={(dev) => {
+            setActiveDevice(null);
+            setEditingDevice(dev);
+          }}
+          onDelete={(dev) => void handleDeleteDevice(dev)}
+          onToggleFavorite={(dev) => void handleToggleFavorite(dev)}
+        />
+      )}
+
+      {editingDevice && (
+        <EditDeviceModal
+          device={editingDevice}
+          rooms={rooms}
+          categories={categories}
+          onClose={() => setEditingDevice(null)}
+          onSaved={() => {
+            setEditingDevice(null);
+            void refreshAll();
+          }}
+          onTaxonomyChanged={() => void refreshAll()}
+        />
+      )}
+
+      {showSettingsModal && (
+        <SettingsModal
+          rooms={rooms}
+          categories={categories}
+          tags={tags}
+          devices={devices}
+          trashRetentionDays={meta?.trashRetentionDays ?? 30}
+          onClose={() => setShowSettingsModal(false)}
+          onChanged={() => void refreshAll()}
+        />
+      )}
+
+      {notice && (
+        <div
+          role={notice.kind === 'error' ? 'alert' : 'status'}
+          className={`no-print fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md flex items-start gap-3 px-4 py-3 rounded-xl shadow-2xl border text-xs ${
+            notice.kind === 'error'
+              ? 'bg-red-50 dark:bg-[#2a1718] border-red-300 dark:border-red-900 text-red-700 dark:text-red-300'
+              : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148]'
+          }`}
+        >
+          {notice.kind === 'error' && <AlertCircle className="w-4 h-4 shrink-0 mt-px" />}
+          <span className="flex-1 break-words">{notice.message}</span>
+          {notice.undoIds && (
+            <button
+              type="button"
+              onClick={() => void handleUndoDelete(notice.undoIds!)}
+              className="shrink-0 font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+            >
+              Undo
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Dismiss"
+            className="shrink-0 text-slate-400 hover:text-slate-600 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

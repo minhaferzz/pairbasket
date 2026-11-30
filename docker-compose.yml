@@ -1,0 +1,31 @@
+services:
+  mattervault:
+    build: .
+    container_name: mattervault
+    restart: unless-stopped
+    ports:
+      - "8484:3000"
+      - "8443:3443"
+    volumes:
+      - ./data:/data
+    environment:
+      - PUID=99
+      - PGID=100
+      - TZ=America/Chicago
+      # none = open on a trusted LAN | apikey = require the key | proxy = behind an authenticating proxy
+      - AUTH_MODE=none
+      # Required for AUTH_MODE=proxy — the address(es) your reverse proxy connects from:
+      # - TRUSTED_PROXY_IPS=172.16.0.0/12
+      - AUTO_TLS=true
+      - PUBLIC_HTTPS_PORT=8443
+      - AUTO_JSON_MIRROR=true
+      - DCL_LOOKUP_ENABLED=true
+      - AUTO_BACKUP_CRON=0 3 * * *
+      - AUTO_BACKUP_RETENTION=14
+      - TRASH_RETENTION_DAYS=30
+      # AUTH_MODE=none only: extra hostnames you reach the vault by (IPs and .local/.lan names always work)
+      # - ALLOWED_HOSTS=vault.example.com
+      # Dashboards allowed to show MatterVault in an iframe (e.g. a Home Assistant panel)
+      # - FRAME_ANCESTORS=http://homeassistant.local:8123
+      # - TLS_SANS=IP:192.168.1.50,DNS:mattervault.local
+      # - API_KEY=your-optional-mobile-bearer-token

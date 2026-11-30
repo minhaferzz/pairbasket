@@ -1,0 +1,206 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createMatterVaultServer, type ServerContext } from '../src/app.js';
+import { loadConfig } from '../src/config.js';
+import { FailureLimiter, isAllowedHost } from '../src/middleware/auth.js';
+
+const tempDirs: string[] = [];
+const contexts: ServerContext[] = [];
+
+function createTestServer(overrides: Parameters<typeof loadConfig>[0] = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mattervault-hardening-'));
+  tempDirs.push(dir);
+  const ctx = createMatterVaultServer(
+    loadConfig({ dataDir: dir, dclLookupEnabled: false, webDistDir: path.join(dir, 'no-web'), ...overrides })
+  );
+  contexts.push(ctx);
+  return ctx;
+}
+
+/** Supplies the connection info the server reads the peer address from. */
+function fromPeer(address: string) {
+  return { incoming: { socket: { remoteAddress: address, remotePort: 54321, remoteFamily: 'IPv4' } } };
+}
+
+afterEach(() => {
+  while (contexts.length) contexts.pop()!.close();
+  while (tempDirs.length) fs.rmSync(tempDirs.pop()!, { recursive: true, force: true });
+});
+
+const API_KEY = 'mv_test-key-long-enough-to-be-real';
+const bearer = (key: string, extra: Record<string, string> = {}) => ({
+  headers: { Authorization: `Bearer ${key}`, ...extra },
+});
+const unlock = (key: string, extra: Record<string, string> = {}) => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', ...extra },
+  body: JSON.stringify({ apiKey: key }),
+});
+
+describe('DNS-rebinding guard (AUTH_MODE=none)', () => {
+  it('answers to IPs, machine names and private-network names without any setup', () => {
+    for (const host of [
+      '192.168.1.20:3000',
+      '10.0.0.5',
+      '[::1]:3000',
+      '[fe80::1]',
+      'localhost:3000',
+      'tower:3000',
+      'TOWER',
+      'tower.local',
+      'nas.lan:8080',
+      'vault.home.arpa',
+      'vault.internal',
+      'tower.tail1234.ts.net',
+      'tower.local.', // trailing dot
+    ]) {
+      expect(isAllowedHost(host, []), host).toBe(true);
+    }
+  });
+
+  it('refuses public domain names unless listed in ALLOWED_HOSTS', () => {
+    expect(isAllowedHost('evil.example.com', [])).toBe(false);
+    expect(isAllowedHost('vault.mydomain.com:443', [])).toBe(false);
+    expect(isAllowedHost('vault.mydomain.com:443', ['vault.mydomain.com'])).toBe(true);
+    expect(isAllowedHost('a.mydomain.com', ['*.mydomain.com'])).toBe(true);
+    expect(isAllowedHost('mydomain.com', ['*.mydomain.com'])).toBe(false);
+    expect(isAllowedHost('notmydomain.com', ['*.mydomain.com'])).toBe(false);
+    // A look-alike that merely contains an allowed suffix is not allowed.
+    expect(isAllowedHost('tower.local.evil.com', [])).toBe(false);
+  });
+
+  it('the API refuses a foreign Host with 421 and says exactly what to set', async () => {
+    const ctx = createTestServer();
+    const res = await ctx.app.request('/api/v1/devices', { headers: { Host: 'evil.example.com' } });
+    expect(res.status).toBe(421);
+    const body = (await res.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe('HOST_NOT_ALLOWED');
+    expect(body.error.message).toContain('ALLOWED_HOSTS=evil.example.com');
+
+    expect((await ctx.app.request('/api/v1/devices', { headers: { Host: '192.168.1.20:3000' } })).status).toBe(200);
+    // The Docker healthcheck calls 127.0.0.1.
+    expect((await ctx.app.request('/api/health', { headers: { Host: '127.0.0.1:3000' } })).status).toBe(200);
+  });
+
+  it('a configured ALLOWED_HOSTS name works', async () => {
+    const ctx = createTestServer({ allowedHosts: ['vault.mydomain.com'] });
+    const res = await ctx.app.request('/api/v1/devices', { headers: { Host: 'vault.mydomain.com' } });
+    expect(res.status).toBe(200);
+  });
+
+  it('is not applied when a key is required, so existing domain setups keep working', async () => {
+    const ctx = createTestServer({ authMode: 'apikey', apiKey: API_KEY });
+    const res = await ctx.app.request('/api/v1/devices', bearer(API_KEY, { Host: 'vault.mydomain.com' }));
+    expect(res.status).toBe(200);
+  });
+});
+
+describe('wrong-key limit', () => {
+  it('Bearer guesses are limited like unlock attempts, per client', async () => {
+    const ctx = createTestServer({ authMode: 'apikey', apiKey: API_KEY });
+    const attacker = fromPeer('192.168.1.66');
+    for (let i = 0; i < 10; i++) {
+      expect((await ctx.app.request('/api/v1/devices', bearer('mv_guess'), attacker)).status).toBe(401);
+    }
+    // Blocked now, even with the right key, so guessing can't continue...
+    expect((await ctx.app.request('/api/v1/devices', bearer('mv_guess'), attacker)).status).toBe(429);
+    expect((await ctx.app.request('/api/v1/devices', bearer(API_KEY), attacker)).status).toBe(429);
+    // ...and the unlock screen is no way around it.
+    expect((await ctx.app.request('/api/v1/auth/session', unlock(API_KEY), attacker)).status).toBe(429);
+    // Other clients are unaffected.
+    expect((await ctx.app.request('/api/v1/devices', bearer(API_KEY), fromPeer('192.168.1.10'))).status).toBe(200);
+  });
+
+  it("behind a trusted proxy, one client can't lock out everyone else", async () => {
+    const ctx = createTestServer({ authMode: 'apikey', apiKey: API_KEY, trustedProxyIps: ['10.0.0.2'] });
+    const viaProxy = fromPeer('10.0.0.2');
+    for (let i = 0; i < 10; i++) {
+      await ctx.app.request('/api/v1/auth/session', unlock('wrong', { 'X-Forwarded-For': '203.0.113.9' }), viaProxy);
+    }
+    const attacker = await ctx.app.request(
+      '/api/v1/auth/session',
+      unlock(API_KEY, { 'X-Forwarded-For': '203.0.113.9' }),
+      viaProxy
+    );
+    expect(attacker.status).toBe(429);
+
+    const you = await ctx.app.request(
+      '/api/v1/auth/session',
+      unlock(API_KEY, { 'X-Forwarded-For': '198.51.100.7' }),
+      viaProxy
+    );
+    expect(you.status).toBe(200);
+  });
+
+  it("X-Forwarded-For is ignored from untrusted peers, so it can't be used to dodge the limit", async () => {
+    const ctx = createTestServer({ authMode: 'apikey', apiKey: API_KEY });
+    const attacker = fromPeer('192.168.1.66');
+    for (let i = 0; i < 10; i++) {
+      await ctx.app.request('/api/v1/devices', bearer('mv_guess', { 'X-Forwarded-For': `1.2.3.${i}` }), attacker);
+    }
+    expect(
+      (await ctx.app.request('/api/v1/devices', bearer('mv_guess', { 'X-Forwarded-For': '9.9.9.9' }), attacker)).status
+    ).toBe(429);
+  });
+
+  it('the limit expires after the window', () => {
+    let now = 0;
+    const limiter = new FailureLimiter(3, 1000, () => now);
+    for (let i = 0; i < 3; i++) limiter.recordFailure('a');
+    expect(limiter.isBlocked('a')).toBe(true);
+    now = 1000;
+    expect(limiter.isBlocked('a')).toBe(false);
+  });
+});
+
+describe('session cookie behind a TLS-terminating proxy', () => {
+  it('is Secure when a trusted proxy says the browser used HTTPS', async () => {
+    const ctx = createTestServer({ authMode: 'apikey', apiKey: API_KEY, trustedProxyIps: ['10.0.0.2'] });
+    const res = await ctx.app.request(
+      '/api/v1/auth/session',
+      unlock(API_KEY, { 'X-Forwarded-Proto': 'https' }),
+      fromPeer('10.0.0.2')
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get('set-cookie')).toMatch(/;\s*Secure/i);
+  });
+
+  it('ignores X-Forwarded-Proto from anyone else', async () => {
+    const ctx = createTestServer({ authMode: 'apikey', apiKey: API_KEY, trustedProxyIps: ['10.0.0.2'] });
+    const res = await ctx.app.request(
+      '/api/v1/auth/session',
+      unlock(API_KEY, { 'X-Forwarded-Proto': 'https' }),
+      fromPeer('192.168.1.50')
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get('set-cookie')).not.toMatch(/;\s*Secure/i);
+  });
+});
+
+describe('browser security headers', () => {
+  it('limit framing to MatterVault itself and turn off content sniffing', async () => {
+    const ctx = createTestServer();
+    for (const url of ['/api/health', '/api/v1/devices', '/api/v1/nope']) {
+      const res = await ctx.app.request(url);
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(res.headers.get('content-security-policy')).toBe("frame-ancestors 'self'");
+      expect(res.headers.get('referrer-policy')).toBe('same-origin');
+    }
+  });
+
+  it('FRAME_ANCESTORS adds trusted dashboards, and junk that could inject into the header is dropped', async () => {
+    process.env.FRAME_ANCESTORS =
+      'http://homeassistant.local:8123, https://*.mydomain.com, *, script-src, https://x.com;sandbox, javascript:alert(1)';
+    try {
+      const ctx = createTestServer();
+      const res = await ctx.app.request('/api/health');
+      expect(res.headers.get('content-security-policy')).toBe(
+        "frame-ancestors 'self' http://homeassistant.local:8123 https://*.mydomain.com"
+      );
+    } finally {
+      delete process.env.FRAME_ANCESTORS;
+    }
+  });
+});

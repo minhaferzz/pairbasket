@@ -1,0 +1,308 @@
+import crypto from 'node:crypto';
+import net from 'node:net';
+import { getConnInfo } from '@hono/node-server/conninfo';
+import type Database from 'better-sqlite3';
+import type { Context, MiddlewareHandler } from 'hono';
+import { getCookie } from 'hono/cookie';
+
+export type AuthMode = 'none' | 'proxy' | 'apikey';
+
+export const SESSION_COOKIE = 'mattervault_session';
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function getActiveApiKey(sqlite: Database.Database, envApiKey?: string): string | null {
+  const row = sqlite.prepare("SELECT value FROM settings WHERE key = 'api_key'").get() as
+    | { value: string }
+    | undefined;
+  return row?.value?.trim() || envApiKey?.trim() || null;
+}
+
+function timingSafeEquals(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+/**
+ * Browser sessions are derived from the active API key rather than stored, so rotating or
+ * clearing the key invalidates every outstanding session without extra bookkeeping.
+ */
+export function issueSessionToken(activeKey: string, now = Date.now()): string {
+  const expiresAt = now + SESSION_TTL_MS;
+  const mac = crypto
+    .createHmac('sha256', activeKey)
+    .update(`session:${expiresAt}`)
+    .digest('hex');
+  return `${expiresAt}.${mac}`;
+}
+
+export function isValidSessionToken(
+  token: string | undefined,
+  activeKey: string | null,
+  now = Date.now()
+): boolean {
+  if (!token || !activeKey) return false;
+  const [expiresRaw, mac] = token.split('.');
+  if (!expiresRaw || !mac) return false;
+  const expiresAt = Number(expiresRaw);
+  if (!Number.isFinite(expiresAt) || expiresAt <= now) return false;
+  const expected = crypto
+    .createHmac('sha256', activeKey)
+    .update(`session:${expiresAt}`)
+    .digest('hex');
+  return timingSafeEquals(mac, expected);
+}
+
+/** Normalizes IPv6-mapped IPv4 (`::ffff:10.0.0.4`) and strips a zone id. */
+function normalizeIp(ip: string): string {
+  const withoutZone = ip.split('%')[0];
+  const mapped = withoutZone.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+  return (mapped ? mapped[1] : withoutZone).toLowerCase();
+}
+
+function ipv4ToInt(ip: string): number | null {
+  const parts = ip.split('.');
+  if (parts.length !== 4) return null;
+  let value = 0;
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part)) return null;
+    const octet = Number(part);
+    if (octet > 255) return null;
+    value = value * 256 + octet;
+  }
+  return value;
+}
+
+/** Matches a peer address against an exact IP or an IPv4 CIDR such as `172.16.0.0/12`. */
+export function ipMatches(peer: string, entry: string): boolean {
+  const normalizedPeer = normalizeIp(peer);
+  const normalizedEntry = normalizeIp(entry);
+  if (!normalizedEntry.includes('/')) {
+    return normalizedPeer === normalizedEntry;
+  }
+  const [network, bitsRaw] = normalizedEntry.split('/');
+  const bits = Number(bitsRaw);
+  if (!Number.isInteger(bits) || bits < 0 || bits > 32) return false;
+  const peerInt = ipv4ToInt(normalizedPeer);
+  const netInt = ipv4ToInt(network);
+  if (peerInt === null || netInt === null) return false;
+  if (bits === 0) return true;
+  const mask = (0xffffffff << (32 - bits)) >>> 0;
+  return (peerInt & mask) >>> 0 === (netInt & mask) >>> 0;
+}
+
+export function isTrustedProxy(peer: string | undefined, trusted: string[]): boolean {
+  if (!peer || trusted.length === 0) return false;
+  return trusted.some((entry) => ipMatches(peer, entry));
+}
+
+/**
+ * Connection info is unavailable on some adapters (and in-process test requests), so this
+ * never throws — callers treat an unknown peer as untrusted.
+ */
+export function peerAddress(c: Context): string | undefined {
+  try {
+    return getConnInfo(c).remote.address;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The address a request really came from. Behind a trusted reverse proxy every request
+ * arrives from the proxy, so the client is taken from the rightmost `X-Forwarded-For`
+ * entry, the one the proxy itself appended. The header is ignored from anyone else,
+ * since a direct caller could write whatever it liked there.
+ */
+export function clientAddress(c: Context, trustedProxyIps: string[]): string | undefined {
+  const peer = peerAddress(c);
+  if (peer && isTrustedProxy(peer, trustedProxyIps)) {
+    const hops = (c.req.header('x-forwarded-for') ?? '')
+      .split(',')
+      .map((h) => h.trim())
+      .filter(Boolean);
+    const last = hops[hops.length - 1];
+    if (last) return normalizeIp(last);
+  }
+  return peer ? normalizeIp(peer) : undefined;
+}
+
+/**
+ * Whether the browser reached us over HTTPS: directly (the built-in TLS listener), or via a
+ * trusted reverse proxy that terminated TLS and says so in `X-Forwarded-Proto`.
+ */
+export function isHttpsRequest(c: Context, trustedProxyIps: string[]): boolean {
+  if (c.req.url.startsWith('https://')) return true;
+  const peer = peerAddress(c);
+  if (!peer || !isTrustedProxy(peer, trustedProxyIps)) return false;
+  const proto = c.req.header('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+  return proto === 'https';
+}
+
+/**
+ * Counts failed credential attempts per client and blocks a client that keeps failing.
+ * Shared by the unlock screen and the Bearer header, so neither is a way around the other.
+ */
+export class FailureLimiter {
+  private readonly entries = new Map<string, { count: number; firstAt: number }>();
+
+  constructor(
+    private readonly maxFailures = 10,
+    private readonly windowMs = 5 * 60 * 1000,
+    private readonly now: () => number = Date.now
+  ) {}
+
+  isBlocked(key: string): boolean {
+    const entry = this.entries.get(key);
+    if (!entry) return false;
+    if (this.now() - entry.firstAt >= this.windowMs) {
+      this.entries.delete(key);
+      return false;
+    }
+    return entry.count >= this.maxFailures;
+  }
+
+  recordFailure(key: string): void {
+    const now = this.now();
+    const entry = this.entries.get(key);
+    if (entry && now - entry.firstAt < this.windowMs) {
+      entry.count += 1;
+      return;
+    }
+    // Drop expired entries now and then, so a scan from many addresses can't grow the map forever.
+    if (this.entries.size >= 10_000) {
+      for (const [k, e] of this.entries) {
+        if (now - e.firstAt >= this.windowMs) this.entries.delete(k);
+      }
+    }
+    this.entries.set(key, { count: 1, firstAt: now });
+  }
+
+  reset(key: string): void {
+    this.entries.delete(key);
+  }
+}
+
+/**
+ * Suffixes that only resolve inside a home network (or a tailnet), so an outside website
+ * can't point them at this server. `.ts.net` names are issued by Tailscale per tailnet.
+ */
+const PRIVATE_NAME_SUFFIXES = ['.local', '.lan', '.home.arpa', '.internal', '.localhost', '.ts.net'];
+
+/** The hostname from a Host header: no port, no IPv6 brackets, no trailing dot, lower case. */
+export function hostnameOf(hostHeader: string): string {
+  let host = hostHeader.trim().toLowerCase();
+  if (host.startsWith('[')) {
+    host = host.slice(1, host.indexOf(']') === -1 ? undefined : host.indexOf(']'));
+  } else if (host.split(':').length === 2) {
+    host = host.split(':')[0]!;
+  }
+  return host.replace(/\.$/, '');
+}
+
+/**
+ * DNS-rebinding guard. A malicious website can point its own domain at this server's LAN
+ * address and then read the API from the visitor's browser, as same-origin requests under
+ * its own name. Such requests carry the attacker's domain in `Host`, so only names an
+ * outsider can't control are answered: IP addresses, single-label machine names such as
+ * `tower`, private-network suffixes, and whatever ALLOWED_HOSTS lists (`*.example.com`
+ * matches any subdomain).
+ */
+export function isAllowedHost(hostHeader: string | undefined, allowedHosts: string[]): boolean {
+  if (!hostHeader) return true; // only non-browser clients omit Host; rebinding needs a browser
+  const host = hostnameOf(hostHeader);
+  if (!host) return false;
+  if (net.isIP(host)) return true;
+  if (!host.includes('.')) return true;
+  if (host === 'localhost' || PRIVATE_NAME_SUFFIXES.some((s) => host.endsWith(s))) return true;
+  return allowedHosts.some((entry) => {
+    const e = entry.trim().toLowerCase().replace(/\.$/, '');
+    if (!e) return false;
+    if (e.startsWith('*.')) return host.endsWith(e.slice(1));
+    return host === e;
+  });
+}
+
+const unauthorized = (c: Context, message: string) =>
+  c.json({ error: { code: 'UNAUTHORIZED', message } }, 401);
+
+export function createAuthMiddleware(options: {
+  sqlite: Database.Database;
+  authMode: AuthMode;
+  envApiKey?: string;
+  trustedProxyIps?: string[];
+  failureLimiter?: FailureLimiter;
+}): MiddlewareHandler {
+  const trustedProxyIps = options.trustedProxyIps ?? [];
+  const limiter = options.failureLimiter ?? new FailureLimiter();
+
+  return async (c, next) => {
+    const activeKey = getActiveApiKey(options.sqlite, options.envApiKey);
+    const authHeader = c.req.header('authorization') ?? '';
+
+    // An explicit Bearer token is always decisive: a caller that presents one either gets
+    // in or is rejected, and never silently falls through to a weaker check.
+    // Wrong keys count against the same per-client limit as the unlock screen.
+    if (authHeader.toLowerCase().startsWith('bearer ')) {
+      const client = clientAddress(c, trustedProxyIps) ?? 'unknown';
+      if (limiter.isBlocked(client)) {
+        return c.json(
+          { error: { code: 'TOO_MANY_ATTEMPTS', message: 'Too many wrong API keys. Try again in a few minutes.' } },
+          429
+        );
+      }
+      const token = authHeader.slice(7).trim();
+      if (activeKey && token && timingSafeEquals(token, activeKey)) {
+        await next();
+        return;
+      }
+      limiter.recordFailure(client);
+      return unauthorized(c, 'Invalid Bearer API key.');
+    }
+
+    if (options.authMode === 'none') {
+      await next();
+      return;
+    }
+
+    if (options.authMode === 'apikey') {
+      if (!activeKey) {
+        return unauthorized(
+          c,
+          'AUTH_MODE=apikey requires an API key. Set API_KEY, or generate one in Settings while running in another mode.'
+        );
+      }
+      if (isValidSessionToken(getCookie(c, SESSION_COOKIE), activeKey)) {
+        await next();
+        return;
+      }
+      return unauthorized(c, 'Unlock this vault with its API key to continue.');
+    }
+
+    // proxy mode. The identity header is only meaningful when the request actually arrived
+    // through the reverse proxy: anyone who can reach this port directly can set it themselves.
+    const peer = peerAddress(c);
+    if (trustedProxyIps.length === 0) {
+      return unauthorized(
+        c,
+        'AUTH_MODE=proxy requires TRUSTED_PROXY_IPS to be set to the address of your reverse proxy, otherwise the identity header can be spoofed by any client.'
+      );
+    }
+    if (!isTrustedProxy(peer, trustedProxyIps)) {
+      return unauthorized(
+        c,
+        `Identity headers are only accepted from TRUSTED_PROXY_IPS (request came from ${peer ?? 'an unknown address'}).`
+      );
+    }
+
+    const remoteUser =
+      c.req.header('remote-user')?.trim() || c.req.header('x-forwarded-user')?.trim();
+    if (remoteUser) {
+      await next();
+      return;
+    }
+
+    return unauthorized(c, 'Missing trusted proxy user header or valid Bearer API key.');
+  };
+}

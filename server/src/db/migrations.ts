@@ -1,0 +1,241 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type Database from 'better-sqlite3';
+
+/**
+ * Numbered, forward-only schema migrations tracked in SQLite's `PRAGMA user_version`.
+ *
+ * Rules for adding one:
+ *  - Append to MIGRATIONS with the next version number. Never edit or reorder a shipped
+ *    migration: databases in the wild have already run it.
+ *  - Each migration runs inside its own transaction together with the `user_version`
+ *    bump, so a failure leaves the database exactly at the previous version.
+ *  - Migrations must be plain SQL that SQLite can run transactionally (no VACUUM).
+ */
+export interface Migration {
+  version: number;
+  name: string;
+  up: (sqlite: Database.Database) => void;
+}
+
+export const MIGRATIONS: Migration[] = [
+  {
+    // The schema as it shipped before migrations existed. Every statement is
+    // IF NOT EXISTS, so it is a no-op on pre-migration databases (user_version 0
+    // with tables already present) and builds the schema on a fresh one.
+    version: 1,
+    name: 'baseline',
+    up: (sqlite) => {
+      sqlite.exec(`
+        CREATE TABLE IF NOT EXISTS rooms (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          floor TEXT,
+          icon TEXT,
+          sort_order INTEGER NOT NULL DEFAULT 0
+        );
+
+        CREATE TABLE IF NOT EXISTS categories (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          icon TEXT,
+          color TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS tags (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL UNIQUE
+        );
+
+        CREATE TABLE IF NOT EXISTS devices (
+          id TEXT PRIMARY KEY,
+          name TEXT,
+          protocol TEXT NOT NULL DEFAULT 'matter',
+          qr_payload TEXT,
+          manual_code TEXT,
+          vendor_id INTEGER,
+          product_id INTEGER,
+          category_id TEXT REFERENCES categories(id) ON DELETE SET NULL,
+          room_id TEXT REFERENCES rooms(id) ON DELETE SET NULL,
+          location_detail TEXT,
+          manufacturer TEXT,
+          model TEXT,
+          serial_number TEXT,
+          status TEXT NOT NULL DEFAULT 'active',
+          is_favorite INTEGER NOT NULL DEFAULT 0,
+          notes TEXT,
+          sticker_image_path TEXT,
+          device_image_path TEXT,
+          purchase_date TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_devices_qr_payload ON devices(qr_payload);
+        CREATE INDEX IF NOT EXISTS idx_devices_manual_code ON devices(manual_code);
+        CREATE INDEX IF NOT EXISTS idx_devices_room_id ON devices(room_id);
+        CREATE INDEX IF NOT EXISTS idx_devices_updated_at ON devices(updated_at);
+
+        CREATE TABLE IF NOT EXISTS device_tags (
+          device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+          tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+          PRIMARY KEY (device_id, tag_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS dcl_cache (
+          vendor_id INTEGER NOT NULL,
+          product_id INTEGER NOT NULL,
+          vendor_name TEXT,
+          product_name TEXT,
+          device_type TEXT,
+          fetched_at TEXT NOT NULL,
+          PRIMARY KEY (vendor_id, product_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS backup_logs (
+          id TEXT PRIMARY KEY,
+          kind TEXT NOT NULL,
+          status TEXT NOT NULL,
+          file_path TEXT,
+          size_bytes INTEGER,
+          created_at TEXT NOT NULL,
+          error_message TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS settings (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL
+        );
+      `);
+    },
+  },
+  {
+    // MV-03: soft delete. A deleted device keeps its row (and photos) with a
+    // `deleted_at` timestamp so it can be restored from Trash, and so delta-sync
+    // clients can learn about the deletion. Rows are purged after the retention window.
+    version: 2,
+    name: 'device_soft_delete',
+    up: (sqlite) => {
+      sqlite.exec(`
+        ALTER TABLE devices ADD COLUMN deleted_at TEXT;
+        CREATE INDEX IF NOT EXISTS idx_devices_deleted_at ON devices(deleted_at);
+      `);
+    },
+  },
+  {
+    // MV-15: make "one live device per pairing code" a database guarantee instead of a
+    // check-then-insert. The indexes are partial on `deleted_at IS NULL` because a device
+    // in Trash and its re-added replacement legitimately share a code.
+    //
+    // Vaults created before this check existed (or filled by import, which bypassed it)
+    // may already hold live duplicates, and the index cannot be built over them. Each
+    // duplicate group keeps its most recently edited device (favorites first); the rest
+    // move to Trash, where they stay restorable for the retention window — and the
+    // pre-migration snapshot still has them exactly as they were.
+    version: 3,
+    name: 'unique_live_pairing_codes',
+    up: (sqlite) => {
+      const now = new Date().toISOString();
+      const trashDuplicates = (column: 'qr_payload' | 'manual_code'): number =>
+        sqlite
+          .prepare(
+            `UPDATE devices SET deleted_at = ?, updated_at = ?
+             WHERE id IN (
+               SELECT id FROM (
+                 SELECT id, ROW_NUMBER() OVER (
+                   PARTITION BY ${column}
+                   ORDER BY is_favorite DESC, updated_at DESC, created_at ASC, id ASC
+                 ) AS rank
+                 FROM devices
+                 WHERE deleted_at IS NULL AND ${column} IS NOT NULL
+               ) WHERE rank > 1
+             )`
+          )
+          .run(now, now).changes;
+      // QR first: a QR match is the stronger identity. Then manual codes, which also
+      // catches a manual-only entry that duplicates a scanned QR device.
+      const moved = trashDuplicates('qr_payload') + trashDuplicates('manual_code');
+      if (moved > 0) {
+        console.warn(
+          `[MatterVault] Found ${moved} device(s) duplicating another device's pairing code. ` +
+            'Kept the most recently edited copy of each and moved the others to Settings → Trash.'
+        );
+      }
+
+      sqlite.exec(`
+        CREATE UNIQUE INDEX idx_devices_live_qr_payload
+          ON devices(qr_payload) WHERE deleted_at IS NULL AND qr_payload IS NOT NULL;
+        CREATE UNIQUE INDEX idx_devices_live_manual_code
+          ON devices(manual_code) WHERE deleted_at IS NULL AND manual_code IS NOT NULL;
+      `);
+    },
+  },
+];
+
+export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;
+
+export interface MigrationResult {
+  fromVersion: number;
+  toVersion: number;
+  applied: string[];
+  /** Path of the pre-migration snapshot, when one was taken. */
+  snapshotPath: string | null;
+}
+
+function hasExistingSchema(sqlite: Database.Database): boolean {
+  const row = sqlite
+    .prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'devices'")
+    .get() as { count: number };
+  return row.count > 0;
+}
+
+/**
+ * Brings the database up to LATEST_SCHEMA_VERSION.
+ *
+ * Before touching an existing vault, a full copy is written with `VACUUM INTO`
+ * (WAL-consistent, and synchronous so it can run during boot), so a migration that
+ * goes wrong can always be rolled back by restoring that file. Fresh databases skip it.
+ */
+export function runMigrations(
+  sqlite: Database.Database,
+  options: { backupsDir?: string; migrations?: Migration[] } = {}
+): MigrationResult {
+  const migrations = options.migrations ?? MIGRATIONS;
+  const latest = migrations[migrations.length - 1]?.version ?? 0;
+  const fromVersion = sqlite.pragma('user_version', { simple: true }) as number;
+
+  if (fromVersion > latest) {
+    throw new Error(
+      `Database schema version ${fromVersion} is newer than this MatterVault build supports (${latest}). ` +
+        'It was opened by a newer version — upgrade MatterVault rather than downgrading, or restore a backup taken with this version.'
+    );
+  }
+
+  const pending = migrations.filter((m) => m.version > fromVersion);
+  if (pending.length === 0) {
+    return { fromVersion, toVersion: fromVersion, applied: [], snapshotPath: null };
+  }
+
+  let snapshotPath: string | null = null;
+  if (options.backupsDir && hasExistingSchema(sqlite)) {
+    fs.mkdirSync(options.backupsDir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    snapshotPath = path.join(
+      options.backupsDir,
+      `pre-migration-v${fromVersion}-to-v${latest}-${stamp}.db`
+    );
+    sqlite.prepare('VACUUM INTO ?').run(snapshotPath);
+  }
+
+  const applied: string[] = [];
+  for (const migration of pending) {
+    sqlite.transaction(() => {
+      migration.up(sqlite);
+      // PRAGMA does not accept bound parameters; version is a trusted integer literal.
+      sqlite.pragma(`user_version = ${Math.trunc(migration.version)}`);
+    })();
+    applied.push(`${migration.version}_${migration.name}`);
+  }
+
+  return { fromVersion, toVersion: latest, applied, snapshotPath };
+}

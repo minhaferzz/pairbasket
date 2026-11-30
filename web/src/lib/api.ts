@@ -1,0 +1,256 @@
+import type {
+  Category,
+  Device,
+  ExportBundle,
+  MetaResponse,
+  ParseResponse,
+  Room,
+  Tag,
+} from '@mattervault/shared';
+
+export class ApiClientError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly details?: Record<string, unknown>
+  ) {
+    super(message);
+    this.name = 'ApiClientError';
+  }
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, { credentials: 'same-origin', ...init });
+  if (!res.ok) {
+    let code = 'HTTP_ERROR';
+    let message = `Request failed (${res.status})`;
+    let details: Record<string, unknown> | undefined;
+    try {
+      const body = (await res.json()) as {
+        error?: { code?: string; message?: string; details?: Record<string, unknown> };
+      };
+      if (body.error) {
+        code = body.error.code ?? code;
+        message = body.error.message ?? message;
+        details = body.error.details;
+      }
+    } catch {
+      // ignore non-JSON error
+    }
+    throw new ApiClientError(res.status, code, message, details);
+  }
+  return (await res.json()) as T;
+}
+
+export interface BackupLogItem {
+  id: string;
+  kind: string;
+  status: string;
+  filePath: string | null;
+  sizeBytes: number | null;
+  createdAt: string;
+  errorMessage: string | null;
+}
+
+export interface SettingsState {
+  authMode: 'none' | 'proxy' | 'apikey';
+  autoJsonMirror: boolean;
+  mirrorLastSyncedAt: string | null;
+  mirrorExists: boolean;
+  dclLookupEnabled: boolean;
+  autoBackupCron: string;
+  autoBackupRetention: number;
+  hasApiKey: boolean;
+  apiKey?: string | null;
+}
+
+export interface ImportSummary {
+  dryRun: boolean;
+  strategy: 'skip' | 'overwrite';
+  totalInFile: number;
+  added: number;
+  updated: number;
+  skipped: number;
+  restored: number;
+  invalid: number;
+  roomsCreated: number;
+  categoriesCreated: number;
+}
+
+export type TrashedDevice = Device & { deletedAt: string; purgeAt: string };
+
+export const api = {
+  getMeta: () => request<MetaResponse>('/api/v1/meta'),
+
+  unlock: (apiKey: string) =>
+    request<{ ok: true }>('/api/v1/auth/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ apiKey }),
+    }),
+
+  lock: () => request<{ ok: true }>('/api/v1/auth/session', { method: 'DELETE' }),
+  parsePayload: (payload: string) =>
+    request<ParseResponse>('/api/v1/parse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ payload }),
+    }),
+
+  listDevices: (params?: {
+    unsorted?: boolean;
+    roomId?: string;
+    categoryId?: string;
+    tag?: string;
+    status?: string;
+    q?: string;
+  }) => {
+    const sp = new URLSearchParams();
+    if (params?.unsorted) sp.set('unsorted', 'true');
+    if (params?.roomId) sp.set('roomId', params.roomId);
+    if (params?.categoryId) sp.set('categoryId', params.categoryId);
+    if (params?.tag) sp.set('tag', params.tag);
+    if (params?.status) sp.set('status', params.status);
+    if (params?.q) sp.set('q', params.q);
+    const qs = sp.toString();
+    return request<Device[]>(`/api/v1/devices${qs ? `?${qs}` : ''}`);
+  },
+
+  createDevice: (data: {
+    name?: string | null;
+    qrPayload?: string | null;
+    manualCode?: string | null;
+    categoryId?: string | null;
+    roomId?: string | null;
+    locationDetail?: string | null;
+    manufacturer?: string | null;
+    model?: string | null;
+    serialNumber?: string | null;
+    status?: 'active' | 'storage' | 'retired';
+    notes?: string | null;
+    purchaseDate?: string | null;
+    tagNames?: string[];
+  }) =>
+    request<Device>('/api/v1/devices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }),
+
+  updateDevice: (id: string, data: Record<string, unknown>) =>
+    request<Device>(`/api/v1/devices/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }),
+
+  deleteDevice: (id: string) =>
+    request<{ ok: true }>(`/api/v1/devices/${id}`, { method: 'DELETE' }),
+
+  bulkUpdateDevices: (data: {
+    ids: string[];
+    roomId?: string | null;
+    categoryId?: string | null;
+    status?: 'active' | 'storage' | 'retired';
+    addTags?: string[];
+  }) =>
+    request<{ updated: number }>('/api/v1/devices/bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }),
+
+  bulkDeleteDevices: (ids: string[]) =>
+    request<{ deleted: number }>('/api/v1/devices/bulk-delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids }),
+    }),
+
+  listTrash: () => request<TrashedDevice[]>('/api/v1/trash'),
+  restoreDevices: (ids: string[]) =>
+    request<{ restored: string[]; conflicts: { id: string; existingDeviceId: string }[] }>(
+      '/api/v1/trash/restore',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      }
+    ),
+  purgeTrashedDevice: (id: string) =>
+    request<{ ok: true }>(`/api/v1/trash/${id}`, { method: 'DELETE' }),
+  emptyTrash: () => request<{ purged: number }>('/api/v1/trash', { method: 'DELETE' }),
+
+  uploadDeviceImage: async (id: string, kind: 'sticker' | 'device', blob: Blob, filename: string) => {
+    const fd = new FormData();
+    fd.append('file', blob, filename);
+    return request<{ ok: boolean; path: string }>(`/api/v1/devices/${id}/images/${kind}`, {
+      method: 'POST',
+      body: fd,
+    });
+  },
+
+  deleteDeviceImage: (id: string, kind: 'sticker' | 'device') =>
+    request<{ ok: boolean }>(`/api/v1/devices/${id}/images/${kind}`, { method: 'DELETE' }),
+
+  listRooms: () => request<Room[]>('/api/v1/rooms'),
+  createRoom: (data: { name: string }) =>
+    request<Room>('/api/v1/rooms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }),
+  updateRoom: (id: string, data: { name: string }) =>
+    request<Room>(`/api/v1/rooms/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }),
+  deleteRoom: (id: string) => request<{ ok: true }>(`/api/v1/rooms/${id}`, { method: 'DELETE' }),
+
+  listCategories: () => request<Category[]>('/api/v1/categories'),
+  createCategory: (data: { name: string }) =>
+    request<Category>('/api/v1/categories', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }),
+  updateCategory: (id: string, data: { name: string }) =>
+    request<Category>(`/api/v1/categories/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }),
+  deleteCategory: (id: string) =>
+    request<{ ok: true }>(`/api/v1/categories/${id}`, { method: 'DELETE' }),
+
+  listTags: () => request<Tag[]>('/api/v1/tags'),
+  deleteTag: (id: string) => request<{ ok: true }>(`/api/v1/tags/${id}`, { method: 'DELETE' }),
+
+  importBundle: (bundle: ExportBundle, opts: { dryRun: boolean; strategy: 'skip' | 'overwrite' }) =>
+    request<ImportSummary>(
+      `/api/v1/import?dryRun=${opts.dryRun}&strategy=${opts.strategy}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bundle),
+      }
+    ),
+
+  listBackups: () => request<BackupLogItem[]>('/api/v1/backups'),
+  runBackupNow: () => request<BackupLogItem>('/api/v1/backups/now', { method: 'POST' }),
+
+  getSettings: () => request<SettingsState>('/api/v1/settings'),
+  updateSettings: (data: {
+    autoJsonMirror?: boolean;
+    dclLookupEnabled?: boolean;
+    rotateApiKey?: boolean;
+    clearApiKey?: boolean;
+  }) =>
+    request<SettingsState>('/api/v1/settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }),
+};

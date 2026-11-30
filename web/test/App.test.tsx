@@ -1,0 +1,224 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { CATEGORIES, ROOMS, makeDevice, makeMeta } from './fixtures.js';
+
+vi.mock('../src/lib/api.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/lib/api.js')>();
+  return {
+    ...actual,
+    api: {
+      getMeta: vi.fn(),
+      listDevices: vi.fn(),
+      listRooms: vi.fn(),
+      listCategories: vi.fn(),
+      listTags: vi.fn(),
+      updateDevice: vi.fn(),
+      deleteDevice: vi.fn(),
+      bulkDeleteDevices: vi.fn(),
+      restoreDevices: vi.fn(),
+    },
+  };
+});
+// Canvas QR rendering and the wasm scanner aren't available in jsdom, and aren't under test.
+vi.mock('../src/components/QrDisplay.js', () => ({ QrDisplay: () => null }));
+vi.mock('../src/lib/qrScanner.js', () => ({}));
+vi.mock('../src/lib/labelCard.js', () => ({}));
+
+import { App } from '../src/App.js';
+import { ApiClientError, api } from '../src/lib/api.js';
+
+const lamp = makeDevice({ id: 'lamp', name: 'Desk Lamp', roomId: 'room-office' });
+const plug = makeDevice({ id: 'plug', name: 'Kettle Plug', roomId: 'room-kitchen' });
+const sensor = makeDevice({ id: 'sensor', name: 'Fridge Sensor', roomId: 'room-kitchen' });
+
+let confirmSpy: MockInstance<(message?: string) => boolean>;
+
+beforeEach(() => {
+  vi.mocked(api.getMeta).mockResolvedValue(makeMeta({ deviceCount: 3, trashRetentionDays: 14 }));
+  vi.mocked(api.listDevices).mockResolvedValue([lamp, plug, sensor]);
+  vi.mocked(api.listRooms).mockResolvedValue(ROOMS);
+  vi.mocked(api.listCategories).mockResolvedValue(CATEGORIES);
+  vi.mocked(api.listTags).mockResolvedValue([]);
+  vi.mocked(api.deleteDevice).mockResolvedValue({ ok: true });
+  vi.mocked(api.restoreDevices).mockResolvedValue({ restored: ['lamp'], conflicts: [] });
+  confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+});
+
+async function renderApp(user = userEvent.setup()) {
+  render(<App />);
+  await screen.findByText('Desk Lamp');
+  return user;
+}
+
+/** Opens a device's details and presses its Delete button. */
+async function deleteFromDetails(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByText(name));
+  await user.click(screen.getByRole('button', { name: 'Delete' }));
+}
+
+describe('App · delete and Undo', () => {
+  it('asks first, moves the device to Trash, and offers Undo', async () => {
+    const user = await renderApp();
+    await deleteFromDetails(user, 'Desk Lamp');
+
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    const question = String(confirmSpy.mock.calls[0]![0]);
+    expect(question).toContain('Move Desk Lamp to Trash?');
+    expect(question).toContain('14 days'); // the server's retention, not a hard-coded 30
+    expect(api.deleteDevice).toHaveBeenCalledWith('lamp');
+
+    const toast = await screen.findByRole('status');
+    expect(toast.textContent).toContain('Moved Desk Lamp to Trash.');
+    expect(within(toast).getByRole('button', { name: 'Undo' })).toBeTruthy();
+  });
+
+  it('does nothing when the confirmation is cancelled', async () => {
+    confirmSpy.mockReturnValue(false);
+    const user = await renderApp();
+    await deleteFromDetails(user, 'Desk Lamp');
+
+    expect(api.deleteDevice).not.toHaveBeenCalled();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('Undo restores the device and reloads the vault', async () => {
+    const user = await renderApp();
+    await deleteFromDetails(user, 'Desk Lamp');
+    const loadsBefore = vi.mocked(api.listDevices).mock.calls.length;
+
+    await user.click(within(await screen.findByRole('status')).getByRole('button', { name: 'Undo' }));
+
+    expect(api.restoreDevices).toHaveBeenCalledWith(['lamp']);
+    await waitFor(() => expect(vi.mocked(api.listDevices).mock.calls.length).toBeGreaterThan(loadsBefore));
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('Undo explains a pairing-code conflict instead of failing silently', async () => {
+    vi.mocked(api.restoreDevices).mockResolvedValue({
+      restored: [],
+      conflicts: [{ id: 'lamp', existingDeviceId: 'other' }],
+    });
+    const user = await renderApp();
+    await deleteFromDetails(user, 'Desk Lamp');
+    await user.click(within(await screen.findByRole('status')).getByRole('button', { name: 'Undo' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Restored 0 of 1');
+    expect(alert.textContent).toContain('same pairing code');
+  });
+
+  it('a failed Undo says where the devices are', async () => {
+    vi.mocked(api.restoreDevices).mockRejectedValue(new Error('Network down'));
+    const user = await renderApp();
+    await deleteFromDetails(user, 'Desk Lamp');
+    await user.click(within(await screen.findByRole('status')).getByRole('button', { name: 'Undo' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Undo failed: Network down');
+    expect(alert.textContent).toContain('Settings → Trash');
+  });
+
+  it('a failed delete shows an error and offers no Undo', async () => {
+    vi.mocked(api.deleteDevice).mockRejectedValue(new Error('Vault is read-only'));
+    const user = await renderApp();
+    await deleteFromDetails(user, 'Desk Lamp');
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain("Couldn't delete Desk Lamp: Vault is read-only");
+    expect(within(alert).queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('the Undo offer stays for 10 seconds, while errors stay until dismissed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = await renderApp(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }));
+    await deleteFromDetails(user, 'Desk Lamp');
+    await screen.findByRole('status');
+
+    act(() => void vi.advanceTimersByTime(9_000));
+    expect(screen.getByRole('status')).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(1_500));
+    expect(screen.queryByRole('status')).toBeNull();
+
+    vi.mocked(api.deleteDevice).mockRejectedValue(new Error('Vault is read-only'));
+    await deleteFromDetails(user, 'Kettle Plug');
+    await screen.findByRole('alert');
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(screen.getByRole('alert')).toBeTruthy();
+
+    await user.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('App · bulk selection (MV-16)', () => {
+  async function selectDevices(user: ReturnType<typeof userEvent.setup>, names: string[]) {
+    await user.click(screen.getByRole('button', { name: 'Select multiple devices' }));
+    for (const n of names) await user.click(screen.getByText(n));
+  }
+
+  function searchBox() {
+    return screen.getByPlaceholderText('Search devices, rooms, manual codes, notes...');
+  }
+
+  it('a device hidden by the search is dropped from the selection and is never deleted', async () => {
+    vi.mocked(api.bulkDeleteDevices).mockResolvedValue({ deleted: 1 });
+    const user = await renderApp();
+    await selectDevices(user, ['Desk Lamp', 'Kettle Plug']);
+    expect(screen.getByText('2 selected')).toBeTruthy();
+
+    // "kitchen" matches the plug's room name, so the office lamp drops out of view.
+    await user.type(searchBox(), 'kitchen');
+    expect(screen.getByText('1 selected')).toBeTruthy();
+
+    // Clearing the search brings the lamp back into view, but not into the selection.
+    await user.clear(searchBox());
+    expect(screen.getByText('1 selected')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: /^Delete$/ }));
+    const question = String(confirmSpy.mock.calls[0]![0]);
+    expect(question).toContain('Move 1 device to Trash?');
+    expect(question).toContain('Kettle Plug');
+    expect(question).not.toContain('Desk Lamp');
+    expect(api.bulkDeleteDevices).toHaveBeenCalledWith(['plug']);
+  });
+
+  it('bulk delete offers one Undo that restores every device it moved', async () => {
+    vi.mocked(api.bulkDeleteDevices).mockResolvedValue({ deleted: 2 });
+    vi.mocked(api.restoreDevices).mockResolvedValue({ restored: ['plug', 'sensor'], conflicts: [] });
+    const user = await renderApp();
+    await selectDevices(user, ['Kettle Plug', 'Fridge Sensor']);
+    await user.click(screen.getByRole('button', { name: /^Delete$/ }));
+
+    const toast = await screen.findByRole('status');
+    expect(toast.textContent).toContain('Moved 2 devices to Trash.');
+    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    expect(vi.mocked(api.restoreDevices).mock.calls[0]![0].sort()).toEqual(['plug', 'sensor']);
+  });
+
+  it('a failed bulk delete says nothing was moved', async () => {
+    vi.mocked(api.bulkDeleteDevices).mockRejectedValue(new Error('Server busy'));
+    const user = await renderApp();
+    await selectDevices(user, ['Kettle Plug']);
+    await user.click(screen.getByRole('button', { name: /^Delete$/ }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Delete failed: Server busy. Nothing was moved.');
+  });
+});
+
+describe('App · loading', () => {
+  it('a 401 shows the unlock screen, not an empty vault', async () => {
+    vi.mocked(api.getMeta).mockRejectedValue(new ApiClientError(401, 'UNAUTHORIZED', 'Locked'));
+    render(<App />);
+    expect(await screen.findByRole('button', { name: /unlock vault/i })).toBeTruthy();
+    expect(screen.queryByText(/no devices/i)).toBeNull();
+  });
+
+  it('any other load failure is shown as an error, not as an empty vault', async () => {
+    vi.mocked(api.getMeta).mockRejectedValue(new Error('Could not reach the server'));
+    render(<App />);
+    expect(await screen.findByText(/Could not reach the server/)).toBeTruthy();
+  });
+});
