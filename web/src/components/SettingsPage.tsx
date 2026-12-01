@@ -635,8 +635,10 @@ export function SettingsPage({
                           onClick={() => handleDeleteTag(t)}
                           className="p-1.5 rounded-full text-slate-400 hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
                           title="Delete tag"
+                          aria-label={`Delete tag ${t.name}`}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          {/* A chip's remove mark, as on the filter chips; it still asks first. */}
+                          <X className="w-3.5 h-3.5" />
                         </button>
                       </span>
                     ))}
