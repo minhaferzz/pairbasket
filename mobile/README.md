@@ -57,6 +57,11 @@ npx expo lint
 npx expo run:ios    # or run:android; needs Xcode / Android Studio
 ```
 
+The app includes `expo-dev-client`, so a development build has Expo's launcher and dev
+menu: after one `npx expo run:android --device` (or `run:ios --device`), later sessions
+only need `npx expo start` and the app on the phone, until a native module changes. Open
+the dev menu by shaking the phone or pressing `m` in the bundler.
+
 The camera, secure storage and biometrics need a development build (`expo run:*` or an
 EAS development build), not Expo Go. The simulator has no camera: use Type a code there.
 
