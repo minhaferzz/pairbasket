@@ -372,7 +372,7 @@ describe('PairBasket Server API', () => {
 
     // An unexpected failure must not hand the caller SQL, table names, or filesystem paths.
     vi.spyOn(ctx.dbHandle.sqlite, 'prepare').mockImplementationOnce(() => {
-      throw new Error('SQLITE_ERROR: no such column: foo — /mnt/user/appdata/mattervault.db');
+      throw new Error('SQLITE_ERROR: no such column: foo — /mnt/user/appdata/pairbasket.db');
     });
     const errRes = await ctx.app.request('/api/v1/devices');
     expect(errRes.status).toBe(500);

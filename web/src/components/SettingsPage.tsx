@@ -45,7 +45,7 @@ interface SettingsPageProps {
   section: SettingsSection | null;
   /** Moves to a section, or back to the list (null). */
   onNavigate: (section: SettingsSection | null) => void;
-  /** Back to the vault. */
+  /** Back to the devices. */
   onClose: () => void;
   onChanged: () => void;
 }
@@ -78,7 +78,7 @@ const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: 
     key: 'backups',
     label: 'Backups',
     icon: <HardDrive className="w-4 h-4" />,
-    intro: 'The server backs up your vault on its own. You can also download a copy, or restore from one.',
+    intro: 'The server makes backups on its own. You can also download a copy, or restore from one.',
   },
   { key: 'trash', label: 'Trash', icon: <Trash2 className="w-4 h-4" /> },
   {
@@ -243,7 +243,7 @@ export function SettingsPage({
       const res = await api.restoreDevices([item.id]);
       if (res.conflicts.length > 0) {
         throw new Error(
-          `${describeDevice(item)} can't be restored: another device in your vault already uses the same pairing code.`
+          `${describeDevice(item)} can't be restored: another device already uses the same pairing code.`
         );
       }
       setMessage(`Restored ${describeDevice(item)}.`);
@@ -338,7 +338,7 @@ export function SettingsPage({
           className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] inline-flex items-center gap-1.5 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Vault</span>
+          <span>Devices</span>
         </button>
         <h2 className="text-lg font-semibold">Settings</h2>
       </div>

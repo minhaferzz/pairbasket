@@ -31,9 +31,9 @@ describe('backup wording', () => {
     const none = { added: 0, updated: 0, skipped: 0, restored: 0, invalid: 0, areasCreated: 0, categoriesCreated: 0 };
     expect(describeImport({ ...none, added: 3, skipped: 1, areasCreated: 2, categoriesCreated: 1 })).toEqual([
       '3 new devices will be added.',
-      '1 device already in your vault will be left as it is.',
+      '1 device you already have will be left as it is.',
       '2 areas and 1 category will be created.',
     ]);
-    expect(describeImport(none)).toEqual(['Nothing in this file would change your vault.']);
+    expect(describeImport(none)).toEqual(['Nothing in this file would change what you have.']);
   });
 });

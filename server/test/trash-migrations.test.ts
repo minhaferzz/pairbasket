@@ -64,7 +64,7 @@ describe('Schema migrations (MV-08)', () => {
   it('upgrades a pre-migration vault in place, keeping its data and writing a snapshot first', async () => {
     const dataDir = makeTempDir();
     // Recreate a database exactly as shipped before migrations: baseline schema, user_version 0.
-    const legacy = new Database(path.join(dataDir, 'mattervault.db'));
+    const legacy = new Database(path.join(dataDir, 'pairbasket.db'));
     MIGRATIONS[0]!.up(legacy);
     legacy
       .prepare(
@@ -295,7 +295,7 @@ describe('Unique live pairing codes (MV-15)', () => {
 
   it('migrating a vault with duplicates keeps the newest copy and moves the rest to Trash', async () => {
     const dataDir = makeTempDir();
-    const v2 = new Database(path.join(dataDir, 'mattervault.db'));
+    const v2 = new Database(path.join(dataDir, 'pairbasket.db'));
     runMigrations(v2, { migrations: MIGRATIONS.filter((m) => m.version <= 2) });
     expect(v2.pragma('user_version', { simple: true })).toBe(2);
     // Same QR twice: the later edit wins.

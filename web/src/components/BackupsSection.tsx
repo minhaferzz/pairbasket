@@ -33,7 +33,7 @@ const DOWNLOADS = [
   {
     href: '/api/v1/export?format=json',
     icon: <FileJson className="w-4 h-4" />,
-    title: 'Vault',
+    title: 'Backup',
     type: '.json',
     detail: 'Your devices, areas, categories and tags.',
   },
@@ -82,7 +82,7 @@ export function BackupsSection({
       try {
         const res = await api.runBackupNow();
         if (res.status !== 'success') throw new Error(`The backup failed: ${res.errorMessage ?? 'unknown error'}`);
-        setMessage('Backed up your vault.');
+        setMessage('Backup saved.');
         await onBackupsChanged();
       } finally {
         setBusy(false);
@@ -140,8 +140,8 @@ export function BackupsSection({
       <Group title="Automatic backups">
         <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
           {settings
-            ? `${describeSchedule(settings.autoBackupCron)}, the server saves a backup of your vault and keeps the newest ${settings.autoBackupRetention}.`
-            : 'The server saves a backup of your vault on a schedule.'}{' '}
+            ? `${describeSchedule(settings.autoBackupCron)}, the server saves a backup and keeps the newest ${settings.autoBackupRetention}.`
+            : 'The server saves a backup on a schedule.'}{' '}
           <span className="text-slate-500 dark:text-slate-400">
             Change this with AUTO_BACKUP_CRON and AUTO_BACKUP_RETENTION on the container.
           </span>
@@ -185,7 +185,7 @@ export function BackupsSection({
                       items={[
                         {
                           key: 'json',
-                          label: 'Vault backup (.json)',
+                          label: 'Backup (.json)',
                           description: 'Restore it here, under Restore from a backup.',
                           href: `/api/v1/backups/${b.id}/download?format=json`,
                         },
@@ -239,7 +239,7 @@ export function BackupsSection({
         {!importFile ? (
           <>
             <p className="text-slate-600 dark:text-slate-300">
-              Choose a Vault .json, or the vault.json inside a With photos .zip (photos aren’t brought back). You’ll
+              Choose a Backup .json, or the vault.json inside a With photos .zip (photos aren’t brought back). You’ll
               see what it would change before anything is saved. A Spreadsheet .csv can’t be used here.
             </p>
             <label className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
@@ -272,10 +272,10 @@ export function BackupsSection({
 
             {existing > 0 && (
               <fieldset className="space-y-1.5">
-                <legend className="font-medium mb-1">For devices already in your vault</legend>
+                <legend className="font-medium mb-1">For devices you already have</legend>
                 {(
                   [
-                    ['skip', 'Keep what’s in the vault'],
+                    ['skip', 'Keep what you have'],
                     ['overwrite', 'Replace with the backup’s version'],
                   ] as const
                 ).map(([value, label]) => (

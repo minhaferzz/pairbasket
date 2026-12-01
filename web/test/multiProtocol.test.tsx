@@ -170,7 +170,7 @@ describe('Add: a second code on the same device', () => {
 
     expect(await screen.findByText('HomeKit · setup code')).toBeTruthy();
     expect(screen.getByText('2 codes')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Save to Vault' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(api.createDevice).toHaveBeenCalledWith(
       expect.objectContaining({
         codes: [
@@ -181,7 +181,7 @@ describe('Add: a second code on the same device', () => {
     );
   });
 
-  it('refuses a second code already in the vault, and the same code twice', async () => {
+  it('refuses a second code already saved, and the same code twice', async () => {
     render(
       <AddScanModal areas={AREAS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
     );
@@ -202,7 +202,7 @@ describe('Add: a second code on the same device', () => {
     );
     await typeCode(user, '48291357');
     await user.click(screen.getByRole('button', { name: 'Add to this device' }));
-    expect(await screen.findByText(/already in your vault, so it can't be added again/)).toBeTruthy();
+    expect(await screen.findByText(/already saved, so it can't be added again/)).toBeTruthy();
     expect(screen.queryByText('HomeKit · setup code')).toBeNull();
   });
 
@@ -219,7 +219,7 @@ describe('Add: a second code on the same device', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
 
     expect(await screen.findByText('Another device has the same setup code')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save to Vault' })).toHaveProperty('disabled', false);
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false);
   });
 });
 
@@ -238,7 +238,7 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
     expect(screen.getByRole('heading', { name: 'Add another code' })).toBeTruthy();
     expect(screen.getByText('For Eve Energy')).toBeTruthy();
     expect(screen.queryByLabelText('Name')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Save to Vault' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Camera', 'Photo', 'Type code']);
     // A second code is for this device only: no "Scan several devices" here.
     expect(screen.queryByRole('switch')).toBeNull();
@@ -536,7 +536,7 @@ describe("A new device's second code over plain HTTP", () => {
     const user = await toSecondCodeScreen();
     await user.click(screen.getByRole('button', { name: 'Save and use live camera' }));
 
-    expect(await screen.findByText('One of these codes already exists in your vault.')).toBeTruthy();
+    expect(await screen.findByText('One of these codes is already saved.')).toBeTruthy();
     expect(navigateTo).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Save and use live camera' })).toHaveProperty('disabled', false);
   });

@@ -219,7 +219,7 @@ describe('server proof for the mobile app', () => {
     const res = await ctx.app.request('/api/v1/auth/proof', proofRequest(nonce));
     expect(res.status).toBe(200);
     const { proof } = (await res.json()) as { proof: string };
-    const expected = crypto.createHmac('sha256', API_KEY).update(`mattervault-server-proof:v1:${nonce}`).digest('hex');
+    const expected = crypto.createHmac('sha256', API_KEY).update(`pairbasket-server-proof:v1:${nonce}`).digest('hex');
     expect(proof).toBe(expected);
   });
 
@@ -230,7 +230,7 @@ describe('server proof for the mobile app', () => {
     const res = await ctx.app.request('/api/v1/auth/proof', proofRequest(`session${expiresAt}`));
     const { proof } = (await res.json()) as { proof: string };
     const devices = await ctx.app.request('/api/v1/devices', {
-      headers: { Cookie: `mattervault_session=${expiresAt}.${proof}` },
+      headers: { Cookie: `pairbasket_session=${expiresAt}.${proof}` },
     });
     expect(devices.status).toBe(401);
   });

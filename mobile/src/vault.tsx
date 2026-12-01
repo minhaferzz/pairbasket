@@ -51,7 +51,7 @@ export interface CheckedCode {
 /** Something answered but couldn't prove it holds the key: not this vault, or a rotated key. */
 export class UnrecognizedServerError extends Error {
   constructor() {
-    super('Something answered at your vault’s address, but it isn’t your vault, or the key doesn’t match anymore.');
+    super('Something answered at PairBasket’s address, but it isn’t your PairBasket, or the key doesn’t match anymore.');
     this.name = 'UnrecognizedServerError';
   }
 }
@@ -166,7 +166,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const ensureApi = useCallback(
     async (fresh = false): Promise<Api> => {
       const c = connectionRef.current;
-      if (!c) throw new Error('Not connected to a vault.');
+      if (!c) throw new Error('Not connected to PairBasket.');
       if (fresh || !routeRef.current) {
         const found = await findServer(c, routeDeps);
         if (!found.route) {
@@ -285,7 +285,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const setAddress = useCallback(
     async (which: 'home' | 'away', url: string | null): Promise<AddressCheck> => {
       const c = connectionRef.current;
-      if (!c) throw new Error('Not connected to a vault.');
+      if (!c) throw new Error('Not connected to PairBasket.');
       const value = url?.trim() ? normalizeServerUrl(url) : null;
       if (which === 'home' && !value) throw new Error('The home address can’t be empty.');
       const next: Connection = which === 'home' ? { ...c, serverUrl: value! } : { ...c, awayUrl: value };

@@ -33,7 +33,7 @@ export default function EditDeviceScreen() {
   if (!device || !values) {
     return (
       <View style={styles.missing}>
-        <Text style={{ color: colors.textMuted }}>This device isn’t in your vault anymore.</Text>
+        <Text style={{ color: colors.textMuted }}>This device isn’t in PairBasket anymore.</Text>
       </View>
     );
   }

@@ -9,7 +9,7 @@ const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
 
 function boot({ url = '/', stored, systemDark = false }: { url?: string; stored?: string; systemDark?: boolean }) {
   window.history.replaceState(null, '', url);
-  if (stored) localStorage.setItem('mattervault-theme', stored);
+  if (stored) localStorage.setItem('pairbasket-theme', stored);
   vi.spyOn(window, 'matchMedia').mockImplementation(
     (q: string) => ({ matches: q.includes('dark') && systemDark, media: q }) as MediaQueryList
   );
@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe('theme before first paint (index.html)', () => {
   it('exists in index.html', () => {
-    expect(script).toContain('mattervault-theme');
+    expect(script).toContain('pairbasket-theme');
   });
 
   it('follows the system setting when nothing is saved', () => {
@@ -44,7 +44,7 @@ describe('theme before first paint (index.html)', () => {
   it('a theme passed by the HTTPS switch is applied, saved, and removed from the address', () => {
     const root = boot({ url: '/?scan=camera&theme=dark', stored: 'light' });
     expect(root.classList.contains('dark')).toBe(true);
-    expect(localStorage.getItem('mattervault-theme')).toBe('dark');
+    expect(localStorage.getItem('pairbasket-theme')).toBe('dark');
     // The scan flag is left for the app, which opens the scanner and removes it.
     expect(window.location.search).toBe('?scan=camera');
   });
@@ -52,7 +52,7 @@ describe('theme before first paint (index.html)', () => {
   it('ignores anything but light or dark in the address', () => {
     const root = boot({ url: '/?theme=<script>', stored: 'light', systemDark: true });
     expect(root.classList.contains('dark')).toBe(false);
-    expect(localStorage.getItem('mattervault-theme')).toBe('light');
+    expect(localStorage.getItem('pairbasket-theme')).toBe('light');
   });
 });
 
@@ -66,7 +66,7 @@ describe('the HTTPS switch link carries an explicit theme choice', () => {
   });
 
   it('reads the saved choice by default', () => {
-    localStorage.setItem('mattervault-theme', 'dark');
+    localStorage.setItem('pairbasket-theme', 'dark');
     expect(httpsScanUrl(8443, loc)).toBe('https://tower.local:8443/?scan=camera&theme=dark');
   });
 });

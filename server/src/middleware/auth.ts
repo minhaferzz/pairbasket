@@ -7,8 +7,7 @@ import { getCookie } from 'hono/cookie';
 
 export type AuthMode = 'none' | 'proxy' | 'apikey';
 
-// Still named after MatterVault, PairBasket's old name: renaming it would sign every browser out.
-export const SESSION_COOKIE = 'mattervault_session';
+export const SESSION_COOKIE = 'pairbasket_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function getActiveApiKey(sqlite: Database.Database, envApiKey?: string): string | null {
@@ -45,9 +44,7 @@ export function issueSessionToken(activeKey: string, now = Date.now()): string {
  * another network can't produce it, so the app never hands its key to the wrong machine.
  * The label keeps these proofs from ever matching a session token's MAC (`session:…`).
  */
-// Still named after MatterVault, PairBasket's old name: renaming it would stop
-// existing phone apps from trusting this server. The app has the same constant.
-export const SERVER_PROOF_LABEL = 'mattervault-server-proof:v1:';
+export const SERVER_PROOF_LABEL = 'pairbasket-server-proof:v1:';
 
 export function serverProof(activeKey: string, nonce: string): string {
   return crypto.createHmac('sha256', activeKey).update(`${SERVER_PROOF_LABEL}${nonce}`).digest('hex');
@@ -293,7 +290,7 @@ export function createAuthMiddleware(options: {
         await next();
         return;
       }
-      return unauthorized(c, 'Unlock this vault with its API key to continue.');
+      return unauthorized(c, 'Unlock PairBasket with its API key to continue.');
     }
 
     // proxy mode. The identity header is only meaningful when the request actually arrived

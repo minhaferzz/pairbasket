@@ -151,7 +151,7 @@ describe('App · live camera when adding a code to a saved device', () => {
     window.history.replaceState(null, '', '/?scan=camera&device=nope&from=repair');
     await renderApp();
 
-    expect(await screen.findByText('That device is no longer in your vault.')).toBeTruthy();
+    expect(await screen.findByText('That device no longer exists.')).toBeTruthy();
     expect(addCodeDialog()).toBeNull();
   });
 });

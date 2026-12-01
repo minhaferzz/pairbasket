@@ -47,7 +47,7 @@ export default function NewDeviceScreen() {
       } else {
         Alert.alert(
           'Saved on this phone',
-          'Your vault couldn’t be reached. This device will be added the next time it can.',
+          'PairBasket couldn’t be reached. This device will be added the next time it can.',
         );
         router.dismissTo('/devices');
       }
@@ -86,7 +86,7 @@ export default function NewDeviceScreen() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {code ? <CodeLabel code={code} /> : <Text style={styles.error}>This code couldn’t be read.</Text>}
           {online === false ? (
-            <Text style={styles.offline}>Offline. Saving keeps it on this phone until your vault can be reached.</Text>
+            <Text style={styles.offline}>Offline. Saving keeps it on this phone until PairBasket can be reached.</Text>
           ) : null}
           <DeviceForm values={values} onChange={setValues} />
         </ScrollView>

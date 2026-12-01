@@ -268,7 +268,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       title: 'PairBasket API',
       version: config.appVersion,
       description:
-        'Self-hosted Matter pairing code vault API. Designed for both the web app and Phase 2 native mobile clients.',
+        'Self-hosted store for Matter, HomeKit and Z-Wave pairing codes. Used by the PairBasket web app and the iPhone and Android app.',
     },
     servers: [{ url: '/', description: 'Current PairBasket instance' }],
     // Every /api/v1 route needs the key (or a session cookie) unless AUTH_MODE=none; the
@@ -383,7 +383,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       security: [],
       summary: 'Prove this server holds the API key (HMAC of a client nonce)',
       description:
-        'Returns HMAC-SHA256(apiKey, "mattervault-server-proof:v1:" + nonce) as hex. Clients compare it with their own computation before sending the key.',
+        'Returns HMAC-SHA256(apiKey, "pairbasket-server-proof:v1:" + nonce) as hex. Clients compare it with their own computation before sending the key.',
       request: {
         body: {
           content: {
@@ -401,7 +401,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     (c) => {
       const activeKey = getActiveApiKey(sqlite, config.apiKey);
       if (!activeKey) {
-        return c.json(jsonError('NO_API_KEY', 'This vault has no API key yet. Generate one in Settings › API.'), 409);
+        return c.json(jsonError('NO_API_KEY', 'PairBasket has no API key yet. Generate one in Settings › Mobile app & API.'), 409);
       }
       return c.json({ proof: serverProof(activeKey, c.req.valid('json').nonce) }, 200);
     }
@@ -413,10 +413,10 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       method: 'get',
       path: '/api/v1/meta',
       tags: ['System'],
-      summary: 'Get vault metadata for mobile delta sync',
+      summary: 'Get metadata for mobile delta sync',
       responses: {
         200: {
-          description: 'Vault metadata',
+          description: 'Metadata',
           content: { 'application/json': { schema: MetaResponseSchema } },
         },
       },
@@ -595,7 +595,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     jsonError('INVALID_PAIRING_CODE', err.message, err.protocol ? { protocol: err.protocol } : undefined);
 
   const duplicateError = (existingDeviceId: string | null) =>
-    jsonError('DUPLICATE_PAYLOAD', 'A device with this pairing code already exists in your vault.', {
+    jsonError('DUPLICATE_PAYLOAD', 'A device with this pairing code is already saved.', {
       ...(existingDeviceId ? { existingDeviceId } : {}),
     });
 
@@ -1306,7 +1306,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       const target = getDeviceById(targetId);
       const sources = ids.map((id) => getDeviceById(id));
       if (!target || sources.some((d) => !d)) {
-        return c.json(jsonError('NOT_FOUND', 'One of these devices is no longer in your vault.'), 404);
+        return c.json(jsonError('NOT_FOUND', 'One of these devices no longer exists.'), 404);
       }
       const result = mergeDevices(sqlite, trash, config.uploadsDir, target, sources as NonNullable<typeof target>[]);
       if (!result.ok) return c.json(jsonError(result.code, result.message), result.status);
@@ -1375,7 +1375,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
           return c.json(
             jsonError(
               'DUPLICATE_PAYLOAD',
-              'Another device in your vault already uses this pairing code, so this one cannot be restored. Delete or edit that device first.',
+              'Another device already uses this pairing code, so this one cannot be restored. Delete or edit that device first.',
               { existingDeviceId: result.existingDeviceId }
             ),
             409
@@ -2037,9 +2037,9 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     method: 'get',
     path: '/api/v1/export',
     tags: ['Backup & Export'],
-    summary: 'Download the whole vault',
+    summary: 'Download every device as a backup',
     description:
-      'Returns every device not in Trash, with areas, categories and tags, as an attachment. `format=json` (default) is the vault bundle accepted by `POST /api/v1/import`; `format=zip` wraps it as `vault.json` together with the photos under `uploads/`; `format=csv` is a spreadsheet with one row per code (Device, Area, Category, Protocol, Code, PIN, QR text, …), for spreadsheets, password managers and scripts. CSV is export-only.',
+      'Returns every device not in Trash, with areas, categories and tags, as an attachment. `format=json` (default) is the backup bundle accepted by `POST /api/v1/import`; `format=zip` wraps it as `vault.json` together with the photos under `uploads/`; `format=csv` is a spreadsheet with one row per code (Device, Area, Category, Protocol, Code, PIN, QR text, …), for spreadsheets, password managers and scripts. CSV is export-only.',
     request: {
       query: z.object({
         format: z.enum(['json', 'zip', 'csv']).optional().openapi({ description: 'Defaults to json' }),

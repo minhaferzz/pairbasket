@@ -1,6 +1,6 @@
 # PairBasket
 
-A self-hosted vault for your smart-home pairing codes: Matter, HomeKit and Z-Wave. Scan the QR sticker or type the code once, and you'll have it when a device needs re-pairing after a factory reset, long after the sticker or box is gone.
+A self-hosted home for your smart-home pairing codes: Matter, HomeKit and Z-Wave. Scan the QR sticker or type the code once, and you'll have it when a device needs re-pairing after a factory reset, long after the sticker or box is gone.
 
 It runs as one Docker container (Unraid template included), stores everything in SQLite with a readable `vault.json` copy beside it, and has a documented REST API, used by the iPhone and Android app in [`mobile/`](mobile/README.md).
 
@@ -10,7 +10,7 @@ It runs as one Docker container (Unraid template included), stores everything in
 - **One device, several codes.** Many devices ship with both a Matter and a HomeKit sticker. Use **Add another code** when adding or editing a device, so both live on one entry. (When scanning several devices at once, scan one sticker per device and add the other afterwards. If a device did end up saved twice, select both and choose **Merge**.)
 - **Scan several at once.** Turn on **Scan several devices** to save each sticker the moment it's read, optionally straight into an area, and add names later.
 - **Re-pair in seconds.** Open any device to see each code the way its sticker prints it: Matter's QR with the manual code under it, HomeKit's 8 digits in two rows of four above its QR, Z-Wave's QR with the S2 PIN and DSK. A device with several codes has a switch to pick the one your controller wants. **Copy code** and **Copy QR text** (for tools such as matter.js or chip-tool that take the QR's text) sit right under it. You can also download the QR code or a printable replacement label in the same style.
-- **Organize.** Areas (rooms, or any part of your home), categories, tags and search (by name or any code). Once your vault holds more than one kind of code, a **Protocols** filter appears. The **Incomplete** filter shows devices still missing a name, area or category, and bulk edit changes many devices at once.
+- **Organize.** Areas (rooms, or any part of your home), categories, tags and search (by name or any code). Once you have more than one kind of code, a **Protocols** filter appears. The **Incomplete** filter shows devices still missing a name, area or category, and bulk edit changes many devices at once.
 - **Nothing lost to one click.** Deletes go to a Trash with **Undo**, kept for 30 days. Deleting an area or category tells you how many devices it affects.
 - **Print a paper backup** of every code with the **Print sheet** view, or **Flip through** them on screen one at a time to re-pair a batch of devices in a row (for example after moving to a new hub).
 - **Backups built in.** Scheduled database snapshots, a live JSON mirror, and full export and import (JSON, or ZIP with photos).
@@ -55,9 +55,9 @@ The certificate is trusted, and PairBasket needs no extra settings. Each phone n
 
 ### 2. Your reverse proxy
 
-Add a proxy host such as `vault.example.com` → `http://<server>:8484` with a Let's Encrypt certificate. If the vault isn't reachable from the internet, use a DNS challenge (an API token from your DNS provider, such as Cloudflare). Then set:
+Add a proxy host such as `pairbasket.example.com` → `http://<server>:8484` with a Let's Encrypt certificate. If PairBasket isn't reachable from the internet, use a DNS challenge (an API token from your DNS provider, such as Cloudflare). Then set:
 
-- `ALLOWED_HOSTS=vault.example.com`, if you use `AUTH_MODE=none`
+- `ALLOWED_HOSTS=pairbasket.example.com`, if you use `AUTH_MODE=none`
 - `TRUSTED_PROXY_IPS=<your proxy's IP>`
 
 > [!TIP]
@@ -89,9 +89,9 @@ Protections that are always on:
 - 10 wrong keys within 5 minutes block that address until the 5 minutes are up. Behind a trusted proxy, this applies per visitor rather than to the proxy.
 - The login cookie is `HttpOnly`, `SameSite=Strict`, and `Secure` over HTTPS, including behind a TLS-terminating proxy listed in `TRUSTED_PROXY_IPS`.
 - Other websites can't frame PairBasket. Allow your own dashboards with `FRAME_ANCESTORS`.
-- In `none` mode, the API only answers to IP addresses, local names (`tower`, `*.local`, `*.lan`, `*.home.arpa`, `*.internal`, `*.ts.net`) and `ALLOWED_HOSTS`. This stops malicious websites from reaching your vault through your browser (DNS rebinding).
+- In `none` mode, the API only answers to IP addresses, local names (`tower`, `*.local`, `*.lan`, `*.home.arpa`, `*.internal`, `*.ts.net`) and `ALLOWED_HOSTS`. This stops malicious websites from reaching PairBasket through your browser (DNS rebinding).
 
-Backups (`.db` snapshots) contain your pairing codes and the stored API key, so keep them as private as the vault itself.
+Backups (`.db` snapshots) contain your pairing codes and the stored API key, so keep them as private as PairBasket itself.
 
 ## Data and backups
 
@@ -99,7 +99,7 @@ Everything lives in `/data`:
 
 | Path | Contents |
 | --- | --- |
-| `mattervault.db` | The database (SQLite) |
+| `pairbasket.db` | The database (SQLite) |
 | `vault.json` | A readable copy of your vault, updated after every change, for tools that back up this folder. Turn it off with `AUTO_JSON_MIRROR=false` |
 | `backups/` | Scheduled snapshots (`.db` and `.json`), and a safety copy taken before each upgrade |
 | `uploads/` | Sticker and device photos |
@@ -107,9 +107,7 @@ Everything lives in `/data`:
 
 **Settings → Backups** says when automatic backups run and how many are kept, lets you back up now and download any backup that's still kept, download a copy, and restore from one. Copies come as JSON (restores back), ZIP with photos (restore the `vault.json` inside it; photos aren't restored) and **CSV (codes)**: every code as a spreadsheet, one row per code (device, area, category, protocol, code, Z-Wave PIN, QR text and details), for Excel, Numbers, a password manager or scripts. CSV is export-only: use JSON or ZIP to back up. Imports show a preview first, and exports from earlier versions of PairBasket still import. Areas and categories are matched by name, so importing from another PairBasket doesn't create a second "Kitchen". Devices in Trash are left out of exports and `vault.json`, but are included in `.db` snapshots.
 
-**Upgrades** are applied automatically when a new version starts. Before changing your database, PairBasket saves a copy to `backups/pre-migration-…db`. These copies aren't deleted automatically. To roll back: stop the container, replace `mattervault.db` with the copy (and delete `mattervault.db-wal` and `mattervault.db-shm`), then run the previous version. PairBasket won't start on a database from a newer version.
-
-**Coming from MatterVault?** PairBasket is the same app under a new name. Change the image to `ghcr.io/minhaferzz/pairbasket:latest` and keep your existing `/data` folder (for example `/mnt/user/appdata/mattervault`): the database is still called `mattervault.db`, so nothing needs to move. Older `mattervault-…` backups are counted and pruned along with new ones. The mobile app installs as a new app, so connect it again from **Settings → Mobile app & API**.
+**Upgrades** are applied automatically when a new version starts. Before changing your database, PairBasket saves a copy to `backups/pre-migration-…db`. These copies aren't deleted automatically. To roll back: stop the container, replace `pairbasket.db` with the copy (and delete `pairbasket.db-wal` and `pairbasket.db-shm`), then run the previous version. PairBasket won't start on a database from a newer version.
 
 ## Configuration
 
@@ -120,7 +118,7 @@ All settings are environment variables. The defaults suit most installs.
 | `AUTH_MODE` | `none` | `none`, `apikey` or `proxy`. See [Access and security](#access-and-security) |
 | `API_KEY` | | A fixed API key. You can also generate one in **Settings → API** |
 | `TRUSTED_PROXY_IPS` | | Your reverse proxy's IPs or IPv4 ranges, comma-separated (e.g. `172.16.0.0/12`). Required for `proxy` mode |
-| `ALLOWED_HOSTS` | | `none` mode only: extra hostnames you open PairBasket by (`vault.example.com`, `*.example.com`) |
+| `ALLOWED_HOSTS` | | `none` mode only: extra hostnames you open PairBasket by (`pairbasket.example.com`, `*.example.com`) |
 | `FRAME_ANCESTORS` | | Sites allowed to show PairBasket in a frame, such as `http://homeassistant.local:8123` |
 | `AUTO_TLS` | `false` (`true` in compose and Unraid) | Serves HTTPS with a generated certificate |
 | `PUBLIC_HTTPS_PORT` | `8443` | The HTTPS port phones are sent to for the live camera |
@@ -146,11 +144,11 @@ Interactive documentation is at `/api/docs`, and the OpenAPI 3.1 spec at `/api/v
 - **Sync:** `GET /api/v1/meta` returns `lastModified`, which changes on any edit. `GET /api/v1/devices?updatedSince=<time>` returns what changed since then, including deleted devices (with `deletedAt` set) so apps can remove them. An app offline for longer than the Trash retention period should do a full sync.
 - **Search and filters:** `GET /api/v1/devices` accepts `q`, `unsorted=true` (the web app's Incomplete filter), `areaId`, `categoryId`, `tag`, `status` and `protocol`.
 - **Deleting** moves devices to Trash. Restore them with `POST /api/v1/trash/{id}/restore`.
-- **Errors** always look like `{ "error": { "code", "message", "details" } }`. Common codes: `409 DUPLICATE_PAYLOAD` (that pairing code is already in the vault), `422 INVALID_PAIRING_CODE` (not a valid code), `422 LAST_CODE` (removing a device's only code), `401 UNAUTHORIZED` and `429 TOO_MANY_ATTEMPTS`. Unexpected errors return a generic message with an `errorId` that matches a line in the container log.
+- **Errors** always look like `{ "error": { "code", "message", "details" } }`. Common codes: `409 DUPLICATE_PAYLOAD` (that pairing code is already saved), `422 INVALID_PAIRING_CODE` (not a valid code), `422 LAST_CODE` (removing a device's only code), `401 UNAUTHORIZED` and `429 TOO_MANY_ATTEMPTS`. Unexpected errors return a generic message with an `errorId` that matches a line in the container log.
 
 ## Mobile app
 
-The iPhone and Android app lives in [`mobile/`](mobile/README.md) (Expo, React Native). Link it by scanning the QR under Settings › API › Connect a mobile app. It keeps a copy of your vault on the phone, so codes open and copy without the server; editing needs the server, and devices you add while offline wait on the phone and sync on their own. It only accepts plain `http://` for home-network and Tailscale addresses; anything else needs `https://`. You can add an away address (such as Tailscale) in the app's Settings: it tries home first, then away, and only sends the key to a server that first proves it holds it (`POST /api/v1/auth/proof`).
+The iPhone and Android app lives in [`mobile/`](mobile/README.md) (Expo, React Native). Link it by scanning the QR under Settings › Mobile app & API. It keeps a copy of your devices on the phone, so codes open and copy without the server; editing needs the server, and devices you add while offline wait on the phone and sync on their own. It only accepts plain `http://` for home-network and Tailscale addresses; anything else needs `https://`. You can add an away address (such as Tailscale) in the app's Settings: it tries home first, then away, and only sends the key to a server that first proves it holds it (`POST /api/v1/auth/proof`).
 
 ## Development
 

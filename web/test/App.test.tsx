@@ -224,7 +224,7 @@ describe('App · loading', () => {
   it('a 401 shows the unlock screen, not an empty vault', async () => {
     vi.mocked(api.getMeta).mockRejectedValue(new ApiClientError(401, 'UNAUTHORIZED', 'Locked'));
     render(<App />);
-    expect(await screen.findByRole('button', { name: /unlock vault/i })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^unlock$/i })).toBeTruthy();
     expect(screen.queryByText(/no devices/i)).toBeNull();
   });
 
@@ -459,20 +459,20 @@ describe('App · Settings page', () => {
     expect(screen.queryByTitle(/Cycle theme/)).toBeNull();
     await user.click(dark);
     expect(document.documentElement.classList.contains('dark')).toBe(true);
-    expect(localStorage.getItem('mattervault-theme')).toBe('dark');
+    expect(localStorage.getItem('pairbasket-theme')).toBe('dark');
 
     await user.click(screen.getByRole('radio', { name: 'Light' }));
     expect(document.documentElement.classList.contains('dark')).toBe(false);
-    expect(localStorage.getItem('mattervault-theme')).toBe('light');
+    expect(localStorage.getItem('pairbasket-theme')).toBe('light');
   });
 
-  it('a link to #settings/trash opens Trash; Vault goes back to the devices', async () => {
+  it('a link to #settings/trash opens Trash; Devices goes back to the devices', async () => {
     vi.mocked(api.listTrash).mockResolvedValue([]);
     window.history.replaceState(null, '', '/#settings/trash');
     render(<App />);
     expect(await screen.findByText('Trash is empty.')).toBeTruthy();
 
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Vault' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Devices' }));
     expect(window.location.hash).toBe('');
     expect(await screen.findByText('Desk Lamp')).toBeTruthy();
   });

@@ -1,9 +1,7 @@
 import type { Connection } from './api';
 
 /** Matches the server's label (server/src/middleware/auth.ts, SERVER_PROOF_LABEL). */
-// Still named after MatterVault, PairBasket's old name: renaming it would break the proof
-// with every server already running. The server has the same constant.
-export const SERVER_PROOF_LABEL = 'mattervault-server-proof:v1:';
+export const SERVER_PROOF_LABEL = 'pairbasket-server-proof:v1:';
 
 export type RouteName = 'home' | 'away';
 

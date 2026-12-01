@@ -189,12 +189,12 @@ describe('AddScanModal · step 1, Type code (MV-10)', () => {
     expect(api.parsePayload).toHaveBeenCalledTimes(1); // the pending check was cancelled
   });
 
-  it('flags a code that is already in the vault while typing', async () => {
+  it('flags a code that is already saved while typing', async () => {
     vi.mocked(api.parsePayload).mockResolvedValue(parseResult({ duplicateDeviceId: 'dev-1' }));
     const { user } = setup();
     await enter(user, await openTypeCode(user), MANUAL);
     await advance(DEBOUNCE_MS);
-    expect(screen.getByText(/Already in your vault/)).toBeTruthy();
+    expect(screen.getByText(/Already saved/)).toBeTruthy();
   });
 });
 
@@ -234,17 +234,17 @@ describe('AddScanModal · step 2, Details', () => {
     const { user } = setup();
     await typeAndContinue(user);
 
-    expect(screen.getByText(/already in your vault, so it can't be added again/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save to Vault' })).toHaveProperty('disabled', true);
+    expect(screen.getByText(/already saved, so it can't be added again/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
     expect(screen.getByRole('button', { name: 'Save & add another' })).toHaveProperty('disabled', true);
   });
 
-  it('Save to Vault saves the device and closes', async () => {
+  it('Save saves the device and closes', async () => {
     vi.mocked(api.createDevice).mockResolvedValue(makeDevice());
     const { user, props } = setup();
     await typeAndContinue(user);
     await user.type(screen.getByLabelText('Name'), 'Desk Lamp');
-    await user.click(screen.getByRole('button', { name: 'Save to Vault' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await advance(0);
 
     expect(api.createDevice).toHaveBeenCalledWith(
@@ -286,10 +286,10 @@ describe('AddScanModal · step 2, Details', () => {
     );
     const { user, props } = setup();
     await typeAndContinue(user);
-    await user.click(screen.getByRole('button', { name: 'Save to Vault' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await advance(0);
 
-    expect(screen.getByText('One of these codes already exists in your vault.')).toBeTruthy();
+    expect(screen.getByText('One of these codes is already saved.')).toBeTruthy();
     expect(props.onClose).not.toHaveBeenCalled();
     expect(onDetails()).toBe(true);
   });
@@ -412,14 +412,14 @@ describe('AddScanModal · scan several devices', () => {
     await waitFor(() => expect(api.createDevice).toHaveBeenCalledWith(expect.objectContaining({ areaId: null })));
   });
 
-  it('skips a code that is already in the vault', async () => {
+  it('skips a code that is already saved', async () => {
     vi.mocked(api.parsePayload).mockResolvedValue(parseResult({ qrPayload: QR, duplicateDeviceId: 'dev-9' }));
     const { user } = renderModal();
     await user.click(screen.getByRole('tab', { name: 'Photo' }));
     await user.click(toggle());
     await uploadSticker(user);
 
-    expect(await screen.findByText(/Already in vault/)).toBeTruthy();
+    expect(await screen.findByText(/Already saved \(skipped\)/)).toBeTruthy();
     expect(api.createDevice).not.toHaveBeenCalled();
     expect(screen.queryByText(/^\d+ saved$/)).toBeNull();
   });

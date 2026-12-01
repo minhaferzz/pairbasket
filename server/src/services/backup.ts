@@ -113,9 +113,7 @@ export class BackupService {
   private async pruneOldSnapshots(): Promise<void> {
     if (!fs.existsSync(this.backupsDir)) return;
     const files = await fsp.readdir(this.backupsDir);
-    // Backups made before the rename are called mattervault-…; they count toward the limit too, and
-    // sort before pairbasket-… ones, so the oldest go first.
-    const snapshot = (f: string) => /^(pairbasket|mattervault)-/.test(f);
+    const snapshot = (f: string) => /^pairbasket-/.test(f);
     const dbFiles = files.filter((f) => snapshot(f) && f.endsWith('.db')).sort();
     const jsonFiles = files.filter((f) => snapshot(f) && f.endsWith('.json')).sort();
 

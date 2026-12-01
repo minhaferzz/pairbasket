@@ -25,7 +25,7 @@ export default function DeviceScreen() {
     return (
       <View style={styles.missing}>
         <Stack.Screen options={{ title: 'Not found' }} />
-        <Text style={styles.muted}>This device isn’t in your vault anymore.</Text>
+        <Text style={styles.muted}>This device isn’t in PairBasket anymore.</Text>
       </View>
     );
   }
@@ -230,13 +230,13 @@ function PendingDeviceView({ item }: { item: PendingDevice }) {
 
   const message =
     item.state === 'waiting'
-      ? 'Saved on this phone. It goes to your vault the next time the server can be reached.'
+      ? 'Saved on this phone. It goes to PairBasket the next time your server can be reached.'
       : item.state === 'duplicate'
-        ? `Your vault already has this code, on ${existingName}.`
+        ? `This code is already saved, on ${existingName}.`
         : (item.message ?? 'The server didn’t accept this device.');
 
   const remove = () =>
-    Alert.alert('Remove from the queue?', 'This device hasn’t been saved to your vault.', [
+    Alert.alert('Remove from the queue?', 'This device hasn’t been saved to PairBasket yet.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',

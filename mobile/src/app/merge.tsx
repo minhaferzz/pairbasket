@@ -36,7 +36,7 @@ export default function MergeScreen() {
   if (devices.length < 2 || !keep) {
     return (
       <View style={styles.missing}>
-        <Text style={{ color: colors.textMuted }}>Select at least two devices in your vault to merge.</Text>
+        <Text style={{ color: colors.textMuted }}>Select at least two devices to merge.</Text>
       </View>
     );
   }

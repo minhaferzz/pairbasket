@@ -10,7 +10,7 @@ import type {
   Tag,
 } from '@pairbasket/shared';
 
-/** Where the vault is and the key that opens it, from the web app's "Connect a mobile app" QR. */
+/** Where PairBasket is and the key that opens it, from the web app's "Connect a mobile app" QR. */
 export interface Connection {
   /** The home (LAN) address: tried first. */
   serverUrl: string;
@@ -33,7 +33,7 @@ export class ApiClientError extends Error {
 
 /** The server couldn't be reached at all (offline, wrong address, server down). */
 export class NetworkError extends Error {
-  constructor(message = 'Couldn’t reach your vault.') {
+  constructor(message = 'Couldn’t reach PairBasket.') {
     super(message);
     this.name = 'NetworkError';
   }

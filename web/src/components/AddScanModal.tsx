@@ -125,7 +125,7 @@ export function AddScanModal({
   const handlePrimaryCode = async (res: ParseResponse, { blob }: { blob?: Blob }) => {
     if (batchMode) {
       if (res.duplicateDeviceId && res.duplicateBlocking) {
-        setStatusMessage('Already in vault (skipped duplicate)');
+        setStatusMessage('Already saved (skipped)');
         return;
       }
       const created = await api.createDevice({
@@ -159,7 +159,7 @@ export function AddScanModal({
       return;
     }
     if (res.duplicateDeviceId && res.duplicateBlocking) {
-      setError('That code is already in your vault, so it can\'t be added again.');
+      setError('That code is already saved, so it can\'t be added again.');
       return;
     }
     setError(null);
@@ -199,7 +199,7 @@ export function AddScanModal({
 
   const saveErrorMessage = (err: unknown) =>
     err instanceof ApiClientError && err.status === 409
-      ? 'One of these codes already exists in your vault.'
+      ? 'One of these codes is already saved.'
       : err instanceof Error
         ? err.message
         : 'Failed to save device';
@@ -584,7 +584,7 @@ export function AddScanModal({
                 className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 flex items-start gap-2"
               >
                 <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>This code is already in your vault, so it can't be added again. Change it, or close.</span>
+                <span>This code is already saved, so it can't be added again. Change it, or close.</span>
               </div>
             )}
 
@@ -729,7 +729,7 @@ export function AddScanModal({
                 disabled={saving || isDuplicate}
                 className="h-11 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
               >
-                {saving ? 'Saving…' : 'Save to Vault'}
+                {saving ? 'Saving…' : 'Save'}
               </button>
             </div>
           </form>

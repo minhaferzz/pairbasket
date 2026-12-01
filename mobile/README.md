@@ -2,7 +2,7 @@
 
 The iPhone and Android app for PairBasket, built with Expo (React Native, TypeScript).
 It talks to your PairBasket server with the API key from the web app, keeps a copy of
-the vault on the phone so codes open offline, and queues devices added while offline.
+your devices on the phone so codes open offline, and queues devices added while offline.
 
 ## What it does
 
@@ -37,7 +37,7 @@ the vault on the phone so codes open offline, and queues devices added while off
 - **Offline:** the copy refreshes on launch, when the app returns to the front, when the
   network comes back and on pull to refresh (only changed devices are fetched). Offline,
   everything can be viewed and copied; editing needs the server. New devices saved
-  offline wait in a queue and sync on their own. A code the vault already has is never
+  offline wait in a queue and sync on their own. A code already saved is never
   saved twice: the item is marked "Already saved" to open or remove.
 - **Flip through:** one code at a time, full screen, with Mark paired (this session only).
 - **Lock:** optional Face ID / fingerprint at launch and after a minute in the background.

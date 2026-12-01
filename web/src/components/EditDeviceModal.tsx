@@ -67,7 +67,7 @@ export function EditDeviceModal({
     ];
     if (listed.includes(incoming)) throw new Error('That code is already on this device.');
     if (res.duplicateDeviceId && res.duplicateBlocking && res.duplicateDeviceId !== device.id) {
-      throw new Error("That code is already in your vault, so it can't be added again.");
+      throw new Error("That code is already saved, so it can't be added again.");
     }
     setError(null);
     setNewCodes((prev) => [...prev, res]);
@@ -113,7 +113,7 @@ export function EditDeviceModal({
     } catch (err) {
       setError(
         err instanceof ApiClientError && err.status === 409
-          ? 'One of the new codes is already in your vault.'
+          ? 'One of the new codes is already saved.'
           : err instanceof Error
             ? err.message
             : 'Failed to save changes'

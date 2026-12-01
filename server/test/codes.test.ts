@@ -223,7 +223,7 @@ describe('Pairing codes for Matter, HomeKit and Z-Wave', () => {
   it('migrates a version 3 vault: codes move out of devices, nothing else changes', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pairbasket-v3-'));
     tempDirs.push(dir);
-    const v3 = new Database(path.join(dir, 'mattervault.db'));
+    const v3 = new Database(path.join(dir, 'pairbasket.db'));
     runMigrations(v3, { migrations: MIGRATIONS.filter((m) => m.version <= 3) });
     v3.prepare(
       `INSERT INTO devices (id, name, qr_payload, manual_code, vendor_id, product_id, created_at, updated_at)
@@ -251,7 +251,7 @@ describe('Pairing codes for Matter, HomeKit and Z-Wave', () => {
   it('migration 5 renames rooms to areas in place, keeping every assignment', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pairbasket-v4-'));
     tempDirs.push(dir);
-    const v4 = new Database(path.join(dir, 'mattervault.db'));
+    const v4 = new Database(path.join(dir, 'pairbasket.db'));
     runMigrations(v4, { migrations: MIGRATIONS.filter((m) => m.version <= 4) });
     v4.prepare("INSERT INTO rooms (id, name, floor, sort_order) VALUES ('r-kitchen', 'Kitchen', 'Ground', 2)").run();
     v4.prepare(
