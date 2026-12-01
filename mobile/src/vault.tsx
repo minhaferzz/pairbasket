@@ -1,0 +1,554 @@
+import { parsePairingInput, type Device, type ParseResponse, type Protocol } from '@mattervault/shared';
+import * as Crypto from 'expo-crypto';
+import { addNetworkStateListener } from 'expo-network';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
+
+import {
+  ApiClientError,
+  NetworkError,
+  assertSafeConnection,
+  createApi,
+  normalizeServerUrl,
+  type Api,
+  type Connection,
+  type CreateDeviceInput,
+  type TrashedDevice,
+  type UpdateDeviceInput,
+} from './lib/api';
+import { findServer, type Route } from './lib/route';
+import * as store from './lib/storage';
+import {
+  EMPTY_SNAPSHOT,
+  addToExisting,
+  newLocalId,
+  pull,
+  push,
+  type PendingCode,
+  type PendingDevice,
+  type VaultSnapshot,
+} from './lib/sync';
+
+type Status = 'loading' | 'disconnected' | 'ready';
+
+/** What a scanned or typed code turned out to be, checked on the phone and, if reachable, the server. */
+export interface CheckedCode {
+  payload: string;
+  protocol: Protocol;
+  manualCode: string;
+  qrPayload: string | null;
+  /** From the server's vendor/product lookup; null offline. */
+  suggestedName: string | null;
+  manufacturer: string | null;
+  /** A saved device that already holds this code. */
+  duplicateDeviceId: string | null;
+  duplicateBlocking: boolean;
+  checkedOnline: boolean;
+}
+
+/** Something answered but couldn't prove it holds the key: not this vault, or a rotated key. */
+export class UnrecognizedServerError extends Error {
+  constructor() {
+    super('Something answered at your vault’s address, but it isn’t your vault, or the key doesn’t match anymore.');
+    this.name = 'UnrecognizedServerError';
+  }
+}
+
+/** The server answered but is older than this app: it can't prove it holds the key yet. */
+export class OutdatedServerError extends Error {
+  constructor() {
+    super('Your MatterVault server needs updating before this app can use it. Showing the copy on this phone.');
+    this.name = 'OutdatedServerError';
+  }
+}
+
+/** Why no address could be used: an old server, the wrong server or key, or no answer at all. */
+function notFoundError(found: { outdated: boolean; unrecognized: boolean }): Error {
+  if (found.outdated) return new OutdatedServerError();
+  if (found.unrecognized) return new UnrecognizedServerError();
+  return new NetworkError();
+}
+
+const routeDeps = {
+  fetchImpl: (...args: Parameters<typeof fetch>) => fetch(...args),
+  sha256: async (data: Uint8Array) =>
+    new Uint8Array(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, data as Uint8Array<ArrayBuffer>)),
+  randomBytes: (n: number) => Crypto.getRandomBytes(n),
+};
+
+/** What checking a newly entered address found. */
+export type AddressCheck = 'verified' | 'unreachable' | 'unrecognized' | 'outdated' | 'removed';
+
+export type SaveResult = { kind: 'saved'; device: Device } | { kind: 'queued'; item: PendingDevice };
+
+interface VaultContextValue {
+  status: Status;
+  connection: Connection | null;
+  /** Where the vault was last reached: the home or the away address. Null when unreachable. */
+  route: Route | null;
+  snapshot: VaultSnapshot;
+  queue: PendingDevice[];
+  /** Whether the last request reached the server. Null until the first attempt. */
+  online: boolean | null;
+  syncing: boolean;
+  lastSyncError: string | null;
+  connect: (connection: Connection) => Promise<void>;
+  disconnect: () => Promise<void>;
+  /**
+   * Changes the home address or sets/clears the away address, saving it even if it can't be
+   * checked from here (the key still only goes to an address that proves itself), and says
+   * what the check found.
+   */
+  setAddress: (which: 'home' | 'away', url: string | null) => Promise<AddressCheck>;
+  sync: () => Promise<void>;
+  checkCode: (payload: string, protocol?: Protocol) => Promise<CheckedCode>;
+  saveNewDevice: (input: CreateDeviceInput, codes: PendingCode[]) => Promise<SaveResult>;
+  updateDevice: (id: string, input: UpdateDeviceInput) => Promise<Device>;
+  addCode: (id: string, payload: string, protocol?: Protocol) => Promise<Device>;
+  deleteDevice: (id: string) => Promise<void>;
+  /** What's in the server's Trash, and how many days a device stays there. Needs the server. */
+  listTrash: () => Promise<{ items: TrashedDevice[]; retentionDays: number }>;
+  /** Brings a device back. Throws ApiClientError DUPLICATE_PAYLOAD when a live device has its code. */
+  restoreDevice: (id: string) => Promise<Device>;
+  purgeDevice: (id: string) => Promise<void>;
+  emptyTrash: () => Promise<number>;
+  createArea: (name: string) => Promise<string>;
+  createCategory: (name: string) => Promise<string>;
+  removeQueued: (localId: string) => Promise<void>;
+  addQueuedToExisting: (localId: string) => Promise<Device | null>;
+}
+
+const VaultContext = createContext<VaultContextValue | null>(null);
+
+export function useVault(): VaultContextValue {
+  const value = useContext(VaultContext);
+  if (!value) throw new Error('useVault must be used inside VaultProvider');
+  return value;
+}
+
+export function VaultProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<Status>('loading');
+  const [connection, setConnection] = useState<Connection | null>(null);
+  const [snapshot, setSnapshot] = useState<VaultSnapshot>(EMPTY_SNAPSHOT);
+  const [queue, setQueue] = useState<PendingDevice[]>([]);
+  const [online, setOnline] = useState<boolean | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [lastSyncError, setLastSyncError] = useState<string | null>(null);
+  const [route, setRoute] = useState<Route | null>(null);
+
+  // Refs hold the latest values for async work that outlives a render.
+  const snapshotRef = useRef(snapshot);
+  const queueRef = useRef(queue);
+  const syncingRef = useRef(false);
+  const connectionRef = useRef(connection);
+  const routeRef = useRef<Route | null>(null);
+
+  const applyRoute = useCallback((next: Route | null) => {
+    routeRef.current = next;
+    setRoute(next);
+  }, []);
+
+  /**
+   * The API at the address where the vault proved itself. `fresh` looks again (each sync
+   * does, so moving between home and away is picked up); otherwise the last one is reused.
+   * The key is only ever sent to an address that passed the check.
+   */
+  const ensureApi = useCallback(
+    async (fresh = false): Promise<Api> => {
+      const c = connectionRef.current;
+      if (!c) throw new Error('Not connected to a vault.');
+      if (fresh || !routeRef.current) {
+        const found = await findServer(c, routeDeps);
+        if (!found.route) {
+          applyRoute(null);
+          const err = notFoundError(found);
+          // "Offline" only when nothing answered; an old or different server did answer.
+          setOnline(err instanceof NetworkError ? false : true);
+          throw err;
+        }
+        applyRoute(found.route);
+      }
+      return createApi({ ...c, serverUrl: routeRef.current!.url });
+    },
+    [applyRoute],
+  );
+
+  const commitSnapshot = useCallback(async (next: VaultSnapshot) => {
+    snapshotRef.current = next;
+    setSnapshot(next);
+    await store.saveSnapshot(next);
+  }, []);
+
+  const commitQueue = useCallback(async (next: PendingDevice[]) => {
+    queueRef.current = next;
+    setQueue(next);
+    await store.saveQueue(next);
+  }, []);
+
+  /** Runs a request, keeping `online` in step with whether the server answered. */
+  const reach = useCallback(
+    async <T,>(work: () => Promise<T>): Promise<T> => {
+      try {
+        const result = await work();
+        setOnline(true);
+        return result;
+      } catch (err) {
+        if (err instanceof NetworkError) {
+          setOnline(false);
+          applyRoute(null); // look for the vault again next time
+        } else if (err instanceof ApiClientError) setOnline(true);
+        throw err;
+      }
+    },
+    [applyRoute],
+  );
+
+  const sync = useCallback(async () => {
+    if (!connectionRef.current || syncingRef.current) return;
+    syncingRef.current = true;
+    setSyncing(true);
+    try {
+      const api = await ensureApi(true);
+      if (queueRef.current.some((q) => q.state === 'waiting')) {
+        const result = await reach(() => push(api, queueRef.current));
+        await commitQueue(result.queue);
+        if (!result.completed) throw new NetworkError();
+      }
+      await commitSnapshot(await reach(() => pull(api, snapshotRef.current)));
+      setLastSyncError(null);
+    } catch (err) {
+      setLastSyncError(err instanceof Error ? err.message : 'Sync failed.');
+    } finally {
+      syncingRef.current = false;
+      setSyncing(false);
+    }
+  }, [ensureApi, reach, commitQueue, commitSnapshot]);
+
+  // Load what's on the phone, then try the server.
+  useEffect(() => {
+    void (async () => {
+      const [saved, snap, q] = await Promise.all([store.loadConnection(), store.loadSnapshot(), store.loadQueue()]);
+      snapshotRef.current = snap;
+      queueRef.current = q;
+      setSnapshot(snap);
+      setQueue(q);
+      connectionRef.current = saved;
+      setConnection(saved);
+      setStatus(saved ? 'ready' : 'disconnected');
+    })();
+  }, []);
+
+  // Sync when connected, when the app comes back to the front, and when the network returns.
+  useEffect(() => {
+    if (!connection) return;
+    void sync();
+    const appSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void sync();
+    });
+    const netSub = addNetworkStateListener((state) => {
+      if (state.isConnected) void sync();
+    });
+    return () => {
+      appSub.remove();
+      netSub.remove();
+    };
+  }, [connection, sync]);
+
+  const connect = useCallback(
+    async (next: Connection) => {
+      assertSafeConnection(next);
+      const found = await findServer(next, routeDeps);
+      if (!found.route) throw notFoundError(found);
+      await createApi({ ...next, serverUrl: found.route.url }).getMeta();
+      await store.saveConnection(next);
+      connectionRef.current = next;
+      applyRoute(found.route);
+      await commitSnapshot(EMPTY_SNAPSHOT);
+      await commitQueue([]);
+      setOnline(true);
+      setConnection(next);
+      setStatus('ready');
+    },
+    [commitSnapshot, commitQueue, applyRoute],
+  );
+
+  const setAddress = useCallback(
+    async (which: 'home' | 'away', url: string | null): Promise<AddressCheck> => {
+      const c = connectionRef.current;
+      if (!c) throw new Error('Not connected to a vault.');
+      const value = url?.trim() ? normalizeServerUrl(url) : null;
+      if (which === 'home' && !value) throw new Error('The home address can’t be empty.');
+      const next: Connection = which === 'home' ? { ...c, serverUrl: value! } : { ...c, awayUrl: value };
+      assertSafeConnection(next);
+      // Check just this address. Saved either way: until it proves itself it's never sent the key.
+      let check: AddressCheck = 'removed';
+      if (value) {
+        const found = await findServer({ serverUrl: value, apiKey: c.apiKey }, routeDeps);
+        check = found.route
+          ? 'verified'
+          : found.outdated
+            ? 'outdated'
+            : found.unrecognized
+              ? 'unrecognized'
+              : 'unreachable';
+      }
+      await store.saveConnection(next);
+      connectionRef.current = next;
+      setConnection(next);
+      applyRoute(null);
+      void sync();
+      return check;
+    },
+    [sync, applyRoute],
+  );
+
+  const disconnect = useCallback(async () => {
+    await store.clearAll();
+    snapshotRef.current = EMPTY_SNAPSHOT;
+    queueRef.current = [];
+    setSnapshot(EMPTY_SNAPSHOT);
+    setQueue([]);
+    connectionRef.current = null;
+    applyRoute(null);
+    setConnection(null);
+    setOnline(null);
+    setStatus('disconnected');
+  }, [applyRoute]);
+
+  /** Folds one changed device into the copy without waiting for the next sync. */
+  const upsertDevice = useCallback(
+    async (device: Device) => {
+      const others = snapshotRef.current.devices.filter((d) => d.id !== device.id);
+      await commitSnapshot({ ...snapshotRef.current, devices: [device, ...others] });
+    },
+    [commitSnapshot],
+  );
+
+  const checkCode = useCallback(
+    async (payload: string, protocol?: Protocol): Promise<CheckedCode> => {
+      // Decoding happens on the phone, so a bad code is caught even offline. Throws PairingCodeError.
+      const local = parsePairingInput(payload, protocol);
+      const base: CheckedCode = {
+        payload,
+        protocol: local.protocol,
+        manualCode: local.manualCode,
+        qrPayload: local.qrPayload,
+        suggestedName: null,
+        manufacturer: null,
+        duplicateDeviceId: null,
+        duplicateBlocking: false,
+        checkedOnline: false,
+      };
+      // The copy on the phone catches most duplicates even offline.
+      const digits = local.manualCode.replace(/\D/g, '');
+      const owner = snapshotRef.current.devices.find((d) =>
+        d.codes.some(
+          (c) =>
+            c.protocol === local.protocol &&
+            ((local.qrPayload && c.qrPayload === local.qrPayload) || c.manualCode.replace(/\D/g, '') === digits),
+        ),
+      );
+      if (owner) {
+        base.duplicateDeviceId = owner.id;
+        base.duplicateBlocking = !(local.protocol === 'homekit' && !local.qrPayload);
+      }
+      try {
+        const res: ParseResponse = await reach(async () => (await ensureApi()).parse(payload, protocol));
+        return {
+          ...base,
+          suggestedName: res.dcl?.productName ?? null,
+          manufacturer: res.dcl?.vendorName ?? null,
+          duplicateDeviceId: res.duplicateDeviceId,
+          duplicateBlocking: res.duplicateBlocking,
+          checkedOnline: true,
+        };
+      } catch (err) {
+        if (
+          err instanceof NetworkError ||
+          err instanceof UnrecognizedServerError ||
+          err instanceof OutdatedServerError
+        ) {
+          return base;
+        }
+        throw err;
+      }
+    },
+    [ensureApi, reach],
+  );
+
+  const saveNewDevice = useCallback(
+    async (input: CreateDeviceInput, codes: PendingCode[]): Promise<SaveResult> => {
+      try {
+        const device = await reach(async () => (await ensureApi()).createDevice(input));
+        await upsertDevice(device);
+        return { kind: 'saved', device };
+      } catch (err) {
+        if (!(err instanceof NetworkError)) throw err;
+        const item: PendingDevice = {
+          localId: newLocalId(),
+          createdAt: new Date().toISOString(),
+          input,
+          codes,
+          state: 'waiting',
+        };
+        await commitQueue([...queueRef.current, item]);
+        return { kind: 'queued', item };
+      }
+    },
+    [ensureApi, reach, upsertDevice, commitQueue],
+  );
+
+  const updateDevice = useCallback(
+    async (id: string, input: UpdateDeviceInput) => {
+      const device = await reach(async () => (await ensureApi()).updateDevice(id, input));
+      await upsertDevice(device);
+      return device;
+    },
+    [ensureApi, reach, upsertDevice],
+  );
+
+  const addCode = useCallback(
+    async (id: string, payload: string, protocol?: Protocol) => {
+      const device = await reach(async () => (await ensureApi()).addCode(id, { payload, protocol }));
+      await upsertDevice(device);
+      return device;
+    },
+    [ensureApi, reach, upsertDevice],
+  );
+
+  const deleteDevice = useCallback(
+    async (id: string) => {
+      await reach(async () => (await ensureApi()).deleteDevice(id));
+      await commitSnapshot({
+        ...snapshotRef.current,
+        devices: snapshotRef.current.devices.filter((d) => d.id !== id),
+      });
+    },
+    [ensureApi, reach, commitSnapshot],
+  );
+
+  const listTrash = useCallback(async () => {
+    const [items, meta] = await reach(async () => {
+      const api = await ensureApi();
+      return Promise.all([api.listTrash(), api.getMeta()]);
+    });
+    return { items, retentionDays: meta.trashRetentionDays };
+  }, [ensureApi, reach]);
+
+  const restoreDevice = useCallback(
+    async (id: string) => {
+      const device = await reach(async () => (await ensureApi()).restoreDevice(id));
+      await upsertDevice(device);
+      return device;
+    },
+    [ensureApi, reach, upsertDevice],
+  );
+
+  const purgeDevice = useCallback(
+    async (id: string) => {
+      await reach(async () => (await ensureApi()).purgeDevice(id));
+    },
+    [ensureApi, reach],
+  );
+
+  const emptyTrash = useCallback(async () => {
+    const { purged } = await reach(async () => (await ensureApi()).emptyTrash());
+    return purged;
+  }, [ensureApi, reach]);
+
+  const createArea = useCallback(
+    async (name: string) => {
+      const area = await reach(async () => (await ensureApi()).createArea(name));
+      await commitSnapshot({ ...snapshotRef.current, areas: [...snapshotRef.current.areas, area] });
+      return area.id;
+    },
+    [ensureApi, reach, commitSnapshot],
+  );
+
+  const createCategory = useCallback(
+    async (name: string) => {
+      const category = await reach(async () => (await ensureApi()).createCategory(name));
+      await commitSnapshot({ ...snapshotRef.current, categories: [...snapshotRef.current.categories, category] });
+      return category.id;
+    },
+    [ensureApi, reach, commitSnapshot],
+  );
+
+  const removeQueued = useCallback(
+    async (localId: string) => {
+      await commitQueue(queueRef.current.filter((q) => q.localId !== localId));
+    },
+    [commitQueue],
+  );
+
+  const addQueuedToExisting = useCallback(
+    async (localId: string) => {
+      const item = queueRef.current.find((q) => q.localId === localId);
+      if (!item?.existingDeviceId) return null;
+      const device = await reach(async () => addToExisting(await ensureApi(), item, item.existingDeviceId!));
+      if (device) await upsertDevice(device);
+      await commitQueue(queueRef.current.filter((q) => q.localId !== localId));
+      return device;
+    },
+    [ensureApi, reach, upsertDevice, commitQueue],
+  );
+
+  const value = useMemo<VaultContextValue>(
+    () => ({
+      status,
+      connection,
+      route,
+      snapshot,
+      queue,
+      online,
+      syncing,
+      lastSyncError,
+      connect,
+      disconnect,
+      setAddress,
+      sync,
+      checkCode,
+      saveNewDevice,
+      updateDevice,
+      addCode,
+      deleteDevice,
+      listTrash,
+      restoreDevice,
+      purgeDevice,
+      emptyTrash,
+      createArea,
+      createCategory,
+      removeQueued,
+      addQueuedToExisting,
+    }),
+    [
+      status,
+      connection,
+      route,
+      snapshot,
+      queue,
+      online,
+      syncing,
+      lastSyncError,
+      connect,
+      disconnect,
+      setAddress,
+      sync,
+      checkCode,
+      saveNewDevice,
+      updateDevice,
+      addCode,
+      deleteDevice,
+      listTrash,
+      restoreDevice,
+      purgeDevice,
+      emptyTrash,
+      createArea,
+      createCategory,
+      removeQueued,
+      addQueuedToExisting,
+    ],
+  );
+
+  return <VaultContext.Provider value={value}>{children}</VaultContext.Provider>;
+}

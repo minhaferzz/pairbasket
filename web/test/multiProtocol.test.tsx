@@ -423,7 +423,7 @@ describe('Re-pair with several codes', () => {
   it('is for reading and copying: adding codes happens in Edit', () => {
     renderRepair(makeDevice({ codes: [matterCode(MATTER)] }));
     expect(screen.queryByRole('button', { name: 'Add another code' })).toBeNull();
-    expect(screen.getByRole('button', { name: /Edit details/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Edit$/ })).toBeTruthy();
   });
 
   it('shows area and category as badges, and only manufacturer and model as the subtitle', () => {

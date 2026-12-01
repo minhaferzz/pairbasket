@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -202,5 +203,42 @@ describe('browser security headers', () => {
     } finally {
       delete process.env.FRAME_ANCESTORS;
     }
+  });
+});
+
+describe('server proof for the mobile app', () => {
+  const proofRequest = (nonce: string) => ({
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nonce }),
+  });
+
+  it('answers without credentials with an HMAC only the key holder can make', async () => {
+    const ctx = createTestServer({ authMode: 'apikey', apiKey: API_KEY });
+    const nonce = 'a1B2c3D4e5F6g7H8i9J0';
+    const res = await ctx.app.request('/api/v1/auth/proof', proofRequest(nonce));
+    expect(res.status).toBe(200);
+    const { proof } = (await res.json()) as { proof: string };
+    const expected = crypto.createHmac('sha256', API_KEY).update(`mattervault-server-proof:v1:${nonce}`).digest('hex');
+    expect(proof).toBe(expected);
+  });
+
+  it('never produces something usable as a session token', async () => {
+    const ctx = createTestServer({ authMode: 'apikey', apiKey: API_KEY });
+    const expiresAt = String(Date.now() + 60_000);
+    // Even asked to sign a session-shaped message, the label keeps the MAC different.
+    const res = await ctx.app.request('/api/v1/auth/proof', proofRequest(`session${expiresAt}`));
+    const { proof } = (await res.json()) as { proof: string };
+    const devices = await ctx.app.request('/api/v1/devices', {
+      headers: { Cookie: `mattervault_session=${expiresAt}.${proof}` },
+    });
+    expect(devices.status).toBe(401);
+  });
+
+  it('rejects odd nonces and says when no key is set', async () => {
+    const ctx = createTestServer({ authMode: 'apikey', apiKey: API_KEY });
+    expect((await ctx.app.request('/api/v1/auth/proof', proofRequest('short'))).status).toBe(400);
+    const open = createTestServer({ authMode: 'none' });
+    expect((await open.app.request('/api/v1/auth/proof', proofRequest('a1B2c3D4e5F6g7H8i9J0'))).status).toBe(409);
   });
 });
