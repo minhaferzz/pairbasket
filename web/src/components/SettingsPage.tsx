@@ -12,8 +12,8 @@ import {
   Plus,
   RotateCcw,
   Shapes,
+  SlidersHorizontal,
   Smartphone,
-  SunMoon,
   Tag as TagIcon,
   Trash2,
   X,
@@ -40,7 +40,7 @@ interface SettingsPageProps {
   /** Light, dark, or following the device: kept in this browser. */
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
-  /** The section on show; null lists the sections on a phone and shows Areas on wider screens. */
+  /** The section on show; null lists the sections on a phone and shows General on wider screens. */
   section: SettingsSection | null;
   /** Moves to a section, or back to the list (null). */
   onNavigate: (section: SettingsSection | null) => void;
@@ -50,6 +50,11 @@ interface SettingsPageProps {
 }
 
 const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: string }[] = [
+  {
+    key: 'general',
+    label: 'General',
+    icon: <SlidersHorizontal className="w-4 h-4" />,
+  },
   {
     key: 'areas',
     label: 'Areas',
@@ -80,11 +85,6 @@ const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: 
     label: 'Mobile app & API',
     icon: <Smartphone className="w-4 h-4" />,
     intro: 'Connect the iPhone or Android app, and the API it uses.',
-  },
-  {
-    key: 'general',
-    label: 'General',
-    icon: <SunMoon className="w-4 h-4" />,
   },
 ];
 
@@ -121,7 +121,7 @@ export function SettingsPage({
   onChanged,
 }: SettingsPageProps) {
   // Wider screens always show a section; a phone shows the list until one is chosen.
-  const shown: SettingsSection = section ?? 'areas';
+  const shown: SettingsSection = section ?? 'general';
   const [newArea, setNewArea] = useState('');
   const [newCategory, setNewCategory] = useState('');
   const [editingArea, setEditingArea] = useState<{ id: string; name: string } | null>(null);

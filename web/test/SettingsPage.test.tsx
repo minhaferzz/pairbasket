@@ -179,6 +179,7 @@ describe('Settings · deleting an area (MV-22)', () => {
       makeDevice({ areaId: 'area-office' }),
     ];
     const { user, onChanged } = renderSettings(devices);
+    await user.click(nav().getByRole('button', { name: /^Areas/ }));
 
     confirmSpy.mockReturnValueOnce(false);
     await user.click(screen.getAllByTitle('Delete area')[0]!); // Kitchen
@@ -302,16 +303,16 @@ describe('Settings · the page', () => {
   it('lists every section; choosing one shows it, and All settings goes back to the list', async () => {
     const { user } = renderSettings();
     expect(nav().getAllByRole('button').map((b) => b.textContent?.replace(/\d+$/, ''))).toEqual([
+      'General',
       'Areas',
       'Categories',
       'Tags',
       'Backups',
       'Trash',
       'Mobile app & API',
-      'General',
     ]);
-    // Nothing chosen yet: wider screens show Areas, but no section is marked as the current page.
-    expect(screen.getByRole('heading', { name: 'Areas' })).toBeTruthy();
+    // Nothing chosen yet: wider screens show General, but no section is marked as the current page.
+    expect(screen.getByRole('heading', { name: 'General' })).toBeTruthy();
     expect(nav().queryByRole('button', { current: 'page' })).toBeNull();
 
     await user.click(nav().getByRole('button', { name: 'Mobile app & API' }));

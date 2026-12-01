@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /** The Settings page's sections, in the order they're listed. */
-export const SETTINGS_SECTIONS = ['areas', 'categories', 'tags', 'backups', 'trash', 'mobile', 'general'] as const;
+export const SETTINGS_SECTIONS = ['general', 'areas', 'categories', 'tags', 'backups', 'trash', 'mobile'] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 /**
  * Where the app is: `null` is the vault; `{ section: null }` is Settings with no section
- * chosen (phones list the sections; wider screens show the first one).
+ * chosen (phones list the sections; wider screens show the first, General).
  */
 export type SettingsView = { section: SettingsSection | null } | null;
 
