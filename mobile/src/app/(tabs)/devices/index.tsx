@@ -3,7 +3,6 @@ import { Stack, useRouter } from 'expo-router';
 import { ArrowUpDown, ChevronDown, GalleryHorizontalEnd, Merge, Pencil, SlidersHorizontal, Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, BackHandler, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DeviceCard, cardFromDevice, type CardData } from '@/components/DeviceCard';
 import { FilterSheet } from '@/components/FilterSheet';
@@ -374,8 +373,9 @@ export default function DevicesScreen() {
       />
       {selecting ? (
         // In the layout below the list rather than floating over it, so it can't hide the last
-        // device; the safe-area edge keeps it above the tab bar and the home indicator.
-        <SafeAreaView edges={['bottom']} style={styles.bar}>
+        // device. The tab screen already ends above the tab bar, so no safe-area inset here:
+        // that would add the home indicator's space a second time.
+        <View style={styles.bar}>
           <View style={styles.barTop}>
             <Text style={styles.barCount} accessibilityLiveRegion="polite">
               {selected.length ? `${selected.length} selected` : 'Tap devices to select them'}
@@ -419,7 +419,7 @@ export default function DevicesScreen() {
               style={styles.barButton}
             />
           </View>
-        </SafeAreaView>
+        </View>
       ) : null}
       {sheetOpen ? (
         <FilterSheet
