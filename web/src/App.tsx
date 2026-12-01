@@ -1,10 +1,13 @@
 import {
+  PROTOCOL_LABELS,
+  hasProtocol,
   isIncomplete,
   matchesSearch,
   type Category,
   type Device,
   type MetaResponse,
-  type Room,
+  type Protocol,
+  type Area,
   type Tag,
 } from '@mattervault/shared';
 import {
@@ -17,6 +20,7 @@ import {
   List,
   Monitor,
   Moon,
+  Merge,
   Pencil,
   Plus,
   Printer,
@@ -32,6 +36,7 @@ import { AddScanModal } from './components/AddScanModal.js';
 import { BulkEditModal } from './components/BulkEditModal.js';
 import { DeviceCard } from './components/DeviceCard.js';
 import { EditDeviceModal } from './components/EditDeviceModal.js';
+import { MergeModal } from './components/MergeModal.js';
 import { MultiSelectDropdown } from './components/MultiSelectDropdown.js';
 import { PrintSheet } from './components/PrintSheet.js';
 import { RepairModal } from './components/RepairModal.js';
@@ -46,10 +51,11 @@ import {
   isTouchDevice,
   navigateTo,
   probeHttpsTrusted,
+  type ScanTarget,
 } from './lib/secureScan.js';
 
 function describeDevice(d: Device): string {
-  return d.name?.trim() || d.model || d.manufacturer || d.manualCode || 'Unnamed device';
+  return d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
 }
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -67,7 +73,7 @@ export function App() {
   const { preference, cycleTheme } = useTheme();
   const [meta, setMeta] = useState<MetaResponse | null>(null);
   const [devices, setDevices] = useState<Device[]>([]);
-  const [rooms, setRooms] = useState<Room[]>([]);
+  const [areas, setAreas] = useState<Area[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,13 +82,14 @@ export function App() {
 
   const [incompleteOnly, setIncompleteOnly] = useState(false);
   const [showRetired, setShowRetired] = useState(false);
-  const [sortBy, setSortBy] = useState<'updated' | 'name' | 'room' | 'newest'>('updated');
-  const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
+  const [sortBy, setSortBy] = useState<'updated' | 'name' | 'area' | 'newest'>('updated');
+  const [selectedAreaIds, setSelectedAreaIds] = useState<string[]>([]);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [selectedTagNames, setSelectedTagNames] = useState<string[]>([]);
+  const [selectedProtocols, setSelectedProtocols] = useState<string[]>([]);
   const [search, setSearch] = useState('');
-  const [viewMode, setViewMode] = useState<'grid' | 'list' | 'room'>('grid');
-  const [collapsedRooms, setCollapsedRooms] = useState<Set<string>>(() => new Set());
+  const [viewMode, setViewMode] = useState<'grid' | 'list' | 'area'>('grid');
+  const [collapsedAreas, setCollapsedAreas] = useState<Set<string>>(() => new Set());
   const [printMode, setPrintMode] = useState(false);
 
   const [showAddModal, setShowAddModal] = useState(false);
@@ -92,6 +99,7 @@ export function App() {
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [showBulkEditModal, setShowBulkEditModal] = useState(false);
+  const [showMergeModal, setShowMergeModal] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
   // Notices dismiss themselves; an undo offer stays a little longer than plain info,
@@ -107,13 +115,13 @@ export function App() {
       const [m, d, r, c, t] = await Promise.all([
         api.getMeta(),
         api.listDevices(),
-        api.listRooms(),
+        api.listAreas(),
         api.listCategories(),
         api.listTags(),
       ]);
       setMeta(m);
       setDevices(d);
-      setRooms(r);
+      setAreas(r);
       setCategories(c);
       setTags(t);
       setLocked(false);
@@ -153,10 +161,33 @@ export function App() {
     };
   }, [shouldProbeHttps, httpsPort]);
 
-  // Arrived from that switch (?scan=camera): open the scanner straight away.
+  // Arrived from that switch (?scan=camera): open the scanner straight away. A switch made
+  // while adding a code to a saved device reopens its Edit dialog with "Add another code"
+  // showing, once the devices have loaded.
+  const [scanTarget, setScanTarget] = useState<ScanTarget | null>(null);
+  const [addCodeOnOpen, setAddCodeOnOpen] = useState(false);
   useEffect(() => {
-    if (consumeScanParam()) setShowAddModal(true);
+    const request = consumeScanParam();
+    if (!request) return;
+    if (request.target) setScanTarget(request.target);
+    else setShowAddModal(true);
   }, []);
+  useEffect(() => {
+    if (!scanTarget || !meta) return;
+    if (devices.length === 0 && meta.deviceCount > 0) return; // still loading
+    setScanTarget(null);
+    const device = devices.find((d) => d.id === scanTarget.deviceId);
+    if (!device) {
+      setNotice({ kind: 'error', message: 'That device is no longer in your vault.' });
+      return;
+    }
+    setAddCodeOnOpen(true);
+    setEditingDevice(device);
+  }, [scanTarget, devices, meta]);
+  // The dialog reads the flag when it opens; clear it so the next one opens normally.
+  useEffect(() => {
+    if (addCodeOnOpen && editingDevice) setAddCodeOnOpen(false);
+  }, [addCodeOnOpen, editingDevice]);
 
   const openAddModal = () => {
     if (httpsTrusted && canSwitchToHttps(httpsPort)) {
@@ -166,11 +197,11 @@ export function App() {
     setShowAddModal(true);
   };
 
-  const roomMap = useMemo(() => new Map(rooms.map((r) => [r.id, r])), [rooms]);
+  const areaMap = useMemo(() => new Map(areas.map((r) => [r.id, r])), [areas]);
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
   const unassignedCount = useMemo(
-    () => devices.filter((d) => !d.roomId).length,
+    () => devices.filter((d) => !d.areaId).length,
     [devices]
   );
 
@@ -184,16 +215,16 @@ export function App() {
     [devices]
   );
 
-  const roomOptions = useMemo(() => {
+  const areaOptions = useMemo(() => {
     const counts = new Map<string, number>();
     for (const d of devices) {
-      if (d.roomId) counts.set(d.roomId, (counts.get(d.roomId) ?? 0) + 1);
+      if (d.areaId) counts.set(d.areaId, (counts.get(d.areaId) ?? 0) + 1);
     }
     return [
       { value: '__unassigned__', label: 'Unassigned', count: unassignedCount },
-      ...rooms.map((r) => ({ value: r.id, label: r.name, count: counts.get(r.id) ?? 0 })),
+      ...areas.map((r) => ({ value: r.id, label: r.name, count: counts.get(r.id) ?? 0 })),
     ];
-  }, [devices, rooms, unassignedCount]);
+  }, [devices, areas, unassignedCount]);
 
   const categoryOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -202,6 +233,17 @@ export function App() {
     }
     return categories.map((c) => ({ value: c.id, label: c.name, count: counts.get(c.id) ?? 0 }));
   }, [devices, categories]);
+
+  // Only offered once the vault holds more than one protocol.
+  const protocolOptions = useMemo(() => {
+    const counts = new Map<Protocol, number>();
+    for (const d of devices) {
+      for (const p of new Set(d.codes.map((c) => c.protocol))) counts.set(p, (counts.get(p) ?? 0) + 1);
+    }
+    return (Object.keys(PROTOCOL_LABELS) as Protocol[])
+      .filter((p) => counts.has(p))
+      .map((p) => ({ value: p, label: PROTOCOL_LABELS[p], count: counts.get(p) ?? 0 }));
+  }, [devices]);
 
   const tagOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -219,10 +261,10 @@ export function App() {
       if (incompleteOnly && !isIncomplete(d)) {
         return false;
       }
-      if (selectedRoomIds.length > 0) {
-        const matchesUnassigned = !d.roomId && selectedRoomIds.includes('__unassigned__');
-        const matchesRoom = Boolean(d.roomId && selectedRoomIds.includes(d.roomId));
-        if (!matchesUnassigned && !matchesRoom) return false;
+      if (selectedAreaIds.length > 0) {
+        const matchesUnassigned = !d.areaId && selectedAreaIds.includes('__unassigned__');
+        const matchesArea = Boolean(d.areaId && selectedAreaIds.includes(d.areaId));
+        if (!matchesUnassigned && !matchesArea) return false;
       }
       if (
         selectedCategoryIds.length > 0 &&
@@ -236,9 +278,15 @@ export function App() {
       ) {
         return false;
       }
+      if (
+        selectedProtocols.length > 0 &&
+        !selectedProtocols.some((p) => hasProtocol(d, p as Protocol))
+      ) {
+        return false;
+      }
       if (search.trim()) {
         const ctx = {
-          roomName: d.roomId ? roomMap.get(d.roomId)?.name : null,
+          areaName: d.areaId ? areaMap.get(d.areaId)?.name : null,
           categoryName: d.categoryId ? catMap.get(d.categoryId)?.name : null,
         };
         if (!matchesSearch(d, search, ctx)) return false;
@@ -250,13 +298,12 @@ export function App() {
       (d.name || d.model || d.manufacturer || '').toLowerCase();
 
     return [...filtered].sort((a, b) => {
-      if (a.isFavorite !== b.isFavorite) return a.isFavorite ? -1 : 1;
       if (sortBy === 'name') {
         return displayName(a).localeCompare(displayName(b));
       }
-      if (sortBy === 'room') {
-        const rA = a.roomId ? (roomMap.get(a.roomId)?.name ?? '') : '\uffff';
-        const rB = b.roomId ? (roomMap.get(b.roomId)?.name ?? '') : '\uffff';
+      if (sortBy === 'area') {
+        const rA = a.areaId ? (areaMap.get(a.areaId)?.name ?? '') : '\uffff';
+        const rB = b.areaId ? (areaMap.get(b.areaId)?.name ?? '') : '\uffff';
         const cmp = rA.localeCompare(rB);
         return cmp !== 0 ? cmp : displayName(a).localeCompare(displayName(b));
       }
@@ -269,20 +316,21 @@ export function App() {
     devices,
     showRetired,
     incompleteOnly,
-    selectedRoomIds,
+    selectedAreaIds,
     selectedCategoryIds,
     selectedTagNames,
+    selectedProtocols,
     search,
     sortBy,
-    roomMap,
+    areaMap,
     catMap,
   ]);
 
-  const groupedByRoom = useMemo(() => {
+  const groupedByArea = useMemo(() => {
     const groups = new Map<string, { key: string; name: string; devices: Device[] }>();
     for (const d of filteredDevices) {
-      const key = d.roomId ?? '__unassigned__';
-      const name = d.roomId ? (roomMap.get(d.roomId)?.name ?? 'Unknown Room') : 'Unassigned';
+      const key = d.areaId ?? '__unassigned__';
+      const name = d.areaId ? (areaMap.get(d.areaId)?.name ?? 'Unknown Area') : 'Unassigned';
       const existing = groups.get(key);
       if (existing) {
         existing.devices.push(d);
@@ -295,7 +343,7 @@ export function App() {
       if (b.key === '__unassigned__') return -1;
       return a.name.localeCompare(b.name);
     });
-  }, [filteredDevices, roomMap]);
+  }, [filteredDevices, areaMap]);
 
   // Bulk actions are destructive and irreversible, so a selection must never outlive
   // its visibility: changing a filter, the search, or refreshing after an edit can all
@@ -315,11 +363,11 @@ export function App() {
     [filteredDevices, selectedIds]
   );
 
-  const toggleRoomCollapse = (roomKey: string) => {
-    setCollapsedRooms((prev) => {
+  const toggleAreaCollapse = (areaKey: string) => {
+    setCollapsedAreas((prev) => {
       const next = new Set(prev);
-      if (next.has(roomKey)) next.delete(roomKey);
-      else next.add(roomKey);
+      if (next.has(areaKey)) next.delete(areaKey);
+      else next.add(areaKey);
       return next;
     });
   };
@@ -327,29 +375,18 @@ export function App() {
   const hasActiveFilters =
     incompleteOnly ||
     showRetired ||
-    selectedRoomIds.length > 0 ||
+    selectedAreaIds.length > 0 ||
     selectedCategoryIds.length > 0 ||
-    selectedTagNames.length > 0;
+    selectedTagNames.length > 0 ||
+    selectedProtocols.length > 0;
 
   const clearAllFilters = () => {
     setIncompleteOnly(false);
     setShowRetired(false);
-    setSelectedRoomIds([]);
+    setSelectedAreaIds([]);
     setSelectedCategoryIds([]);
     setSelectedTagNames([]);
-  };
-
-  const handleToggleFavorite = async (device: Device) => {
-    try {
-      const updated = await api.updateDevice(device.id, { isFavorite: !device.isFavorite });
-      setDevices((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
-      setActiveDevice((prev) => (prev && prev.id === updated.id ? updated : prev));
-    } catch (err) {
-      setNotice({
-        kind: 'error',
-        message: `Couldn't update favorite for ${describeDevice(device)}: ${errorMessage(err, 'request failed')}`,
-      });
-    }
+    setSelectedProtocols([]);
   };
 
   const handleUndoDelete = async (ids: string[]) => {
@@ -490,7 +527,7 @@ export function App() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search devices, rooms, manual codes, notes..."
+              placeholder="Search devices, areas, manual codes, notes..."
               className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] focus:outline-none focus:ring-2 focus:ring-blue-500/40"
             />
           </div>
@@ -540,7 +577,7 @@ export function App() {
       {printMode ? (
         <PrintSheet
           devices={filteredDevices}
-          rooms={rooms}
+          areas={areas}
           categories={categories}
           onBack={() => setPrintMode(false)}
         />
@@ -554,10 +591,10 @@ export function App() {
                   type="button"
                   onClick={() => {
                     setIncompleteOnly(false);
-                    setSelectedRoomIds([]);
+                    setSelectedAreaIds([]);
                   }}
                   className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
-                    !incompleteOnly && selectedRoomIds.length === 0
+                    !incompleteOnly && selectedAreaIds.length === 0
                       ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
                       : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-600 dark:text-slate-400'
                   }`}
@@ -585,10 +622,10 @@ export function App() {
                 )}
 
                 <MultiSelectDropdown
-                  label="Rooms"
-                  options={roomOptions}
-                  selected={selectedRoomIds}
-                  onChange={setSelectedRoomIds}
+                  label="Areas"
+                  options={areaOptions}
+                  selected={selectedAreaIds}
+                  onChange={setSelectedAreaIds}
                 />
 
                 <MultiSelectDropdown
@@ -604,6 +641,15 @@ export function App() {
                     options={tagOptions}
                     selected={selectedTagNames}
                     onChange={setSelectedTagNames}
+                  />
+                )}
+
+                {(protocolOptions.length > 1 || selectedProtocols.length > 0) && (
+                  <MultiSelectDropdown
+                    label="Protocols"
+                    options={protocolOptions}
+                    selected={selectedProtocols}
+                    onChange={setSelectedProtocols}
                   />
                 )}
 
@@ -625,14 +671,14 @@ export function App() {
                   <select
                     value={sortBy}
                     onChange={(e) =>
-                      setSortBy(e.target.value as 'updated' | 'name' | 'room' | 'newest')
+                      setSortBy(e.target.value as 'updated' | 'name' | 'area' | 'newest')
                     }
                     aria-label="Sort devices"
                     className="appearance-none pl-2.5 pr-7 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none"
                   >
                     <option value="updated">Sort: Updated</option>
                     <option value="name">Sort: Name</option>
-                    <option value="room">Sort: Room</option>
+                    <option value="area">Sort: Area</option>
                     <option value="newest">Sort: Newest</option>
                   </select>
                   <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
@@ -684,14 +730,14 @@ export function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setViewMode('room')}
+                    onClick={() => setViewMode('area')}
                     className={`p-1.5 rounded-md cursor-pointer ${
-                      viewMode === 'room'
+                      viewMode === 'area'
                         ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white'
                         : 'text-slate-500'
                     }`}
-                    title="Group by room"
-                    aria-label="Group by room"
+                    title="Group by area"
+                    aria-label="Group by area"
                   >
                     <Layers className="w-3.5 h-3.5" />
                   </button>
@@ -711,15 +757,15 @@ export function App() {
                     <X className="w-3 h-3" />
                   </button>
                 )}
-                {selectedRoomIds.map((rid) => (
+                {selectedAreaIds.map((rid) => (
                   <button
                     key={rid}
                     type="button"
-                    onClick={() => setSelectedRoomIds((prev) => prev.filter((id) => id !== rid))}
+                    onClick={() => setSelectedAreaIds((prev) => prev.filter((id) => id !== rid))}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/30 cursor-pointer"
                   >
                     <span>
-                      Room: {rid === '__unassigned__' ? 'Unassigned' : (roomMap.get(rid)?.name ?? rid)}
+                      Area: {rid === '__unassigned__' ? 'Unassigned' : (areaMap.get(rid)?.name ?? rid)}
                     </span>
                     <X className="w-3 h-3" />
                   </button>
@@ -748,6 +794,17 @@ export function App() {
                     <X className="w-3 h-3" />
                   </button>
                 ))}
+                {selectedProtocols.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setSelectedProtocols((prev) => prev.filter((x) => x !== p))}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/30 cursor-pointer"
+                  >
+                    <span>Protocol: {PROTOCOL_LABELS[p as Protocol]}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                ))}
                 <button
                   type="button"
                   onClick={clearAllFilters}
@@ -766,7 +823,7 @@ export function App() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search devices, rooms, manual codes..."
+              placeholder="Search devices, areas, codes..."
               className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826]"
             />
           </div>
@@ -783,7 +840,7 @@ export function App() {
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
                 {devices.length === 0
                   ? 'Scan a Matter QR sticker with your camera, upload a photo of a box label, or type an 11/21-digit setup code to get started.'
-                  : 'Try clearing your search or switching room/category filters.'}
+                  : 'Try clearing your search or switching area/category filters.'}
               </p>
               {devices.length === 0 && (
                 <button
@@ -795,16 +852,16 @@ export function App() {
                 </button>
               )}
             </div>
-          ) : viewMode === 'room' ? (
+          ) : viewMode === 'area' ? (
             <div className="space-y-5">
-              {groupedByRoom.map((group) => {
-                const isCollapsed = collapsedRooms.has(group.key);
+              {groupedByArea.map((group) => {
+                const isCollapsed = collapsedAreas.has(group.key);
                 return (
                   <section key={group.key} className="space-y-3">
                     <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200 dark:border-[#263148]">
                       <button
                         type="button"
-                        onClick={() => toggleRoomCollapse(group.key)}
+                        onClick={() => toggleAreaCollapse(group.key)}
                         className="flex items-center gap-2 text-left cursor-pointer group"
                       >
                         {isCollapsed ? (
@@ -829,7 +886,7 @@ export function App() {
                           }
                           className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                         >
-                          Select room
+                          Select area
                         </button>
                       )}
                     </div>
@@ -839,13 +896,12 @@ export function App() {
                           <DeviceCard
                             key={d.id}
                             device={d}
-                            room={d.roomId ? roomMap.get(d.roomId) : undefined}
+                            area={d.areaId ? areaMap.get(d.areaId) : undefined}
                             category={d.categoryId ? catMap.get(d.categoryId) : undefined}
                             viewMode="grid"
                             selectMode={selectMode}
                             selected={selectedIds.has(d.id)}
                             onSelect={selectMode ? toggleSelected : setActiveDevice}
-                            onToggleFavorite={(dev) => void handleToggleFavorite(dev)}
                           />
                         ))}
                       </div>
@@ -866,13 +922,12 @@ export function App() {
                 <DeviceCard
                   key={d.id}
                   device={d}
-                  room={d.roomId ? roomMap.get(d.roomId) : undefined}
+                  area={d.areaId ? areaMap.get(d.areaId) : undefined}
                   category={d.categoryId ? catMap.get(d.categoryId) : undefined}
                   viewMode={viewMode}
                   selectMode={selectMode}
                   selected={selectedIds.has(d.id)}
                   onSelect={selectMode ? toggleSelected : setActiveDevice}
-                  onToggleFavorite={(dev) => void handleToggleFavorite(dev)}
                 />
               ))}
             </div>
@@ -915,6 +970,16 @@ export function App() {
               </button>
               <button
                 type="button"
+                disabled={selectedDevices.length < 2}
+                onClick={() => setShowMergeModal(true)}
+                title="Combine devices saved twice, such as one per sticker"
+                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] disabled:opacity-40 font-semibold inline-flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+              >
+                <Merge className="w-3.5 h-3.5" />
+                <span>Merge</span>
+              </button>
+              <button
+                type="button"
                 disabled={selectedDevices.length === 0}
                 onClick={() => void handleBulkDelete()}
                 className="px-3 py-1.5 rounded-lg bg-red-600/10 hover:bg-red-600/20 disabled:opacity-40 text-red-600 dark:text-red-400 font-semibold inline-flex items-center gap-1 cursor-pointer"
@@ -940,7 +1005,7 @@ export function App() {
       {showBulkEditModal && (
         <BulkEditModal
           selectedIds={selectedDevices.map((d) => d.id)}
-          rooms={rooms}
+          areas={areas}
           categories={categories}
           onClose={() => setShowBulkEditModal(false)}
           onSaved={() => {
@@ -955,7 +1020,7 @@ export function App() {
 
       {showAddModal && (
         <AddScanModal
-          rooms={rooms}
+          areas={areas}
           categories={categories}
           httpsPort={httpsPort}
           onClose={() => setShowAddModal(false)}
@@ -973,7 +1038,7 @@ export function App() {
       {activeDevice && (
         <RepairModal
           device={activeDevice}
-          room={activeDevice.roomId ? roomMap.get(activeDevice.roomId) : undefined}
+          area={activeDevice.areaId ? areaMap.get(activeDevice.areaId) : undefined}
           category={activeDevice.categoryId ? catMap.get(activeDevice.categoryId) : undefined}
           onClose={() => setActiveDevice(null)}
           onEdit={(dev) => {
@@ -981,14 +1046,13 @@ export function App() {
             setEditingDevice(dev);
           }}
           onDelete={(dev) => void handleDeleteDevice(dev)}
-          onToggleFavorite={(dev) => void handleToggleFavorite(dev)}
         />
       )}
 
       {editingDevice && (
         <EditDeviceModal
           device={editingDevice}
-          rooms={rooms}
+          areas={areas}
           categories={categories}
           onClose={() => setEditingDevice(null)}
           onSaved={() => {
@@ -996,12 +1060,34 @@ export function App() {
             void refreshAll();
           }}
           onTaxonomyChanged={() => void refreshAll()}
+          httpsPort={httpsPort}
+          startAddingCode={addCodeOnOpen}
+        />
+      )}
+
+      {showMergeModal && selectedDevices.length >= 2 && (
+        <MergeModal
+          devices={selectedDevices}
+          areas={areas}
+          onClose={() => setShowMergeModal(false)}
+          onMerged={(merged, removed) => {
+            setShowMergeModal(false);
+            setSelectMode(false);
+            setSelectedIds(new Set());
+            setNotice({
+              kind: 'info',
+              message: `Merged into ${describeDevice(merged)}. ${
+                removed === 1 ? 'The other device is' : `The other ${removed} are`
+              } in Trash as a backup.`,
+            });
+            void refreshAll();
+          }}
         />
       )}
 
       {showSettingsModal && (
         <SettingsModal
-          rooms={rooms}
+          areas={areas}
           categories={categories}
           tags={tags}
           devices={devices}

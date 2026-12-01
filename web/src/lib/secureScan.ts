@@ -16,6 +16,18 @@ export const SCAN_CAMERA = 'camera';
 /** Carries an explicit Light or Dark choice across the switch (see index.html). */
 export const THEME_PARAM = 'theme';
 
+/** Adding a code to a saved device: which device to reopen in Edit. */
+export const DEVICE_PARAM = 'device';
+export const FROM_PARAM = 'from';
+
+export interface ScanTarget {
+  deviceId: string;
+  from: 'edit';
+}
+
+/** Where the scanner opens after the switch: a new device, or a code for a saved one. */
+export type ScanRequest = { target: ScanTarget | null };
+
 /**
  * The HTTPS address of this page, opening straight into the camera scanner. Saved settings
  * are kept per address, so an explicit theme choice travels in the link; otherwise the HTTPS
@@ -24,11 +36,15 @@ export const THEME_PARAM = 'theme';
 export function httpsScanUrl(
   httpsPort: number,
   loc: Pick<Location, 'hostname' | 'pathname'> = window.location,
-  theme: ThemePreference | null = readStoredTheme()
+  theme: ThemePreference | null = readStoredTheme(),
+  target: ScanTarget | null = null
 ): string {
   const host = loc.hostname.includes(':') ? `[${loc.hostname}]` : loc.hostname;
   const themePart = theme === 'dark' || theme === 'light' ? `&${THEME_PARAM}=${theme}` : '';
-  return `https://${host}:${httpsPort}${loc.pathname}?${SCAN_PARAM}=${SCAN_CAMERA}${themePart}`;
+  const targetPart = target
+    ? `&${DEVICE_PARAM}=${encodeURIComponent(target.deviceId)}&${FROM_PARAM}=${target.from}`
+    : '';
+  return `https://${host}:${httpsPort}${loc.pathname}?${SCAN_PARAM}=${SCAN_CAMERA}${targetPart}${themePart}`;
 }
 
 /** A phone or tablet, where the live camera is the natural way to scan a sticker. */
@@ -72,15 +88,21 @@ export async function probeHttpsTrusted(
 }
 
 /**
- * True when the page was opened with `?scan=camera`. The flag is removed from the address
- * bar so a reload or a bookmark doesn't reopen the scanner.
+ * The scanner to reopen when the page was opened with `?scan=camera` (and, for a code on a
+ * saved device, `&device=…&from=edit`), or null. The flags are removed from the
+ * address bar so a reload or a bookmark doesn't reopen the scanner.
  */
-export function consumeScanParam(): boolean {
+export function consumeScanParam(): ScanRequest | null {
   const url = new URL(window.location.href);
-  if (url.searchParams.get(SCAN_PARAM) !== SCAN_CAMERA) return false;
-  url.searchParams.delete(SCAN_PARAM);
+  if (url.searchParams.get(SCAN_PARAM) !== SCAN_CAMERA) return null;
+  const deviceId = url.searchParams.get(DEVICE_PARAM);
+  const from = url.searchParams.get(FROM_PARAM);
+  for (const key of [SCAN_PARAM, DEVICE_PARAM, FROM_PARAM]) url.searchParams.delete(key);
   window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-  return true;
+  return {
+    // `repair` is from links made before adding codes moved to Edit only; it opens Edit too.
+    target: deviceId && (from === 'edit' || from === 'repair') ? { deviceId, from: 'edit' } : null,
+  };
 }
 
 /** Leaves for another address. Its own function so tests can intercept it. */

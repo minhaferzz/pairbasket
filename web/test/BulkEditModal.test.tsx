@@ -1,4 +1,4 @@
-import type { Category, Room } from '@mattervault/shared';
+import type { Category, Area } from '@mattervault/shared';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../src/lib/api.js', () => ({
   api: {
     bulkUpdateDevices: vi.fn(),
-    createRoom: vi.fn(),
+    createArea: vi.fn(),
     createCategory: vi.fn(),
   },
 }));
@@ -14,13 +14,13 @@ vi.mock('../src/lib/api.js', () => ({
 import { BulkEditModal } from '../src/components/BulkEditModal.js';
 import { api } from '../src/lib/api.js';
 
-const rooms = [{ id: 'r1', name: 'Kitchen' }] as Room[];
+const areas = [{ id: 'r1', name: 'Kitchen' }] as Area[];
 const categories = [{ id: 'c1', name: 'Lights' }] as Category[];
 
 function setup() {
   const props = {
     selectedIds: ['d1', 'd2'],
-    rooms,
+    areas,
     categories,
     onClose: vi.fn(),
     onSaved: vi.fn(),
@@ -43,7 +43,7 @@ beforeEach(() => {
 describe('BulkEditModal', () => {
   it('starts with every field on "Keep unchanged" and refuses to apply nothing', async () => {
     const { user } = setup();
-    expect(picker('Room')).toHaveProperty('value', '__unchanged__');
+    expect(picker('Area')).toHaveProperty('value', '__unchanged__');
     expect(picker('Category')).toHaveProperty('value', '__unchanged__');
 
     await user.click(screen.getByRole('button', { name: 'Apply Changes' }));
@@ -61,33 +61,33 @@ describe('BulkEditModal', () => {
     expect(props.onSaved).toHaveBeenCalled();
   });
 
-  it('"Clear room" sends roomId null, distinct from leaving it unchanged', async () => {
+  it('"Clear area" sends areaId null, distinct from leaving it unchanged', async () => {
     const { user } = setup();
-    await user.selectOptions(picker('Room'), 'Clear room (Unassigned)');
+    await user.selectOptions(picker('Area'), 'Clear area (Unassigned)');
     await user.click(screen.getByRole('button', { name: 'Apply Changes' }));
 
-    expect(api.bulkUpdateDevices).toHaveBeenCalledWith({ ids: ['d1', 'd2'], roomId: null });
+    expect(api.bulkUpdateDevices).toHaveBeenCalledWith({ ids: ['d1', 'd2'], areaId: null });
   });
 
-  it('a room created inline is selected, applied, and refreshes the taxonomy (MV-23)', async () => {
-    vi.mocked(api.createRoom).mockResolvedValue({ id: 'r9', name: 'Garage' } as Room);
+  it('an area created inline is selected, applied, and refreshes the taxonomy (MV-23)', async () => {
+    vi.mocked(api.createArea).mockResolvedValue({ id: 'r9', name: 'Garage' } as Area);
     const { user, props } = setup();
 
-    const roomField = screen.getByText('Room', { selector: 'label' }).closest('div')!.parentElement!;
-    await user.click(within(roomField).getByRole('button', { name: /new/i }));
-    await user.type(screen.getByPlaceholderText('New room...'), 'Garage{Enter}');
+    const areaField = screen.getByText('Area', { selector: 'label' }).closest('div')!.parentElement!;
+    await user.click(within(areaField).getByRole('button', { name: /new/i }));
+    await user.type(screen.getByPlaceholderText('New area...'), 'Garage{Enter}');
 
-    expect(api.createRoom).toHaveBeenCalledWith({ name: 'Garage' });
+    expect(api.createArea).toHaveBeenCalledWith({ name: 'Garage' });
     expect(props.onTaxonomyChanged).toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Apply Changes' }));
-    expect(api.bulkUpdateDevices).toHaveBeenCalledWith({ ids: ['d1', 'd2'], roomId: 'r9' });
+    expect(api.bulkUpdateDevices).toHaveBeenCalledWith({ ids: ['d1', 'd2'], areaId: 'r9' });
   });
 
   it('shows the server error and stays open when the update fails', async () => {
     vi.mocked(api.bulkUpdateDevices).mockRejectedValue(new Error('Vault is read-only'));
     const { user, props } = setup();
-    await user.selectOptions(picker('Room'), 'Kitchen');
+    await user.selectOptions(picker('Area'), 'Kitchen');
     await user.click(screen.getByRole('button', { name: 'Apply Changes' }));
 
     expect(await screen.findByText('Vault is read-only')).toBeTruthy();

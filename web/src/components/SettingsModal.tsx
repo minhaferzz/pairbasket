@@ -1,4 +1,4 @@
-import type { Category, Device, ExportBundle, Room, Tag } from '@mattervault/shared';
+import type { Category, Device, ExportBundle, Area, Tag } from '@mattervault/shared';
 import {
   BookOpen,
   Check,
@@ -25,10 +25,10 @@ import { Select } from './Select.js';
 import { QrDisplay } from './QrDisplay.js';
 
 interface SettingsModalProps {
-  rooms: Room[];
+  areas: Area[];
   categories: Category[];
   tags: Tag[];
-  /** Live devices, used to show how many a room/category/tag delete will affect. */
+  /** Live devices, used to show how many an area/category/tag delete will affect. */
   devices: Device[];
   trashRetentionDays: number;
   onClose: () => void;
@@ -40,15 +40,15 @@ type SettingsTab = 'organize' | 'backup' | 'trash' | 'mobile';
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function describeDevice(d: Device): string {
-  return d.name?.trim() || d.model || d.manufacturer || d.manualCode || 'Unnamed device';
+  return d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
 }
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-type OrganizeSubTab = 'rooms' | 'categories' | 'tags';
+type OrganizeSubTab = 'areas' | 'categories' | 'tags';
 
 export function SettingsModal({
-  rooms,
+  areas,
   categories,
   tags,
   devices,
@@ -57,10 +57,10 @@ export function SettingsModal({
   onChanged,
 }: SettingsModalProps) {
   const [tab, setTab] = useState<SettingsTab>('organize');
-  const [organizeSubTab, setOrganizeSubTab] = useState<OrganizeSubTab>('rooms');
-  const [newRoom, setNewRoom] = useState('');
+  const [organizeSubTab, setOrganizeSubTab] = useState<OrganizeSubTab>('areas');
+  const [newArea, setNewArea] = useState('');
   const [newCategory, setNewCategory] = useState('');
-  const [editingRoom, setEditingRoom] = useState<{ id: string; name: string } | null>(null);
+  const [editingArea, setEditingArea] = useState<{ id: string; name: string } | null>(null);
   const [editingCategory, setEditingCategory] = useState<{ id: string; name: string } | null>(null);
 
   const [settings, setSettings] = useState<SettingsState | null>(null);
@@ -97,15 +97,15 @@ export function SettingsModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
-  const handleDeleteRoom = (room: Room) => {
-    const affected = devices.filter((d) => d.roomId === room.id).length;
+  const handleDeleteArea = (area: Area) => {
+    const affected = devices.filter((d) => d.areaId === area.id).length;
     const detail =
       affected > 0
         ? `\n\n${plural(affected, 'device')} in it will become unassigned. The devices themselves are kept.`
-        : '\n\nNo devices are in this room.';
-    if (!window.confirm(`Delete the room "${room.name}"?${detail}`)) return;
-    void runAction('Failed to delete room', async () => {
-      await api.deleteRoom(room.id);
+        : '\n\nNo devices are in this area.';
+    if (!window.confirm(`Delete the area "${area.name}"?${detail}`)) return;
+    void runAction('Failed to delete area', async () => {
+      await api.deleteArea(area.id);
       onChanged();
     });
   };
@@ -193,17 +193,17 @@ export function SettingsModal({
     void loadData();
   }, []);
 
-  const handleAddRoom = async (e: React.FormEvent) => {
+  const handleAddArea = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newRoom.trim()) return;
+    if (!newArea.trim()) return;
     setError(null);
     setMessage(null);
     try {
-      await api.createRoom({ name: newRoom.trim() });
-      setNewRoom('');
+      await api.createArea({ name: newArea.trim() });
+      setNewArea('');
       onChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create room');
+      setError(err instanceof Error ? err.message : 'Failed to create area');
     }
   };
 
@@ -317,13 +317,13 @@ export function SettingsModal({
           </div>
         )}
 
-        {/* Tab 1: Organize (Rooms / Categories / Tags sub-tabs) */}
+        {/* Tab 1: Organize (Areas / Categories / Tags sub-tabs) */}
         {tab === 'organize' && (
           <div className="space-y-4 text-xs">
             <div className="flex items-center gap-1.5">
               {(
                 [
-                  ['rooms', `Rooms (${rooms.length})`],
+                  ['areas', `Areas (${areas.length})`],
                   ['categories', `Categories (${categories.length})`],
                   ['tags', `Tags (${tags.length})`],
                 ] as const
@@ -343,14 +343,14 @@ export function SettingsModal({
               ))}
             </div>
 
-            {organizeSubTab === 'rooms' && (
+            {organizeSubTab === 'areas' && (
               <div className="space-y-2.5">
-                <form onSubmit={handleAddRoom} className="flex flex-wrap gap-2">
+                <form onSubmit={handleAddArea} className="flex flex-wrap gap-2">
                 <input
                   type="text"
-                  value={newRoom}
-                  onChange={(e) => setNewRoom(e.target.value)}
-                  placeholder="Room name (e.g., Home Office)"
+                  value={newArea}
+                  onChange={(e) => setNewArea(e.target.value)}
+                  placeholder="Area name (e.g., Home Office)"
                   className="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234]"
                 />
                 <button
@@ -361,26 +361,26 @@ export function SettingsModal({
                 </button>
               </form>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                {rooms.map((r) =>
-                  editingRoom?.id === r.id ? (
+                {areas.map((r) =>
+                  editingArea?.id === r.id ? (
                     <div
                       key={r.id}
                       className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-blue-500"
                     >
                       <input
                         type="text"
-                        value={editingRoom.name}
-                        onChange={(e) => setEditingRoom({ id: r.id, name: e.target.value })}
+                        value={editingArea.name}
+                        onChange={(e) => setEditingArea({ id: r.id, name: e.target.value })}
                         onKeyDown={async (e) => {
-                          if (e.key === 'Escape') setEditingRoom(null);
-                          if (e.key === 'Enter' && editingRoom.name.trim()) {
+                          if (e.key === 'Escape') setEditingArea(null);
+                          if (e.key === 'Enter' && editingArea.name.trim()) {
                             setError(null);
                             try {
-                              await api.updateRoom(r.id, { name: editingRoom.name.trim() });
-                              setEditingRoom(null);
+                              await api.updateArea(r.id, { name: editingArea.name.trim() });
+                              setEditingArea(null);
                               onChanged();
                             } catch (err) {
-                              setError(err instanceof Error ? err.message : 'Failed to rename room');
+                              setError(err instanceof Error ? err.message : 'Failed to rename area');
                             }
                           }
                         }}
@@ -391,14 +391,14 @@ export function SettingsModal({
                         <button
                           type="button"
                           onClick={async () => {
-                            if (!editingRoom.name.trim()) return;
+                            if (!editingArea.name.trim()) return;
                             setError(null);
                             try {
-                              await api.updateRoom(r.id, { name: editingRoom.name.trim() });
-                              setEditingRoom(null);
+                              await api.updateArea(r.id, { name: editingArea.name.trim() });
+                              setEditingArea(null);
                               onChanged();
                             } catch (err) {
-                              setError(err instanceof Error ? err.message : 'Failed to rename room');
+                              setError(err instanceof Error ? err.message : 'Failed to rename area');
                             }
                           }}
                           className="p-2 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
@@ -408,7 +408,7 @@ export function SettingsModal({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setEditingRoom(null)}
+                          onClick={() => setEditingArea(null)}
                           className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 dark:hover:bg-slate-700/40 cursor-pointer"
                           title="Cancel"
                         >
@@ -425,17 +425,17 @@ export function SettingsModal({
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          onClick={() => setEditingRoom({ id: r.id, name: r.name })}
+                          onClick={() => setEditingArea({ id: r.id, name: r.name })}
                           className="p-2 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-500/10 cursor-pointer"
-                          title="Rename room"
+                          title="Rename area"
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteRoom(r)}
+                          onClick={() => handleDeleteArea(r)}
                           className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
-                          title="Delete room"
+                          title="Delete area"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -793,7 +793,7 @@ export function SettingsModal({
                     <div className="min-w-0">
                       <div className="font-medium truncate">{describeDevice(item)}</div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {item.manualCode && <span className="font-mono">{item.manualCode} · </span>}
+                        {item.codes[0] && <span className="font-mono">{item.codes[0].manualCode} · </span>}
                         Deleted {formatDate(item.deletedAt)} · removed for good{' '}
                         {formatDate(item.purgeAt)}
                       </div>

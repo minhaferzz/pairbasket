@@ -42,7 +42,7 @@ const json = (body: unknown) => ({
 async function createDevice(ctx: ServerContext, body: Record<string, unknown>) {
   const res = await ctx.app.request('/api/v1/devices', { method: 'POST', ...json(body) });
   expect(res.status).toBe(201);
-  return (await res.json()) as { id: string; updatedAt: string };
+  return (await res.json()) as { id: string; updatedAt: string; codes: { id: string; manualCode: string }[] };
 }
 
 afterEach(() => {
@@ -81,6 +81,8 @@ describe('Schema migrations (MV-08)', () => {
     const devices = (await (await ctx.app.request('/api/v1/devices')).json()) as any[];
     expect(devices).toHaveLength(1);
     expect(devices[0]).toMatchObject({ id: 'legacy-1', name: 'Old Plug', deletedAt: null });
+    // Its code moved into pairing_codes (migration 4).
+    expect(devices[0].codes).toMatchObject([{ protocol: 'matter', qrPayload: null, manualCode: CHIP_MANUAL }]);
 
     const snapshots = fs.readdirSync(ctx.config.backupsDir).filter((f) => f.startsWith('pre-migration-v0-'));
     expect(snapshots).toHaveLength(1);
@@ -129,7 +131,7 @@ describe('Schema migrations (MV-08)', () => {
 describe('Trash / soft delete (MV-03)', () => {
   it('moves a deleted device to Trash, hides it everywhere, and restores it intact', async () => {
     const ctx = createTestServer();
-    const d = await createDevice(ctx, { name: 'Desk Lamp', manualCode: CHIP_MANUAL, tagNames: ['Thread'] });
+    const d = await createDevice(ctx, { name: 'Desk Lamp', codes: [{ payload: CHIP_MANUAL }], tagNames: ['Thread'] });
 
     const del = await ctx.app.request(`/api/v1/devices/${d.id}`, { method: 'DELETE' });
     expect(del.status).toBe(200);
@@ -164,7 +166,7 @@ describe('Trash / soft delete (MV-03)', () => {
 
   it('lets a trashed code be re-added, then refuses to restore the old copy as a duplicate', async () => {
     const ctx = createTestServer();
-    const original = await createDevice(ctx, { manualCode: CHIP_MANUAL });
+    const original = await createDevice(ctx, { codes: [{ payload: CHIP_MANUAL }] });
     await ctx.app.request(`/api/v1/devices/${original.id}`, { method: 'DELETE' });
 
     const parse = (await (
@@ -172,7 +174,7 @@ describe('Trash / soft delete (MV-03)', () => {
     ).json()) as any;
     expect(parse.duplicateDeviceId).toBeNull();
 
-    const readded = await createDevice(ctx, { manualCode: CHIP_MANUAL });
+    const readded = await createDevice(ctx, { codes: [{ payload: CHIP_MANUAL }] });
     const restore = await ctx.app.request(`/api/v1/trash/${original.id}/restore`, { method: 'POST' });
     expect(restore.status).toBe(409);
     expect(((await restore.json()) as any).error).toMatchObject({
@@ -183,8 +185,8 @@ describe('Trash / soft delete (MV-03)', () => {
 
   it('bulk delete goes to Trash and bulk restore brings it back (undo)', async () => {
     const ctx = createTestServer();
-    const a = await createDevice(ctx, { manualCode: CHIP_MANUAL });
-    const b = await createDevice(ctx, { manualCode: OTHER_MANUAL });
+    const a = await createDevice(ctx, { codes: [{ payload: CHIP_MANUAL }] });
+    const b = await createDevice(ctx, { codes: [{ payload: OTHER_MANUAL }] });
 
     const del = await ctx.app.request('/api/v1/devices/bulk-delete', { method: 'POST', ...json({ ids: [a.id, b.id] }) });
     expect(await del.json()).toEqual({ deleted: 2 });
@@ -205,7 +207,7 @@ describe('Trash / soft delete (MV-03)', () => {
 
   it('reports deletions to delta-sync clients as tombstones', async () => {
     const ctx = createTestServer();
-    const d = await createDevice(ctx, { manualCode: CHIP_MANUAL });
+    const d = await createDevice(ctx, { codes: [{ payload: CHIP_MANUAL }] });
     const since = d.updatedAt;
     await new Promise((r) => setTimeout(r, 5));
     await ctx.app.request(`/api/v1/devices/${d.id}`, { method: 'DELETE' });
@@ -223,7 +225,7 @@ describe('Trash / soft delete (MV-03)', () => {
 
   it('keeps photos while trashed and removes them only on purge', async () => {
     const ctx = createTestServer();
-    const d = await createDevice(ctx, { manualCode: CHIP_MANUAL });
+    const d = await createDevice(ctx, { codes: [{ payload: CHIP_MANUAL }] });
     const fd = new FormData();
     fd.append('file', new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' }), 'x.jpg');
     const up = (await (await ctx.app.request(`/api/v1/devices/${d.id}/images/sticker`, { method: 'POST', body: fd })).json()) as any;
@@ -242,8 +244,8 @@ describe('Trash / soft delete (MV-03)', () => {
 
   it('purges only devices older than the retention window, and never live ones', async () => {
     const ctx = createTestServer(undefined, { trashRetentionDays: 7 });
-    const old = await createDevice(ctx, { manualCode: CHIP_MANUAL });
-    const recent = await createDevice(ctx, { manualCode: OTHER_MANUAL });
+    const old = await createDevice(ctx, { codes: [{ payload: CHIP_MANUAL }] });
+    const recent = await createDevice(ctx, { codes: [{ payload: OTHER_MANUAL }] });
     await ctx.app.request('/api/v1/devices/bulk-delete', { method: 'POST', ...json({ ids: [old.id, recent.id] }) });
     const eightDaysAgo = new Date(Date.now() - 8 * 86_400_000).toISOString();
     ctx.dbHandle.sqlite.prepare('UPDATE devices SET deleted_at = ? WHERE id = ?').run(eightDaysAgo, old.id);
@@ -253,7 +255,7 @@ describe('Trash / soft delete (MV-03)', () => {
     expect(remaining.map((r) => r.id)).toEqual([recent.id]);
 
     // Empty Trash removes the rest; a purge can never reach a live device.
-    const live = await createDevice(ctx, { manualCode: CHIP_MANUAL });
+    const live = await createDevice(ctx, { codes: [{ payload: CHIP_MANUAL }] });
     expect((await ctx.app.request(`/api/v1/trash/${live.id}`, { method: 'DELETE' })).status).toBe(404);
     expect(await (await ctx.app.request('/api/v1/trash', { method: 'DELETE' })).json()).toEqual({ purged: 1 });
     expect((await (await ctx.app.request('/api/v1/devices')).json()) as any[]).toHaveLength(1);
@@ -261,7 +263,7 @@ describe('Trash / soft delete (MV-03)', () => {
 
   it('importing a file that contains a trashed device restores it, even with strategy=skip', async () => {
     const ctx = createTestServer();
-    await createDevice(ctx, { name: 'Porch Light', manualCode: CHIP_MANUAL });
+    await createDevice(ctx, { name: 'Porch Light', codes: [{ payload: CHIP_MANUAL }] });
     const bundle = await (await ctx.app.request('/api/v1/export?format=json')).json();
     const [device] = (await (await ctx.app.request('/api/v1/devices')).json()) as any[];
     await ctx.app.request(`/api/v1/devices/${device.id}`, { method: 'DELETE' });
@@ -317,55 +319,118 @@ describe('Unique live pairing codes (MV-15)', () => {
     const untouched = sqlite.prepare("SELECT deleted_at AS d FROM devices WHERE id = 'trashed'").get() as { d: string };
     expect(untouched.d).toBe('2026-01-03T00:00:00.000Z');
 
-    const snapshots = fs.readdirSync(ctx.config.backupsDir).filter((f) => f.startsWith('pre-migration-v2-to-v3-'));
+    const snapshots = fs
+      .readdirSync(ctx.config.backupsDir)
+      .filter((f) => f.startsWith(`pre-migration-v2-to-v${LATEST_SCHEMA_VERSION}-`));
     expect(snapshots).toHaveLength(1);
+
+    // Every device kept its code through migration 4, trashed ones included.
+    const codes = sqlite
+      .prepare('SELECT device_id AS d, qr_payload AS qr, manual_code AS m, device_deleted_at AS del FROM pairing_codes ORDER BY device_id')
+      .all() as { d: string; qr: string | null; m: string; del: string | null }[];
+    expect(codes.map((c) => c.d)).toEqual(['man-fav', 'man-plain', 'qr-new', 'qr-old', 'trashed']);
+    expect(codes.find((c) => c.d === 'qr-new')).toMatchObject({ qr: CHIP_QR, m: CHIP_MANUAL, del: null });
+    expect(codes.find((c) => c.d === 'trashed')!.del).toBe('2026-01-03T00:00:00.000Z');
   });
 
   it('the database itself refuses a second live device with the same code, but not one in Trash', () => {
     const ctx = createTestServer();
     const { sqlite } = ctx.dbHandle;
     const now = new Date().toISOString();
-    insert(sqlite, { id: 'a', manual: CHIP_MANUAL, updated: now });
-    expect(() => insert(sqlite, { id: 'b', manual: CHIP_MANUAL, updated: now })).toThrow(/UNIQUE constraint failed: devices\.manual_code/);
-    expect(() => insert(sqlite, { id: 'c', qr: CHIP_QR, updated: now })).not.toThrow();
-    expect(() => insert(sqlite, { id: 'd', qr: CHIP_QR, updated: now })).toThrow(/UNIQUE constraint failed: devices\.qr_payload/);
-    // Trashed rows are outside the index: any number may share a live code.
-    expect(() => insert(sqlite, { id: 'e', manual: CHIP_MANUAL, updated: now, deleted: now })).not.toThrow();
-    expect(() => insert(sqlite, { id: 'f', manual: CHIP_MANUAL, updated: now, deleted: now })).not.toThrow();
+    let n = 0;
+    const addDevice = (deleted: string | null = null) => {
+      const id = `dev-${++n}`;
+      sqlite
+        .prepare('INSERT INTO devices (id, created_at, updated_at, deleted_at) VALUES (?, ?, ?, ?)')
+        .run(id, now, now, deleted);
+      return id;
+    };
+    const addCode = (deviceId: string, protocol: string, manual: string, qr: string | null = null) =>
+      sqlite
+        .prepare(
+          `INSERT INTO pairing_codes (id, device_id, protocol, qr_payload, manual_code, created_at, device_deleted_at)
+           VALUES (?, ?, ?, ?, ?, ?, (SELECT deleted_at FROM devices WHERE id = ?))`
+        )
+        .run(`code-${++n}`, deviceId, protocol, qr, manual, now, deviceId);
+
+    addCode(addDevice(), 'matter', CHIP_MANUAL);
+    expect(() => addCode(addDevice(), 'matter', CHIP_MANUAL)).toThrow(
+      /UNIQUE constraint failed: pairing_codes\.protocol, pairing_codes\.manual_code/
+    );
+    addCode(addDevice(), 'matter', OTHER_MANUAL, CHIP_QR);
+    expect(() => addCode(addDevice(), 'matter', '1111-111-1111', CHIP_QR)).toThrow(
+      /UNIQUE constraint failed: pairing_codes\.protocol, pairing_codes\.qr_payload/
+    );
+    // Trashed devices are outside the index: any number may share a live code.
+    expect(() => addCode(addDevice(now), 'matter', CHIP_MANUAL)).not.toThrow();
+    expect(() => addCode(addDevice(now), 'matter', CHIP_MANUAL)).not.toThrow();
+    // The same digits under another protocol are a different code.
+    expect(() => addCode(addDevice(), 'zwave', CHIP_MANUAL)).not.toThrow();
+    // HomeKit setup codes may repeat (shared default codes); HomeKit QR payloads may not.
+    addCode(addDevice(), 'homekit', '031-45-154', 'X-HM://0023ISYWYTEST');
+    expect(() => addCode(addDevice(), 'homekit', '031-45-154')).not.toThrow();
+    expect(() => addCode(addDevice(), 'homekit', '031-45-154', 'X-HM://0023ISYWYTEST')).toThrow(/UNIQUE/);
+  });
+
+  it('keeps each code\'s copy of deleted_at in step with its device', async () => {
+    const ctx = createTestServer();
+    const d = await createDevice(ctx, { codes: [{ payload: CHIP_MANUAL }, { payload: '48291357' }] });
+    const state = () =>
+      (ctx.dbHandle.sqlite.prepare('SELECT device_deleted_at AS del FROM pairing_codes WHERE device_id = ?').all(d.id) as {
+        del: string | null;
+      }[]).map((r) => r.del === null);
+    expect(state()).toEqual([true, true]);
+    await ctx.app.request(`/api/v1/devices/${d.id}`, { method: 'DELETE' });
+    expect(state()).toEqual([false, false]);
+    await ctx.app.request(`/api/v1/trash/${d.id}/restore`, { method: 'POST' });
+    expect(state()).toEqual([true, true]);
   });
 
   it('editing a device onto another device\'s code returns 409, not a 500', async () => {
     const ctx = createTestServer();
-    const a = await createDevice(ctx, { manualCode: CHIP_MANUAL });
-    const b = await createDevice(ctx, { manualCode: OTHER_MANUAL });
+    const a = await createDevice(ctx, { codes: [{ payload: CHIP_MANUAL }] });
+    const b = await createDevice(ctx, { codes: [{ payload: OTHER_MANUAL }] });
 
-    const res = await ctx.app.request(`/api/v1/devices/${b.id}`, { method: 'PATCH', ...json({ manualCode: CHIP_MANUAL }) });
+    const res = await ctx.app.request(`/api/v1/devices/${b.id}`, {
+      method: 'PATCH',
+      ...json({ codes: [{ payload: CHIP_MANUAL }] }),
+    });
     expect(res.status).toBe(409);
     expect(((await res.json()) as any).error).toMatchObject({
       code: 'DUPLICATE_PAYLOAD',
       details: { existingDeviceId: a.id },
     });
     // Re-saving a device's own code is not a conflict.
-    const self = await ctx.app.request(`/api/v1/devices/${a.id}`, { method: 'PATCH', ...json({ manualCode: CHIP_MANUAL, name: 'Same' }) });
+    const self = await ctx.app.request(`/api/v1/devices/${a.id}`, {
+      method: 'PATCH',
+      ...json({ codes: [{ id: a.codes[0]!.id }], name: 'Same' }),
+    });
     expect(self.status).toBe(200);
+    // Nor is replacing it with the same code typed again.
+    const retyped = await ctx.app.request(`/api/v1/devices/${a.id}`, {
+      method: 'PATCH',
+      ...json({ codes: [{ payload: CHIP_MANUAL }] }),
+    });
+    expect(retyped.status).toBe(200);
   });
 
   it('import skips a row whose code belongs to a different live device instead of failing the whole import', async () => {
     const ctx = createTestServer();
-    const a = await createDevice(ctx, { name: 'A', manualCode: CHIP_MANUAL });
-    const b = await createDevice(ctx, { name: 'B', manualCode: OTHER_MANUAL });
+    const a = await createDevice(ctx, { name: 'A', codes: [{ payload: CHIP_MANUAL }] });
+    const b = await createDevice(ctx, { name: 'B', codes: [{ payload: OTHER_MANUAL }] });
     const bundle = (await (await ctx.app.request('/api/v1/export?format=json')).json()) as any;
     // The file's copy of A now carries B's code; the file also brings one new device.
-    bundle.devices.find((d: any) => d.id === a.id).manualCode = OTHER_MANUAL;
+    const matter = (manualCode: string) => [{ protocol: 'matter', qrPayload: null, manualCode }];
+    bundle.devices.find((d: any) => d.id === a.id).codes = matter(OTHER_MANUAL);
     const third = deriveManualCodeFromQr({ discriminator: 2048, passcode: 55667788 });
-    bundle.devices.push({ ...bundle.devices[0], id: 'brand-new', name: 'C', manualCode: third, qrPayload: null });
+    bundle.devices.push({ ...bundle.devices[0], id: 'brand-new', name: 'C', codes: matter(third) });
 
     const res = await ctx.app.request('/api/v1/import?dryRun=false&strategy=overwrite', { method: 'POST', ...json(bundle) });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ added: 1, updated: 1, skipped: 1 });
     const after = (await (await ctx.app.request('/api/v1/devices')).json()) as any[];
-    expect(after.find((d) => d.id === a.id).manualCode).toBe(CHIP_MANUAL);
-    expect(after.find((d) => d.id === b.id).manualCode).toBe(OTHER_MANUAL);
+    expect(after.find((d) => d.id === a.id).codes[0].manualCode).toBe(CHIP_MANUAL);
+    expect(after.find((d) => d.id === b.id).codes[0].manualCode).toBe(OTHER_MANUAL);
     expect(after).toHaveLength(3);
   });
 });
@@ -373,7 +438,7 @@ describe('Unique live pairing codes (MV-15)', () => {
 describe('Snapshot download (MV-20)', () => {
   it('streams the snapshot with a Content-Length matching the file', async () => {
     const ctx = createTestServer();
-    await createDevice(ctx, { manualCode: CHIP_MANUAL });
+    await createDevice(ctx, { codes: [{ payload: CHIP_MANUAL }] });
     const snap = (await (await ctx.app.request('/api/v1/backups/now', { method: 'POST' })).json()) as any;
 
     const res = await ctx.app.request(`/api/v1/backups/${snap.id}/download?format=db`);

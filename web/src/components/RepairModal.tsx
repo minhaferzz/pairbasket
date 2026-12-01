@@ -1,30 +1,121 @@
-import type { Category, Device, Room } from '@mattervault/shared';
-import { Check, ChevronDown, Copy, Download, Pencil, Star, Trash2, X } from 'lucide-react';
+import type { Category, Device, Area } from '@mattervault/shared';
+import { Check, ChevronDown, Copy, Download, Pencil, QrCode, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { PROTOCOL_LABELS, manualCodeName } from '../lib/codes.js';
 import { downloadLabelPng, downloadLabelSvg, downloadQrPng } from '../lib/labelCard.js';
-import { QrDisplay } from './QrDisplay.js';
+import { copyText } from '../lib/clipboard.js';
+import { CodeLabel } from './CodeLabel.js';
+
+const hex4 = (n: number) => `0x${n.toString(16).toUpperCase().padStart(4, '0')}`;
+
+interface DetailRow {
+  label: string;
+  value: string;
+  help: string;
+}
+
+/** The decoded fields of one code, spelled out, each with a line on what it's for. */
+function technicalDetails(code: Device['codes'][number], device: Device): DetailRow[] {
+  const rows: DetailRow[] = [];
+  if (code.protocol === 'matter') {
+    const d = code.decoded;
+    if (d?.vendorId !== undefined) {
+      rows.push({
+        label: 'Vendor ID',
+        value: `${d.vendorId} (${hex4(d.vendorId)})`,
+        help: "The manufacturer's number, assigned by the CSA. Used to look up names in the DCL.",
+      });
+    }
+    if (d?.productId !== undefined) {
+      rows.push({
+        label: 'Product ID',
+        value: `${d.productId} (${hex4(d.productId)})`,
+        help: "The manufacturer's number for this model.",
+      });
+    }
+    if (d?.discriminator !== undefined) {
+      rows.push({
+        label: 'Discriminator',
+        value: String(d.discriminator),
+        help: 'Lets a controller find this device among others waiting to pair.',
+      });
+    }
+    if (device.serialNumber) {
+      rows.push({ label: 'Serial number', value: device.serialNumber, help: 'As printed in the QR code.' });
+    }
+  } else if (code.protocol === 'homekit') {
+    const d = code.decoded;
+    if (d?.categoryName) {
+      rows.push({ label: 'Category', value: d.categoryName, help: 'The kind of accessory, as the Home app shows it.' });
+    }
+    if (d?.setupId) {
+      rows.push({
+        label: 'Setup ID',
+        value: d.setupId,
+        help: 'Helps the Home app find this accessory on your network during setup.',
+      });
+    }
+  } else {
+    const d = code.decoded;
+    const top = d?.securityClasses?.find((c) => c !== 's0Legacy') ?? d?.securityClasses?.[0];
+    if (top) {
+      rows.push({
+        label: 'Security',
+        value: SECURITY_NAMES[top] ?? top,
+        help: 'The highest security level the device asks for when it is added.',
+      });
+    }
+    if (d?.manufacturerId !== undefined) {
+      rows.push({
+        label: 'Manufacturer ID',
+        value: hex4(d.manufacturerId),
+        help: "The manufacturer's number, assigned by the Z-Wave Alliance.",
+      });
+    }
+    if (d?.productType !== undefined && d.productId !== undefined) {
+      rows.push({
+        label: 'Product type / ID',
+        value: `${hex4(d.productType)} / ${hex4(d.productId)}`,
+        help: "The manufacturer's numbers for this model.",
+      });
+    }
+    if (d?.applicationVersion) {
+      rows.push({ label: 'Firmware', value: d.applicationVersion, help: 'The firmware version in the QR code.' });
+    }
+  }
+  return rows;
+}
+
+const SECURITY_NAMES: Record<string, string> = {
+  s2AccessControl: 'S2 Access Control',
+  s2Authenticated: 'S2 Authenticated',
+  s2Unauthenticated: 'S2 Unauthenticated',
+  s0Legacy: 'S0',
+};
 
 interface RepairModalProps {
   device: Device;
-  room?: Room;
+  area?: Area;
   category?: Category;
   onClose: () => void;
   onEdit: (device: Device) => void;
   onDelete: (device: Device) => void;
-  onToggleFavorite: (device: Device) => void;
 }
 
 export function RepairModal({
   device,
-  room,
+  area,
   category,
   onClose,
   onEdit,
   onDelete,
-  onToggleFavorite,
 }: RepairModalProps) {
-  const [copied, setCopied] = useState(false);
-  const [copiedQr, setCopiedQr] = useState(false);
+  // Which of the device's codes is shown. Only offered as a switch when there are several.
+  const [codeIndex, setCodeIndex] = useState(0);
+  const code = device.codes[Math.min(codeIndex, device.codes.length - 1)];
+  const qrPayload = code?.qrPayload ?? null;
+  // Copy feedback: 'code' or 'qr' while "Copied" shows, or 'failed' if the browser refused.
+  const [copyState, setCopyState] = useState<{ what: 'code' | 'qr'; ok: boolean } | null>(null);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const downloadMenuRef = useRef<HTMLDivElement>(null);
@@ -51,33 +142,34 @@ export function RepairModal({
     };
   }, [downloadMenuOpen]);
 
-  const displayTitle = device.name || device.model || device.manufacturer || 'Unnamed Matter Device';
-  const subtitle = [device.manufacturer, device.model, room?.name, category?.name]
+  const displayTitle = device.name || device.model || device.manufacturer || 'Unnamed device';
+  // What the device is. Area and category are badges above the name.
+  const subtitle = [device.manufacturer, device.model]
     .filter(Boolean)
     .join(' · ');
 
   const labelOpts = {
     title: displayTitle,
     subtitle:
-      room?.name || [device.manufacturer, device.model].filter(Boolean).join(' · ') || undefined,
-    qrPayload: device.qrPayload,
-    manualCode: device.manualCode,
+      area?.name || [device.manufacturer, device.model].filter(Boolean).join(' · ') || undefined,
+    protocol: code?.protocol,
+    qrPayload,
+    manualCode: code?.manualCode,
+    pin: code?.protocol === 'zwave' ? (code.decoded?.pin ?? null) : null,
   };
 
-  const handleCopy = async () => {
-    const text = device.manualCode || device.qrPayload || '';
+  // The code people type: Z-Wave's PIN, otherwise the manual or setup code.
+  const typed = code?.protocol === 'zwave' && code.decoded ? code.decoded.pin : (code?.manualCode ?? '');
+
+  const copy = async (what: 'code' | 'qr') => {
+    const text = what === 'qr' ? qrPayload : typed;
     if (!text) return;
-    await navigator.clipboard?.writeText(text).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    const ok = await copyText(text);
+    setCopyState({ what, ok });
+    setTimeout(() => setCopyState(null), ok ? 1500 : 4000);
   };
-
-  const handleCopyQr = async () => {
-    if (!device.qrPayload) return;
-    await navigator.clipboard?.writeText(device.qrPayload).catch(() => {});
-    setCopiedQr(true);
-    setTimeout(() => setCopiedQr(false), 1500);
-  };
+  const copyLabel = (what: 'code' | 'qr', idle: string) =>
+    copyState?.what === what ? (copyState.ok ? 'Copied' : "Couldn't copy") : idle;
 
   /**
    * Every download path can fail (QR encoding, SVG rasterizing, canvas availability).
@@ -102,19 +194,28 @@ export function RepairModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <div
+        className="bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      >
+        <div>
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
-              {room && (
+              {/* How it's organized: area, category, then tags. The subtitle says what it is. */}
+              {area && (
                 <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-500/15 text-blue-600 dark:text-blue-400">
-                  {room.name}
+                  {area.name}
+                </span>
+              )}
+              {category && (
+                <span className="px-2 py-0.5 rounded-full text-xs font-medium border border-slate-300 dark:border-[#334155] text-slate-600 dark:text-slate-300">
+                  {category.name}
                 </span>
               )}
               {(() => {
                 const missing: string[] = [];
                 if (!device.name?.trim()) missing.push('name');
-                if (!device.roomId) missing.push('room');
+                if (!device.areaId) missing.push('area');
                 if (!device.categoryId) missing.push('category');
                 return missing.length > 0 ? (
                   <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400">
@@ -132,124 +233,119 @@ export function RepairModal({
               ))}
             </div>
             <h3 className="text-base font-semibold leading-snug">{displayTitle}</h3>
-            {subtitle && (
-              <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
-            )}
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => onToggleFavorite(device)}
-              title={device.isFavorite ? 'Remove from favorites' : 'Pin as favorite'}
-              className={`p-1.5 rounded-lg bg-slate-100 dark:bg-[#1a2234] cursor-pointer ${
-                device.isFavorite ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'
-              }`}
-            >
-              <Star className={`w-4 h-4 ${device.isFavorite ? 'fill-amber-500' : ''}`} />
-            </button>
-            <button
-              type="button"
               onClick={onClose}
+              aria-label="Close"
               className="p-1.5 rounded-lg bg-slate-100 dark:bg-[#1a2234] text-slate-500 hover:opacity-80 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
-
-        {/* High-Contrast QR OR Manual-Only State */}
-        {device.qrPayload ? (
-          <div className="bg-white rounded-2xl p-5 flex flex-col items-center justify-center border border-slate-200 shadow-inner">
-            <QrDisplay value={device.qrPayload} size={196} />
-            <div className="mt-3 w-full flex items-center justify-center gap-2">
-              <span className="text-xs font-mono text-slate-600 break-all text-center">
-                {device.qrPayload}
-              </span>
-              <button
-                type="button"
-                onClick={handleCopyQr}
-                className="shrink-0 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 inline-flex items-center gap-1 cursor-pointer"
-              >
-                {copiedQr ? (
-                  <Check className="w-3 h-3 text-emerald-600" />
-                ) : (
-                  <Copy className="w-3 h-3" />
-                )}
-                <span>{copiedQr ? 'Copied' : 'Copy'}</span>
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="bg-slate-100 dark:bg-[#1a2234] rounded-2xl p-5 text-center border border-slate-200 dark:border-[#263148] space-y-2">
-            <div className="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-600 dark:text-blue-400">
-              Manual Code Only
-            </div>
-            <div className="font-mono text-2xl font-bold tracking-widest py-1">
-              {device.manualCode}
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              Stored without an <code className="font-mono">MT:</code> QR payload. Manual codes
-              carry only a 4-bit short discriminator, so no synthetic QR is generated.
-            </div>
-          </div>
-        )}
-
-        {/* Copyable Manual Code */}
-        {device.manualCode && (
-          <div className="bg-slate-100 dark:bg-[#1a2234] rounded-xl p-3 flex items-center justify-between gap-2 border border-slate-200 dark:border-[#263148]">
-            <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">Manual Pairing Code</div>
-              <div className="font-mono text-base font-bold tracking-wider">
-                {device.manualCode}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 flex items-center gap-1.5 cursor-pointer"
-            >
-              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
-            </button>
-          </div>
-        )}
-
-        {/* Multi-Admin vs Factory Reset Helper */}
-        <div className="rounded-xl p-3 text-xs border border-amber-500/30 bg-amber-500/10">
-          <div className="font-semibold text-amber-600 dark:text-amber-400 mb-0.5">
-            Initial Setup / Post-Factory-Reset Only
-          </div>
-          <div className="text-slate-600 dark:text-slate-300">
-            To add an already-paired device to another ecosystem (Matter Multi-Admin), generate a
-            temporary pairing code inside your active smart-home controller.
-          </div>
+        {/* Outside the row with the close button, so it uses the full width before wrapping. */}
+        {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
         </div>
 
-        {/* Decoded Metadata Pills */}
-        {device.decoded && (
-          <div className="flex flex-wrap gap-2 text-xs font-mono">
-            {device.decoded.vendorId !== undefined && (
-              <span className="px-2 py-1 rounded-md bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148]">
-                VID: {device.decoded.vendorId} (0x
-                {device.decoded.vendorId.toString(16).toUpperCase().padStart(4, '0')})
-              </span>
-            )}
-            {device.decoded.productId !== undefined && (
-              <span className="px-2 py-1 rounded-md bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148]">
-                PID: {device.decoded.productId}
-              </span>
-            )}
-            {device.decoded.discriminator !== undefined && (
-              <span className="px-2 py-1 rounded-md bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148]">
-                Disc: {device.decoded.discriminator}
-              </span>
-            )}
-            {device.serialNumber && (
-              <span className="px-2 py-1 rounded-md bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148]">
-                SN: {device.serialNumber}
-              </span>
+        {/* Several codes: pick the one your controller wants. */}
+        {device.codes.length > 1 && (
+          <div
+            role="tablist"
+            aria-label="Which code"
+            className="grid gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] text-xs font-medium"
+            style={{ gridTemplateColumns: `repeat(${device.codes.length}, minmax(0, 1fr))` }}
+          >
+            {device.codes.map((c, i) => {
+              const sameBefore = device.codes.slice(0, i).filter((o) => o.protocol === c.protocol).length;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={c.id === code?.id}
+                  onClick={() => setCodeIndex(i)}
+                  className={`h-9 rounded-lg cursor-pointer transition-colors ${
+                    c.id === code?.id
+                      ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white font-semibold shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {PROTOCOL_LABELS[c.protocol]}
+                  {sameBefore > 0 ? ` ${sameBefore + 1}` : ''}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* The code as its sticker shows it, in a tray with its copy buttons. Copy QR text is
+            for tools that take the QR's text instead of a scan (matter.js, chip-tool, Z-Wave JS). */}
+        {code && (
+          <div className="rounded-2xl border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#0b0f18] p-4 flex flex-col gap-3.5">
+            <CodeLabel code={code} />
+            <div className={`grid gap-2 text-xs ${qrPayload ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              <button
+                type="button"
+                onClick={() => void copy('code')}
+                className="h-9 rounded-lg font-semibold text-white bg-blue-600 hover:bg-blue-700 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                {copyState?.what === 'code' && copyState.ok ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copyLabel('code', code.protocol === 'zwave' ? 'Copy PIN' : 'Copy code')}</span>
+              </button>
+              {qrPayload && (
+                <button
+                  type="button"
+                  onClick={() => void copy('qr')}
+                  title={qrPayload}
+                  className="h-9 rounded-lg font-semibold border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#1a2234] hover:opacity-90 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {copyState?.what === 'qr' && copyState.ok ? <Check className="w-3.5 h-3.5" /> : <QrCode className="w-3.5 h-3.5" />}
+                  <span>{copyLabel('qr', 'Copy QR text')}</span>
+                </button>
+              )}
+            </div>
+            {copyState && !copyState.ok && (
+              <p role="alert" className="text-[11px] text-amber-700 dark:text-amber-400">
+                This browser blocked copying. Select it here instead:{' '}
+                <span className="font-mono select-all break-all">{copyState.what === 'qr' ? qrPayload : typed}</span>
+              </p>
             )}
           </div>
+        )}
+
+        {/* One quiet line on when the code works. The common surprise is using it to add an
+            already-paired device to a second app. */}
+        {code && (
+          <p data-testid="code-usage-note" className="-mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            {code.protocol === 'homekit'
+              ? 'For a new or reset accessory. Already in Apple Home? Invite people to your home instead.'
+              : code.protocol === 'zwave'
+                ? 'Type the PIN when your controller asks for it while adding the device securely.'
+                : 'For a new or reset device. Already set up? Share it from your current app instead.'}
+          </p>
+        )}
+
+        {/* Technical details for the code shown: collapsed, since pairing never needs them. */}
+        {code && technicalDetails(code, device).length > 0 && (
+          <details className="group rounded-xl border border-slate-200 dark:border-[#263148] text-xs">
+            <summary className="px-3 py-2.5 font-semibold cursor-pointer select-none list-none flex items-center justify-between [&::-webkit-details-marker]:hidden">
+              <span>Technical details</span>
+              <ChevronDown className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <dl className="px-3 pb-3 space-y-2.5">
+              {technicalDetails(code, device).map((row) => (
+                <div key={row.label}>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <dt className="font-medium">{row.label}</dt>
+                    <dd className="font-mono text-right break-all">{row.value}</dd>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">{row.help}</p>
+                </div>
+              ))}
+            </dl>
+          </details>
         )}
 
         {/* Location & Notes */}
@@ -300,7 +396,7 @@ export function RepairModal({
           </button>
 
           <div className="flex items-center gap-2">
-            {(device.qrPayload || device.manualCode) && (
+            {code && (
               <div ref={downloadMenuRef} className="relative">
                 <button
                   type="button"
@@ -352,13 +448,13 @@ export function RepairModal({
                         Vector sticker
                       </div>
                     </button>
-                    {device.qrPayload && (
+                    {qrPayload && (
                       <button
                         type="button"
                         role="menuitem"
                         onClick={() => {
                           void runDownload('QR PNG', () =>
-                            downloadQrPng(device.qrPayload!, displayTitle)
+                            downloadQrPng(qrPayload, displayTitle)
                           );
                         }}
                         className="w-full px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-[#1a2234] cursor-pointer border-t border-slate-100 dark:border-[#263148]"

@@ -1,6 +1,7 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type Database from 'better-sqlite3';
+import { findBlockingOwner, isDuplicateCodeError, type CodeIdentity } from './codes.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -47,40 +48,34 @@ export class TrashService {
    * live entries for one code is exactly what duplicate detection exists to prevent.
    */
   restore(id: string): RestoreResult {
-    const row = this.sqlite
-      .prepare(
-        `SELECT qr_payload AS qrPayload, manual_code AS manualCode
-         FROM devices WHERE id = ? AND deleted_at IS NOT NULL`
-      )
-      .get(id) as { qrPayload: string | null; manualCode: string | null } | undefined;
-    if (!row) return { ok: false, reason: 'not_found' };
+    const exists = this.sqlite
+      .prepare('SELECT 1 FROM devices WHERE id = ? AND deleted_at IS NOT NULL')
+      .get(id);
+    if (!exists) return { ok: false, reason: 'not_found' };
 
-    const conflict = this.sqlite
+    const codes = this.sqlite
       .prepare(
-        `SELECT id FROM devices
-         WHERE deleted_at IS NULL AND id <> ?
-           AND ((qr_payload IS NOT NULL AND qr_payload = ?)
-             OR (manual_code IS NOT NULL AND manual_code = ?))
-         LIMIT 1`
+        `SELECT protocol, qr_payload AS qrPayload, manual_code AS manualCode
+         FROM pairing_codes WHERE device_id = ?`
       )
-      .get(id, row.qrPayload, row.manualCode) as { id: string } | undefined;
-    if (conflict) return { ok: false, reason: 'duplicate', existingDeviceId: conflict.id };
+      .all(id) as CodeIdentity[];
+    const conflict = findBlockingOwner(this.sqlite, codes, id);
+    if (conflict) return { ok: false, reason: 'duplicate', existingDeviceId: conflict };
 
     try {
+      // The trigger on deleted_at makes the device's codes live again with it.
       this.sqlite
         .prepare('UPDATE devices SET deleted_at = NULL, updated_at = ? WHERE id = ?')
         .run(new Date().toISOString(), id);
     } catch (err) {
       // The unique live-code indexes (MV-15) close the race between the check above and
       // this write; report it the same way as the check would have.
-      if ((err as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') {
-        const winner = this.sqlite
-          .prepare(
-            `SELECT id FROM devices WHERE deleted_at IS NULL AND id <> ?
-               AND ((qr_payload IS NOT NULL AND qr_payload = ?) OR (manual_code IS NOT NULL AND manual_code = ?))`
-          )
-          .get(id, row.qrPayload, row.manualCode) as { id: string } | undefined;
-        return { ok: false, reason: 'duplicate', existingDeviceId: winner?.id ?? '' };
+      if (isDuplicateCodeError(err)) {
+        return {
+          ok: false,
+          reason: 'duplicate',
+          existingDeviceId: findBlockingOwner(this.sqlite, codes, id) ?? '',
+        };
       }
       throw err;
     }

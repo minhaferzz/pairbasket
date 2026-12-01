@@ -1,16 +1,16 @@
-import type { Category, Device, Room } from '@mattervault/shared';
+import type { Category, Device, Area } from '@mattervault/shared';
 import { ArrowLeft, Printer } from 'lucide-react';
-import { QrDisplay } from './QrDisplay.js';
+import { CodeLabel } from './CodeLabel.js';
 
 interface PrintSheetProps {
   devices: Device[];
-  rooms: Room[];
+  areas: Area[];
   categories: Category[];
   onBack: () => void;
 }
 
-export function PrintSheet({ devices, rooms, categories, onBack }: PrintSheetProps) {
-  const roomMap = new Map(rooms.map((r) => [r.id, r]));
+export function PrintSheet({ devices, areas, categories, onBack }: PrintSheetProps) {
+  const areaMap = new Map(areas.map((r) => [r.id, r]));
   const catMap = new Map(categories.map((c) => [c.id, c]));
 
   return (
@@ -63,38 +63,29 @@ export function PrintSheet({ devices, rooms, categories, onBack }: PrintSheetPro
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 print:grid-cols-2">
             {devices.map((d) => {
-              const room = d.roomId ? roomMap.get(d.roomId) : undefined;
+              const area = d.areaId ? areaMap.get(d.areaId) : undefined;
               const cat = d.categoryId ? catMap.get(d.categoryId) : undefined;
               const title = d.name || d.model || d.manufacturer || 'Unnamed Device';
               return (
                 <div
                   key={d.id}
-                  className="border border-slate-300 rounded-lg p-3 flex items-center gap-3 break-inside-avoid"
+                  className="border border-slate-300 rounded-lg p-3 space-y-2 break-inside-avoid"
                 >
-                  <div className="shrink-0 border border-slate-200 rounded p-1 bg-white">
-                    {d.qrPayload ? (
-                      <QrDisplay value={d.qrPayload} size={68} />
-                    ) : (
-                      <div className="w-[68px] h-[68px] flex flex-col items-center justify-center bg-slate-100 text-slate-600 rounded text-[11px] font-mono font-bold">
-                        <span>MANUAL</span>
-                        <span>ONLY</span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="min-w-0 space-y-0.5">
+                  <div className="min-w-0">
                     <div className="font-semibold text-xs text-slate-900 truncate">{title}</div>
                     <div className="text-[11px] text-slate-500 truncate">
-                      {room?.name ?? 'Unassigned'}
+                      {area?.name ?? 'Unassigned'}
                       {cat ? ` · ${cat.name}` : ''}
+                      {d.locationDetail ? ` · ${d.locationDetail}` : ''}
                     </div>
-                    {d.manualCode && (
-                      <div className="font-mono text-xs font-bold text-slate-900 pt-1">
-                        {d.manualCode}
+                  </div>
+                  {/* Every code, drawn the way its sticker prints it. */}
+                  <div className="flex flex-wrap gap-2">
+                    {d.codes.map((c) => (
+                      <div key={c.id} className="border border-slate-300 rounded-2xl">
+                        <CodeLabel code={c} size="sm" />
                       </div>
-                    )}
-                    {d.locationDetail && (
-                      <div className="text-[11px] text-slate-500 truncate">{d.locationDetail}</div>
-                    )}
+                    ))}
                   </div>
                 </div>
               );

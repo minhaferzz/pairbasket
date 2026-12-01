@@ -96,10 +96,12 @@ describe('MatterVault Server API', () => {
     });
     expect(okRes.status).toBe(200);
     const parsed = (await okRes.json()) as any;
-    expect(parsed.manualCode).toBe(CHIP_MANUAL);
-    expect(parsed.decoded.vendorId).toBe(65521);
-    expect(parsed.decoded.productId).toBe(32768);
-    expect(parsed.decoded.passcode).toBe(20202021);
+    expect(parsed.code.protocol).toBe('matter');
+    expect(parsed.code.manualCode).toBe(CHIP_MANUAL);
+    expect(parsed.code.decoded.vendorId).toBe(65521);
+    expect(parsed.code.decoded.productId).toBe(32768);
+    expect(parsed.code.decoded.passcode).toBe(20202021);
+    expect(parsed.duplicateDeviceId).toBeNull();
 
     const badRes = await ctx.app.request('/api/v1/parse', {
       method: 'POST',
@@ -108,18 +110,18 @@ describe('MatterVault Server API', () => {
     });
     expect(badRes.status).toBe(422);
     const errBody = (await badRes.json()) as any;
-    expect(errBody.error.code).toBe('INVALID_MATTER_PAYLOAD');
+    expect(errBody.error.code).toBe('INVALID_PAIRING_CODE');
   });
 
   it('supports device CRUD, Unsorted inbox, duplicate 409, delta sync, and atomic vault.json mirror', async () => {
     const ctx = createTestServer();
 
-    // Create unsorted device (no name, no room)
+    // Create unsorted device (no name, no area)
     const createRes = await ctx.app.request('/api/v1/devices', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        qrPayload: CHIP_QR,
+        codes: [{ payload: CHIP_QR }],
         tagNames: ['Thread', 'Home Assistant'],
         notes: 'Hold button 5s to reset.',
       }),
@@ -127,15 +129,16 @@ describe('MatterVault Server API', () => {
     expect(createRes.status).toBe(201);
     const created = (await createRes.json()) as any;
     expect(created.name).toBeNull();
-    expect(created.manualCode).toBe(CHIP_MANUAL);
-    expect(created.decoded.discriminator).toBe(3840);
+    expect(created.codes).toHaveLength(1);
+    expect(created.codes[0].manualCode).toBe(CHIP_MANUAL);
+    expect(created.codes[0].decoded.discriminator).toBe(3840);
     expect(created.tags.map((t: any) => t.name)).toEqual(['Home Assistant', 'Thread']);
 
     // Duplicate payload returns 409
     const dupRes = await ctx.app.request('/api/v1/devices', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ manualCode: CHIP_MANUAL }),
+      body: JSON.stringify({ codes: [{ payload: CHIP_MANUAL }] }),
     });
     expect(dupRes.status).toBe(409);
 
@@ -147,7 +150,8 @@ describe('MatterVault Server API', () => {
     await ctx.mirror.flushNow();
     expect(fs.existsSync(ctx.config.mirrorPath)).toBe(true);
     const mirrorJson = JSON.parse(fs.readFileSync(ctx.config.mirrorPath, 'utf8'));
-    expect(mirrorJson.schemaVersion).toBe(1);
+    expect(mirrorJson.schemaVersion).toBe(2);
+    expect(mirrorJson.devices[0].codes[0]).toMatchObject({ protocol: 'matter', manualCode: CHIP_MANUAL });
     expect(mirrorJson.devices).toHaveLength(1);
     expect(mirrorJson.devices[0].vendorId).toBe(65521);
 
@@ -162,7 +166,7 @@ describe('MatterVault Server API', () => {
     await ctx1.app.request('/api/v1/devices', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: 'Hallway Plug', manualCode: CHIP_MANUAL }),
+      body: JSON.stringify({ name: 'Hallway Plug', codes: [{ payload: CHIP_MANUAL }] }),
     });
 
     const exportRes = await ctx1.app.request('/api/v1/export?format=json');
@@ -225,17 +229,17 @@ describe('MatterVault Server API', () => {
     expect(badBearer.status).toBe(401);
   });
 
-  it('rejects case-insensitive duplicate rooms and categories with 409', async () => {
+  it('rejects case-insensitive duplicate areas and categories with 409', async () => {
     const ctx = createTestServer();
 
-    const r1 = await ctx.app.request('/api/v1/rooms', {
+    const r1 = await ctx.app.request('/api/v1/areas', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: 'Kitchen' }),
     });
     expect(r1.status).toBe(201);
 
-    const rDup = await ctx.app.request('/api/v1/rooms', {
+    const rDup = await ctx.app.request('/api/v1/areas', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: 'kitchen' }),
@@ -254,19 +258,19 @@ describe('MatterVault Server API', () => {
   it('supports bulk updating and bulk deleting multiple devices', async () => {
     const ctx = createTestServer();
 
-    const roomRes = await ctx.app.request('/api/v1/rooms', {
+    const areaRes = await ctx.app.request('/api/v1/areas', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: 'Office' }),
     });
-    const room = (await roomRes.json()) as { id: string };
+    const area = (await areaRes.json()) as { id: string };
 
     const d1Res = await ctx.app.request('/api/v1/devices', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: 'Plug 1',
-        manualCode: CHIP_MANUAL,
+        codes: [{ payload: CHIP_MANUAL }],
         tagNames: ['ExistingTag'],
       }),
     });
@@ -278,7 +282,7 @@ describe('MatterVault Server API', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: 'Plug 2',
-        manualCode: d2Manual,
+        codes: [{ payload: d2Manual }],
       }),
     });
     expect(d2Res.status).toBe(201);
@@ -289,7 +293,7 @@ describe('MatterVault Server API', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ids: [d1.id, d2.id],
-        roomId: room.id,
+        areaId: area.id,
         categoryId: 'cat_plugs',
         addTags: ['Thread'],
       }),
@@ -299,7 +303,7 @@ describe('MatterVault Server API', () => {
 
     const d1After = (await (await ctx.app.request(`/api/v1/devices/${d1.id}`)).json()) as any;
     expect(d1After.name).toBe('Plug 1'); // untouched
-    expect(d1After.roomId).toBe(room.id);
+    expect(d1After.areaId).toBe(area.id);
     expect(d1After.categoryId).toBe('cat_plugs');
     expect(d1After.tags.map((t: any) => t.name)).toEqual(['ExistingTag', 'Thread']);
 
@@ -313,7 +317,7 @@ describe('MatterVault Server API', () => {
     expect((await (await ctx.app.request('/api/v1/devices')).json()) as any[]).toHaveLength(0);
   });
 
-  it('rejects stale room/category references with 422 instead of a foreign-key 500', async () => {
+  it('rejects stale area/category references with 422 instead of a foreign-key 500', async () => {
     const ctx = createTestServer();
     const postJson = (url: string, body: unknown, method = 'POST') =>
       ctx.app.request(url, {
@@ -323,42 +327,42 @@ describe('MatterVault Server API', () => {
       });
 
     // Create is rejected before the insert, so the payload stays free for the next create.
-    expect((await postJson('/api/v1/devices', { qrPayload: CHIP_QR, roomId: 'ghost' })).status).toBe(422);
+    expect((await postJson('/api/v1/devices', { codes: [{ payload: CHIP_QR }], areaId: 'ghost' })).status).toBe(422);
 
-    const createRes = await postJson('/api/v1/devices', { qrPayload: CHIP_QR });
+    const createRes = await postJson('/api/v1/devices', { codes: [{ payload: CHIP_QR }] });
     expect(createRes.status).toBe(201);
     const created = (await createRes.json()) as any;
 
-    // Bulk edit against a room that was deleted in another session.
+    // Bulk edit against an area that was deleted in another session.
     const bulkRes = await postJson('/api/v1/devices/bulk', {
       ids: [created.id],
-      roomId: 'deleted-in-another-tab',
+      areaId: 'deleted-in-another-tab',
     });
     expect(bulkRes.status).toBe(422);
     const bulkErr = (await bulkRes.json()) as any;
     expect(bulkErr.error.code).toBe('INVALID_REFERENCE');
     expect(bulkErr.error.message).not.toMatch(/FOREIGN KEY/i);
-    expect(bulkErr.error.details).toEqual({ field: 'roomId', id: 'deleted-in-another-tab' });
+    expect(bulkErr.error.details).toEqual({ field: 'areaId', id: 'deleted-in-another-tab' });
 
     // The rejected bulk edit must not have written anything.
     const unchanged = (await (
       await ctx.app.request(`/api/v1/devices/${created.id}`)
     ).json()) as any;
-    expect(unchanged.roomId).toBeNull();
+    expect(unchanged.areaId).toBeNull();
     expect(unchanged.updatedAt).toBe(created.updatedAt);
 
     // Single-device PATCH shares the same guard.
     expect((await postJson(`/api/v1/devices/${created.id}`, { categoryId: 'ghost' }, 'PATCH')).status).toBe(422);
 
     // Valid references still apply, and null still clears.
-    const room = (await (await postJson('/api/v1/rooms', { name: 'Kitchen' })).json()) as any;
-    expect((await postJson('/api/v1/devices/bulk', { ids: [created.id], roomId: room.id })).status).toBe(200);
+    const area = (await (await postJson('/api/v1/areas', { name: 'Kitchen' })).json()) as any;
+    expect((await postJson('/api/v1/devices/bulk', { ids: [created.id], areaId: area.id })).status).toBe(200);
     expect(
-      ((await (await ctx.app.request(`/api/v1/devices/${created.id}`)).json()) as any).roomId
-    ).toBe(room.id);
-    expect((await postJson('/api/v1/devices/bulk', { ids: [created.id], roomId: null })).status).toBe(200);
+      ((await (await ctx.app.request(`/api/v1/devices/${created.id}`)).json()) as any).areaId
+    ).toBe(area.id);
+    expect((await postJson('/api/v1/devices/bulk', { ids: [created.id], areaId: null })).status).toBe(200);
     expect(
-      ((await (await ctx.app.request(`/api/v1/devices/${created.id}`)).json()) as any).roomId
+      ((await (await ctx.app.request(`/api/v1/devices/${created.id}`)).json()) as any).areaId
     ).toBeNull();
   });
 

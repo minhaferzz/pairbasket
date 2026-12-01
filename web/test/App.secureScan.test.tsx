@@ -1,7 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CATEGORIES, ROOMS, makeDevice, makeMeta } from './fixtures.js';
+import { CATEGORIES, AREAS, makeDevice, makeMeta } from './fixtures.js';
 
 vi.mock('../src/lib/api.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/api.js')>();
@@ -10,7 +10,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
     api: {
       getMeta: vi.fn(),
       listDevices: vi.fn(),
-      listRooms: vi.fn(),
+      listAreas: vi.fn(),
       listCategories: vi.fn(),
       listTags: vi.fn(),
     },
@@ -38,8 +38,8 @@ function setSecureContext(value: boolean) {
 
 beforeEach(() => {
   vi.mocked(api.getMeta).mockResolvedValue(makeMeta({ httpsEnabled: true, publicHttpsPort: 8443 }));
-  vi.mocked(api.listDevices).mockResolvedValue([makeDevice({ name: 'Desk Lamp' })]);
-  vi.mocked(api.listRooms).mockResolvedValue(ROOMS);
+  vi.mocked(api.listDevices).mockResolvedValue([makeDevice({ id: 'lamp', name: 'Desk Lamp' })]);
+  vi.mocked(api.listAreas).mockResolvedValue(AREAS);
   vi.mocked(api.listCategories).mockResolvedValue(CATEGORIES);
   vi.mocked(api.listTags).mockResolvedValue([]);
   vi.mocked(isTouchDevice).mockReturnValue(true);
@@ -106,5 +106,52 @@ describe('App · getting to the live camera', () => {
 
     expect(scanner()).toBeTruthy();
     expect(window.location.search).toBe('');
+  });
+});
+
+describe('App · live camera when adding a code to a saved device', () => {
+  const addCodeDialog = () => screen.queryByRole('dialog', { name: 'Add another code' });
+  const openLamp = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getAllByRole('button').find((b) => b.textContent?.includes('Desk Lamp'))!);
+
+  it('Edit offers the switch too, and warns that unsaved changes are lost', async () => {
+    const user = await renderApp();
+    await openLamp(user);
+    await user.click(screen.getByRole('button', { name: /Edit Details/ }));
+    await user.click(screen.getByRole('button', { name: 'Add another code' }));
+
+    const dialog = addCodeDialog()!;
+    expect(within(dialog).getByRole('link', { name: /Use live camera/ }).getAttribute('href')).toBe(
+      'https://localhost:8443/?scan=camera&device=lamp&from=edit'
+    );
+    expect(within(dialog).getByText(/save other changes first, or they're lost/)).toBeTruthy();
+  });
+
+  it('an older link made from Re-pair opens Edit with Add another code showing', async () => {
+    setSecureContext(true);
+    window.history.replaceState(null, '', '/?scan=camera&device=lamp&from=repair');
+    await renderApp();
+
+    expect(await screen.findByText('For Desk Lamp · saved when you press Save')).toBeTruthy();
+    expect(screen.getByText('Edit Device')).toBeTruthy();
+    expect(window.location.search).toBe('');
+  });
+
+  it('arriving from Edit reopens Edit with Add a code showing', async () => {
+    setSecureContext(true);
+    window.history.replaceState(null, '', '/?scan=camera&device=lamp&from=edit');
+    await renderApp();
+
+    expect(await screen.findByText('For Desk Lamp · saved when you press Save')).toBeTruthy();
+    expect(screen.getByText('Edit Device')).toBeTruthy();
+  });
+
+  it('a device that is gone gets a message instead of an empty dialog', async () => {
+    setSecureContext(true);
+    window.history.replaceState(null, '', '/?scan=camera&device=nope&from=repair');
+    await renderApp();
+
+    expect(await screen.findByText('That device is no longer in your vault.')).toBeTruthy();
+    expect(addCodeDialog()).toBeNull();
   });
 });

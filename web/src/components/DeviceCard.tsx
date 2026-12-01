@@ -1,38 +1,78 @@
-import type { Category, Device, Room } from '@mattervault/shared';
-import { Check, Star } from 'lucide-react';
+import type { Category, Device, Area } from '@mattervault/shared';
+import { Check } from 'lucide-react';
+import { PROTOCOL_BADGE, PROTOCOL_LABELS, PROTOCOL_MONOGRAM, deviceProtocols, typedCode } from '../lib/codes.js';
 import { QrDisplay } from './QrDisplay.js';
+
+/**
+ * Stands in for the QR thumbnail when no code has a QR: the primary code's protocol mark
+ * (MT, HK, ZW), since the code itself is a typed one.
+ */
+function CodeOnlyMark({ device, className }: { device: Pick<Device, 'codes'>; className: string }) {
+  const protocol = device.codes[0]?.protocol ?? 'matter';
+  return (
+    <div
+      role="img"
+      aria-label={`${PROTOCOL_LABELS[protocol]} code, no QR`}
+      className={`${className} flex items-center justify-center font-bold rounded ${PROTOCOL_BADGE[protocol]}`}
+    >
+      {PROTOCOL_MONOGRAM[protocol]}
+    </div>
+  );
+}
+
+/** One badge per protocol the device has a code for. */
+export function ProtocolBadges({ device }: { device: Pick<Device, 'codes'> }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      {deviceProtocols(device).map((p) => (
+        <span
+          key={p}
+          className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${PROTOCOL_BADGE[p]}`}
+        >
+          {PROTOCOL_LABELS[p]}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 interface DeviceCardProps {
   device: Device;
-  room?: Room;
+  area?: Area;
   category?: Category;
   viewMode: 'grid' | 'list';
   selectMode?: boolean;
   selected?: boolean;
   onSelect: (device: Device) => void;
-  onToggleFavorite: (device: Device) => void;
 }
 
 export function DeviceCard({
   device,
-  room,
+  area,
   category,
   viewMode,
   selectMode = false,
   selected = false,
   onSelect,
-  onToggleFavorite,
 }: DeviceCardProps) {
   const missing: string[] = [];
   if (!device.name?.trim()) missing.push('name');
-  if (!device.roomId) missing.push('room');
+  if (!device.areaId) missing.push('area');
   if (!device.categoryId) missing.push('category');
   const missingLabel = missing.length > 0 ? `Missing ${missing.join(' · ')}` : null;
 
   const statusLabel =
     device.status === 'storage' ? 'In Storage' : device.status === 'retired' ? 'Retired' : null;
 
-  const displayTitle = device.name || device.model || device.manufacturer || 'Unnamed Matter Device';
+  const displayTitle = device.name || device.model || device.manufacturer || 'Unnamed device';
+  const primary = device.codes[0];
+  // The thumbnail is the first code with a QR; the text is the primary code as typed.
+  const qrPayload = device.codes.find((c) => c.qrPayload)?.qrPayload ?? null;
+  const codeText = primary
+    ? primary.protocol === 'zwave'
+      ? `PIN ${typedCode(primary)}`
+      : primary.manualCode
+    : null;
   const subtitle = [device.manufacturer, device.name ? device.model : null]
     .filter(Boolean)
     .join(' · ');
@@ -49,24 +89,6 @@ export function DeviceCard({
     </span>
   ) : null;
 
-  const starButton = !selectMode ? (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onToggleFavorite(device);
-      }}
-      title={device.isFavorite ? 'Remove from favorites' : 'Pin as favorite'}
-      aria-label={device.isFavorite ? 'Remove from favorites' : 'Pin as favorite'}
-      className={`p-1 rounded-md transition-colors cursor-pointer ${
-        device.isFavorite
-          ? 'text-amber-500'
-          : 'text-slate-400 hover:text-amber-500 opacity-70 hover:opacity-100'
-      }`}
-    >
-      <Star className={`w-3.5 h-3.5 ${device.isFavorite ? 'fill-amber-500' : ''}`} />
-    </button>
-  ) : null;
 
   const cardBorderClass = selected
     ? 'border-blue-500 ring-1 ring-blue-500/40'
@@ -91,12 +113,10 @@ export function DeviceCard({
         <div className="flex items-center gap-3 min-w-0">
           {selectionBox}
           <div className="shrink-0 rounded-lg border border-slate-200 bg-white p-0.5">
-            {device.qrPayload ? (
-              <QrDisplay value={device.qrPayload} size={36} />
+            {qrPayload ? (
+              <QrDisplay value={qrPayload} size={36} />
             ) : (
-              <div className="w-9 h-9 flex items-center justify-center text-[11px] font-mono font-bold text-slate-500 bg-slate-100 rounded">
-                PIN
-              </div>
+              <CodeOnlyMark device={device} className="w-9 h-9 text-[11px]" />
             )}
           </div>
           <div className="min-w-0">
@@ -114,21 +134,18 @@ export function DeviceCard({
               )}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-              {room ? room.name : 'No Room'} {category ? `· ${category.name}` : ''}{' '}
+              {area ? area.name : 'No Area'} {category ? `· ${category.name}` : ''}{' '}
               {subtitle ? `· ${subtitle}` : ''}
             </div>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {device.manualCode && (
+          {codeText && (
             <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148]">
-              {device.manualCode}
+              {codeText}
             </span>
           )}
-          <span className="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">
-            {device.qrPayload ? 'QR + PIN' : 'Manual Only'}
-          </span>
-          {starButton}
+          <ProtocolBadges device={device} />
         </div>
       </div>
     );
@@ -153,9 +170,9 @@ export function DeviceCard({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5 mb-1">
             {selectionBox}
-            {room && (
+            {area && (
               <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-[#1a2234] text-slate-600 dark:text-slate-300">
-                {room.name}
+                {area.name}
               </span>
             )}
             {category && (
@@ -174,29 +191,24 @@ export function DeviceCard({
           </div>
           <div className="flex items-center gap-1">
             <div className="font-semibold text-sm truncate">{displayTitle}</div>
-            {starButton}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-            {subtitle || 'Matter Device'}
+            {subtitle || (primary ? `${PROTOCOL_LABELS[primary.protocol]} device` : 'Device')}
           </div>
         </div>
         <div className="shrink-0 rounded-lg border border-slate-200 bg-white p-1">
-          {device.qrPayload ? (
-            <QrDisplay value={device.qrPayload} size={46} />
+          {qrPayload ? (
+            <QrDisplay value={qrPayload} size={46} />
           ) : (
-            <div className="w-11 h-11 flex items-center justify-center text-xs font-mono font-bold text-slate-500 bg-slate-100 rounded">
-              PIN
-            </div>
+            <CodeOnlyMark device={device} className="w-11 h-11 text-xs" />
           )}
         </div>
       </div>
 
       <div className="space-y-2">
         <div className="font-mono text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] flex items-center justify-between">
-          <span>{device.manualCode ?? 'QR Only'}</span>
-          <span className="text-slate-500 dark:text-slate-400">
-            {device.qrPayload ? 'QR + PIN' : 'Manual Only'}
-          </span>
+          <span>{codeText}</span>
+          <ProtocolBadges device={device} />
         </div>
         {device.tags.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">

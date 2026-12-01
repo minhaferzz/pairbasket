@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { CATEGORIES, ROOMS, makeDevice, makeMeta } from './fixtures.js';
+import { CATEGORIES, AREAS, makeDevice, makeMeta } from './fixtures.js';
 
 vi.mock('../src/lib/api.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/api.js')>();
@@ -10,13 +10,14 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
     api: {
       getMeta: vi.fn(),
       listDevices: vi.fn(),
-      listRooms: vi.fn(),
+      listAreas: vi.fn(),
       listCategories: vi.fn(),
       listTags: vi.fn(),
       updateDevice: vi.fn(),
       deleteDevice: vi.fn(),
       bulkDeleteDevices: vi.fn(),
       restoreDevices: vi.fn(),
+      mergeDevices: vi.fn(),
     },
   };
 });
@@ -28,16 +29,16 @@ vi.mock('../src/lib/labelCard.js', () => ({}));
 import { App } from '../src/App.js';
 import { ApiClientError, api } from '../src/lib/api.js';
 
-const lamp = makeDevice({ id: 'lamp', name: 'Desk Lamp', roomId: 'room-office' });
-const plug = makeDevice({ id: 'plug', name: 'Kettle Plug', roomId: 'room-kitchen' });
-const sensor = makeDevice({ id: 'sensor', name: 'Fridge Sensor', roomId: 'room-kitchen' });
+const lamp = makeDevice({ id: 'lamp', name: 'Desk Lamp', areaId: 'area-office' });
+const plug = makeDevice({ id: 'plug', name: 'Kettle Plug', areaId: 'area-kitchen' });
+const sensor = makeDevice({ id: 'sensor', name: 'Fridge Sensor', areaId: 'area-kitchen' });
 
 let confirmSpy: MockInstance<(message?: string) => boolean>;
 
 beforeEach(() => {
   vi.mocked(api.getMeta).mockResolvedValue(makeMeta({ deviceCount: 3, trashRetentionDays: 14 }));
   vi.mocked(api.listDevices).mockResolvedValue([lamp, plug, sensor]);
-  vi.mocked(api.listRooms).mockResolvedValue(ROOMS);
+  vi.mocked(api.listAreas).mockResolvedValue(AREAS);
   vi.mocked(api.listCategories).mockResolvedValue(CATEGORIES);
   vi.mocked(api.listTags).mockResolvedValue([]);
   vi.mocked(api.deleteDevice).mockResolvedValue({ ok: true });
@@ -159,7 +160,7 @@ describe('App · bulk selection (MV-16)', () => {
   }
 
   function searchBox() {
-    return screen.getByPlaceholderText('Search devices, rooms, manual codes, notes...');
+    return screen.getByPlaceholderText('Search devices, areas, manual codes, notes...');
   }
 
   it('a device hidden by the search is dropped from the selection and is never deleted', async () => {
@@ -168,7 +169,7 @@ describe('App · bulk selection (MV-16)', () => {
     await selectDevices(user, ['Desk Lamp', 'Kettle Plug']);
     expect(screen.getByText('2 selected')).toBeTruthy();
 
-    // "kitchen" matches the plug's room name, so the office lamp drops out of view.
+    // "kitchen" matches the plug's area name, so the office lamp drops out of view.
     await user.type(searchBox(), 'kitchen');
     expect(screen.getByText('1 selected')).toBeTruthy();
 
@@ -220,5 +221,43 @@ describe('App · loading', () => {
     vi.mocked(api.getMeta).mockRejectedValue(new Error('Could not reach the server'));
     render(<App />);
     expect(await screen.findByText(/Could not reach the server/)).toBeTruthy();
+  });
+});
+
+describe('App · merge', () => {
+  async function selectDevices(user: ReturnType<typeof userEvent.setup>, names: string[]) {
+    await user.click(screen.getByRole('button', { name: 'Select multiple devices' }));
+    for (const n of names) await user.click(screen.getByText(n));
+  }
+
+  it('needs two devices, keeps the one you choose, and says where the other went', async () => {
+    vi.mocked(api.mergeDevices).mockResolvedValue(makeDevice({ id: 'plug', name: 'Kettle Plug' }));
+    const user = await renderApp();
+    await selectDevices(user, ['Desk Lamp']);
+    expect(screen.getByRole('button', { name: 'Merge' })).toHaveProperty('disabled', true);
+
+    await user.click(screen.getByText('Kettle Plug'));
+    await user.click(screen.getByRole('button', { name: 'Merge' }));
+    const dialog = screen.getByRole('dialog', { name: 'Merge 2 devices' });
+    expect(within(dialog).getByText(/will have 2 codes \(Matter\)/)).toBeTruthy();
+
+    await user.click(within(dialog).getByRole('radio', { name: /Kettle Plug/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Merge' }));
+    expect(api.mergeDevices).toHaveBeenCalledWith('plug', ['lamp']);
+    expect(await screen.findByText(/Merged into Kettle Plug\. The other device is in Trash as a backup\./)).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Merge 2 devices' })).toBeNull();
+    expect(screen.queryByText(/selected$/)).toBeNull();
+  });
+
+  it('a failed merge stays open and says why', async () => {
+    vi.mocked(api.mergeDevices).mockRejectedValue(
+      new ApiClientError(422, 'TOO_MANY_CODES', 'Together these devices have 11 codes; a device can hold up to 10.')
+    );
+    const user = await renderApp();
+    await selectDevices(user, ['Desk Lamp', 'Kettle Plug']);
+    await user.click(screen.getByRole('button', { name: 'Merge' }));
+    const dialog = screen.getByRole('dialog', { name: 'Merge 2 devices' });
+    await user.click(within(dialog).getByRole('button', { name: 'Merge' }));
+    expect(await within(dialog).findByText(/a device can hold up to 10/)).toBeTruthy();
   });
 });

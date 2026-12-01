@@ -3,8 +3,11 @@ import type {
   Device,
   ExportBundle,
   MetaResponse,
+  PairingCodeInput,
+  PairingCodeUpdate,
   ParseResponse,
-  Room,
+  Protocol,
+  Area,
   Tag,
 } from '@mattervault/shared';
 
@@ -74,7 +77,7 @@ export interface ImportSummary {
   skipped: number;
   restored: number;
   invalid: number;
-  roomsCreated: number;
+  areasCreated: number;
   categoriesCreated: number;
 }
 
@@ -91,16 +94,17 @@ export const api = {
     }),
 
   lock: () => request<{ ok: true }>('/api/v1/auth/session', { method: 'DELETE' }),
-  parsePayload: (payload: string) =>
+  /** `protocol` is only a hint for typed digits; scanned QR codes name their own protocol. */
+  parsePayload: (payload: string, protocol?: Protocol) =>
     request<ParseResponse>('/api/v1/parse', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ payload }),
+      body: JSON.stringify(protocol ? { payload, protocol } : { payload }),
     }),
 
   listDevices: (params?: {
     unsorted?: boolean;
-    roomId?: string;
+    areaId?: string;
     categoryId?: string;
     tag?: string;
     status?: string;
@@ -108,7 +112,7 @@ export const api = {
   }) => {
     const sp = new URLSearchParams();
     if (params?.unsorted) sp.set('unsorted', 'true');
-    if (params?.roomId) sp.set('roomId', params.roomId);
+    if (params?.areaId) sp.set('areaId', params.areaId);
     if (params?.categoryId) sp.set('categoryId', params.categoryId);
     if (params?.tag) sp.set('tag', params.tag);
     if (params?.status) sp.set('status', params.status);
@@ -119,10 +123,9 @@ export const api = {
 
   createDevice: (data: {
     name?: string | null;
-    qrPayload?: string | null;
-    manualCode?: string | null;
+    codes: PairingCodeInput[];
     categoryId?: string | null;
-    roomId?: string | null;
+    areaId?: string | null;
     locationDetail?: string | null;
     manufacturer?: string | null;
     model?: string | null;
@@ -138,19 +141,37 @@ export const api = {
       body: JSON.stringify(data),
     }),
 
-  updateDevice: (id: string, data: Record<string, unknown>) =>
+  updateDevice: (id: string, data: Record<string, unknown> & { codes?: PairingCodeUpdate[] }) =>
     request<Device>(`/api/v1/devices/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     }),
 
+  addCode: (deviceId: string, code: PairingCodeInput) =>
+    request<Device>(`/api/v1/devices/${deviceId}/codes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(code),
+    }),
+
+  /** Folds `sourceIds` into `targetId`; the others go to Trash. Returns the merged device. */
+  mergeDevices: (targetId: string, sourceIds: string[]) =>
+    request<Device>('/api/v1/devices/merge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetId, sourceIds }),
+    }),
+
+  removeCode: (deviceId: string, codeId: string) =>
+    request<Device>(`/api/v1/devices/${deviceId}/codes/${codeId}`, { method: 'DELETE' }),
+
   deleteDevice: (id: string) =>
     request<{ ok: true }>(`/api/v1/devices/${id}`, { method: 'DELETE' }),
 
   bulkUpdateDevices: (data: {
     ids: string[];
-    roomId?: string | null;
+    areaId?: string | null;
     categoryId?: string | null;
     status?: 'active' | 'storage' | 'retired';
     addTags?: string[];
@@ -194,20 +215,20 @@ export const api = {
   deleteDeviceImage: (id: string, kind: 'sticker' | 'device') =>
     request<{ ok: boolean }>(`/api/v1/devices/${id}/images/${kind}`, { method: 'DELETE' }),
 
-  listRooms: () => request<Room[]>('/api/v1/rooms'),
-  createRoom: (data: { name: string }) =>
-    request<Room>('/api/v1/rooms', {
+  listAreas: () => request<Area[]>('/api/v1/areas'),
+  createArea: (data: { name: string }) =>
+    request<Area>('/api/v1/areas', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     }),
-  updateRoom: (id: string, data: { name: string }) =>
-    request<Room>(`/api/v1/rooms/${id}`, {
+  updateArea: (id: string, data: { name: string }) =>
+    request<Area>(`/api/v1/areas/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     }),
-  deleteRoom: (id: string) => request<{ ok: true }>(`/api/v1/rooms/${id}`, { method: 'DELETE' }),
+  deleteArea: (id: string) => request<{ ok: true }>(`/api/v1/areas/${id}`, { method: 'DELETE' }),
 
   listCategories: () => request<Category[]>('/api/v1/categories'),
   createCategory: (data: { name: string }) =>

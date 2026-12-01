@@ -1,18 +1,22 @@
 import {
-  ExportBundleSchema,
+  ImportBundleSchema,
+  PairingCodeError,
+  parsePairingInput,
+  upgradeExportBundle,
   type Category,
   type ExportBundle,
-  type Room,
+  type ParsedPairingCode,
+  type Area,
   type Tag,
-  parseMatterInput,
 } from '@mattervault/shared';
 import type Database from 'better-sqlite3';
 import { newId } from '../utils/id.js';
+import { assertDistinct, findBlockingOwner, insertCodes, matterIdentity, type CodeIdentity } from './codes.js';
 
 export function buildExportBundle(sqlite: Database.Database, appVersion: string): ExportBundle {
-  const roomRows = sqlite
-    .prepare('SELECT id, name, floor, icon, sort_order AS sortOrder FROM rooms ORDER BY sort_order ASC, name ASC')
-    .all() as Room[];
+  const areaRows = sqlite
+    .prepare('SELECT id, name, floor, icon, sort_order AS sortOrder FROM areas ORDER BY sort_order ASC, name ASC')
+    .all() as Area[];
 
   const categoryRows = sqlite
     .prepare('SELECT id, name, icon, color FROM categories ORDER BY name ASC')
@@ -43,13 +47,10 @@ export function buildExportBundle(sqlite: Database.Database, appVersion: string)
       `SELECT
         id,
         name,
-        protocol,
-        qr_payload AS qrPayload,
-        manual_code AS manualCode,
         vendor_id AS vendorId,
         product_id AS productId,
         category_id AS categoryId,
-        room_id AS roomId,
+        area_id AS areaId,
         location_detail AS locationDetail,
         manufacturer,
         model,
@@ -67,13 +68,10 @@ export function buildExportBundle(sqlite: Database.Database, appVersion: string)
     .all() as Array<{
     id: string;
     name: string | null;
-    protocol: 'matter';
-    qrPayload: string | null;
-    manualCode: string | null;
     vendorId: number | null;
     productId: number | null;
     categoryId: string | null;
-    roomId: string | null;
+    areaId: string | null;
     locationDetail: string | null;
     manufacturer: string | null;
     model: string | null;
@@ -86,23 +84,35 @@ export function buildExportBundle(sqlite: Database.Database, appVersion: string)
     updatedAt: string;
   }>;
 
+  const codesByDevice = new Map<string, CodeIdentity[]>();
+  for (const row of sqlite
+    .prepare(
+      `SELECT c.device_id AS deviceId, c.protocol, c.qr_payload AS qrPayload, c.manual_code AS manualCode
+       FROM pairing_codes c JOIN devices d ON d.id = c.device_id
+       WHERE d.deleted_at IS NULL
+       ORDER BY c.device_id, c.sort_order, c.created_at, c.id`
+    )
+    .all() as (CodeIdentity & { deviceId: string })[]) {
+    const list = codesByDevice.get(row.deviceId) ?? [];
+    list.push({ protocol: row.protocol, qrPayload: row.qrPayload, manualCode: row.manualCode });
+    codesByDevice.set(row.deviceId, list);
+  }
+
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: new Date().toISOString(),
     appVersion,
-    rooms: roomRows,
+    areas: areaRows,
     categories: categoryRows,
     tags: tagRows,
     devices: deviceRows.map((d) => ({
       id: d.id,
       name: d.name,
-      protocol: d.protocol,
-      qrPayload: d.qrPayload,
-      manualCode: d.manualCode,
+      codes: codesByDevice.get(d.id) ?? [],
       vendorId: d.vendorId,
       productId: d.productId,
       categoryId: d.categoryId,
-      roomId: d.roomId,
+      areaId: d.areaId,
       locationDetail: d.locationDetail,
       manufacturer: d.manufacturer,
       model: d.model,
@@ -128,7 +138,7 @@ export interface ImportSummary {
   /** Devices that were in Trash and came back because the file contains them. */
   restored: number;
   invalid: number;
-  roomsCreated: number;
+  areasCreated: number;
   categoriesCreated: number;
 }
 
@@ -137,7 +147,8 @@ export function importVaultBundle(
   rawBundle: unknown,
   options: { dryRun: boolean; strategy: 'skip' | 'overwrite' }
 ): ImportSummary {
-  const bundle = ExportBundleSchema.parse(rawBundle);
+  // Version 1 files (one Matter code per device) are upgraded on the way in.
+  const bundle = upgradeExportBundle(ImportBundleSchema.parse(rawBundle));
 
   const summary: ImportSummary = {
     dryRun: options.dryRun,
@@ -148,12 +159,12 @@ export function importVaultBundle(
     skipped: 0,
     restored: 0,
     invalid: 0,
-    roomsCreated: 0,
+    areasCreated: 0,
     categoriesCreated: 0,
   };
 
-  const existingRooms = new Map(
-    (sqlite.prepare('SELECT id, name FROM rooms').all() as { id: string; name: string }[]).map((r) => [
+  const existingAreas = new Map(
+    (sqlite.prepare('SELECT id, name FROM areas').all() as { id: string; name: string }[]).map((r) => [
       r.id,
       r.name,
     ])
@@ -164,59 +175,60 @@ export function importVaultBundle(
     )
   );
 
-  const findDupStmt = sqlite.prepare(
-    `SELECT id, deleted_at AS deletedAt FROM devices
-     WHERE (qr_payload IS NOT NULL AND qr_payload = ?)
-        OR (manual_code IS NOT NULL AND manual_code = ?)
-        OR id = ?
-     -- The same device (id match) wins over a different device that merely shares a code;
-     -- then prefer a live match over a trashed one.
-     ORDER BY id = ? DESC, deleted_at IS NOT NULL
+  // The device this file entry refers to: the same id, else a device holding one of its
+  // codes. A live match wins over one in Trash.
+  const findByIdStmt = sqlite.prepare('SELECT id, deleted_at AS deletedAt FROM devices WHERE id = ?');
+  const findByCodeStmt = sqlite.prepare(
+    `SELECT d.id, d.deleted_at AS deletedAt
+     FROM pairing_codes c JOIN devices d ON d.id = c.device_id
+     WHERE c.protocol = ?
+       AND ((c.qr_payload IS NOT NULL AND c.qr_payload = ?) OR (c.protocol <> 'homekit' AND c.manual_code = ?))
+     ORDER BY d.deleted_at IS NOT NULL
      LIMIT 1`
   );
-
-  // A live device other than `selfId` already holding either code. Used before every
-  // write, because the unique live-code indexes (MV-15) would otherwise abort the whole
-  // import transaction on one conflicting row.
-  const findOtherLiveStmt = sqlite.prepare(
-    `SELECT id FROM devices
-     WHERE deleted_at IS NULL AND id <> ?
-       AND ((qr_payload IS NOT NULL AND qr_payload = ?)
-         OR (manual_code IS NOT NULL AND manual_code = ?))
-     LIMIT 1`
-  );
+  const findExisting = (id: string, codes: ParsedPairingCode[]) => {
+    const byId = findByIdStmt.get(id) as { id: string; deletedAt: string | null } | undefined;
+    if (byId) return byId;
+    for (const code of codes) {
+      const byCode = findByCodeStmt.get(code.protocol, code.qrPayload, code.manualCode) as
+        | { id: string; deletedAt: string | null }
+        | undefined;
+      if (byCode) return byCode;
+    }
+    return undefined;
+  };
 
   const runImport = () => {
-    const insertRoom = sqlite.prepare(
-      'INSERT OR IGNORE INTO rooms (id, name, floor, icon, sort_order) VALUES (?, ?, ?, ?, ?)'
+    const insertArea = sqlite.prepare(
+      'INSERT OR IGNORE INTO areas (id, name, floor, icon, sort_order) VALUES (?, ?, ?, ?, ?)'
     );
     const insertCat = sqlite.prepare(
       'INSERT OR IGNORE INTO categories (id, name, icon, color) VALUES (?, ?, ?, ?)'
     );
 
     // MV-05: a file from another MatterVault instance has its own ids for "Kitchen" or
-    // "Lighting". Match by id first, then by name (case-insensitive, like the room and
-    // category APIs), and only create what is genuinely new. `roomIdMap` translates the
+    // "Lighting". Match by id first, then by name (case-insensitive, like the area and
+    // category APIs), and only create what is genuinely new. `areaIdMap` translates the
     // file's ids into this vault's ids for the devices below.
-    const roomIdMap = new Map<string, string>();
-    const roomIdByName = new Map([...existingRooms].map(([id, n]) => [n.trim().toLowerCase(), id]));
-    for (const r of bundle.rooms) {
-      if (existingRooms.has(r.id)) {
-        roomIdMap.set(r.id, r.id);
+    const areaIdMap = new Map<string, string>();
+    const areaIdByName = new Map([...existingAreas].map(([id, n]) => [n.trim().toLowerCase(), id]));
+    for (const r of bundle.areas) {
+      if (existingAreas.has(r.id)) {
+        areaIdMap.set(r.id, r.id);
         continue;
       }
-      const sameName = roomIdByName.get(r.name.trim().toLowerCase());
+      const sameName = areaIdByName.get(r.name.trim().toLowerCase());
       if (sameName) {
-        roomIdMap.set(r.id, sameName);
+        areaIdMap.set(r.id, sameName);
         continue;
       }
-      summary.roomsCreated++;
+      summary.areasCreated++;
       if (!options.dryRun) {
-        insertRoom.run(r.id, r.name, r.floor ?? null, r.icon ?? null, r.sortOrder ?? 0);
+        insertArea.run(r.id, r.name, r.floor ?? null, r.icon ?? null, r.sortOrder ?? 0);
       }
-      existingRooms.set(r.id, r.name);
-      roomIdByName.set(r.name.trim().toLowerCase(), r.id);
-      roomIdMap.set(r.id, r.id);
+      existingAreas.set(r.id, r.name);
+      areaIdByName.set(r.name.trim().toLowerCase(), r.id);
+      areaIdMap.set(r.id, r.id);
     }
 
     const categoryIdMap = new Map<string, string>();
@@ -244,16 +256,18 @@ export function importVaultBundle(
 
     const insertDevice = sqlite.prepare(
       `INSERT INTO devices (
-        id, name, protocol, qr_payload, manual_code, vendor_id, product_id,
-        category_id, room_id, location_detail, manufacturer, model, serial_number,
+        id, name, vendor_id, product_id,
+        category_id, area_id, location_detail, manufacturer, model, serial_number,
         status, is_favorite, notes, purchase_date, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
+
+    const deleteCodes = sqlite.prepare('DELETE FROM pairing_codes WHERE device_id = ?');
 
     const updateDevice = sqlite.prepare(
       `UPDATE devices SET
-        name = ?, qr_payload = ?, manual_code = ?, vendor_id = ?, product_id = ?,
-        category_id = ?, room_id = ?, location_detail = ?, manufacturer = ?, model = ?,
+        name = ?, vendor_id = ?, product_id = ?,
+        category_id = ?, area_id = ?, location_detail = ?, manufacturer = ?, model = ?,
         serial_number = ?, status = ?, is_favorite = ?, notes = ?, purchase_date = ?, updated_at = ?,
         deleted_at = NULL
       WHERE id = ?`
@@ -267,41 +281,28 @@ export function importVaultBundle(
     );
 
     for (const item of bundle.devices) {
-      if (!item.qrPayload && !item.manualCode) {
-        summary.invalid++;
-        continue;
-      }
-
-      // Normalize/re-derive vendorId/productId if needed
-      let vendorId = item.vendorId ?? null;
-      let productId = item.productId ?? null;
-      let qrPayload = item.qrPayload ?? null;
-      let manualCode = item.manualCode ?? null;
-      let serialNumber = item.serialNumber ?? null;
-
+      // Re-parse every code: it normalizes formatting and drops anything unreadable.
+      let codes: ParsedPairingCode[];
       try {
-        const parsed = parseMatterInput(qrPayload ?? manualCode!);
-        if (parsed.primary.kind === 'qr') {
-          qrPayload = qrPayload ?? parsed.primary.qrPayload;
-          manualCode = manualCode ?? parsed.primary.manualCode;
-          vendorId = vendorId ?? parsed.primary.vendorId;
-          productId = productId ?? parsed.primary.productId;
-          serialNumber = serialNumber ?? parsed.primary.serialNumber ?? null;
-        } else {
-          manualCode = parsed.primary.manualCode;
-          vendorId = vendorId ?? parsed.primary.vendorId ?? null;
-          productId = productId ?? parsed.primary.productId ?? null;
-        }
-      } catch {
+        codes = item.codes.map((c) => parsePairingInput(c.qrPayload ?? c.manualCode, c.protocol));
+        assertDistinct(codes);
+      } catch (err) {
+        if (!(err instanceof PairingCodeError)) throw err;
         summary.invalid++;
         continue;
       }
+      if (codes.length === 0) {
+        summary.invalid++;
+        continue;
+      }
+      const identity = matterIdentity(codes);
+      const vendorId = item.vendorId ?? identity.vendorId;
+      const productId = item.productId ?? identity.productId;
+      const serialNumber = item.serialNumber ?? identity.serialNumber;
 
-      const existing = findDupStmt.get(qrPayload, manualCode, item.id, item.id) as
-        | { id: string; deletedAt: string | null }
-        | undefined;
-      const roomId = item.roomId
-        ? (roomIdMap.get(item.roomId) ?? (existingRooms.has(item.roomId) ? item.roomId : null))
+      const existing = findExisting(item.id, codes);
+      const areaId = item.areaId
+        ? (areaIdMap.get(item.areaId) ?? (existingAreas.has(item.areaId) ? item.areaId : null))
         : null;
       const categoryId = item.categoryId
         ? (categoryIdMap.get(item.categoryId) ??
@@ -311,7 +312,7 @@ export function importVaultBundle(
       // The file's device would collide with a different live device: for example a
       // backup row whose id matches device A while its code now belongs to device B.
       // Importing it would duplicate a pairing code, so it is left out.
-      if (findOtherLiveStmt.get(existing?.id ?? item.id ?? '', qrPayload, manualCode)) {
+      if (findBlockingOwner(sqlite, codes, existing?.id ?? item.id)) {
         summary.skipped++;
         continue;
       }
@@ -328,14 +329,15 @@ export function importVaultBundle(
         else summary.updated++;
         if (!options.dryRun) {
           const now = new Date().toISOString();
+          // Old codes go first: reviving a device from Trash makes its codes live, and a
+          // stale one could collide with another device and abort the whole import.
+          deleteCodes.run(existing.id);
           updateDevice.run(
             item.name ?? null,
-            qrPayload,
-            manualCode,
             vendorId,
             productId,
             categoryId,
-            roomId,
+            areaId,
             item.locationDetail ?? null,
             item.manufacturer ?? null,
             item.model ?? null,
@@ -347,6 +349,7 @@ export function importVaultBundle(
             now,
             existing.id
           );
+          insertCodes(sqlite, existing.id, codes, { now });
           clearDeviceTags.run(existing.id);
           for (const tagName of item.tags ?? []) {
             let tagRow = findTag.get(tagName) as { id: string } | undefined;
@@ -366,13 +369,10 @@ export function importVaultBundle(
           insertDevice.run(
             deviceId,
             item.name ?? null,
-            item.protocol ?? 'matter',
-            qrPayload,
-            manualCode,
             vendorId,
             productId,
             categoryId,
-            roomId,
+            areaId,
             item.locationDetail ?? null,
             item.manufacturer ?? null,
             item.model ?? null,
@@ -386,6 +386,7 @@ export function importVaultBundle(
             // ?updatedSince= delta sync even if it was last edited months ago elsewhere.
             now
           );
+          insertCodes(sqlite, deviceId, codes, { now });
           for (const tagName of item.tags ?? []) {
             let tagRow = findTag.get(tagName) as { id: string } | undefined;
             if (!tagRow) {

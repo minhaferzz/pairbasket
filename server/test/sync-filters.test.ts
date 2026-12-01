@@ -45,7 +45,7 @@ async function post<T = any>(ctx: ServerContext, url: string, body: unknown): Pr
 const get = async <T = any>(ctx: ServerContext, url: string): Promise<T> => (await (await ctx.app.request(url)).json()) as T;
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
-/** A complete export-format device row; tests override only what they care about. */
+/** A complete version 1 export device row (the import path for older files); tests override only what they care about. */
 const exportDevice = (over: Record<string, unknown>) => ({
   protocol: 'matter',
   name: null,
@@ -54,7 +54,7 @@ const exportDevice = (over: Record<string, unknown>) => ({
   vendorId: null,
   productId: null,
   categoryId: null,
-  roomId: null,
+  roomId: null, // version 1 exports call areas rooms
   locationDetail: null,
   manufacturer: null,
   model: null,
@@ -157,10 +157,10 @@ describe('DCL lookup caching (MV-10)', () => {
   });
 });
 
-describe('Import matches rooms and categories by name (MV-05)', () => {
+describe('Import matches areas and categories by name (MV-05)', () => {
   it('maps another instance\'s "Kitchen" onto this vault\'s Kitchen instead of duplicating it', async () => {
     const ctx = createTestServer();
-    const kitchen = await post(ctx, '/api/v1/rooms', { name: 'Kitchen' });
+    const kitchen = await post(ctx, '/api/v1/areas', { name: 'Kitchen' });
 
     const bundle = {
       schemaVersion: 1,
@@ -180,26 +180,26 @@ describe('Import matches rooms and categories by name (MV-05)', () => {
     };
 
     const dry = await post(ctx, '/api/v1/import?dryRun=true&strategy=skip', bundle);
-    expect(dry).toMatchObject({ roomsCreated: 1, categoriesCreated: 0, added: 2 });
+    expect(dry).toMatchObject({ areasCreated: 1, categoriesCreated: 0, added: 2 });
     await post(ctx, '/api/v1/import?dryRun=false&strategy=skip', bundle);
 
-    const rooms = await get<any[]>(ctx, '/api/v1/rooms');
-    expect(rooms.map((r) => r.name).sort()).toEqual(['Garage', 'Kitchen']);
-    const garage = rooms.find((r) => r.name === 'Garage');
+    const areas = await get<any[]>(ctx, '/api/v1/areas');
+    expect(areas.map((r) => r.name).sort()).toEqual(['Garage', 'Kitchen']);
+    const garage = areas.find((r) => r.name === 'Garage');
 
     const devices = await get<any[]>(ctx, '/api/v1/devices');
-    expect(devices.find((d) => d.id === 'imp-1')).toMatchObject({ roomId: kitchen.id, categoryId: 'cat_lighting' });
-    expect(devices.find((d) => d.id === 'imp-2')).toMatchObject({ roomId: garage.id });
+    expect(devices.find((d) => d.id === 'imp-1')).toMatchObject({ areaId: kitchen.id, categoryId: 'cat_lighting' });
+    expect(devices.find((d) => d.id === 'imp-2')).toMatchObject({ areaId: garage.id });
   });
 });
 
 describe('Sync signals cover taxonomy changes (MV-06)', () => {
-  it('moves lastModified when a room is renamed or a category is added', async () => {
+  it('moves lastModified when an area is renamed or a category is added', async () => {
     const ctx = createTestServer();
-    const room = await post(ctx, '/api/v1/rooms', { name: 'Den' });
+    const area = await post(ctx, '/api/v1/areas', { name: 'Den' });
     const before = (await get(ctx, '/api/v1/meta')).lastModified;
     await tick();
-    await ctx.app.request(`/api/v1/rooms/${room.id}`, { method: 'PATCH', ...json({ name: 'Study' }) });
+    await ctx.app.request(`/api/v1/areas/${area.id}`, { method: 'PATCH', ...json({ name: 'Study' }) });
     const afterRename = (await get(ctx, '/api/v1/meta')).lastModified;
     expect(afterRename > before).toBe(true);
     await tick();
@@ -207,25 +207,25 @@ describe('Sync signals cover taxonomy changes (MV-06)', () => {
     expect((await get(ctx, '/api/v1/meta')).lastModified > afterRename).toBe(true);
   });
 
-  it('reports devices changed by a room, category or tag delete to delta sync', async () => {
+  it('reports devices changed by an area, category or tag delete to delta sync', async () => {
     const ctx = createTestServer();
-    const room = await post(ctx, '/api/v1/rooms', { name: 'Attic' });
-    const inRoom = await post(ctx, '/api/v1/devices', { manualCode: nextCode(), roomId: room.id });
-    const inCat = await post(ctx, '/api/v1/devices', { manualCode: nextCode(), categoryId: 'cat_locks' });
-    const tagged = await post(ctx, '/api/v1/devices', { manualCode: nextCode(), tagNames: ['Zigbee'] });
-    const untouched = await post(ctx, '/api/v1/devices', { manualCode: nextCode() });
+    const area = await post(ctx, '/api/v1/areas', { name: 'Attic' });
+    const inArea = await post(ctx, '/api/v1/devices', { codes: [{ payload: nextCode() }], areaId: area.id });
+    const inCat = await post(ctx, '/api/v1/devices', { codes: [{ payload: nextCode() }], categoryId: 'cat_locks' });
+    const tagged = await post(ctx, '/api/v1/devices', { codes: [{ payload: nextCode() }], tagNames: ['Zigbee'] });
+    const untouched = await post(ctx, '/api/v1/devices', { codes: [{ payload: nextCode() }] });
     const tags = await get<any[]>(ctx, '/api/v1/tags');
 
     await tick();
     const since = new Date().toISOString();
     await tick();
-    await ctx.app.request(`/api/v1/rooms/${room.id}`, { method: 'DELETE' });
+    await ctx.app.request(`/api/v1/areas/${area.id}`, { method: 'DELETE' });
     await ctx.app.request('/api/v1/categories/cat_locks', { method: 'DELETE' });
     await ctx.app.request(`/api/v1/tags/${tags.find((t) => t.name === 'Zigbee').id}`, { method: 'DELETE' });
 
     const delta = await get<any[]>(ctx, `/api/v1/devices?updatedSince=${encodeURIComponent(since)}`);
     const byId = new Map(delta.map((d) => [d.id, d]));
-    expect(byId.get(inRoom.id)?.roomId).toBeNull();
+    expect(byId.get(inArea.id)?.areaId).toBeNull();
     expect(byId.get(inCat.id)?.categoryId).toBeNull();
     expect(byId.get(tagged.id)?.tags).toEqual([]);
     expect(byId.has(untouched.id)).toBe(false);
@@ -265,12 +265,12 @@ describe('Tag hydration (MV-09)', () => {
     const now = new Date().toISOString();
     sqlite.prepare("INSERT INTO tags (id, name) VALUES ('t-even', 'Even'), ('t-odd', 'Odd'), ('t-all', 'All')").run();
     const insertDevice = sqlite.prepare(
-      'INSERT INTO devices (id, name, manual_code, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
+      'INSERT INTO devices (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)'
     );
     const link = sqlite.prepare('INSERT INTO device_tags (device_id, tag_id) VALUES (?, ?)');
     sqlite.transaction(() => {
       for (let i = 0; i < 620; i++) {
-        insertDevice.run(`d${i}`, `Device ${i}`, `code-${i}`, now, now);
+        insertDevice.run(`d${i}`, `Device ${i}`, now, now);
         link.run(`d${i}`, i % 2 === 0 ? 't-even' : 't-odd');
         link.run(`d${i}`, 't-all');
       }
@@ -294,19 +294,19 @@ describe('Tag hydration (MV-09)', () => {
 describe('Server filters agree with the web client (MV-14)', () => {
   it('?q= and ?unsorted= return exactly what the shared predicates select', async () => {
     const ctx = createTestServer();
-    const kitchen = await post(ctx, '/api/v1/rooms', { name: 'Küche' });
+    const kitchen = await post(ctx, '/api/v1/areas', { name: 'Küche' });
     const specs = [
-      { name: 'Ceiling Light', roomId: kitchen.id, categoryId: 'cat_lighting', tagNames: ['Thread'] },
+      { name: 'Ceiling Light', areaId: kitchen.id, categoryId: 'cat_lighting', tagNames: ['Thread'] },
       { name: 'Plug_A 100%', categoryId: 'cat_plugs', notes: 'Behind the TV' },
-      { name: null, roomId: kitchen.id, tagNames: ['Home Assistant'] },
+      { name: null, areaId: kitchen.id, tagNames: ['Home Assistant'] },
       { name: 'Old Sensor', status: 'retired' },
-      { name: 'Door Lock', roomId: kitchen.id, categoryId: 'cat_locks', manufacturer: 'Acme', status: 'storage' },
+      { name: 'Door Lock', areaId: kitchen.id, categoryId: 'cat_locks', manufacturer: 'Acme', status: 'storage' },
       { name: '   ', model: 'X-100' },
     ];
-    for (const spec of specs) await post(ctx, '/api/v1/devices', { manualCode: nextCode(), ...spec });
+    for (const spec of specs) await post(ctx, '/api/v1/devices', { codes: [{ payload: nextCode() }], ...spec });
 
     const all = await get<Device[]>(ctx, '/api/v1/devices');
-    const rooms = new Map((await get<any[]>(ctx, '/api/v1/rooms')).map((r) => [r.id, r.name]));
+    const areas = new Map((await get<any[]>(ctx, '/api/v1/areas')).map((r) => [r.id, r.name]));
     const cats = new Map((await get<any[]>(ctx, '/api/v1/categories')).map((c) => [c.id, c.name]));
     const ids = (list: Device[]) => list.map((d) => d.id).sort();
 
@@ -314,14 +314,14 @@ describe('Server filters agree with the web client (MV-14)', () => {
       const server = await get<Device[]>(ctx, `/api/v1/devices?q=${encodeURIComponent(q)}`);
       const local = all.filter((d) =>
         matchesSearch(d, q, {
-          roomName: d.roomId ? rooms.get(d.roomId) : null,
+          areaName: d.areaId ? areas.get(d.areaId) : null,
           categoryName: d.categoryId ? cats.get(d.categoryId) : null,
         })
       );
       expect(ids(server), `q=${q}`).toEqual(ids(local));
     }
     // Spot-check the cases the old SQL LIKE got wrong.
-    expect((await get<Device[]>(ctx, '/api/v1/devices?q=k%C3%BCche')).length).toBe(3); // room name
+    expect((await get<Device[]>(ctx, '/api/v1/devices?q=k%C3%BCche')).length).toBe(3); // area name
     expect((await get<Device[]>(ctx, '/api/v1/devices?q=%25')).map((d) => d.name)).toEqual(['Plug_A 100%']); // literal %
 
     const unsorted = await get<Device[]>(ctx, '/api/v1/devices?unsorted=true');

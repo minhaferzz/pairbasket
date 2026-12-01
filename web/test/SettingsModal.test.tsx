@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { CATEGORIES, ROOMS, makeDevice, makeTrashed } from './fixtures.js';
+import { CATEGORIES, AREAS, makeDevice, makeTrashed, matterCode } from './fixtures.js';
 
 vi.mock('../src/lib/api.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/api.js')>();
@@ -14,7 +14,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       restoreDevices: vi.fn(),
       purgeTrashedDevice: vi.fn(),
       emptyTrash: vi.fn(),
-      deleteRoom: vi.fn(),
+      deleteArea: vi.fn(),
     },
   };
 });
@@ -23,7 +23,7 @@ vi.mock('../src/components/QrDisplay.js', () => ({ QrDisplay: () => null }));
 import { SettingsModal } from '../src/components/SettingsModal.js';
 import { api } from '../src/lib/api.js';
 
-const lamp = makeTrashed({ id: 'lamp', name: 'Desk Lamp', manualCode: '3497-011-2332' });
+const lamp = makeTrashed({ id: 'lamp', name: 'Desk Lamp', codes: [matterCode('3497-011-2332')] });
 const plug = makeTrashed({ id: 'plug', name: 'Kettle Plug' });
 
 let confirmSpy: MockInstance<(message?: string) => boolean>;
@@ -48,7 +48,7 @@ function renderSettings(devices = [makeDevice()]) {
   const onChanged = vi.fn();
   render(
     <SettingsModal
-      rooms={ROOMS}
+      areas={AREAS}
       categories={CATEGORIES}
       tags={[]}
       devices={devices}
@@ -146,23 +146,23 @@ describe('Settings · Trash tab', () => {
   });
 });
 
-describe('Settings · deleting a room (MV-22)', () => {
+describe('Settings · deleting an area (MV-22)', () => {
   it('says how many devices will become unassigned, and deletes only after a yes', async () => {
-    vi.mocked(api.deleteRoom).mockResolvedValue({ ok: true });
+    vi.mocked(api.deleteArea).mockResolvedValue({ ok: true });
     const devices = [
-      makeDevice({ roomId: 'room-kitchen' }),
-      makeDevice({ roomId: 'room-kitchen' }),
-      makeDevice({ roomId: 'room-office' }),
+      makeDevice({ areaId: 'area-kitchen' }),
+      makeDevice({ areaId: 'area-kitchen' }),
+      makeDevice({ areaId: 'area-office' }),
     ];
     const { user, onChanged } = renderSettings(devices);
 
     confirmSpy.mockReturnValueOnce(false);
-    await user.click(screen.getAllByTitle('Delete room')[0]!); // Kitchen
+    await user.click(screen.getAllByTitle('Delete area')[0]!); // Kitchen
     expect(String(confirmSpy.mock.calls[0]![0])).toContain('2 devices in it will become unassigned');
-    expect(api.deleteRoom).not.toHaveBeenCalled();
+    expect(api.deleteArea).not.toHaveBeenCalled();
 
-    await user.click(screen.getAllByTitle('Delete room')[0]!);
-    expect(api.deleteRoom).toHaveBeenCalledWith('room-kitchen');
+    await user.click(screen.getAllByTitle('Delete area')[0]!);
+    expect(api.deleteArea).toHaveBeenCalledWith('area-kitchen');
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
 });

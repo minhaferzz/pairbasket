@@ -14,7 +14,7 @@ describe('Select', () => {
     const select = screen.getByRole('combobox', { name: 'Status' });
     expect(select.tagName).toBe('SELECT');
     expect(select.className).toContain('appearance-none');
-    // Same inset as the text fields beside it, with room on the right for the chevron.
+    // Same inset as the text fields beside it, with area on the right for the chevron.
     expect(select.className).toMatch(/\bpl-3\b/);
     expect(select.className).toMatch(/\bpr-9\b/);
     expect(select.parentElement!.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
@@ -23,13 +23,13 @@ describe('Select', () => {
   it('passes value, onChange and other attributes through', async () => {
     const onChange = vi.fn();
     render(
-      <Select aria-label="Room" value="a" onChange={onChange} disabled={false} name="room">
+      <Select aria-label="Area" value="a" onChange={onChange} disabled={false} name="area">
         <option value="a">Kitchen</option>
         <option value="b">Office</option>
       </Select>
     );
-    const select = screen.getByRole('combobox', { name: 'Room' });
-    expect(select.getAttribute('name')).toBe('room');
+    const select = screen.getByRole('combobox', { name: 'Area' });
+    expect(select.getAttribute('name')).toBe('area');
     await userEvent.setup().selectOptions(select, 'b');
     expect(onChange).toHaveBeenCalled();
   });

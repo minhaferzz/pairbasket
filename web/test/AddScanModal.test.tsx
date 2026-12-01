@@ -2,13 +2,13 @@ import type { ParseResponse } from '@mattervault/shared';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CATEGORIES, ROOMS, makeDevice } from './fixtures.js';
+import { CATEGORIES, AREAS, makeDevice } from './fixtures.js';
 
 vi.mock('../src/lib/api.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/api.js')>();
   return {
     ...actual,
-    api: { parsePayload: vi.fn(), createDevice: vi.fn(), uploadDeviceImage: vi.fn(), createRoom: vi.fn() },
+    api: { parsePayload: vi.fn(), createDevice: vi.fn(), uploadDeviceImage: vi.fn(), createArea: vi.fn() },
   };
 });
 // The wasm QR decoder isn't loadable in jsdom; manual entry never calls it.
@@ -25,16 +25,24 @@ import { decodeQrFromFile, resizeImageForUpload } from '../src/lib/qrScanner.js'
 const MANUAL = '3497-011-2332';
 const QR = 'MT:Y.K9042C00KA0648G00';
 
-function parseResult(overrides: Partial<ParseResponse> = {}): ParseResponse {
+/** A /parse answer for a Matter code; `qrPayload` and `manualCode` describe the code itself. */
+function parseResult(
+  overrides: Partial<ParseResponse> & { qrPayload?: string | null; manualCode?: string } = {}
+): ParseResponse {
+  const { qrPayload = null, manualCode = '34970112332', ...rest } = overrides;
   return {
     inputType: 'manual',
-    qrPayload: null,
-    manualCode: '34970112332',
-    decoded: { vendorId: null, productId: null, discriminator: null, shortDiscriminator: 15, passcode: 20202021, serialNumber: null },
+    code: {
+      protocol: 'matter',
+      qrPayload,
+      manualCode,
+      decoded: { kind: 'manual', shortDiscriminator: 15, passcode: 20202021, payloadCount: 1 },
+    },
     allPayloads: [],
     dcl: null,
     duplicateDeviceId: null,
-    ...overrides,
+    duplicateBlocking: Boolean(rest.duplicateDeviceId),
+    ...rest,
   } as ParseResponse;
 }
 
@@ -57,7 +65,7 @@ function setup() {
   vi.useFakeTimers();
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const props = {
-    rooms: ROOMS,
+    areas: AREAS,
     categories: CATEGORIES,
     onClose: vi.fn(),
     onSaved: vi.fn(),
@@ -102,10 +110,13 @@ describe('AddScanModal · step 1, Type code (MV-10)', () => {
     expect(screen.queryByText('Manual Entry')).toBeNull();
   });
 
-  it('a bad checksum is reported at once and never sent to the server', async () => {
+  it('a bad checksum is pointed out after a pause, and never sent to the server', async () => {
     const { user } = setup();
     await enter(user, await openTypeCode(user), '3497-011-2333');
 
+    // Quiet while typing: the code might not be finished yet.
+    expect(screen.queryByText(/check digit|checksum|invalid/i)).toBeNull();
+    await advance(900);
     expect(screen.getByText(/check digit|checksum|invalid/i)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Continue' })).toHaveProperty('disabled', true);
     await advance(DEBOUNCE_MS * 2);
@@ -119,8 +130,8 @@ describe('AddScanModal · step 1, Type code (MV-10)', () => {
     expect(api.parsePayload).not.toHaveBeenCalled();
     await advance(DEBOUNCE_MS);
     expect(api.parsePayload).toHaveBeenCalledTimes(1);
-    expect(api.parsePayload).toHaveBeenCalledWith(MANUAL);
-    expect(screen.getByText('Valid manual code')).toBeTruthy();
+    expect(api.parsePayload).toHaveBeenCalledWith(MANUAL, 'matter');
+    expect(screen.getByText('Valid Matter manual code')).toBeTruthy();
     // Checking a code never jumps ahead on its own.
     expect(onCodeStep()).toBe(true);
   });
@@ -134,7 +145,7 @@ describe('AddScanModal · step 1, Type code (MV-10)', () => {
     await advance(DEBOUNCE_MS);
 
     expect(api.parsePayload).toHaveBeenCalledTimes(1);
-    expect(api.parsePayload).toHaveBeenCalledWith(QR);
+    expect(api.parsePayload).toHaveBeenCalledWith(QR, undefined);
   });
 
   it('a slow answer for an earlier input is ignored', async () => {
@@ -152,7 +163,7 @@ describe('AddScanModal · step 1, Type code (MV-10)', () => {
     expect(screen.getByText('Valid Matter QR code')).toBeTruthy();
 
     await act(async () => slow.resolve(parseResult()));
-    expect(screen.queryByText('Valid manual code')).toBeNull();
+    expect(screen.queryByText('Valid Matter manual code')).toBeNull();
     expect(screen.getByText('Valid Matter QR code')).toBeTruthy();
   });
 
@@ -161,7 +172,7 @@ describe('AddScanModal · step 1, Type code (MV-10)', () => {
     await typeAndContinue(user);
 
     expect(onDetails()).toBe(true);
-    expect(screen.getByText('Manual code')).toBeTruthy();
+    expect(screen.getByText('Matter · manual code')).toBeTruthy();
     expect(screen.getByTestId('confirmed-code').textContent).toBe('34970112332');
     expect(screen.queryByRole('tab')).toBeNull();
   });
@@ -213,7 +224,7 @@ describe('AddScanModal · step 2, Details', () => {
       parseResult({ inputType: 'qr', qrPayload: QR, dcl: { vendorName: 'Acme', productName: 'Smart Plug', deviceType: null, source: 'live' } })
     );
     await typeAndContinue(user, QR);
-    expect(screen.getByText('Matter QR code')).toBeTruthy();
+    expect(screen.getByText('Matter · QR code')).toBeTruthy();
     expect(screen.getByLabelText('Name')).toHaveProperty('value', 'Desk Lamp');
     expect(screen.getByLabelText('Model')).toHaveProperty('value', 'My own model');
   });
@@ -237,24 +248,24 @@ describe('AddScanModal · step 2, Details', () => {
     await advance(0);
 
     expect(api.createDevice).toHaveBeenCalledWith(
-      expect.objectContaining({ manualCode: '34970112332', name: 'Desk Lamp' })
+      expect.objectContaining({ codes: [{ payload: '34970112332', protocol: 'matter' }], name: 'Desk Lamp' })
     );
     expect(props.onSaved).toHaveBeenCalled();
     expect(props.onClose).toHaveBeenCalled();
   });
 
-  it('Save & add another saves, keeps room and category, and returns to step 1', async () => {
+  it('Save & add another saves, keeps area and category, and returns to step 1', async () => {
     vi.mocked(api.createDevice).mockResolvedValue(makeDevice());
     const { user, props } = setup();
     await typeAndContinue(user);
     await user.type(screen.getByLabelText('Name'), 'Desk Lamp');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Room' }), 'Office');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Area' }), 'Office');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Category' }), 'Lights');
     await user.click(screen.getByRole('button', { name: 'Save & add another' }));
     await advance(0);
 
     expect(api.createDevice).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Desk Lamp', roomId: 'room-office', categoryId: 'cat-light' })
+      expect.objectContaining({ name: 'Desk Lamp', areaId: 'area-office', categoryId: 'cat-light' })
     );
     expect(props.onSaved).toHaveBeenCalled();
     expect(props.onClose).not.toHaveBeenCalled();
@@ -262,10 +273,10 @@ describe('AddScanModal · step 2, Details', () => {
     expect(screen.getByRole('status').textContent).toContain('Saved Desk Lamp to Office. Type the next code.');
     expect(screen.getByLabelText('Pairing code')).toHaveProperty('value', '');
 
-    // The next device starts with an empty name but the same room and category.
+    // The next device starts with an empty name but the same area and category.
     await typeAndContinue(user);
     expect(screen.getByLabelText('Name')).toHaveProperty('value', '');
-    expect(screen.getByRole('combobox', { name: 'Room' })).toHaveProperty('value', 'room-office');
+    expect(screen.getByRole('combobox', { name: 'Area' })).toHaveProperty('value', 'area-office');
     expect(screen.getByRole('combobox', { name: 'Category' })).toHaveProperty('value', 'cat-light');
   });
 
@@ -278,7 +289,7 @@ describe('AddScanModal · step 2, Details', () => {
     await user.click(screen.getByRole('button', { name: 'Save to Vault' }));
     await advance(0);
 
-    expect(screen.getByText('This pairing code already exists in your vault.')).toBeTruthy();
+    expect(screen.getByText('One of these codes already exists in your vault.')).toBeTruthy();
     expect(props.onClose).not.toHaveBeenCalled();
     expect(onDetails()).toBe(true);
   });
@@ -289,7 +300,7 @@ describe('AddScanModal · camera tab over plain HTTP', () => {
     Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true });
     render(
       <AddScanModal
-        rooms={ROOMS}
+        areas={AREAS}
         categories={CATEGORIES}
         httpsPort={httpsPort}
         onClose={vi.fn()}
@@ -321,7 +332,7 @@ describe('AddScanModal · scan several devices', () => {
   beforeEach(() => {
     URL.createObjectURL = vi.fn(() => 'blob:sticker');
     URL.revokeObjectURL = vi.fn();
-    vi.mocked(decodeQrFromFile).mockResolvedValue({ text: QR, isMatter: true } as never);
+    vi.mocked(decodeQrFromFile).mockResolvedValue({ text: QR, isPairingCode: true } as never);
     vi.mocked(resizeImageForUpload).mockResolvedValue(new Blob(['x']));
     vi.mocked(api.parsePayload).mockResolvedValue(
       parseResult({ inputType: 'qr', qrPayload: QR, manualCode: '34970112332' })
@@ -335,7 +346,7 @@ describe('AddScanModal · scan several devices', () => {
 
   function renderModal() {
     const props = {
-      rooms: ROOMS,
+      areas: AREAS,
       categories: CATEGORIES,
       onClose: vi.fn(),
       onSaved: vi.fn(),
@@ -362,24 +373,24 @@ describe('AddScanModal · scan several devices', () => {
     expect(screen.queryByRole('switch')).toBeNull();
   });
 
-  it('turning it on reveals the room picker, which starts on "no room"', async () => {
+  it('turning it on reveals the area picker, which starts on "no area"', async () => {
     const { user } = renderModal();
     await user.click(toggle());
     expect(toggle().getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('Put them in')).toBeTruthy();
-    expect(screen.getByDisplayValue('No room yet (sort later)')).toBeTruthy();
+    expect(screen.getByDisplayValue('No area yet (sort later)')).toBeTruthy();
   });
 
-  it('saves each sticker straight away into the chosen room, then counts it with a Review link', async () => {
+  it('saves each sticker straight away into the chosen area, then counts it with a Review link', async () => {
     const { user, props } = renderModal();
     await user.click(screen.getByRole('tab', { name: 'Photo' }));
     await user.click(toggle());
-    await user.selectOptions(screen.getByDisplayValue('No room yet (sort later)'), 'Office');
+    await user.selectOptions(screen.getByDisplayValue('No area yet (sort later)'), 'Office');
     await uploadSticker(user);
 
     await waitFor(() =>
       expect(api.createDevice).toHaveBeenCalledWith(
-        expect.objectContaining({ qrPayload: QR, roomId: 'room-office' })
+        expect.objectContaining({ codes: [{ payload: QR, protocol: 'matter' }], areaId: 'area-office' })
       )
     );
     expect(api.uploadDeviceImage).toHaveBeenCalledWith('new-1', 'sticker', expect.any(Blob), 'sticker.jpg');
@@ -393,12 +404,12 @@ describe('AddScanModal · scan several devices', () => {
     expect(props.onSaved).toHaveBeenCalled();
   });
 
-  it('with no room chosen, saves with no room', async () => {
+  it('with no area chosen, saves with no area', async () => {
     const { user } = renderModal();
     await user.click(screen.getByRole('tab', { name: 'Photo' }));
     await user.click(toggle());
     await uploadSticker(user);
-    await waitFor(() => expect(api.createDevice).toHaveBeenCalledWith(expect.objectContaining({ roomId: null })));
+    await waitFor(() => expect(api.createDevice).toHaveBeenCalledWith(expect.objectContaining({ areaId: null })));
   });
 
   it('skips a code that is already in the vault', async () => {
@@ -418,7 +429,7 @@ describe('AddScanModal · scan several devices', () => {
     await user.click(screen.getByRole('tab', { name: 'Photo' }));
     await uploadSticker(user);
     expect(await screen.findByText('Step 2 of 2 · Details')).toBeTruthy();
-    expect(screen.getByText('Matter QR code')).toBeTruthy();
+    expect(screen.getByText('Matter · QR code')).toBeTruthy();
     expect(screen.getByAltText('Sticker photo')).toBeTruthy();
     expect(api.createDevice).not.toHaveBeenCalled();
   });

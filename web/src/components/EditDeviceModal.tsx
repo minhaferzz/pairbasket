@@ -1,30 +1,39 @@
-import type { Category, Device, Room } from '@mattervault/shared';
-import { Upload, X } from 'lucide-react';
+import type { Category, Device, PairingCode, ParseResponse, Area } from '@mattervault/shared';
+import { Plus, Upload, X } from 'lucide-react';
 import { useState } from 'react';
-import { api } from '../lib/api.js';
+import { ApiClientError, api } from '../lib/api.js';
 import { resizeImageForUpload } from '../lib/qrScanner.js';
+import { AddScanModal } from './AddScanModal.js';
+import { duplicateNote } from './CodeCapture.js';
+import { CodeTile } from './CodeTile.js';
 import { Select } from './Select.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
 
 interface EditDeviceModalProps {
   device: Device;
-  rooms: Room[];
+  areas: Area[];
   categories: Category[];
   onClose: () => void;
   onSaved: () => void;
   onTaxonomyChanged: () => void;
+  /** The built-in HTTPS port, for the live camera when adding a code over plain HTTP. */
+  httpsPort?: number | null;
+  /** Open with "Add a code" showing (after switching to HTTPS from here). */
+  startAddingCode?: boolean;
 }
 
 export function EditDeviceModal({
   device,
-  rooms,
+  areas,
   categories,
   onClose,
   onSaved,
   onTaxonomyChanged,
+  httpsPort,
+  startAddingCode = false,
 }: EditDeviceModalProps) {
   const [name, setName] = useState(device.name ?? '');
-  const [roomId, setRoomId] = useState(device.roomId ?? '');
+  const [areaId, setAreaId] = useState(device.areaId ?? '');
   const [categoryId, setCategoryId] = useState(device.categoryId ?? '');
   const [locationDetail, setLocationDetail] = useState(device.locationDetail ?? '');
   const [manufacturer, setManufacturer] = useState(device.manufacturer ?? '');
@@ -36,6 +45,29 @@ export function EditDeviceModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stickerFile, setStickerFile] = useState<Blob | null>(null);
+  // Codes: the saved ones still kept, plus new ones. Both apply only when Save is pressed.
+  const [keptCodes, setKeptCodes] = useState<PairingCode[]>(device.codes);
+  const [newCodes, setNewCodes] = useState<ParseResponse[]>([]);
+  // "Add another code" opens the Add dialog for this device; the code waits here for Save.
+  const [addingCode, setAddingCode] = useState(startAddingCode);
+  const codeCount = keptCodes.length + newCodes.length;
+  const codesChanged = newCodes.length > 0 || keptCodes.length !== device.codes.length;
+
+  // Called by the Add dialog; a thrown error is shown there and the dialog stays open.
+  const handleNewCode = (res: ParseResponse) => {
+    const key = (protocol: string, payload: string) => `${protocol}:${payload}`;
+    const incoming = key(res.code.protocol, res.code.qrPayload ?? res.code.manualCode);
+    const listed = [
+      ...keptCodes.map((c) => key(c.protocol, c.qrPayload ?? c.manualCode)),
+      ...newCodes.map((c) => key(c.code.protocol, c.code.qrPayload ?? c.code.manualCode)),
+    ];
+    if (listed.includes(incoming)) throw new Error('That code is already on this device.');
+    if (res.duplicateDeviceId && res.duplicateBlocking && res.duplicateDeviceId !== device.id) {
+      throw new Error("That code is already in your vault, so it can't be added again.");
+    }
+    setError(null);
+    setNewCodes((prev) => [...prev, res]);
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,7 +81,7 @@ export function EditDeviceModal({
 
       await api.updateDevice(device.id, {
         name: name.trim() || null,
-        roomId: roomId || null,
+        areaId: areaId || null,
         categoryId: categoryId || null,
         locationDetail: locationDetail.trim() || null,
         manufacturer: manufacturer.trim() || null,
@@ -58,6 +90,17 @@ export function EditDeviceModal({
         status,
         tagNames,
         notes: notes || null,
+        ...(codesChanged
+          ? {
+              codes: [
+                ...keptCodes.map((c) => ({ id: c.id })),
+                ...newCodes.map((c) => ({
+                  payload: c.code.qrPayload ?? c.code.manualCode,
+                  protocol: c.code.protocol,
+                })),
+              ],
+            }
+          : {}),
       });
 
       if (stickerFile) {
@@ -67,7 +110,13 @@ export function EditDeviceModal({
 
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save changes');
+      setError(
+        err instanceof ApiClientError && err.status === 409
+          ? 'One of the new codes is already in your vault.'
+          : err instanceof Error
+            ? err.message
+            : 'Failed to save changes'
+      );
     } finally {
       setSaving(false);
     }
@@ -101,6 +150,65 @@ export function EditDeviceModal({
           </div>
         )}
 
+        <div className="space-y-2 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold">Pairing codes</span>
+            <span className="text-slate-500 dark:text-slate-400">
+              {codeCount} {codeCount === 1 ? 'code' : 'codes'}
+              {newCodes.length > 0 ? ` · ${newCodes.length} unsaved` : ''}
+            </span>
+          </div>
+          {keptCodes.map((c) => (
+            <CodeTile
+              key={c.id}
+              code={c}
+              action={
+                codeCount > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setKeptCodes((prev) => prev.filter((k) => k.id !== c.id))}
+                    className="px-2 py-2 font-semibold text-slate-500 dark:text-slate-400 hover:underline cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 max-w-[5.5rem] text-right">
+                    Only code: can't be removed
+                  </span>
+                )
+              }
+            />
+          ))}
+          {newCodes.map((c, i) => (
+            <CodeTile
+              key={`new-${c.code.protocol}-${c.code.qrPayload ?? c.code.manualCode}`}
+              code={c.code}
+              isNew
+              warning={duplicateNote(c, device.id)}
+              action={
+                <button
+                  type="button"
+                  onClick={() => setNewCodes((prev) => prev.filter((_, j) => j !== i))}
+                  className="px-2 py-2 font-semibold text-slate-500 dark:text-slate-400 hover:underline cursor-pointer"
+                >
+                  Remove
+                </button>
+              }
+            />
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setAddingCode(true);
+            }}
+            className="h-11 w-full rounded-xl border border-dashed border-slate-300 dark:border-[#334155] text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-blue-500"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            Add another code
+          </button>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div className="sm:col-span-2">
             <label className="block font-medium mb-1">Device Name</label>
@@ -114,12 +222,12 @@ export function EditDeviceModal({
           </div>
 
           <TaxonomySelect
-            label="Room"
-            options={rooms}
-            value={roomId}
-            onChange={setRoomId}
-            onCreate={async (roomName) => {
-              const created = await api.createRoom({ name: roomName });
+            label="Area"
+            options={areas}
+            value={areaId}
+            onChange={setAreaId}
+            onCreate={async (areaName) => {
+              const created = await api.createArea({ name: areaName });
               onTaxonomyChanged();
               return created;
             }}
@@ -247,6 +355,16 @@ export function EditDeviceModal({
           </button>
         </div>
       </form>
+      {addingCode && (
+        <AddScanModal
+          targetDevice={device}
+          targetNote="saved when you press Save"
+          httpsPort={httpsPort}
+          switchNote="The page reloads: save other changes first, or they're lost."
+          onAddCode={handleNewCode}
+          onClose={() => setAddingCode(false)}
+        />
+      )}
     </div>
   );
 }
