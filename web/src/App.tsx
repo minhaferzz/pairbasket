@@ -1014,10 +1014,18 @@ export function App() {
       )}
 
       {selectMode && !printMode && (
+        // Fades the cards out behind the bar, so it reads as above the page, not part of it.
+        <div
+          aria-hidden="true"
+          className="no-print pointer-events-none fixed inset-x-0 bottom-0 h-32 z-20 bg-linear-to-t from-slate-50 via-slate-50/80 to-transparent dark:from-[#0b0f17] dark:via-[#0b0f17]/80"
+        />
+      )}
+      {selectMode && !printMode && (
         <div className="no-print fixed bottom-[max(1rem,env(safe-area-inset-bottom))] inset-x-4 max-w-2xl mx-auto z-30">
-          <div className="bg-white/95 dark:bg-[#121826]/95 backdrop-blur-md border border-slate-200 dark:border-[#263148] rounded-2xl shadow-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs">
+          {/* A raised panel (lighter than the cards, blue-edged like a selected card). */}
+          <div className="bg-white dark:bg-[#1c2538] border border-blue-500/60 dark:border-blue-400/50 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/60 ring-1 ring-black/5 dark:ring-black/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs">
             <div className="flex items-center gap-3 min-h-7">
-              <span className="font-semibold" aria-live="polite">
+              <span className="text-sm font-semibold" aria-live="polite">
                 {selectedDevices.length > 0
                   ? `${selectedDevices.length} selected`
                   : isTouchDevice()
@@ -1060,7 +1068,7 @@ export function App() {
                 disabled={selectedDevices.length < 2}
                 onClick={() => setShowMergeModal(true)}
                 title="Combine devices saved twice, such as one per sticker"
-                className="px-3 py-2 sm:py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] disabled:opacity-40 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+                className="px-3 py-2 sm:py-1.5 rounded-lg border border-slate-300 dark:border-[#3a4766] disabled:opacity-40 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed"
               >
                 <Merge className="w-3.5 h-3.5" />
                 <span>Merge</span>
