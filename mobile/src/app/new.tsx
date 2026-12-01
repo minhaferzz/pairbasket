@@ -57,6 +57,7 @@ export default function NewDeviceScreen() {
       <Stack.Screen
         options={{
           headerShown: true,
+          headerTitleAlign: 'center',
           title: 'New device',
           headerStyle: { backgroundColor: colors.surface },
           headerTitleStyle: { color: colors.text },
@@ -90,7 +91,7 @@ export default function NewDeviceScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 18, paddingBottom: 48 },
-  action: { color: colors.blueText, fontSize: 17 },
+  action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
   bold: { fontWeight: '600' },
   offline: { color: colors.amber, fontSize: 14, lineHeight: 19 },
   error: { color: colors.red, fontSize: 15 },

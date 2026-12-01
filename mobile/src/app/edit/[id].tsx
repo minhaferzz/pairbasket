@@ -48,6 +48,7 @@ export default function EditDeviceScreen() {
       <Stack.Screen
         options={{
           headerShown: true,
+          headerTitleAlign: 'center',
           title: 'Edit device',
           headerStyle: { backgroundColor: colors.surface },
           headerTitleStyle: { color: colors.text },
@@ -100,7 +101,7 @@ export default function EditDeviceScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 18, paddingBottom: 48 },
-  action: { color: colors.blueText, fontSize: 17 },
+  action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
   code: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   codeText: { flex: 1, fontFamily: fonts.mono, fontSize: 15, color: colors.text },

@@ -10,6 +10,9 @@ the vault on the phone so codes open offline, and queues devices added while off
   type the address and key. The key is kept in the Keychain (iOS) or Keystore (Android).
   Plain `http://` is only accepted for home-network addresses (private IPs, Tailscale,
   single-label names, `.local`); anything else needs `https://`.
+  The QR carries the address the web app was opened with. If that was the self-signed
+  HTTPS port, the phone can't trust it yet: open the web app over plain HTTP on your LAN
+  (port 8484 by default) before showing the QR, or type the address.
 - **Devices:** the same cards, badges and sticker-style labels as the web app, with search,
   area and protocol filters, and Group by area. Tap a device for its codes, Copy code /
   Copy PIN, Copy QR text, details, Edit and Move to Trash.

@@ -2,7 +2,7 @@
 
 A self-hosted vault for your smart-home pairing codes: Matter, HomeKit and Z-Wave. Scan the QR sticker or type the code once, and you'll have it when a device needs re-pairing after a factory reset, long after the sticker or box is gone.
 
-It runs as one Docker container (Unraid template included), stores everything in SQLite with a readable `vault.json` copy beside it, and has a documented REST API for a future mobile app.
+It runs as one Docker container (Unraid template included), stores everything in SQLite with a readable `vault.json` copy beside it, and has a documented REST API, used by the iPhone and Android app in [`mobile/`](mobile/README.md).
 
 ## Features
 
@@ -146,6 +146,10 @@ Interactive documentation is at `/api/docs`, and the OpenAPI 3.1 spec at `/api/v
 - **Deleting** moves devices to Trash. Restore them with `POST /api/v1/trash/{id}/restore`.
 - **Errors** always look like `{ "error": { "code", "message", "details" } }`. Common codes: `409 DUPLICATE_PAYLOAD` (that pairing code is already in the vault), `422 INVALID_PAIRING_CODE` (not a valid code), `422 LAST_CODE` (removing a device's only code), `401 UNAUTHORIZED` and `429 TOO_MANY_ATTEMPTS`. Unexpected errors return a generic message with an `errorId` that matches a line in the container log.
 
+## Mobile app
+
+The iPhone and Android app lives in [`mobile/`](mobile/README.md) (Expo, React Native). Link it by scanning the QR under Settings › API › Connect a mobile app. It keeps a copy of your vault on the phone, so codes open and copy without the server; editing needs the server, and devices you add while offline wait on the phone and sync on their own. It only accepts plain `http://` for home-network addresses; anything else needs `https://`.
+
 ## Development
 
 Requires Node.js 24 (see `.nvmrc`).
@@ -159,4 +163,4 @@ npm run typecheck
 npm run build
 ```
 
-The project has three workspaces: `shared` (Matter code parsing and shared types), `server` (the Hono API and SQLite) and `web` (the React app). CI runs the typecheck and tests on every push before building the Docker image.
+The project has three workspaces: `shared` (code parsing and shared types), `server` (the Hono API and SQLite) and `web` (the React app). The mobile app in `mobile/` is deliberately not a workspace: it has its own lockfile, uses `shared` directly, and is left out of the Docker image and its CI build (see [mobile/README.md](mobile/README.md)). CI runs the typecheck and tests on every push before building the Docker image.

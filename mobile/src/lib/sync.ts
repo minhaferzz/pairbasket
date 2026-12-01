@@ -37,7 +37,7 @@ export interface PendingDevice {
   existingDeviceId?: string;
 }
 
-type SyncApi = Pick<Api, 'listDevices' | 'listAreas' | 'listCategories' | 'listTags' | 'createDevice' | 'addCode'>;
+type SyncApi = Pick<Api, 'getMeta' | 'listDevices' | 'listAreas' | 'listCategories' | 'listTags' | 'createDevice' | 'addCode'>;
 
 /** The newest change the copy holds: the cursor for asking the server what changed since. */
 export function latestUpdate(devices: Device[]): string | undefined {
@@ -56,12 +56,19 @@ export function applyDelta(devices: Device[], delta: Device[]): Device[] {
   return [...byId.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /**
  * Refreshes the copy. Devices come as a delta when the copy already has some (only what
  * changed, including deletions); areas, categories and tags are small and come whole.
+ * A copy older than the server's Trash retention gets everything again: a device deleted
+ * and purged meanwhile no longer appears in any delta, so it would otherwise linger here.
  */
 export async function pull(api: SyncApi, snapshot: VaultSnapshot, now = new Date()): Promise<VaultSnapshot> {
-  const since = snapshot.devices.length ? latestUpdate(snapshot.devices) : undefined;
+  const meta = await api.getMeta();
+  const stale =
+    !snapshot.syncedAt || now.getTime() - Date.parse(snapshot.syncedAt) > (meta.trashRetentionDays - 1) * DAY_MS;
+  const since = !stale && snapshot.devices.length ? latestUpdate(snapshot.devices) : undefined;
   const [delta, areas, categories, tags] = await Promise.all([
     api.listDevices(since),
     api.listAreas(),

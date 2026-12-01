@@ -37,6 +37,7 @@ export default function AddCodeScreen() {
       <Stack.Screen
         options={{
           headerShown: true,
+          headerTitleAlign: 'center',
           title: `Add a code · ${name}`,
           headerStyle: { backgroundColor: colors.surface },
           headerTitleStyle: { color: colors.text },
@@ -70,7 +71,7 @@ export default function AddCodeScreen() {
 }
 
 const styles = StyleSheet.create({
-  action: { color: colors.blueText, fontSize: 17 },
+  action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
   sheet: {
     position: 'absolute',
     left: 8,

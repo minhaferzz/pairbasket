@@ -43,6 +43,7 @@ function pending(localId: string, payload: string, state: PendingDevice['state']
 
 function api(overrides: Record<string, unknown> = {}) {
   return {
+    getMeta: vi.fn(async () => ({ trashRetentionDays: 30 })),
     listDevices: vi.fn(async () => [] as Device[]),
     listAreas: vi.fn(async () => []),
     listCategories: vi.fn(async () => []),
@@ -78,8 +79,16 @@ describe('pull', () => {
     const first = await pull(a, EMPTY_SNAPSHOT, new Date('2026-12-01T10:00:00Z'));
     expect((a as { listDevices: ReturnType<typeof vi.fn> }).listDevices).toHaveBeenCalledWith(undefined);
     expect(first.syncedAt).toBe('2026-12-01T10:00:00.000Z');
-    await pull(a, first);
+    await pull(a, first, new Date('2026-12-02T10:00:00Z'));
     expect((a as { listDevices: ReturnType<typeof vi.fn> }).listDevices).toHaveBeenLastCalledWith('2026-12-01T01:00:00Z');
+  });
+
+  it('starts over when the copy is older than the server keeps deleted devices', async () => {
+    const a = api({ listDevices: vi.fn(async () => [device('b', '2026-12-20T01:00:00Z')]) });
+    const old = { ...EMPTY_SNAPSHOT, devices: [device('purged', '2026-11-01T00:00:00Z')], syncedAt: '2026-11-01T00:00:00Z' };
+    const result = await pull(a, old, new Date('2026-12-20T10:00:00Z'));
+    expect((a as { listDevices: ReturnType<typeof vi.fn> }).listDevices).toHaveBeenCalledWith(undefined);
+    expect(result.devices.map((d) => d.id)).toEqual(['b']);
   });
 });
 
