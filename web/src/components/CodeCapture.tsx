@@ -30,6 +30,12 @@ const TYPE_HINTS: Record<Protocol, string> = {
   zwave: 'The full 40-digit DSK. The PIN is its first 5 digits.',
 };
 
+/** The vault's HTTPS address on this host, for the bookmark tip. */
+function httpsHome(port: number): string {
+  const host = window.location.hostname.includes(':') ? `[${window.location.hostname}]` : window.location.hostname;
+  return `https://${host}:${port}${window.location.pathname}`;
+}
+
 export const NEXT_PROMPT: Record<TabMode, string> = {
   camera: 'Point the camera at the next sticker.',
   photo: 'Choose the next photo.',
@@ -45,6 +51,12 @@ interface CodeCaptureProps {
   switchTarget?: ScanTarget | null;
   /** Shown with the switch, e.g. that unsaved changes are lost when the page reloads. */
   switchNote?: string;
+  /**
+   * Replaces the switch link with a button that runs this instead (Add uses it to save the
+   * new device first, then switch). It navigates itself; a thrown error is the caller's to show.
+   */
+  onSwitch?: () => Promise<void>;
+  switchLabel?: string;
   initialTab?: TabMode;
   onTabChange?: (tab: TabMode) => void;
   /** Each code read and checked by the server. `blob` is the photo it came from, if any. */
@@ -81,6 +93,8 @@ export function CodeCapture({
   httpsPort,
   switchTarget = null,
   switchNote,
+  onSwitch,
+  switchLabel = 'Use live camera (HTTPS)',
   initialTab = 'camera',
   onTabChange,
   onCode,
@@ -113,6 +127,7 @@ export function CodeCapture({
   const [hasTorch, setHasTorch] = useState(false);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
 
+  const [switching, setSwitching] = useState(false);
   const isSecure = typeof window !== 'undefined' && window.isSecureContext;
   const switchPort = canSwitchToHttps(httpsPort) ? httpsPort : null;
   const hasGetUserMedia = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia);
@@ -471,16 +486,38 @@ export function CodeCapture({
                     }}
                   />
                 </label>
-                {switchPort && (
-                  <a
-                    href={httpsScanUrl(switchPort, undefined, undefined, switchTarget)}
-                    className="h-11 w-full px-4 rounded-lg border border-emerald-600/60 bg-white/70 dark:bg-[#121826]/70 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold inline-flex items-center justify-center gap-2"
-                  >
-                    <Lock className="w-4 h-4 shrink-0" />
-                    <span>Use live camera (HTTPS)</span>
-                  </a>
-                )}
+                {switchPort &&
+                  (onSwitch ? (
+                    <button
+                      type="button"
+                      disabled={switching}
+                      onClick={() => {
+                        setSwitching(true);
+                        void onSwitch().catch(() => setSwitching(false));
+                      }}
+                      className="h-11 w-full px-4 rounded-lg border border-emerald-600/60 bg-white/70 dark:bg-[#121826]/70 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                    >
+                      <Lock className="w-4 h-4 shrink-0" />
+                      <span>{switching ? 'Saving…' : switchLabel}</span>
+                    </button>
+                  ) : (
+                    <a
+                      href={httpsScanUrl(switchPort, undefined, undefined, switchTarget)}
+                      className="h-11 w-full px-4 rounded-lg border border-emerald-600/60 bg-white/70 dark:bg-[#121826]/70 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold inline-flex items-center justify-center gap-2"
+                    >
+                      <Lock className="w-4 h-4 shrink-0" />
+                      <span>{switchLabel}</span>
+                    </a>
+                  ))}
               </div>
+              {switchPort && (
+                // Opening the vault over HTTPS from the start makes every switch unnecessary.
+                <p data-testid="https-bookmark-tip" className="text-slate-500 dark:text-slate-400">
+                  Tip: once this phone trusts the certificate, bookmark{' '}
+                  <span className="font-mono break-all">{httpsHome(switchPort)}</span> and open MatterVault
+                  from there. Every scanner then has the live camera, with no switching.
+                </p>
+              )}
             </div>
           )}
         </div>

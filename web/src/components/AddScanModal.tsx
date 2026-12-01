@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiClientError } from '../lib/api.js';
 import { resizeImageForUpload } from '../lib/qrScanner.js';
+import { httpsScanUrl, navigateTo } from '../lib/secureScan.js';
 import { CodeCapture, NEXT_PROMPT, duplicateNote, type TabMode } from './CodeCapture.js';
 import { CodeTile } from './CodeTile.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
@@ -174,6 +175,56 @@ export function AddScanModal({
     setStep('code');
   };
 
+  /** Creates the device from the form (and attaches the sticker photo). */
+  const createFromForm = async (): Promise<Device> => {
+    const tagNames = tagsText
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const created = await api.createDevice({
+      name: name.trim() || null,
+      codes: codes.map(toInput),
+      roomId: roomId || null,
+      categoryId: categoryId || null,
+      locationDetail: locationDetail.trim() || null,
+      manufacturer: manufacturer.trim() || null,
+      model: model.trim() || null,
+      serialNumber: serialFrom(codes),
+      notes: notes || null,
+      tagNames,
+    });
+    if (uploadedBlob && attachImage) {
+      const resized = await resizeImageForUpload(uploadedBlob);
+      await api.uploadDeviceImage(created.id, 'sticker', resized, 'sticker.jpg');
+    }
+    return created;
+  };
+
+  const saveErrorMessage = (err: unknown) =>
+    err instanceof ApiClientError && err.status === 409
+      ? 'One of these codes already exists in your vault.'
+      : err instanceof Error
+        ? err.message
+        : 'Failed to save device';
+
+  /**
+   * The second code of a device that isn't saved yet, over plain HTTP: the live camera needs
+   * HTTPS, and the switch reloads the page (a different address keeps nothing). So the device
+   * is saved first, and the HTTPS page reopens it in Edit with "Add a code" on the camera.
+   */
+  const saveAndSwitchToHttps = async () => {
+    if (!httpsPort) return;
+    setError(null);
+    try {
+      const created = await createFromForm();
+      onSaved();
+      navigateTo(httpsScanUrl(httpsPort, undefined, undefined, { deviceId: created.id, from: 'edit' }));
+    } catch (err) {
+      setError(saveErrorMessage(err));
+      throw err;
+    }
+  };
+
   const handleSave = async (addAnother: boolean) => {
     if (codes.length === 0) {
       setError('Scan or type a code first.');
@@ -183,28 +234,7 @@ export function AddScanModal({
     setSaving(true);
     setError(null);
     try {
-      const tagNames = tagsText
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean);
-
-      const created = await api.createDevice({
-        name: name.trim() || null,
-        codes: codes.map(toInput),
-        roomId: roomId || null,
-        categoryId: categoryId || null,
-        locationDetail: locationDetail.trim() || null,
-        manufacturer: manufacturer.trim() || null,
-        model: model.trim() || null,
-        serialNumber: serialFrom(codes),
-        notes: notes || null,
-        tagNames,
-      });
-
-      if (uploadedBlob && attachImage) {
-        const resized = await resizeImageForUpload(uploadedBlob);
-        await api.uploadDeviceImage(created.id, 'sticker', resized, 'sticker.jpg');
-      }
+      await createFromForm();
 
       onSaved();
       if (!addAnother) {
@@ -230,11 +260,7 @@ export function AddScanModal({
       setStep('code');
       setStatusMessage(`Saved ${savedLabel}${roomName ? ` to ${roomName}` : ''}. ${NEXT_PROMPT[tab]}`);
     } catch (err) {
-      if (err instanceof ApiClientError && err.status === 409) {
-        setError('One of these codes already exists in your vault.');
-      } else {
-        setError(err instanceof Error ? err.message : 'Failed to save device');
-      }
+      setError(saveErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -509,7 +535,10 @@ export function AddScanModal({
             </button>
             <CodeCapture
               active={step === 'extra'}
-              httpsPort={null}
+              httpsPort={httpsPort}
+              onSwitch={saveAndSwitchToHttps}
+              switchLabel="Save and use live camera"
+              switchNote="Saves this device with what you've entered so far, then opens it over HTTPS with the camera ready for its next code."
               onCode={(res) => handleExtraCode(res)}
               onStatus={setStatusMessage}
               onError={setError}

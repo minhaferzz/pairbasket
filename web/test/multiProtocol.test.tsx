@@ -31,11 +31,17 @@ vi.mock('../src/lib/labelCard.js', () => ({
   downloadQrPng: vi.fn(),
 }));
 
+vi.mock('../src/lib/secureScan.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/lib/secureScan.js')>();
+  return { ...actual, navigateTo: vi.fn() };
+});
+
 import { AddScanModal } from '../src/components/AddScanModal.js';
 import { DeviceCard } from '../src/components/DeviceCard.js';
 import { EditDeviceModal } from '../src/components/EditDeviceModal.js';
 import { RepairModal } from '../src/components/RepairModal.js';
-import { api } from '../src/lib/api.js';
+import { ApiClientError, api } from '../src/lib/api.js';
+import { navigateTo } from '../src/lib/secureScan.js';
 
 const MATTER = '3497-011-2332';
 const HOMEKIT = '482-91-357';
@@ -479,5 +485,58 @@ describe('Device card', () => {
     );
     expect(screen.getByText('PIN 18234')).toBeTruthy();
     expect(screen.getByText('Z-Wave')).toBeTruthy();
+  });
+});
+
+describe("A new device's second code over plain HTTP", () => {
+  async function toSecondCodeScreen() {
+    Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true });
+    render(
+      <AddScanModal
+        rooms={ROOMS}
+        categories={CATEGORIES}
+        httpsPort={8443}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+        onTaxonomyChanged={vi.fn()}
+      />
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '34970112332');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.type(await screen.findByLabelText('Name'), 'Eve Energy');
+    await user.click(screen.getByRole('button', { name: 'Add another code' }));
+    return user;
+  }
+
+  it('offers Save and use live camera: saves the device, then opens it in Edit over HTTPS', async () => {
+    vi.mocked(api.createDevice).mockResolvedValue(makeDevice({ id: 'new-eve' }));
+    const user = await toSecondCodeScreen();
+
+    expect(screen.queryByRole('link', { name: /Use live camera/ })).toBeNull();
+    expect(screen.getByText(/Saves this device with what you've entered so far/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Save and use live camera' }));
+
+    expect(api.createDevice).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Eve Energy', codes: [{ payload: MATTER, protocol: 'matter' }] })
+    );
+    expect(navigateTo).toHaveBeenCalledWith('https://localhost:8443/?scan=camera&device=new-eve&from=edit');
+  });
+
+  it('a failed save stays put, says why, and does not switch', async () => {
+    vi.mocked(navigateTo).mockClear();
+    vi.mocked(api.createDevice).mockRejectedValue(new ApiClientError(409, 'DUPLICATE_PAYLOAD', 'exists'));
+    const user = await toSecondCodeScreen();
+    await user.click(screen.getByRole('button', { name: 'Save and use live camera' }));
+
+    expect(await screen.findByText('One of these codes already exists in your vault.')).toBeTruthy();
+    expect(navigateTo).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Save and use live camera' })).toHaveProperty('disabled', false);
+  });
+
+  it('suggests bookmarking the HTTPS address', async () => {
+    await toSecondCodeScreen();
+    expect(screen.getByTestId('https-bookmark-tip').textContent).toContain('https://localhost:8443/');
   });
 });
