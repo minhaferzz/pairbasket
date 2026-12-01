@@ -99,7 +99,11 @@ export function PickerSheet({
                     onSelect(o.value);
                     onClose();
                   }}
-                  style={({ pressed }) => [styles.option, pressed && { backgroundColor: colors.menuPressed }]}>
+                  style={({ pressed }) => [
+                    styles.option,
+                    o.destructive && styles.destructive,
+                    pressed && { backgroundColor: colors.menuPressed },
+                  ]}>
                   <Text
                     style={[
                       styles.optionText,
@@ -179,6 +183,8 @@ const makeStyles = (colors: Colors) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border,
     },
+    /** Set apart from the actions above it. */
+    destructive: { marginTop: 8, borderTopWidth: 1 },
     optionText: { fontSize: 16, color: colors.text },
     check: { fontSize: 16, color: colors.blueText },
     createRow: {

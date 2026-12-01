@@ -1,6 +1,6 @@
 import { getMissingFields, type Device } from '@mattervault/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronDown, Download, Ellipsis, EllipsisVertical, Pencil, Share } from 'lucide-react-native';
+import { ChevronDown, Ellipsis, EllipsisVertical, Pencil } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -39,7 +39,6 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
   const { snapshot, online, deleteDevice } = useVault();
   const [deleting, setDeleting] = useState(false);
   const [shown, setShown] = useState<Device['codes'][number] | null>(null);
-  const [exportMenu, setExportMenu] = useState(false);
   const [moreMenu, setMoreMenu] = useState(false);
   const exporter = useRef<LabelExportHandle>(null);
   const device = snapshot.devices.find((d) => d.id === deviceId)!;
@@ -106,18 +105,6 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
         options={{
           headerRight: () => (
             <View style={styles.headerButtons}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={exportVerb}
-                onPress={() => setExportMenu(true)}
-                hitSlop={8}
-                style={styles.headerButton}>
-                {Platform.OS === 'android' ? (
-                  <Download size={20} color={colors.blueText} />
-                ) : (
-                  <Share size={20} color={colors.blueText} />
-                )}
-              </Pressable>
               <Pressable accessibilityRole="button" onPress={edit} hitSlop={8} style={styles.headerButton}>
                 <Pencil size={17} color={offline ? colors.textFaint : colors.blueText} />
                 <Text style={[styles.headerAction, offline && { color: colors.textFaint }]}>Edit</Text>
@@ -177,25 +164,17 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
         visible={moreMenu}
         title={title}
         selected={null}
-        options={[{ value: 'delete', label: 'Delete', destructive: true }]}
-        onSelect={(v) => {
-          // Let the sheet close before the confirmation appears.
-          if (v === 'delete') setTimeout(confirmDelete, 350);
-        }}
-        onClose={() => setMoreMenu(false)}
-      />
-      <PickerSheet
-        visible={exportMenu}
-        title={exportVerb}
-        selected={null}
         options={[
-          { value: 'label', label: 'Label card (PNG)' },
-          ...(shown?.qrPayload ? [{ value: 'qr', label: 'QR code only (PNG)' }] : []),
+          { value: 'label', label: `${exportVerb} label card` },
+          ...(shown?.qrPayload ? [{ value: 'qr', label: `${exportVerb} QR code` }] : []),
+          { value: 'delete', label: 'Delete', destructive: true },
         ]}
         onSelect={(v) => {
-          if (v) setTimeout(() => void exportCode(v as 'label' | 'qr'), 350);
+          // Let the sheet close before the share sheet or confirmation appears.
+          if (v === 'delete') setTimeout(confirmDelete, 350);
+          else if (v) setTimeout(() => void exportCode(v as 'label' | 'qr'), 350);
         }}
-        onClose={() => setExportMenu(false)}
+        onClose={() => setMoreMenu(false)}
       />
     </>
   );
