@@ -1,5 +1,6 @@
 import type { Category, Device, Area } from '@mattervault/shared';
 import { Check } from 'lucide-react';
+import { useEffect, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { PROTOCOL_BADGE, PROTOCOL_LABELS, PROTOCOL_MONOGRAM, deviceProtocols, typedCode } from '../lib/codes.js';
 import { QrDisplay } from './QrDisplay.js';
 
@@ -36,13 +37,85 @@ export function ProtocolBadges({ device }: { device: Pick<Device, 'codes'> }) {
   );
 }
 
+/** Which keys were held when a card was clicked or activated from the keyboard. */
+export interface CardModifiers {
+  /** Shift: select a range. */
+  range: boolean;
+  /** Cmd on a Mac, Ctrl elsewhere: start or add to a selection. */
+  toggle: boolean;
+}
+
+/** How long a touch must be held to count as a long-press, as in iOS and Android. */
+export const LONG_PRESS_MS = 500;
+/** A finger that moves further than this is scrolling, not pressing. */
+const LONG_PRESS_SLOP_PX = 10;
+
 interface DeviceCardProps {
   device: Device;
   area?: Area;
   category?: Category;
   selectMode?: boolean;
   selected?: boolean;
-  onSelect: (device: Device) => void;
+  /** A click, tap, Enter or Space. */
+  onActivate: (device: Device, modifiers: CardModifiers) => void;
+  /** A touch held for LONG_PRESS_MS: starts selecting. The click that follows is swallowed. */
+  onLongPress?: (device: Device) => void;
+}
+
+/**
+ * Long-press on touch screens. Mouse and pen presses are ignored, so desktop keeps plain
+ * clicks (it has Cmd/Ctrl-click instead). Returns pointer handlers for the card, and
+ * whether the next click should be ignored because it ended a long-press.
+ */
+function useLongPress(onLongPress: (() => void) | undefined) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const fired = useRef(false);
+
+  const cancel = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    start.current = null;
+  };
+
+  useEffect(() => cancel, []);
+
+  const handlers = onLongPress
+    ? {
+        onPointerDown: (e: ReactPointerEvent) => {
+          fired.current = false;
+          if (e.pointerType !== 'touch') return;
+          start.current = { x: e.clientX, y: e.clientY };
+          timer.current = setTimeout(() => {
+            fired.current = true;
+            timer.current = null;
+            navigator.vibrate?.(10);
+            onLongPress();
+          }, LONG_PRESS_MS);
+        },
+        onPointerMove: (e: ReactPointerEvent) => {
+          if (!start.current) return;
+          const moved = Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y);
+          if (moved > LONG_PRESS_SLOP_PX) cancel();
+        },
+        onPointerUp: cancel,
+        onPointerCancel: cancel,
+        onPointerLeave: cancel,
+        // The browser's own long-press menu would cover the selection.
+        onContextMenu: (e: ReactMouseEvent) => {
+          if (fired.current || timer.current) e.preventDefault();
+        },
+      }
+    : {};
+
+  /** True once for the click that ends a long-press. */
+  const consumeFired = () => {
+    const was = fired.current;
+    fired.current = false;
+    return was;
+  };
+
+  return { handlers, consumeFired };
 }
 
 export function DeviceCard({
@@ -51,8 +124,10 @@ export function DeviceCard({
   category,
   selectMode = false,
   selected = false,
-  onSelect,
+  onActivate,
+  onLongPress,
 }: DeviceCardProps) {
+  const longPress = useLongPress(onLongPress ? () => onLongPress(device) : undefined);
   const missing: string[] = [];
   if (!device.name?.trim()) missing.push('name');
   if (!device.areaId) missing.push('area');
@@ -96,14 +171,22 @@ export function DeviceCard({
     <div
       role="button"
       tabIndex={0}
-      onClick={() => onSelect(device)}
+      aria-pressed={selectMode ? selected : undefined}
+      {...longPress.handlers}
+      onClick={(e) => {
+        if (longPress.consumeFired()) return;
+        // Shift-click would otherwise also select the page's text between the two cards.
+        if (e.shiftKey) window.getSelection()?.removeAllRanges();
+        onActivate(device, { range: e.shiftKey, toggle: e.metaKey || e.ctrlKey });
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onSelect(device);
+          onActivate(device, { range: e.shiftKey, toggle: e.metaKey || e.ctrlKey });
         }
       }}
-      className={`w-full text-left bg-white dark:bg-[#121826] border ${cardBorderClass} rounded-2xl p-4 flex flex-col justify-between gap-3 transition-colors cursor-pointer ${
+      style={{ WebkitTouchCallout: 'none' }}
+      className={`w-full text-left bg-white dark:bg-[#121826] border ${cardBorderClass} rounded-2xl p-4 flex flex-col justify-between gap-3 transition-colors cursor-pointer pointer-coarse:select-none ${
         device.status === 'retired' ? 'opacity-70' : ''
       }`}
     >

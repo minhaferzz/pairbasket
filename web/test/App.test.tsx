@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { CATEGORIES, AREAS, makeDevice, makeMeta } from './fixtures.js';
@@ -155,7 +155,7 @@ describe('App · delete and Undo', () => {
 
 describe('App · bulk selection (MV-16)', () => {
   async function selectDevices(user: ReturnType<typeof userEvent.setup>, names: string[]) {
-    await user.click(screen.getByRole('button', { name: 'Select multiple devices' }));
+    await user.click(screen.getByRole('button', { name: 'Select' }));
     for (const n of names) await user.click(screen.getByText(n));
   }
 
@@ -226,7 +226,7 @@ describe('App · loading', () => {
 
 describe('App · merge', () => {
   async function selectDevices(user: ReturnType<typeof userEvent.setup>, names: string[]) {
-    await user.click(screen.getByRole('button', { name: 'Select multiple devices' }));
+    await user.click(screen.getByRole('button', { name: 'Select' }));
     for (const n of names) await user.click(screen.getByText(n));
   }
 
@@ -322,5 +322,93 @@ describe('App · Filters sheet (phone width)', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Reset' }));
     // Reset leaves the search alone: only the lamp matches "Lamp".
     expect(within(sheet).getByRole('button', { name: 'Show 1 device' })).toBeTruthy();
+  });
+});
+
+describe('App · selecting devices', () => {
+  const card = (name: string) => screen.getByText(name).closest('[role="button"]') as HTMLElement;
+
+  it('Select starts selecting, with a hint until something is picked; Cancel stops and clears', async () => {
+    const user = await renderApp();
+    await user.click(screen.getByRole('button', { name: 'Select' }));
+    expect(screen.getByText(/Click devices to select them/)).toBeTruthy();
+
+    await user.click(screen.getByText('Desk Lamp'));
+    expect(screen.getByText('1 selected')).toBeTruthy();
+    expect(card('Desk Lamp').getAttribute('aria-pressed')).toBe('true');
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('1 selected')).toBeNull();
+    expect(card('Desk Lamp').getAttribute('aria-pressed')).toBeNull();
+    // Out of selecting, a click opens the device again.
+    await user.click(screen.getByText('Desk Lamp'));
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
+  });
+
+  it('Ctrl- or Cmd-click starts selecting with that device', async () => {
+    const user = await renderApp();
+    await user.keyboard('{Control>}');
+    await user.click(screen.getByText('Kettle Plug'));
+    await user.keyboard('{/Control}');
+    expect(screen.getByText('1 selected')).toBeTruthy();
+    expect(card('Kettle Plug').getAttribute('aria-pressed')).toBe('true');
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.keyboard('{Meta>}');
+    await user.click(screen.getByText('Fridge Sensor'));
+    await user.keyboard('{/Meta}');
+    expect(screen.getByText('1 selected')).toBeTruthy();
+  });
+
+  it('Shift-click selects every device between the last one clicked and this one', async () => {
+    const user = await renderApp();
+    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await user.click(screen.getByText('Desk Lamp'));
+    await user.keyboard('{Shift>}');
+    await user.click(screen.getByText('Fridge Sensor'));
+    await user.keyboard('{/Shift}');
+    expect(screen.getByText('3 selected')).toBeTruthy();
+    // Everything visible is selected, so Select all has nothing left to do.
+    expect(screen.queryByRole('button', { name: /Select all/ })).toBeNull();
+  });
+
+  it('Escape stops selecting', async () => {
+    const user = await renderApp();
+    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await user.click(screen.getByText('Desk Lamp'));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('1 selected')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Select' })).toBeTruthy();
+  });
+
+  it('a long touch starts selecting, and the tap that ends it does not open the device', async () => {
+    await renderApp();
+    vi.useFakeTimers();
+    try {
+      const lamp = card('Desk Lamp');
+      fireEvent.pointerDown(lamp, { pointerType: 'touch', clientX: 10, clientY: 10 });
+      act(() => vi.advanceTimersByTime(500));
+      fireEvent.pointerUp(lamp, { pointerType: 'touch' });
+      fireEvent.click(lamp);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(screen.getByText('1 selected')).toBeTruthy();
+    expect(card('Desk Lamp').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('a touch that moves is a scroll, not a long-press', async () => {
+    await renderApp();
+    vi.useFakeTimers();
+    try {
+      const lamp = card('Desk Lamp');
+      fireEvent.pointerDown(lamp, { pointerType: 'touch', clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(lamp, { pointerType: 'touch', clientX: 10, clientY: 60 });
+      act(() => vi.advanceTimersByTime(600));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(screen.queryByText(/selected/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Select' })).toBeTruthy();
   });
 });

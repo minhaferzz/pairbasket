@@ -16,7 +16,6 @@ import {
 } from '@mattervault/shared';
 import {
   AlertCircle,
-  CheckSquare,
   ChevronDown,
   ChevronRight,
   GalleryHorizontalEnd,
@@ -34,10 +33,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddScanModal } from './components/AddScanModal.js';
 import { BulkEditModal } from './components/BulkEditModal.js';
-import { DeviceCard } from './components/DeviceCard.js';
+import { DeviceCard, type CardModifiers } from './components/DeviceCard.js';
 import { EditDeviceModal } from './components/EditDeviceModal.js';
 import { MergeModal } from './components/MergeModal.js';
 import { MultiSelectDropdown } from './components/MultiSelectDropdown.js';
@@ -431,6 +430,81 @@ export function App() {
     });
   };
 
+  // The card a Shift-click range starts from: the last one clicked or long-pressed.
+  const selectAnchor = useRef<string | null>(null);
+
+  const exitSelect = useCallback(() => {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+    selectAnchor.current = null;
+  }, []);
+
+  /** Starts selecting with this device picked (Cmd/Ctrl-click or a long-press). */
+  const startSelectWith = (device: Device) => {
+    setSelectMode(true);
+    setSelectedIds(new Set([device.id]));
+    selectAnchor.current = device.id;
+  };
+
+  // Cards in the order they're on screen, for Shift-click ranges: grouped by area when
+  // that sort is on, and without the cards of collapsed areas.
+  const visibleOrder = useMemo(
+    () =>
+      sortBy === 'area'
+        ? groupedByArea.flatMap((g) => (collapsedAreas.has(g.key) ? [] : g.devices))
+        : filteredDevices,
+    [sortBy, groupedByArea, collapsedAreas, filteredDevices]
+  );
+
+  const handleCardActivate = (device: Device, mods: CardModifiers) => {
+    if (!selectMode) {
+      if (mods.toggle || mods.range) startSelectWith(device);
+      else setActiveDevice(device);
+      return;
+    }
+    const anchorIndex = visibleOrder.findIndex((d) => d.id === selectAnchor.current);
+    const index = visibleOrder.findIndex((d) => d.id === device.id);
+    if (mods.range && anchorIndex >= 0 && index >= 0) {
+      const [from, to] = anchorIndex < index ? [anchorIndex, index] : [index, anchorIndex];
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const d of visibleOrder.slice(from, to + 1)) next.add(d.id);
+        return next;
+      });
+    } else {
+      toggleSelected(device);
+    }
+    selectAnchor.current = device.id;
+  };
+
+  // Escape leaves selecting, unless a dialog is open: then Escape belongs to the dialog.
+  const overlayOpen =
+    showAddModal ||
+    showSettingsModal ||
+    Boolean(activeDevice) ||
+    Boolean(editingDevice) ||
+    showBulkEditModal ||
+    showMergeModal ||
+    showFilterSheet ||
+    flippingThrough;
+  useEffect(() => {
+    if (!selectMode || overlayOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) exitSelect();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [selectMode, overlayOpen, exitSelect]);
+
+  const handleCardLongPress = (device: Device) => {
+    if (!selectMode) {
+      startSelectWith(device);
+      return;
+    }
+    setSelectedIds((prev) => new Set(prev).add(device.id));
+    selectAnchor.current = device.id;
+  };
+
   const handleBulkDelete = async () => {
     const targets = selectedDevices;
     if (targets.length === 0) return;
@@ -448,8 +522,7 @@ export function App() {
     const ids = targets.map((d) => d.id);
     try {
       const res = await api.bulkDeleteDevices(ids);
-      setSelectedIds(new Set());
-      setSelectMode(false);
+      exitSelect();
       setNotice({
         kind: 'info',
         message: `Moved ${res.deleted} device${res.deleted === 1 ? '' : 's'} to Trash.`,
@@ -605,7 +678,11 @@ export function App() {
           onBack={() => setPrintMode(false)}
         />
       ) : (
-        <main className="no-print flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+        <main
+          className={`no-print flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5 ${
+            selectMode ? 'pb-40 sm:pb-28' : ''
+          }`}
+        >
           {/* Filter Bar & View Controls */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
@@ -731,19 +808,19 @@ export function App() {
               <div className="shrink-0 flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectMode((prev) => !prev);
-                    setSelectedIds(new Set());
-                  }}
-                  title={selectMode ? 'Exit bulk select' : 'Select multiple devices'}
-                  aria-label={selectMode ? 'Exit bulk select' : 'Select multiple devices'}
-                  className={`p-2 rounded-lg border cursor-pointer ${
+                  onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
+                  title={
+                    selectMode
+                      ? 'Stop selecting (Esc)'
+                      : `Select devices to edit, merge or delete. Shortcut: ${isTouchDevice() ? 'press and hold a device' : `${navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl'}-click a device`}.`
+                  }
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                     selectMode
                       ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
-                      : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-600 dark:text-slate-400'
+                      : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-700 dark:text-slate-200'
                   }`}
                 >
-                  <CheckSquare className="w-3.5 h-3.5" />
+                  {selectMode ? 'Cancel' : 'Select'}
                 </button>
               </div>
             </div>
@@ -905,7 +982,8 @@ export function App() {
                             category={d.categoryId ? catMap.get(d.categoryId) : undefined}
                             selectMode={selectMode}
                             selected={selectedIds.has(d.id)}
-                            onSelect={selectMode ? toggleSelected : setActiveDevice}
+                            onActivate={handleCardActivate}
+                            onLongPress={handleCardLongPress}
                           />
                         ))}
                       </div>
@@ -926,7 +1004,8 @@ export function App() {
                   category={d.categoryId ? catMap.get(d.categoryId) : undefined}
                   selectMode={selectMode}
                   selected={selectedIds.has(d.id)}
-                  onSelect={selectMode ? toggleSelected : setActiveDevice}
+                  onActivate={handleCardActivate}
+                  onLongPress={handleCardLongPress}
                 />
               ))}
             </div>
@@ -935,17 +1014,33 @@ export function App() {
       )}
 
       {selectMode && !printMode && (
-        <div className="no-print fixed bottom-4 inset-x-4 max-w-2xl mx-auto z-30">
-          <div className="bg-white/95 dark:bg-[#121826]/95 backdrop-blur-md border border-slate-200 dark:border-[#263148] rounded-2xl shadow-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2.5">
-              <span className="font-semibold">{selectedDevices.length} selected</span>
-              <button
-                type="button"
-                onClick={() => setSelectedIds(new Set(filteredDevices.map((d) => d.id)))}
-                className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-              >
-                Select all ({filteredDevices.length})
-              </button>
+        // Fades the cards out behind the bar, so it reads as above the page, not part of it.
+        <div
+          aria-hidden="true"
+          className="no-print pointer-events-none fixed inset-x-0 bottom-0 h-32 z-20 bg-linear-to-t from-slate-50 via-slate-50/80 to-transparent dark:from-[#0b0f17] dark:via-[#0b0f17]/80"
+        />
+      )}
+      {selectMode && !printMode && (
+        <div className="no-print fixed bottom-[max(1rem,env(safe-area-inset-bottom))] inset-x-4 max-w-2xl mx-auto z-30">
+          {/* A raised panel (lighter than the cards, blue-edged like a selected card). */}
+          <div className="bg-white dark:bg-[#1c2538] border border-blue-500/60 dark:border-blue-400/50 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/60 ring-1 ring-black/5 dark:ring-black/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs">
+            <div className="flex items-center gap-3 min-h-7">
+              <span className="text-sm font-semibold" aria-live="polite">
+                {selectedDevices.length > 0
+                  ? `${selectedDevices.length} selected`
+                  : isTouchDevice()
+                    ? 'Tap devices to select them'
+                    : 'Click devices to select them · Shift-click for a range'}
+              </span>
+              {selectedDevices.length < filteredDevices.length && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds(new Set(filteredDevices.map((d) => d.id)))}
+                  className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                >
+                  Select all ({filteredDevices.length})
+                </button>
+              )}
               {selectedDevices.length > 0 && (
                 <button
                   type="button"
@@ -957,12 +1052,13 @@ export function App() {
               )}
             </div>
 
-            <div className="flex items-center gap-2">
+            {/* Equal widths on a phone, so the bar never wraps unevenly. */}
+            <div className="grid grid-cols-3 sm:flex items-center gap-2">
               <button
                 type="button"
                 disabled={selectedDevices.length === 0}
                 onClick={() => setShowBulkEditModal(true)}
-                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="px-3 py-2 sm:py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed"
               >
                 <Pencil className="w-3.5 h-3.5" />
                 <span>Edit</span>
@@ -972,7 +1068,7 @@ export function App() {
                 disabled={selectedDevices.length < 2}
                 onClick={() => setShowMergeModal(true)}
                 title="Combine devices saved twice, such as one per sticker"
-                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] disabled:opacity-40 font-semibold inline-flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+                className="px-3 py-2 sm:py-1.5 rounded-lg border border-slate-300 dark:border-[#3a4766] disabled:opacity-40 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed"
               >
                 <Merge className="w-3.5 h-3.5" />
                 <span>Merge</span>
@@ -981,20 +1077,10 @@ export function App() {
                 type="button"
                 disabled={selectedDevices.length === 0}
                 onClick={() => void handleBulkDelete()}
-                className="px-3 py-1.5 rounded-lg bg-red-600/10 hover:bg-red-600/20 disabled:opacity-40 text-red-600 dark:text-red-400 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="px-3 py-2 sm:py-1.5 rounded-lg bg-red-600/10 hover:bg-red-600/20 disabled:opacity-40 text-red-600 dark:text-red-400 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Delete</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectMode(false);
-                  setSelectedIds(new Set());
-                }}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] font-medium cursor-pointer"
-              >
-                Done
               </button>
             </div>
           </div>
@@ -1036,8 +1122,7 @@ export function App() {
           onClose={() => setShowBulkEditModal(false)}
           onSaved={() => {
             setShowBulkEditModal(false);
-            setSelectedIds(new Set());
-            setSelectMode(false);
+            exitSelect();
             void refreshAll();
           }}
           onTaxonomyChanged={() => void refreshAll()}
@@ -1098,8 +1183,7 @@ export function App() {
           onClose={() => setShowMergeModal(false)}
           onMerged={(merged, removed) => {
             setShowMergeModal(false);
-            setSelectMode(false);
-            setSelectedIds(new Set());
+            exitSelect();
             setNotice({
               kind: 'info',
               message: `Merged into ${describeDevice(merged)}. ${

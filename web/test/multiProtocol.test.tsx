@@ -461,7 +461,7 @@ describe('Device card', () => {
     render(
       <DeviceCard
         device={makeDevice({ codes: [matterCode(MATTER), homekitCode(HOMEKIT)] })}
-        onSelect={vi.fn()}
+        onActivate={vi.fn()}
       />
     );
     expect(screen.getByText('Matter')).toBeTruthy();
@@ -484,7 +484,7 @@ describe('Device card', () => {
             },
           ],
         })}
-        onSelect={vi.fn()}
+        onActivate={vi.fn()}
       />
     );
     expect(screen.getByText('PIN 18234')).toBeTruthy();
