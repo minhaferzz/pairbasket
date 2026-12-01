@@ -52,6 +52,7 @@ function RootStack() {
         <Stack.Screen name="new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="edit/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="add-code/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="trash" options={{ headerShown: true, title: 'Trash' }} />
       </Stack.Protected>
       <Stack.Protected guard={!ready}>
         <Stack.Screen name="connect" />

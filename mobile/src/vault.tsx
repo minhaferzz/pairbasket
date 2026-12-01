@@ -13,6 +13,7 @@ import {
   type Api,
   type Connection,
   type CreateDeviceInput,
+  type TrashedDevice,
   type UpdateDeviceInput,
 } from './lib/api';
 import { findServer, type Route } from './lib/route';
@@ -105,6 +106,12 @@ interface VaultContextValue {
   updateDevice: (id: string, input: UpdateDeviceInput) => Promise<Device>;
   addCode: (id: string, payload: string, protocol?: Protocol) => Promise<Device>;
   deleteDevice: (id: string) => Promise<void>;
+  /** What's in the server's Trash, and how many days a device stays there. Needs the server. */
+  listTrash: () => Promise<{ items: TrashedDevice[]; retentionDays: number }>;
+  /** Brings a device back. Throws ApiClientError DUPLICATE_PAYLOAD when a live device has its code. */
+  restoreDevice: (id: string) => Promise<Device>;
+  purgeDevice: (id: string) => Promise<void>;
+  emptyTrash: () => Promise<number>;
   createArea: (name: string) => Promise<string>;
   createCategory: (name: string) => Promise<string>;
   removeQueued: (localId: string) => Promise<void>;
@@ -163,7 +170,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       }
       return createApi({ ...c, serverUrl: routeRef.current!.url });
     },
-    [applyRoute]
+    [applyRoute],
   );
 
   const commitSnapshot = useCallback(async (next: VaultSnapshot) => {
@@ -179,19 +186,22 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /** Runs a request, keeping `online` in step with whether the server answered. */
-  const reach = useCallback(async <T,>(work: () => Promise<T>): Promise<T> => {
-    try {
-      const result = await work();
-      setOnline(true);
-      return result;
-    } catch (err) {
-      if (err instanceof NetworkError) {
-        setOnline(false);
-        applyRoute(null); // look for the vault again next time
-      } else if (err instanceof ApiClientError) setOnline(true);
-      throw err;
-    }
-  }, [applyRoute]);
+  const reach = useCallback(
+    async <T,>(work: () => Promise<T>): Promise<T> => {
+      try {
+        const result = await work();
+        setOnline(true);
+        return result;
+      } catch (err) {
+        if (err instanceof NetworkError) {
+          setOnline(false);
+          applyRoute(null); // look for the vault again next time
+        } else if (err instanceof ApiClientError) setOnline(true);
+        throw err;
+      }
+    },
+    [applyRoute],
+  );
 
   const sync = useCallback(async () => {
     if (!connectionRef.current || syncingRef.current) return;
@@ -259,7 +269,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       setConnection(next);
       setStatus('ready');
     },
-    [commitSnapshot, commitQueue, applyRoute]
+    [commitSnapshot, commitQueue, applyRoute],
   );
 
   const setAddress = useCallback(
@@ -274,7 +284,13 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       let check: AddressCheck = 'removed';
       if (value) {
         const found = await findServer({ serverUrl: value, apiKey: c.apiKey }, routeDeps);
-        check = found.route ? 'verified' : found.outdated ? 'outdated' : found.unrecognized ? 'unrecognized' : 'unreachable';
+        check = found.route
+          ? 'verified'
+          : found.outdated
+            ? 'outdated'
+            : found.unrecognized
+              ? 'unrecognized'
+              : 'unreachable';
       }
       await store.saveConnection(next);
       connectionRef.current = next;
@@ -283,7 +299,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       void sync();
       return check;
     },
-    [sync, applyRoute]
+    [sync, applyRoute],
   );
 
   const disconnect = useCallback(async () => {
@@ -305,7 +321,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       const others = snapshotRef.current.devices.filter((d) => d.id !== device.id);
       await commitSnapshot({ ...snapshotRef.current, devices: [device, ...others] });
     },
-    [commitSnapshot]
+    [commitSnapshot],
   );
 
   const checkCode = useCallback(
@@ -329,8 +345,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         d.codes.some(
           (c) =>
             c.protocol === local.protocol &&
-            ((local.qrPayload && c.qrPayload === local.qrPayload) || c.manualCode.replace(/\D/g, '') === digits)
-        )
+            ((local.qrPayload && c.qrPayload === local.qrPayload) || c.manualCode.replace(/\D/g, '') === digits),
+        ),
       );
       if (owner) {
         base.duplicateDeviceId = owner.id;
@@ -347,13 +363,17 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           checkedOnline: true,
         };
       } catch (err) {
-        if (err instanceof NetworkError || err instanceof UnrecognizedServerError || err instanceof OutdatedServerError) {
+        if (
+          err instanceof NetworkError ||
+          err instanceof UnrecognizedServerError ||
+          err instanceof OutdatedServerError
+        ) {
           return base;
         }
         throw err;
       }
     },
-    [ensureApi, reach]
+    [ensureApi, reach],
   );
 
   const saveNewDevice = useCallback(
@@ -375,7 +395,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         return { kind: 'queued', item };
       }
     },
-    [ensureApi, reach, upsertDevice, commitQueue]
+    [ensureApi, reach, upsertDevice, commitQueue],
   );
 
   const updateDevice = useCallback(
@@ -384,7 +404,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       await upsertDevice(device);
       return device;
     },
-    [ensureApi, reach, upsertDevice]
+    [ensureApi, reach, upsertDevice],
   );
 
   const addCode = useCallback(
@@ -393,7 +413,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       await upsertDevice(device);
       return device;
     },
-    [ensureApi, reach, upsertDevice]
+    [ensureApi, reach, upsertDevice],
   );
 
   const deleteDevice = useCallback(
@@ -404,8 +424,37 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         devices: snapshotRef.current.devices.filter((d) => d.id !== id),
       });
     },
-    [ensureApi, reach, commitSnapshot]
+    [ensureApi, reach, commitSnapshot],
   );
+
+  const listTrash = useCallback(async () => {
+    const [items, meta] = await reach(async () => {
+      const api = await ensureApi();
+      return Promise.all([api.listTrash(), api.getMeta()]);
+    });
+    return { items, retentionDays: meta.trashRetentionDays };
+  }, [ensureApi, reach]);
+
+  const restoreDevice = useCallback(
+    async (id: string) => {
+      const device = await reach(async () => (await ensureApi()).restoreDevice(id));
+      await upsertDevice(device);
+      return device;
+    },
+    [ensureApi, reach, upsertDevice],
+  );
+
+  const purgeDevice = useCallback(
+    async (id: string) => {
+      await reach(async () => (await ensureApi()).purgeDevice(id));
+    },
+    [ensureApi, reach],
+  );
+
+  const emptyTrash = useCallback(async () => {
+    const { purged } = await reach(async () => (await ensureApi()).emptyTrash());
+    return purged;
+  }, [ensureApi, reach]);
 
   const createArea = useCallback(
     async (name: string) => {
@@ -413,7 +462,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       await commitSnapshot({ ...snapshotRef.current, areas: [...snapshotRef.current.areas, area] });
       return area.id;
     },
-    [ensureApi, reach, commitSnapshot]
+    [ensureApi, reach, commitSnapshot],
   );
 
   const createCategory = useCallback(
@@ -422,14 +471,14 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       await commitSnapshot({ ...snapshotRef.current, categories: [...snapshotRef.current.categories, category] });
       return category.id;
     },
-    [ensureApi, reach, commitSnapshot]
+    [ensureApi, reach, commitSnapshot],
   );
 
   const removeQueued = useCallback(
     async (localId: string) => {
       await commitQueue(queueRef.current.filter((q) => q.localId !== localId));
     },
-    [commitQueue]
+    [commitQueue],
   );
 
   const addQueuedToExisting = useCallback(
@@ -441,7 +490,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       await commitQueue(queueRef.current.filter((q) => q.localId !== localId));
       return device;
     },
-    [ensureApi, reach, upsertDevice, commitQueue]
+    [ensureApi, reach, upsertDevice, commitQueue],
   );
 
   const value = useMemo<VaultContextValue>(
@@ -463,6 +512,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       updateDevice,
       addCode,
       deleteDevice,
+      listTrash,
+      restoreDevice,
+      purgeDevice,
+      emptyTrash,
       createArea,
       createCategory,
       removeQueued,
@@ -486,11 +539,15 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       updateDevice,
       addCode,
       deleteDevice,
+      listTrash,
+      restoreDevice,
+      purgeDevice,
+      emptyTrash,
       createArea,
       createCategory,
       removeQueued,
       addQueuedToExisting,
-    ]
+    ],
   );
 
   return <VaultContext.Provider value={value}>{children}</VaultContext.Provider>;

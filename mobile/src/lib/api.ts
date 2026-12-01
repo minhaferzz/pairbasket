@@ -24,7 +24,7 @@ export class ApiClientError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
-    readonly details: Record<string, unknown> = {}
+    readonly details: Record<string, unknown> = {},
   ) {
     super(message);
     this.name = 'ApiClientError';
@@ -53,6 +53,9 @@ export interface DeviceFields {
   purchaseDate?: string | null;
   tagNames?: string[];
 }
+
+/** A device in the server's Trash, with when it was deleted and when it goes for good. */
+export type TrashedDevice = Device & { deletedAt: string; purgeAt: string };
 
 export type CreateDeviceInput = DeviceFields & { codes: PairingCodeInput[] };
 export type UpdateDeviceInput = DeviceFields & { codes?: PairingCodeUpdate[] };
@@ -105,7 +108,7 @@ export function assertSafeUrl(serverUrl: string): void {
   const url = new URL(serverUrl);
   if (url.protocol === 'http:' && !isPrivateHost(url.hostname)) {
     throw new Error(
-      `${url.host} is outside your home network, so it needs https://. Plain http would send your key unencrypted.`
+      `${url.host} is outside your home network, so it needs https://. Plain http would send your key unencrypted.`,
     );
   }
 }
@@ -176,9 +179,7 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
   return {
     getMeta: () => request<MetaResponse>('/api/v1/meta'),
     listDevices: (updatedSince?: string) =>
-      request<Device[]>(
-        `/api/v1/devices${updatedSince ? `?updatedSince=${encodeURIComponent(updatedSince)}` : ''}`
-      ),
+      request<Device[]>(`/api/v1/devices${updatedSince ? `?updatedSince=${encodeURIComponent(updatedSince)}` : ''}`),
     listAreas: () => request<Area[]>('/api/v1/areas'),
     listCategories: () => request<Category[]>('/api/v1/categories'),
     listTags: () => request<Tag[]>('/api/v1/tags'),
@@ -187,9 +188,12 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
     createDevice: (input: CreateDeviceInput) => request<Device>('/api/v1/devices', json('POST', input)),
     updateDevice: (id: string, input: UpdateDeviceInput) =>
       request<Device>(`/api/v1/devices/${id}`, json('PATCH', input)),
-    addCode: (id: string, code: PairingCodeInput) =>
-      request<Device>(`/api/v1/devices/${id}/codes`, json('POST', code)),
+    addCode: (id: string, code: PairingCodeInput) => request<Device>(`/api/v1/devices/${id}/codes`, json('POST', code)),
     deleteDevice: (id: string) => request<{ ok: true }>(`/api/v1/devices/${id}`, { method: 'DELETE' }),
+    listTrash: () => request<TrashedDevice[]>('/api/v1/trash'),
+    restoreDevice: (id: string) => request<Device>(`/api/v1/trash/${id}/restore`, { method: 'POST' }),
+    purgeDevice: (id: string) => request<{ ok: true }>(`/api/v1/trash/${id}`, { method: 'DELETE' }),
+    emptyTrash: () => request<{ purged: number }>('/api/v1/trash', { method: 'DELETE' }),
     createArea: (name: string) => request<Area>('/api/v1/areas', json('POST', { name })),
     createCategory: (name: string) => request<Category>('/api/v1/categories', json('POST', { name })),
   };

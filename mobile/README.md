@@ -19,8 +19,13 @@ the vault on the phone so codes open offline, and queues devices added while off
   `POST /api/v1/auth/proof` and checks the HMAC-SHA256 reply with its own key. Another
   device answering at the same address on someone else's network never gets the key.
 - **Devices:** the same cards, badges and sticker-style labels as the web app, with search,
-  area and protocol filters, and Group by area. Tap a device for its codes, Copy code /
-  Copy PIN, Copy QR text, details, Edit and Move to Trash.
+  a Filters sheet (incomplete, retired, areas, categories, tags, protocols; options with no
+  devices stay behind "Show all") and a Sort menu (Updated, Name, Newest, Group by area).
+  Tap a device for its codes, Copy code / Copy PIN, Copy QR text, Technical details and
+  Edit. The ⋯ menu downloads the label card or QR (Photos › MatterVault album on Android,
+  the share sheet on iPhone) and deletes.
+- **Trash:** Settings › Trash lists deleted devices with Restore, Delete permanently and
+  Empty, as in the web app. It needs the server; nothing in Trash is kept on the phone.
 - **Scan:** the native camera with torch and, on iPhone, the close-up (ultra-wide) lens.
   Codes are decoded on the phone with `../shared`, so scanning works offline.
 - **Offline:** the copy refreshes on launch, when the app returns to the front, when the

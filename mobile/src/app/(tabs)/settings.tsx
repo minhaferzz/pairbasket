@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,7 +23,9 @@ function when(iso: string | null): string {
 export default function SettingsScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const { connection, route, online, snapshot, queue, syncing, sync, disconnect, setAddress, lastSyncError } = useVault();
+  const router = useRouter();
+  const { connection, route, online, snapshot, queue, syncing, sync, disconnect, setAddress, lastSyncError } =
+    useVault();
   const [editing, setEditing] = useState<'home' | 'away' | null>(null);
   const { prefs, setRequireBiometrics } = useLock();
   const { preference, setPreference } = useTheme();
@@ -34,7 +37,8 @@ export default function SettingsScreen() {
     setLockBusy(true);
     const ok = await setRequireBiometrics(on);
     setLockBusy(false);
-    if (!ok && on) Alert.alert('Couldn’t turn on the lock', `Set up ${biometricName} or a passcode on this phone first.`);
+    if (!ok && on)
+      Alert.alert('Couldn’t turn on the lock', `Set up ${biometricName} or a passcode on this phone first.`);
   };
 
   const confirmDisconnect = () =>
@@ -46,7 +50,7 @@ export default function SettingsScreen() {
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Disconnect', style: 'destructive', onPress: () => void disconnect() },
-      ]
+      ],
     );
 
   return (
@@ -97,7 +101,13 @@ export default function SettingsScreen() {
           holds your key before the key is sent, so it never goes to another device at the same address.
         </Text>
 
-        <Section title="Security" footer="The API key is kept in this phone’s secure storage (Keychain on iPhone, Keystore on Android).">
+        <Section footer="Deleted devices wait in Trash, with their photos, before they’re removed for good.">
+          <Row label="Trash" onPress={() => router.push('/trash')} last />
+        </Section>
+
+        <Section
+          title="Security"
+          footer="The API key is kept in this phone’s secure storage (Keychain on iPhone, Keystore on Android).">
           <Row label={`Require ${Platform.OS === 'ios' ? 'Face ID' : 'unlock'}`} last>
             <Switch
               value={prefs.requireBiometrics}
@@ -150,17 +160,24 @@ export default function SettingsScreen() {
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-  content: { padding: 16, gap: 20, paddingBottom: 48 },
-  title: { fontSize: 34, fontWeight: '700', color: colors.text },
-  status: { padding: 14, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  statusText: { color: colors.text, fontSize: 16, fontWeight: '600' },
-  url: { color: colors.textMuted, fontSize: 14 },
-  footnote: { color: colors.textMuted, fontSize: 13, lineHeight: 18, marginTop: -12, marginHorizontal: 12 },
-  segments: { flexDirection: 'row', gap: 4, padding: 4, margin: 10, borderRadius: 10, backgroundColor: colors.surfaceRaised },
-  segment: { flex: 1, minHeight: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  segmentOn: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong },
-  segmentText: { color: colors.textMuted, fontSize: 15, fontWeight: '600' },
-  segmentTextOn: { color: colors.text },
-  version: { color: colors.textFaint, fontSize: 12, textAlign: 'center' },
-});
+    content: { padding: 16, gap: 20, paddingBottom: 48 },
+    title: { fontSize: 34, fontWeight: '700', color: colors.text },
+    status: { padding: 14, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+    dot: { width: 8, height: 8, borderRadius: 4 },
+    statusText: { color: colors.text, fontSize: 16, fontWeight: '600' },
+    url: { color: colors.textMuted, fontSize: 14 },
+    footnote: { color: colors.textMuted, fontSize: 13, lineHeight: 18, marginTop: -12, marginHorizontal: 12 },
+    segments: {
+      flexDirection: 'row',
+      gap: 4,
+      padding: 4,
+      margin: 10,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceRaised,
+    },
+    segment: { flex: 1, minHeight: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+    segmentOn: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong },
+    segmentText: { color: colors.textMuted, fontSize: 15, fontWeight: '600' },
+    segmentTextOn: { color: colors.text },
+    version: { color: colors.textFaint, fontSize: 12, textAlign: 'center' },
+  });

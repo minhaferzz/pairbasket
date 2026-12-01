@@ -1,4 +1,5 @@
 import { PROTOCOL_LABELS, type Protocol } from '@mattervault/shared';
+import { ChevronRight } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -167,6 +168,7 @@ export function Row({
 }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
+  // A row that opens another screen ends in a chevron, as in the phone's own Settings.
   const content = (
     <>
       <Text style={[styles.rowLabel, destructive && { color: colors.red }]}>{label}</Text>
@@ -176,6 +178,7 @@ export function Row({
             {value}
           </Text>
         ) : null)}
+      {onPress && !children && !destructive ? <ChevronRight size={18} color={colors.textFaint} /> : null}
     </>
   );
   const style = [styles.row, !last && styles.rowDivider];
@@ -261,7 +264,7 @@ export const makeStyles = (colors: Colors) =>
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
     },
-    rowLabel: { fontSize: 16, color: colors.text },
+    rowLabel: { fontSize: 16, color: colors.text, flexGrow: 1 },
     rowValue: {
       fontSize: 16,
       color: colors.textMuted,

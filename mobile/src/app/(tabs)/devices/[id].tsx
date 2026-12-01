@@ -79,7 +79,7 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
       Alert.alert('You’re offline', 'Connect to your server to delete this device.');
       return;
     }
-    Alert.alert(`Move ${title} to Trash?`, 'You can restore it from Settings › Trash in the web app.', [
+    Alert.alert(`Move ${title} to Trash?`, 'You can restore it from Settings › Trash.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
