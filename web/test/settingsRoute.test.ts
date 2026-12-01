@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+
+import { parseSettingsHash, settingsHash } from '../src/lib/settingsRoute.js';
+
+describe('Settings address', () => {
+  it('reads #settings and #settings/<section>', () => {
+    expect(parseSettingsHash('#settings')).toEqual({ section: null });
+    expect(parseSettingsHash('#settings/')).toEqual({ section: null });
+    expect(parseSettingsHash('#settings/trash')).toEqual({ section: 'trash' });
+    // An unknown section still opens Settings, at the list.
+    expect(parseSettingsHash('#settings/nope')).toEqual({ section: null });
+  });
+
+  it('treats anything else as the vault', () => {
+    expect(parseSettingsHash('')).toBeNull();
+    expect(parseSettingsHash('#settingsx')).toBeNull();
+    expect(parseSettingsHash('#other')).toBeNull();
+  });
+
+  it('writes the address back', () => {
+    expect(settingsHash(null)).toBe('');
+    expect(settingsHash({ section: null })).toBe('#settings');
+    expect(settingsHash({ section: 'backups' })).toBe('#settings/backups');
+  });
+});

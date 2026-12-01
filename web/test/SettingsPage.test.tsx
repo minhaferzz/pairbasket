@@ -1,5 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { CATEGORIES, AREAS, makeDevice, makeTrashed, matterCode } from './fixtures.js';
 
@@ -20,7 +21,8 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
 });
 vi.mock('../src/components/QrDisplay.js', () => ({ QrDisplay: () => null }));
 
-import { SettingsModal } from '../src/components/SettingsModal.js';
+import { SettingsPage } from '../src/components/SettingsPage.js';
+import type { SettingsSection } from '../src/lib/settingsRoute.js';
 import { api } from '../src/lib/api.js';
 
 const lamp = makeTrashed({ id: 'lamp', name: 'Desk Lamp', codes: [matterCode('3497-011-2332')] });
@@ -46,26 +48,36 @@ beforeEach(() => {
 
 function renderSettings(devices = [makeDevice()]) {
   const onChanged = vi.fn();
-  render(
-    <SettingsModal
-      areas={AREAS}
-      categories={CATEGORIES}
-      tags={[]}
-      devices={devices}
-      trashRetentionDays={14}
-      onClose={vi.fn()}
-      onChanged={onChanged}
-    />
-  );
-  return { onChanged, user: userEvent.setup() };
+  const onClose = vi.fn();
+  // The app keeps the section in the address; here it's plain state.
+  function Page() {
+    const [section, setSection] = useState<SettingsSection | null>(null);
+    return (
+      <SettingsPage
+        areas={AREAS}
+        categories={CATEGORIES}
+        tags={[]}
+        devices={devices}
+        trashRetentionDays={14}
+        section={section}
+        onNavigate={setSection}
+        onClose={onClose}
+        onChanged={onChanged}
+      />
+    );
+  }
+  render(<Page />);
+  return { onChanged, onClose, user: userEvent.setup() };
 }
 
+const nav = () => within(screen.getByRole('navigation', { name: 'Settings sections' }));
+
 async function openTrash(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: 'Trash' }));
+  await user.click(nav().getByRole('button', { name: 'Trash' }));
   await screen.findByText('Desk Lamp');
 }
 
-describe('Settings · Trash tab', () => {
+describe('Settings · Trash', () => {
   it('lists trashed devices with the retention period', async () => {
     const { user } = renderSettings();
     await openTrash(user);
@@ -77,7 +89,7 @@ describe('Settings · Trash tab', () => {
   it('shows an empty state when Trash is empty', async () => {
     vi.mocked(api.listTrash).mockResolvedValue([]);
     const { user } = renderSettings();
-    await user.click(screen.getByRole('button', { name: 'Trash' }));
+    await user.click(nav().getByRole('button', { name: 'Trash' }));
     expect(await screen.findByText('Trash is empty.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Empty Trash/ })).toBeNull();
   });
@@ -137,7 +149,7 @@ describe('Settings · Trash tab', () => {
     expect(await screen.findByText('Trash is empty.')).toBeTruthy();
   });
 
-  it('a failed action shows the server error in the modal', async () => {
+  it('a failed action shows the server error on the page', async () => {
     vi.mocked(api.emptyTrash).mockRejectedValue(new Error('Disk full'));
     const { user } = renderSettings();
     await openTrash(user);
@@ -170,7 +182,7 @@ describe('Settings · deleting an area (MV-22)', () => {
 describe('Settings · Backups · Export', () => {
   it('is one menu: JSON and ZIP as backups, CSV marked export-only', async () => {
     const { user } = renderSettings();
-    await user.click(screen.getByRole('button', { name: 'Backups' }));
+    await user.click(nav().getByRole('button', { name: 'Backups' }));
     const exportButton = screen.getByRole('button', { name: 'Export' });
     expect(exportButton.getAttribute('aria-expanded')).toBe('false');
 
@@ -187,5 +199,46 @@ describe('Settings · Backups · Export', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(exportButton);
+  });
+});
+
+describe('Settings · the page', () => {
+  it('lists every section; choosing one shows it, and All settings goes back to the list', async () => {
+    const { user } = renderSettings();
+    expect(nav().getAllByRole('button').map((b) => b.textContent?.replace(/\d+$/, ''))).toEqual([
+      'Areas',
+      'Categories',
+      'Tags',
+      'Backups',
+      'Trash',
+      'Mobile app & API',
+    ]);
+    // Nothing chosen yet: wider screens show Areas, but no section is marked as the current page.
+    expect(screen.getByRole('heading', { name: 'Areas' })).toBeTruthy();
+    expect(nav().queryByRole('button', { current: 'page' })).toBeNull();
+
+    await user.click(nav().getByRole('button', { name: 'Mobile app & API' }));
+    expect(screen.getByRole('heading', { name: 'Mobile app & API' })).toBeTruthy();
+    expect(nav().getByRole('button', { current: 'page' }).textContent).toBe('Mobile app & API');
+    expect(screen.getByRole('button', { name: /Generate key/ })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'All settings' }));
+    expect(nav().queryByRole('button', { current: 'page' })).toBeNull();
+  });
+
+  it('a banner stays with the section it came from', async () => {
+    vi.mocked(api.emptyTrash).mockRejectedValue(new Error('Disk full'));
+    const { user } = renderSettings();
+    await openTrash(user);
+    await user.click(screen.getByRole('button', { name: /Empty Trash/ }));
+    expect(await screen.findByText('Disk full')).toBeTruthy();
+    await user.click(nav().getByRole('button', { name: 'Backups' }));
+    expect(screen.queryByText('Disk full')).toBeNull();
+  });
+
+  it('Vault goes back to the devices', async () => {
+    const { user, onClose } = renderSettings();
+    await user.click(screen.getByRole('button', { name: 'Vault' }));
+    expect(onClose).toHaveBeenCalled();
   });
 });

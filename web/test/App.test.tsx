@@ -18,6 +18,10 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       bulkDeleteDevices: vi.fn(),
       restoreDevices: vi.fn(),
       mergeDevices: vi.fn(),
+      // The Settings page
+      getSettings: vi.fn(async () => ({ authMode: 'none', hasApiKey: false, autoJsonMirror: true, dclLookupEnabled: false })),
+      listBackups: vi.fn(async () => []),
+      listTrash: vi.fn(async () => []),
     },
   };
 });
@@ -410,5 +414,44 @@ describe('App · selecting devices', () => {
     }
     expect(screen.queryByText(/selected/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Select' })).toBeTruthy();
+  });
+});
+
+describe('App · Settings page', () => {
+  beforeEach(() => window.history.replaceState(null, '', '/'));
+
+  it('opens in place of the devices, with its own address, and Back leaves it', async () => {
+    const user = await renderApp();
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(window.location.hash).toBe('#settings');
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
+    expect(screen.queryByText('Desk Lamp')).toBeNull();
+
+    const nav = within(screen.getByRole('navigation', { name: 'Settings sections' }));
+    await user.click(nav.getByRole('button', { name: 'Backups' }));
+    expect(window.location.hash).toBe('#settings/backups');
+
+    // The browser's Back button: one step to the list, another to the vault.
+    await act(async () => {
+      window.history.replaceState(null, '', '/#settings');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
+    await act(async () => {
+      window.history.replaceState(null, '', '/');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(await screen.findByText('Desk Lamp')).toBeTruthy();
+  });
+
+  it('a link to #settings/trash opens Trash; Vault goes back to the devices', async () => {
+    vi.mocked(api.listTrash).mockResolvedValue([]);
+    window.history.replaceState(null, '', '/#settings/trash');
+    render(<App />);
+    expect(await screen.findByText('Trash is empty.')).toBeTruthy();
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Vault' }));
+    expect(window.location.hash).toBe('');
+    expect(await screen.findByText('Desk Lamp')).toBeTruthy();
   });
 });

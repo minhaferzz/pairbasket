@@ -1,19 +1,24 @@
 import type { Category, Device, ExportBundle, Area, Tag } from '@mattervault/shared';
 import {
+  ArrowLeft,
   BookOpen,
   Check,
+  ChevronRight,
   Download,
   HardDrive,
   KeyRound,
+  MapPin,
   Pencil,
   Plus,
   RotateCcw,
+  Shapes,
   Smartphone,
+  Tag as TagIcon,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   api,
   type BackupLogItem,
@@ -21,22 +26,60 @@ import {
   type SettingsState,
   type TrashedDevice,
 } from '../lib/api.js';
+import type { SettingsSection } from '../lib/settingsRoute.js';
 import { ActionMenu } from './ActionMenu.js';
 import { Select } from './Select.js';
 import { QrDisplay } from './QrDisplay.js';
 
-interface SettingsModalProps {
+interface SettingsPageProps {
   areas: Area[];
   categories: Category[];
   tags: Tag[];
   /** Live devices, used to show how many an area/category/tag delete will affect. */
   devices: Device[];
   trashRetentionDays: number;
+  /** The section on show; null lists the sections on a phone and shows Areas on wider screens. */
+  section: SettingsSection | null;
+  /** Moves to a section, or back to the list (null). */
+  onNavigate: (section: SettingsSection | null) => void;
+  /** Back to the vault. */
   onClose: () => void;
   onChanged: () => void;
 }
 
-type SettingsTab = 'organize' | 'backup' | 'trash' | 'mobile';
+const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: string }[] = [
+  {
+    key: 'areas',
+    label: 'Areas',
+    icon: <MapPin className="w-4 h-4" />,
+    intro: 'Where devices are: rooms and spaces. Deleting an area keeps its devices; they become unassigned.',
+  },
+  {
+    key: 'categories',
+    label: 'Categories',
+    icon: <Shapes className="w-4 h-4" />,
+    intro: 'What kind of device each is, such as Lights or Sensors.',
+  },
+  {
+    key: 'tags',
+    label: 'Tags',
+    icon: <TagIcon className="w-4 h-4" />,
+    intro: 'Tags are added while editing a device. Deleting one removes it from every device.',
+  },
+  {
+    key: 'backups',
+    label: 'Backups',
+    icon: <HardDrive className="w-4 h-4" />,
+    intro: 'Export and import your vault, and the snapshots the server takes.',
+  },
+  { key: 'trash', label: 'Trash', icon: <Trash2 className="w-4 h-4" /> },
+  {
+    key: 'mobile',
+    label: 'Mobile app & API',
+    icon: <Smartphone className="w-4 h-4" />,
+    intro: 'Connect the iPhone or Android app, and the API it uses.',
+  },
+];
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -46,19 +89,24 @@ function describeDevice(d: Device): string {
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-type OrganizeSubTab = 'areas' | 'categories' | 'tags';
 
-export function SettingsModal({
+/**
+ * Settings as a page of its own: a list of sections beside (or, on a phone, before) the one
+ * on show. Each section keeps the controls it had when Settings was a dialog.
+ */
+export function SettingsPage({
   areas,
   categories,
   tags,
   devices,
   trashRetentionDays,
+  section,
+  onNavigate,
   onClose,
   onChanged,
-}: SettingsModalProps) {
-  const [tab, setTab] = useState<SettingsTab>('organize');
-  const [organizeSubTab, setOrganizeSubTab] = useState<OrganizeSubTab>('areas');
+}: SettingsPageProps) {
+  // Wider screens always show a section; a phone shows the list until one is chosen.
+  const shown: SettingsSection = section ?? 'areas';
   const [newArea, setNewArea] = useState('');
   const [newCategory, setNewCategory] = useState('');
   const [editingArea, setEditingArea] = useState<{ id: string; name: string } | null>(null);
@@ -75,8 +123,8 @@ export function SettingsModal({
   const [trashItems, setTrashItems] = useState<TrashedDevice[] | null>(null);
 
   /**
-   * Every action in this modal goes through here, so a failed request always surfaces
-   * in the modal's error banner instead of becoming an unhandled rejection.
+   * Every action on this page goes through here, so a failed request always surfaces
+   * in the page's error banner instead of becoming an unhandled rejection.
    */
   const runAction = async (fallback: string, fn: () => Promise<void>) => {
     setError(null);
@@ -94,9 +142,23 @@ export function SettingsModal({
     });
 
   useEffect(() => {
-    if (tab === 'trash') void loadTrash();
+    if (shown === 'trash') void loadTrash();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
+  }, [shown]);
+
+  /** A banner belongs to the section it came from. */
+  const go = (next: SettingsSection | null) => {
+    setMessage(null);
+    setError(null);
+    onNavigate(next);
+  };
+
+  const counts: Partial<Record<SettingsSection, number>> = {
+    areas: areas.length,
+    categories: categories.length,
+    tags: tags.length,
+  };
+  const current = SECTIONS.find((s) => s.key === shown)!;
 
   const handleDeleteArea = (area: Area) => {
     const affected = devices.filter((d) => d.areaId === area.id).length;
@@ -264,87 +326,81 @@ export function SettingsModal({
     : null;
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl max-w-2xl w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold">Vault settings &amp; administration</h3>
+    <main className="no-print flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5">
+      <div className="flex items-center gap-3 mb-5">
+        <button
+          type="button"
+          onClick={onClose}
+          className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Vault</span>
+        </button>
+        <h2 className="text-lg font-semibold">Settings</h2>
+      </div>
+
+      <div className="md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8 md:items-start">
+        {/* A phone shows this list until a section is chosen; wider screens keep it beside the section. */}
+        <nav aria-label="Settings sections" className={`${section ? 'hidden md:block' : 'block'} md:sticky md:top-20`}>
+          <ul className="rounded-2xl border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] divide-y divide-slate-200 dark:divide-[#263148] overflow-hidden md:rounded-none md:border-0 md:bg-transparent md:dark:bg-transparent md:divide-y-0 md:space-y-0.5">
+            {SECTIONS.map((s) => {
+              const active = shown === s.key;
+              return (
+                <li key={s.key}>
+                  <button
+                    type="button"
+                    onClick={() => go(s.key)}
+                    aria-current={section === s.key ? 'page' : undefined}
+                    className={`w-full flex items-center gap-3 px-4 py-3 md:px-3 md:py-2 md:rounded-lg text-sm text-left cursor-pointer ${
+                      active
+                        ? // On a phone's list nothing is chosen yet, so only wider screens mark it.
+                          `${section ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400' : ''} md:bg-blue-500/10 md:text-blue-600 md:dark:text-blue-400 font-medium`
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1a2234]'
+                    }`}
+                  >
+                    <span className={active ? '' : 'text-slate-400'}>{s.icon}</span>
+                    <span className="flex-1">{s.label}</span>
+                    {counts[s.key] !== undefined && (
+                      <span className="text-xs text-slate-400 tabular-nums">{counts[s.key]}</span>
+                    )}
+                    <ChevronRight className="w-4 h-4 text-slate-400 md:hidden" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        <section
+          aria-labelledby="settings-section-title"
+          className={`${section ? 'block' : 'hidden md:block'} min-w-0 space-y-4 text-xs`}
+        >
           <button
             type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-100 dark:bg-[#1a2234] text-slate-500 cursor-pointer"
+            onClick={() => go(null)}
+            className="md:hidden -ml-1 px-1 py-1 text-sm font-medium text-blue-600 dark:text-blue-400 inline-flex items-center gap-1 cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4" />
+            <span>All settings</span>
           </button>
-        </div>
-
-        {/* Tabs */}
-        <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] text-xs font-medium">
-          {(
-            [
-              ['organize', 'Organize'],
-              ['backup', 'Backups'],
-              ['trash', 'Trash'],
-              ['mobile', 'API'],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={`py-1.5 rounded-lg cursor-pointer ${
-                tab === key
-                  ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-500 dark:text-slate-400'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {message && (
-          <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-600 dark:text-emerald-400">
-            {message}
+          <div className="space-y-1">
+            <h3 id="settings-section-title" className="text-base font-semibold">
+              {current.label}
+            </h3>
+            {current.intro && <p className="text-slate-500 dark:text-slate-400">{current.intro}</p>}
           </div>
-        )}
-        {error && (
-          <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
-            {error}
-          </div>
-        )}
 
-        {/* Tab 1: Organize (Areas / Categories / Tags sub-tabs) */}
-        {tab === 'organize' && (
-          <div className="space-y-4 text-xs">
-            <div className="flex items-center gap-1.5">
-              {(
-                [
-                  ['areas', `Areas (${areas.length})`],
-                  ['categories', `Categories (${categories.length})`],
-                  ['tags', `Tags (${tags.length})`],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setOrganizeSubTab(key)}
-                  className={`px-3 py-1.5 rounded-full font-medium border cursor-pointer transition-colors ${
-                    organizeSubTab === key
-                      ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
-                      : 'bg-slate-50 dark:bg-[#1a2234] border-slate-200 dark:border-[#263148] text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+          {message && (
+            <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
+              {message}
             </div>
-
-            {organizeSubTab === 'areas' && (
+          )}
+          {error && (
+            <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400">
+              {error}
+            </div>
+          )}
+            {shown === 'areas' && (
               <div className="space-y-2.5">
                 <form onSubmit={handleAddArea} className="flex flex-wrap gap-2">
                 <input
@@ -448,7 +504,7 @@ export function SettingsModal({
               </div>
             )}
 
-            {organizeSubTab === 'categories' && (
+            {shown === 'categories' && (
               <div className="space-y-2.5">
                 <form onSubmit={handleAddCategory} className="flex gap-2">
                 <input
@@ -560,7 +616,7 @@ export function SettingsModal({
               </div>
             )}
 
-            {organizeSubTab === 'tags' && (
+            {shown === 'tags' && (
               <div className="space-y-2.5">
                 {tags.length === 0 ? (
                   <div className="py-6 text-center rounded-xl border border-dashed border-slate-200 dark:border-[#263148] text-slate-500 dark:text-slate-400">
@@ -588,11 +644,8 @@ export function SettingsModal({
                 )}
               </div>
             )}
-          </div>
-        )}
 
-        {/* Tab 2: Export, Import, Auto-Mirror & Snapshots */}
-        {tab === 'backup' && (
+        {shown === 'backups' && (
           <div className="space-y-4 text-xs">
             {settings && (
               <div className="p-3 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] space-y-2">
@@ -735,7 +788,7 @@ export function SettingsModal({
               {backups.length === 0 ? (
                 <div className="text-slate-500 dark:text-slate-400">No snapshots recorded yet.</div>
               ) : (
-                <div className="max-h-44 overflow-y-auto divide-y divide-slate-200 dark:divide-[#263148] border border-slate-200 dark:border-[#263148] rounded-xl">
+                <div className="divide-y divide-slate-200 dark:divide-[#263148] border border-slate-200 dark:border-[#263148] rounded-xl">
                   {backups.map((b) => (
                     <div key={b.id} className="px-3 py-2 flex items-center justify-between gap-2">
                       <div className="min-w-0">
@@ -775,9 +828,7 @@ export function SettingsModal({
           </div>
         )}
 
-        {/* Tab 3: OpenAPI Docs & Phase 2 Mobile Pairing */}
-        {/* Tab 3: Trash (soft-deleted devices) */}
-        {tab === 'trash' && (
+        {shown === 'trash' && (
           <div className="space-y-3 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-slate-500 dark:text-slate-400 max-w-md">
@@ -838,39 +889,8 @@ export function SettingsModal({
           </div>
         )}
 
-        {tab === 'mobile' && (
+        {shown === 'mobile' && (
           <div className="space-y-4 text-xs">
-            <div className="p-3.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="font-semibold text-sm flex items-center gap-1.5">
-                  <BookOpen className="w-4 h-4 text-blue-500" />
-                  OpenAPI 3.1 Documentation
-                </div>
-                <div className="text-slate-500 dark:text-slate-400">
-                  Interactive Scalar reference &amp; machine-readable spec for native mobile SDK
-                  generation.
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <a
-                  href="/api/docs"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold"
-                >
-                  Open /api/docs
-                </a>
-                <a
-                  href="/api/v1/openapi.json"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] font-mono"
-                >
-                  openapi.json
-                </a>
-              </div>
-            </div>
-
             <div className="p-4 rounded-xl border border-slate-200 dark:border-[#263148] space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -943,9 +963,41 @@ export function SettingsModal({
                 </div>
               )}
             </div>
+            <div className="p-3.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="font-semibold text-sm flex items-center gap-1.5">
+                  <BookOpen className="w-4 h-4 text-blue-500" />
+                  OpenAPI 3.1 Documentation
+                </div>
+                <div className="text-slate-500 dark:text-slate-400">
+                  Interactive Scalar reference &amp; machine-readable spec for native mobile SDK
+                  generation.
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <a
+                  href="/api/docs"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold"
+                >
+                  Open /api/docs
+                </a>
+                <a
+                  href="/api/v1/openapi.json"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] font-mono"
+                >
+                  openapi.json
+                </a>
+              </div>
+            </div>
+
           </div>
         )}
+        </section>
       </div>
-    </div>
+    </main>
   );
 }
