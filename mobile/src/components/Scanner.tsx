@@ -1,0 +1,140 @@
+import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { colors } from '@/theme';
+
+import { Button } from './ui';
+
+const ULTRA_WIDE = 'AVCaptureDeviceTypeBuiltInUltraWideCamera';
+
+/**
+ * The native camera, reading QR codes. The ultra-wide lens (iPhone) focuses much closer,
+ * which helps with tiny stickers; the torch helps under a device or in a cupboard.
+ * Scanning pauses while `onCode` works, so one sticker is read once.
+ */
+export function Scanner({
+  onCode,
+  hint,
+  overlay,
+  paused,
+}: {
+  onCode: (data: string) => Promise<void> | void;
+  hint: string;
+  /** Shown over the bottom of the camera, such as the found-code sheet. */
+  overlay?: ReactNode;
+  paused?: boolean;
+}) {
+  const [permission, requestPermission] = useCameraPermissions();
+  const [torch, setTorch] = useState(false);
+  const [closeUp, setCloseUp] = useState(false);
+  const [hasUltraWide, setHasUltraWide] = useState(false);
+  const [found, setFound] = useState(false);
+  const busy = useRef(false);
+  const lastData = useRef<{ data: string; at: number } | null>(null);
+
+  const handle = useCallback(
+    async ({ data }: BarcodeScanningResult) => {
+      if (busy.current || paused) return;
+      // The same code stays in view for a while: ignore repeats for a couple of seconds.
+      const now = Date.now();
+      if (lastData.current && lastData.current.data === data && now - lastData.current.at < 2500) return;
+      lastData.current = { data, at: now };
+      busy.current = true;
+      setFound(true);
+      try {
+        await onCode(data);
+      } finally {
+        busy.current = false;
+        setTimeout(() => setFound(false), 600);
+      }
+    },
+    [onCode, paused]
+  );
+
+  useEffect(() => {
+    if (permission && !permission.granted && permission.canAskAgain) void requestPermission();
+  }, [permission, requestPermission]);
+
+  if (!permission) return <View style={styles.camera} />;
+  if (!permission.granted) {
+    return (
+      <View style={[styles.camera, styles.permission]}>
+        <Text style={styles.permissionTitle}>Camera access is off</Text>
+        <Text style={styles.permissionText}>MatterVault uses the camera only to read the QR on a sticker.</Text>
+        <Button
+          title={permission.canAskAgain ? 'Allow camera' : 'Open Settings'}
+          tone="primary"
+          onPress={() => (permission.canAskAgain ? void requestPermission() : void Linking.openSettings())}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.camera}>
+      <CameraView
+        style={StyleSheet.absoluteFill}
+        facing="back"
+        enableTorch={torch}
+        selectedLens={closeUp ? ULTRA_WIDE : undefined}
+        onAvailableLensesChanged={({ lenses }) => setHasUltraWide(lenses.some((l) => l.deviceType === ULTRA_WIDE))}
+        barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+        onBarcodeScanned={paused ? undefined : (r) => void handle(r)}
+      />
+      <View pointerEvents="none" style={styles.frameWrap}>
+        <View style={[styles.frame, found && { borderColor: colors.green }]} />
+        <Text style={styles.hint}>{hint}</Text>
+      </View>
+      <View style={styles.controls}>
+        {Platform.OS === 'ios' && hasUltraWide ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close-up lens"
+            accessibilityState={{ selected: closeUp }}
+            onPress={() => setCloseUp((v) => !v)}
+            style={[styles.control, closeUp && styles.controlOn]}>
+            <Text style={[styles.controlText, closeUp && { color: colors.ink }]}>Close-up</Text>
+          </Pressable>
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Torch"
+          accessibilityState={{ selected: torch }}
+          onPress={() => setTorch((v) => !v)}
+          style={[styles.control, torch && styles.controlOn]}>
+          <Text style={[styles.controlText, torch && { color: colors.ink }]}>Torch</Text>
+        </Pressable>
+      </View>
+      {overlay}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  camera: { flex: 1, backgroundColor: '#000' },
+  permission: { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14 },
+  permissionTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
+  permissionText: { color: colors.textMuted, fontSize: 15, textAlign: 'center', lineHeight: 21 },
+  frameWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 20 },
+  frame: { width: 230, height: 230, borderRadius: 24, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)' },
+  hint: {
+    color: '#e2e8f0',
+    fontSize: 15,
+    backgroundColor: 'rgba(15,23,42,0.6)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  controls: { position: 'absolute', top: 16, right: 16, flexDirection: 'row', gap: 8 },
+  control: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: 'rgba(15,23,42,0.75)',
+    justifyContent: 'center',
+  },
+  controlOn: { backgroundColor: colors.amber },
+  controlText: { color: colors.text, fontSize: 14, fontWeight: '600' },
+});

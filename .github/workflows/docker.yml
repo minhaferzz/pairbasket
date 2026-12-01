@@ -4,8 +4,12 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    # The mobile app ships through Expo, not this image: app-only commits don't rebuild
+    # or publish `latest`. (Tag pushes ignore path filters, so a v* tag always builds.)
+    paths-ignore: ['mobile/**']
   pull_request:
     branches: [main]
+    paths-ignore: ['mobile/**']
 
 # A newer push to the same branch supersedes a build still in progress.
 concurrency:

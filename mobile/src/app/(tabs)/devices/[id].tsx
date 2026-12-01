@@ -1,0 +1,202 @@
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { CodeTray } from '@/components/CodeTray';
+import { Button, Chip, Row, Section } from '@/components/ui';
+import type { PendingDevice } from '@/lib/sync';
+import { colors } from '@/theme';
+import { useVault } from '@/vault';
+
+const STATUS_LABELS = { active: 'Active', storage: 'In storage', retired: 'Retired' } as const;
+
+export default function DeviceScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { snapshot, queue } = useVault();
+  const pending = queue.find((q) => q.localId === id);
+  if (pending) return <PendingDeviceView item={pending} />;
+  const device = snapshot.devices.find((d) => d.id === id);
+  if (!device) {
+    return (
+      <View style={styles.missing}>
+        <Stack.Screen options={{ title: 'Not found' }} />
+        <Text style={styles.muted}>This device isn’t in your vault anymore.</Text>
+      </View>
+    );
+  }
+  return <SavedDeviceView deviceId={device.id} />;
+}
+
+function SavedDeviceView({ deviceId }: { deviceId: string }) {
+  const router = useRouter();
+  const { snapshot, online, deleteDevice } = useVault();
+  const [deleting, setDeleting] = useState(false);
+  const device = snapshot.devices.find((d) => d.id === deviceId)!;
+  const area = snapshot.areas.find((a) => a.id === device.areaId);
+  const category = snapshot.categories.find((c) => c.id === device.categoryId);
+  const title = device.name?.trim() || device.model || device.manufacturer || 'Unnamed device';
+  const maker = [device.manufacturer, device.model].filter(Boolean).join(' · ');
+  const offline = online === false;
+
+  const edit = () => {
+    if (offline) {
+      Alert.alert('You’re offline', 'Connect to your server to edit. Your codes are still here to view and copy.');
+      return;
+    }
+    router.push({ pathname: '/edit/[id]', params: { id: device.id } });
+  };
+
+  const confirmDelete = () => {
+    Alert.alert(`Move ${title} to Trash?`, 'You can restore it from Settings › Trash in the web app.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Move to Trash',
+        style: 'destructive',
+        onPress: async () => {
+          setDeleting(true);
+          try {
+            await deleteDevice(device.id);
+            router.back();
+          } catch (err) {
+            Alert.alert('Couldn’t delete', err instanceof Error ? err.message : 'Try again when you’re online.');
+          } finally {
+            setDeleting(false);
+          }
+        },
+      },
+    ]);
+  };
+
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable accessibilityRole="button" onPress={edit} hitSlop={8}>
+              <Text style={[styles.headerAction, offline && { color: colors.textFaint }]}>Edit</Text>
+            </Pressable>
+          ),
+        }}
+      />
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+        <View style={{ gap: 6 }}>
+          <View style={styles.chips}>
+            {area ? <Chip label={area.name} tone="area" /> : null}
+            {category ? <Chip label={category.name} /> : null}
+          </View>
+          <Text style={styles.title} accessibilityRole="header">
+            {title}
+          </Text>
+          {maker ? <Text style={styles.muted}>{maker}</Text> : null}
+        </View>
+
+        <CodeTray codes={device.codes} />
+
+        <Section title="Details">
+          <Row label="Location" value={device.locationDetail || '—'} />
+          <Row label="Status" value={STATUS_LABELS[device.status]} />
+          <Row label="Serial number" value={device.serialNumber || '—'} />
+          <Row label="Tags" value={device.tags.map((t) => t.name).join(', ') || '—'} last />
+        </Section>
+
+        {device.notes ? (
+          <Section title="Notes">
+            <Text style={styles.notes}>{device.notes}</Text>
+          </Section>
+        ) : null}
+
+        <Button title="Move to Trash" tone="destructive" busy={deleting} disabled={offline} onPress={confirmDelete} />
+      </ScrollView>
+    </>
+  );
+}
+
+function PendingDeviceView({ item }: { item: PendingDevice }) {
+  const router = useRouter();
+  const { removeQueued, addQueuedToExisting, snapshot, online } = useVault();
+  const [busy, setBusy] = useState(false);
+  const existing = item.existingDeviceId ? snapshot.devices.find((d) => d.id === item.existingDeviceId) : null;
+  const existingName = existing?.name?.trim() || existing?.model || 'a saved device';
+  const title = item.input.name?.trim() || 'New device';
+
+  const message =
+    item.state === 'waiting'
+      ? 'Saved on this phone. It goes to your vault the next time the server can be reached.'
+      : item.state === 'duplicate'
+        ? `Your vault already has this code, on ${existingName}.`
+        : (item.message ?? 'The server didn’t accept this device.');
+
+  const remove = () =>
+    Alert.alert('Remove from the queue?', 'This device hasn’t been saved to your vault.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: async () => {
+          await removeQueued(item.localId);
+          router.back();
+        },
+      },
+    ]);
+
+  const addToExisting = async () => {
+    setBusy(true);
+    try {
+      const device = await addQueuedToExisting(item.localId);
+      if (device) router.replace({ pathname: '/devices/[id]', params: { id: device.id } });
+      else router.back();
+    } catch (err) {
+      Alert.alert('Couldn’t add the codes', err instanceof Error ? err.message : 'Try again when you’re online.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Stack.Screen options={{ title: '' }} />
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+        <View style={{ gap: 6 }}>
+          <View style={styles.chips}>
+            <Chip
+              label={item.state === 'waiting' ? 'Waiting to sync' : item.state === 'duplicate' ? 'Already saved' : 'Not saved'}
+              tone="warning"
+            />
+          </View>
+          <Text style={styles.title} accessibilityRole="header">
+            {title}
+          </Text>
+          <Text style={styles.muted}>{message}</Text>
+        </View>
+        <CodeTray codes={item.codes} />
+        {item.state === 'duplicate' && existing ? (
+          <View style={{ gap: 8 }}>
+            <Button
+              title={`Open ${existingName}`}
+              onPress={() => router.replace({ pathname: '/devices/[id]', params: { id: existing.id } })}
+            />
+            {item.codes.length > 1 ? (
+              <Button
+                title={`Add its other codes to ${existingName}`}
+                busy={busy}
+                disabled={online === false}
+                onPress={() => void addToExisting()}
+              />
+            ) : null}
+          </View>
+        ) : null}
+        <Button title="Remove from the queue" tone="destructive" onPress={remove} />
+      </ScrollView>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, gap: 18, paddingBottom: 40 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  title: { fontSize: 28, fontWeight: '700', color: colors.text },
+  muted: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
+  notes: { color: colors.text, fontSize: 15, lineHeight: 21, padding: 14 },
+  headerAction: { color: colors.blueText, fontSize: 17 },
+  missing: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+});
