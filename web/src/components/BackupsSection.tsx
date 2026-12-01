@@ -7,7 +7,6 @@ import { ActionMenu } from './ActionMenu.js';
 
 interface BackupsSectionProps {
   settings: SettingsState | null;
-  onSettingsChange: (next: SettingsState) => void;
   backups: BackupLogItem[];
   /** Re-reads the list of backups. */
   onBackupsChanged: () => Promise<void>;
@@ -53,12 +52,12 @@ const DOWNLOADS = [
 ];
 
 /**
- * Settings › Backups, in four plain questions: what's backed up automatically, how to download
- * a copy, how to restore one, and the live copy other backup tools can pick up.
+ * Settings › Backups, in three plain questions: what's backed up automatically, how to
+ * download a copy, and how to restore one. (The vault.json mirror for other backup tools is
+ * set on the container, with AUTO_JSON_MIRROR, not here.)
  */
 export function BackupsSection({
   settings,
-  onSettingsChange,
   backups,
   onBackupsChanged,
   runAction,
@@ -317,35 +316,6 @@ export function BackupsSection({
           </div>
         )}
       </Group>
-
-      {settings && (
-        <Group title="Copy for other backup tools">
-          <label className="flex items-start justify-between gap-4 cursor-pointer">
-            <span className="text-slate-600 dark:text-slate-300 leading-relaxed">
-              Keeps a readable copy of your vault at <code className="font-mono">/data/vault.json</code>, updated after
-              every change, for tools that back up the data folder (such as Unraid’s Appdata Backup).
-              {settings.autoJsonMirror && settings.mirrorLastSyncedAt && (
-                <span className="block text-slate-500 dark:text-slate-400 mt-1">
-                  Last updated: {formatWhen(settings.mirrorLastSyncedAt)}
-                </span>
-              )}
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              aria-label="Keep vault.json up to date"
-              checked={settings.autoJsonMirror}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                void runAction('That setting couldn’t be saved', async () => {
-                  onSettingsChange(await api.updateSettings({ autoJsonMirror: checked }));
-                });
-              }}
-              className="accent-blue-600 mt-1 shrink-0"
-            />
-          </label>
-        </Group>
-      )}
     </div>
   );
 }

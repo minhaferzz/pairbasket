@@ -100,7 +100,7 @@ Everything lives in `/data`:
 | Path | Contents |
 | --- | --- |
 | `mattervault.db` | The database (SQLite) |
-| `vault.json` | A readable copy of your vault, updated after every change |
+| `vault.json` | A readable copy of your vault, updated after every change, for tools that back up this folder. Turn it off with `AUTO_JSON_MIRROR=false` |
 | `backups/` | Scheduled snapshots (`.db` and `.json`), and a safety copy taken before each upgrade |
 | `uploads/` | Sticker and device photos |
 | `certs/` | The built-in HTTPS certificate |
@@ -125,7 +125,7 @@ All settings are environment variables. The defaults suit most installs.
 | `TLS_SANS` | | Extra names for the generated certificate, e.g. `IP:192.168.1.50,DNS:tower.local` |
 | `TLS_CERT_PATH` / `TLS_KEY_PATH` | `/data/certs/cert.pem` / `key.pem` | Use your own certificate |
 | `DCL_LOOKUP_ENABLED` | `true` | Look up manufacturer and model names in the public CSA DCL. Only the vendor and product IDs are sent |
-| `AUTO_JSON_MIRROR` | `true` | Keep `/data/vault.json` up to date |
+| `AUTO_JSON_MIRROR` | `true` | Keep `/data/vault.json` up to date (set here only; Settings has no switch for it) |
 | `AUTO_BACKUP_CRON` | `0 3 * * *` | When to take scheduled snapshots |
 | `AUTO_BACKUP_RETENTION` | `14` | How many scheduled snapshots to keep |
 | `TRASH_RETENTION_DAYS` | `30` | How long deleted devices stay in Trash |

@@ -625,7 +625,6 @@ export function SettingsPage({
         {shown === 'backups' && (
           <BackupsSection
             settings={settings}
-            onSettingsChange={setSettings}
             backups={backups}
             onBackupsChanged={loadData}
             runAction={runAction}

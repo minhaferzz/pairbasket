@@ -286,16 +286,11 @@ describe('Settings · Backups', () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
-  it('turns the vault.json copy for other backup tools on and off', async () => {
-    vi.mocked(api.updateSettings).mockImplementation(async (patch) => ({
-      ...(await api.getSettings()),
-      ...patch,
-    }) as never);
-    const { user } = await openBackups();
-    const toggle = await screen.findByRole('switch', { name: 'Keep vault.json up to date' });
-    expect((toggle as HTMLInputElement).checked).toBe(true);
-    await user.click(toggle);
-    expect(api.updateSettings).toHaveBeenCalledWith({ autoJsonMirror: false });
+  it('has no vault.json switch: that copy is set on the container', async () => {
+    await openBackups();
+    await screen.findByText(/keeps the newest 7/);
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByText(/vault\.json up to date/)).toBeNull();
   });
 });
 

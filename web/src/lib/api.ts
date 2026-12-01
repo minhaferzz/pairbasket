@@ -266,7 +266,6 @@ export const api = {
 
   getSettings: () => request<SettingsState>('/api/v1/settings'),
   updateSettings: (data: {
-    autoJsonMirror?: boolean;
     dclLookupEnabled?: boolean;
     rotateApiKey?: boolean;
     clearApiKey?: boolean;

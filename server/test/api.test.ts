@@ -404,6 +404,26 @@ describe('MatterVault Server API', () => {
     logs.mockRestore();
   });
 
+  it('takes the vault.json mirror from AUTO_JSON_MIRROR only, dropping an override saved by the old switch', async () => {
+    const ctx = createTestServer({ autoJsonMirror: true });
+    ctx.dbHandle.sqlite.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('auto_json_mirror', 'false')").run();
+    // A restart over the same data folder, as after an upgrade.
+    const again = createTestServer({ dataDir: ctx.config.dataDir, autoJsonMirror: true });
+    const settings = (await (await again.app.request('/api/v1/settings')).json()) as any;
+    expect(settings.autoJsonMirror).toBe(true);
+    expect(
+      again.dbHandle.sqlite.prepare("SELECT value FROM settings WHERE key = 'auto_json_mirror'").get()
+    ).toBeUndefined();
+
+    // The API no longer changes it: the field is ignored.
+    const patched = await again.app.request('/api/v1/settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ autoJsonMirror: false }),
+    });
+    expect(((await patched.json()) as any).autoJsonMirror).toBe(true);
+  });
+
   it('lists snapshots whose files were removed under the retention limit as unavailable', async () => {
     const ctx = createTestServer({ autoBackupRetention: 1 });
     const first = (await (await ctx.app.request('/api/v1/backups/now', { method: 'POST' })).json()) as any;

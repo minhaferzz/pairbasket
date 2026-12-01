@@ -128,7 +128,11 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
     return row.value === 'true';
   };
 
-  const mirrorEnabled = getSettingBool('auto_json_mirror', config.autoJsonMirror);
+  // The vault.json mirror is set only by AUTO_JSON_MIRROR now. Settings once had a switch that
+  // saved an override here, which would otherwise win over the variable with no way left to
+  // change it, so any saved override is dropped.
+  sqlite.prepare("DELETE FROM settings WHERE key = 'auto_json_mirror'").run();
+  const mirrorEnabled = config.autoJsonMirror;
   const dclEnabled = getSettingBool('dcl_lookup_enabled', config.dclLookupEnabled);
 
   const mirror = new VaultMirrorService(sqlite, config.mirrorPath, config.appVersion, mirrorEnabled);
@@ -2212,13 +2216,12 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
       method: 'patch',
       path: '/api/v1/settings',
       tags: ['System'],
-      summary: 'Update runtime toggles or rotate Mobile API key',
+      summary: 'Turn the maker/model lookup on or off, or rotate the Mobile API key',
       request: {
         body: {
           content: {
             'application/json': {
               schema: z.object({
-                autoJsonMirror: z.boolean().optional(),
                 dclLookupEnabled: z.boolean().optional(),
                 rotateApiKey: z.boolean().optional(),
                 clearApiKey: z.boolean().optional(),
@@ -2234,16 +2237,6 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
     async (c) => {
       const body = c.req.valid('json');
       let revealedKey: string | null | undefined;
-
-      if (body.autoJsonMirror !== undefined) {
-        sqlite
-          .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('auto_json_mirror', ?)")
-          .run(String(body.autoJsonMirror));
-        mirror.setEnabled(body.autoJsonMirror);
-        if (body.autoJsonMirror) {
-          await mirror.flushNow();
-        }
-      }
 
       if (body.dclLookupEnabled !== undefined) {
         sqlite
