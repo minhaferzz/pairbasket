@@ -10,20 +10,20 @@ import { Button } from './ui';
 const COPY = {
   home: {
     title: 'Home address',
-    help: 'How to reach your vault on your home Wi-Fi, such as 192.168.1.20:8484 or tower.local:8484.',
+    help: 'How to reach PairBasket on your home Wi-Fi, such as 192.168.1.20:8484 or tower.local:8484.',
     placeholder: '192.168.1.20:8484',
   },
   away: {
     title: 'Away address',
-    help: 'How to reach your vault when you’re not on your home Wi-Fi, such as its Tailscale address (tower.your-tailnet.ts.net:8484 or 100.x.y.z:8484).',
+    help: 'How to reach PairBasket when you’re not on your home Wi-Fi, such as its Tailscale address (tower.your-tailnet.ts.net:8484 or 100.x.y.z:8484).',
     placeholder: 'tower.your-tailnet.ts.net:8484',
   },
 } as const;
 
 const RESULT: Record<Exclude<AddressCheck, 'removed'>, { text: string; good: boolean }> = {
-  verified: { text: '✓ Your vault answered here.', good: true },
+  verified: { text: '✓ PairBasket answered here.', good: true },
   unreachable: {
-    text: 'Saved. It couldn’t be checked from here; it will be used once your vault answers there.',
+    text: 'Saved. It couldn’t be checked from here; it will be used once PairBasket answers there.',
     good: false,
   },
   outdated: {
@@ -31,7 +31,7 @@ const RESULT: Record<Exclude<AddressCheck, 'removed'>, { text: string; good: boo
     good: false,
   },
   unrecognized: {
-    text: 'Saved, but something else answered there: not your vault, or the key doesn’t match. The key won’t be sent to it.',
+    text: 'Saved, but something else answered there: not your PairBasket, or the key doesn’t match. The key won’t be sent to it.',
     good: false,
   },
 };

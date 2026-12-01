@@ -152,7 +152,7 @@ export default function DevicesScreen() {
         current.data.push(toItem(d));
       }
     } else {
-      out.push({ title: queue.length && !selecting ? 'In your vault' : null, data: visible.map(toItem) });
+      out.push({ title: queue.length && !selecting ? 'Saved' : null, data: visible.map(toItem) });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -194,7 +194,7 @@ export default function DevicesScreen() {
       if (conflicts.length) {
         Alert.alert(
           `Restored ${restored.length} of ${plural(ids.length, 'device')}`,
-          `${plural(conflicts.length, 'device')} stayed in Trash: another device in your vault now uses ${conflicts.length === 1 ? 'its pairing code' : 'their pairing codes'}. You can restore ${conflicts.length === 1 ? 'it' : 'them'} from Settings › Trash after editing that device.`,
+          `${plural(conflicts.length, 'device')} stayed in Trash: another device now uses ${conflicts.length === 1 ? 'its pairing code' : 'their pairing codes'}. You can restore ${conflicts.length === 1 ? 'it' : 'them'} from Settings › Trash after editing that device.`,
         );
       }
     } catch (err) {

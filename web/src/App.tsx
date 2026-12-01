@@ -137,7 +137,7 @@ export function App() {
         setLocked(true);
         setLoadError(null);
       } else {
-        setLoadError(err instanceof Error ? err.message : 'Could not reach your vault.');
+        setLoadError(err instanceof Error ? err.message : 'Could not reach PairBasket.');
       }
     } finally {
       setLoading(false);
@@ -182,7 +182,7 @@ export function App() {
     setScanTarget(null);
     const device = devices.find((d) => d.id === scanTarget.deviceId);
     if (!device) {
-      setNotice({ kind: 'error', message: 'That device is no longer in your vault.' });
+      setNotice({ kind: 'error', message: 'That device no longer exists.' });
       return;
     }
     setAddCodeOnOpen(true);
@@ -570,7 +570,7 @@ export function App() {
           className="w-full max-w-sm bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl p-6 shadow-xl space-y-3 text-center"
         >
           <AlertCircle className="w-8 h-8 mx-auto text-amber-500" />
-          <h1 className="font-semibold text-sm">Couldn't reach your vault</h1>
+          <h1 className="font-semibold text-sm">Couldn't reach PairBasket</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 break-words">{loadError}</p>
           <button
             type="button"
@@ -643,7 +643,7 @@ export function App() {
               title="Printable reference sheet"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{printMode && !settingsView ? 'Vault' : 'Print sheet'}</span>
+              <span className="hidden sm:inline">{printMode && !settingsView ? 'Devices' : 'Print sheet'}</span>
             </button>
 
             <button
@@ -935,7 +935,7 @@ export function App() {
 
           {/* Device grid / Empty State */}
           {loading ? (
-            <div className="py-16 text-center text-sm text-slate-500">Loading your vault...</div>
+            <div className="py-16 text-center text-sm text-slate-500">Loading your devices...</div>
           ) : filteredDevices.length === 0 ? (
             <div className="py-16 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-[#263148] bg-white/50 dark:bg-[#121826]/50 space-y-3">
               <QrCode className="w-10 h-10 mx-auto text-slate-400" />

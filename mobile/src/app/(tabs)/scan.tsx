@@ -86,7 +86,7 @@ export default function ScanScreen() {
     <View style={styles.sheet}>
       <View style={styles.sheetTop}>
         <ProtocolBadge protocol={found.protocol} />
-        <Text style={styles.source}>{found.checkedOnline ? 'Checked with your vault' : 'Read on this phone'}</Text>
+        <Text style={styles.source}>{found.checkedOnline ? 'Checked with PairBasket' : 'Read on this phone'}</Text>
       </View>
       <View style={{ gap: 3 }}>
         <Text style={styles.code} selectable>

@@ -75,7 +75,7 @@ export default function TrashScreen() {
         const existing = existingId ? snapshot.devices.find((d) => d.id === existingId) : undefined;
         Alert.alert(
           'Can’t restore',
-          `Another device in your vault${existing ? `, ${existing.name || 'unnamed'},` : ''} already uses this pairing code. Delete or edit that device first.`,
+          `Another device${existing ? `, ${existing.name || 'unnamed'},` : ''} already uses this pairing code. Delete or edit that device first.`,
           existing
             ? [
                 { text: 'OK', style: 'cancel' },

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { QrCode } from 'lucide-react-native';
 
 import { Scanner } from '@/components/Scanner';
 import { Button } from '@/components/ui';
@@ -10,17 +11,17 @@ import { useVault } from '@/vault';
 
 function explain(err: unknown): string {
   if (err instanceof ApiClientError && err.status === 401) {
-    return 'Your vault didn’t accept that key. In the web app, Settings › API › Rotate key shows a fresh QR.';
+    return 'PairBasket didn’t accept that key. In the web app, Settings › Mobile app & API › Rotate key shows a fresh QR.';
   }
   if (err instanceof NetworkError) {
     return Platform.OS === 'ios'
-      ? 'Couldn’t reach your vault. Check the phone is on your home Wi-Fi, and that PairBasket is allowed under Settings › Privacy & Security › Local Network.'
-      : 'Couldn’t reach your vault. Check the phone is on your home Wi-Fi and the address is right.';
+      ? 'Couldn’t reach PairBasket. Check the phone is on your home Wi-Fi, and that PairBasket is allowed under Settings › Privacy & Security › Local Network.'
+      : 'Couldn’t reach PairBasket. Check the phone is on your home Wi-Fi and the address is right.';
   }
   return err instanceof Error ? err.message : 'Couldn’t connect.';
 }
 
-/** First run: link this phone to the vault, by the web app's QR or by typing. */
+/** First run: link this phone to PairBasket, by the web app's QR or by typing. */
 export default function ConnectScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
@@ -48,12 +49,12 @@ export default function ConnectScreen() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }}>
         <Scanner
-          hint="Scan the QR in Settings › API"
+          hint="Scan the QR in Settings › Mobile app & API"
           paused={busy}
           onCode={async (data) => {
             const c = parseConnectionQr(data);
             if (!c) {
-              setError('That isn’t the connection QR. In the web app, open Settings › API › Connect a mobile app.');
+              setError('That isn’t the connection QR. In the web app, open Settings › Mobile app & API.');
               return;
             }
             await attempt(c).catch(() => undefined);
@@ -75,10 +76,10 @@ export default function ConnectScreen() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.hero}>
             <View style={styles.icon}>
-              <Text style={styles.iconText}>MV</Text>
+              <QrCode color="#fff" size={36} strokeWidth={2} />
             </View>
             <Text style={styles.title} accessibilityRole="header">
-              Connect to your vault
+              Connect to PairBasket
             </Text>
             <Text style={styles.lead}>
               PairBasket keeps your pairing codes on your own server. Link this phone once and the codes stay with you,
@@ -93,7 +94,7 @@ export default function ConnectScreen() {
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>Where’s the QR?</Text>
                 <Text style={styles.cardText}>
-                  Open PairBasket in a browser, then Settings › API › Connect a mobile app.
+                  Open PairBasket in a browser, then Settings › Mobile app & API.
                 </Text>
               </View>
               {Platform.OS === 'ios' ? (
@@ -160,7 +161,6 @@ const makeStyles = (colors: Colors) =>
   content: { padding: 24, paddingTop: 48, gap: 28, flexGrow: 1 },
   hero: { alignItems: 'center', gap: 14 },
   icon: { width: 72, height: 72, borderRadius: 18, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
-  iconText: { color: '#fff', fontWeight: '800', fontSize: 24 },
   title: { color: colors.text, fontSize: 28, fontWeight: '700', textAlign: 'center' },
   lead: { color: colors.textMuted, fontSize: 15, lineHeight: 22, textAlign: 'center' },
   card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 16, gap: 6 },

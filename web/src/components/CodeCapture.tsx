@@ -85,7 +85,7 @@ interface CodeCaptureProps {
 export function duplicateNote(res: ParseResponse, ownDeviceId?: string): string | null {
   if (!res.duplicateDeviceId) return null;
   if (ownDeviceId && res.duplicateDeviceId === ownDeviceId) return 'Already on this device';
-  if (res.duplicateBlocking) return 'Already in your vault';
+  if (res.duplicateBlocking) return 'Already saved';
   return 'Another device has the same setup code';
 }
 
@@ -503,7 +503,7 @@ export function CodeCapture({
                 {cameraError
                   ? 'Take a photo of the sticker instead. It is read on this device.'
                   : switchPort
-                    ? "Take a photo here, or switch to the live camera. The first time, accept the vault's own certificate when your browser warns about it."
+                    ? "Take a photo here, or switch to the live camera. The first time, accept PairBasket's own certificate when your browser warns about it."
                     : 'Take a photo of the sticker, which works right here. For live scanning, open PairBasket over HTTPS (for example through Tailscale Serve or your reverse proxy).'}
               </p>
               <div className={`grid gap-2 ${switchPort ? 'sm:grid-cols-2' : ''}`}>

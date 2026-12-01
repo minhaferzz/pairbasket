@@ -46,7 +46,7 @@ export default function SettingsScreen() {
       'Disconnect this phone?',
       waiting
         ? `The key, the offline copy and ${waiting} device${waiting === 1 ? '' : 's'} waiting to sync will be removed from this phone.`
-        : 'The key and the offline copy will be removed from this phone. Your vault is not affected.',
+        : 'The key and the offline copy will be removed from this phone. Nothing on the server is affected.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Disconnect', style: 'destructive', onPress: () => void disconnect() },
@@ -67,7 +67,7 @@ export default function SettingsScreen() {
               <Text style={styles.statusText}>
                 {!route
                   ? online === false
-                    ? 'Can’t reach your vault'
+                    ? 'Can’t reach PairBasket'
                     : 'Not connected'
                   : route.name === 'home'
                     ? 'Connected at home'

@@ -290,7 +290,7 @@ export function createAuthMiddleware(options: {
         await next();
         return;
       }
-      return unauthorized(c, 'Unlock this vault with its API key to continue.');
+      return unauthorized(c, 'Unlock PairBasket with its API key to continue.');
     }
 
     // proxy mode. The identity header is only meaningful when the request actually arrived

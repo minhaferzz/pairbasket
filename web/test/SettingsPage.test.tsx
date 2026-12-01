@@ -214,7 +214,7 @@ describe('Settings · Backups', () => {
 
   it('says when automatic backups run and how many are kept', async () => {
     await openBackups();
-    expect(await screen.findByText(/Every day at .*, the server saves a backup of your vault and keeps the newest 7\./)).toBeTruthy();
+    expect(await screen.findByText(/Every day at .*, the server saves a backup and keeps the newest 7\./)).toBeTruthy();
   });
 
   it('lists the backups that can still be downloaded, and failures with their reason', async () => {
@@ -239,7 +239,7 @@ describe('Settings · Backups', () => {
 
   it('offers three downloads, each saying what’s in it', async () => {
     await openBackups();
-    const json = screen.getByRole('link', { name: /^Vault\s*\.json/ });
+    const json = screen.getByRole('link', { name: /^Backup\s*\.json/ });
     const zip = screen.getByRole('link', { name: /^With photos\s*\.zip/ });
     const csv = screen.getByRole('link', { name: /^Spreadsheet\s*\.csv/ });
     expect([json, zip, csv].map((a) => a.getAttribute('href'))).toEqual([
@@ -276,11 +276,11 @@ describe('Settings · Backups', () => {
     const file = new File([JSON.stringify({ schemaVersion: 2, devices: [] })], 'vault.json', { type: 'application/json' });
     await user.upload(screen.getByLabelText('Choose a backup file'), file);
     expect(await screen.findByText('2 new devices will be added.')).toBeTruthy();
-    expect(screen.getByText('1 device already in your vault will be left as it is.')).toBeTruthy();
+    expect(screen.getByText('1 device you already have will be left as it is.')).toBeTruthy();
     expect(vi.mocked(api.importBundle).mock.calls[0]![1]).toEqual({ dryRun: true, strategy: 'skip' });
 
     await user.click(screen.getByRole('radio', { name: 'Replace with the backup’s version' }));
-    expect(await screen.findByText('1 device already in your vault will be replaced with the file’s version.')).toBeTruthy();
+    expect(await screen.findByText('1 device you already have will be replaced with the file’s version.')).toBeTruthy();
     expect(vi.mocked(api.importBundle).mock.calls[1]![1]).toEqual({ dryRun: true, strategy: 'overwrite' });
 
     await user.click(screen.getByRole('button', { name: 'Restore' }));
@@ -332,9 +332,9 @@ describe('Settings · the page', () => {
     expect(screen.queryByText('Disk full')).toBeNull();
   });
 
-  it('Vault goes back to the devices', async () => {
+  it('Devices goes back to the devices', async () => {
     const { user, onClose } = renderSettings();
-    await user.click(screen.getByRole('button', { name: 'Vault' }));
+    await user.click(screen.getByRole('button', { name: 'Devices' }));
     expect(onClose).toHaveBeenCalled();
   });
 });

@@ -119,7 +119,7 @@ export async function push(api: SyncApi, queue: PendingDevice[]): Promise<PushRe
         remaining.push({
           ...item,
           state: 'duplicate',
-          message: 'Already saved in your vault.',
+          message: 'Already saved.',
           existingDeviceId: typeof existing === 'string' ? existing : undefined,
         });
       } else {
