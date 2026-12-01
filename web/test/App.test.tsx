@@ -261,3 +261,66 @@ describe('App · merge', () => {
     expect(await within(dialog).findByText(/a device can hold up to 10/)).toBeTruthy();
   });
 });
+
+describe('App · Filters sheet (phone width)', () => {
+  const openSheet = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: /^Filters/ }));
+    return screen.getByRole('dialog', { name: 'Filters' });
+  };
+
+  it('previews the count and changes the list only on Show', async () => {
+    const user = await renderApp();
+    const sheet = await openSheet(user);
+
+    await user.click(within(sheet).getByRole('button', { name: 'Office 1' }));
+    // A draft: the list behind the sheet hasn't changed yet.
+    expect(screen.getByText('Kettle Plug')).toBeTruthy();
+
+    await user.click(within(sheet).getByRole('button', { name: 'Show 1 device' }));
+    expect(screen.queryByRole('dialog', { name: 'Filters' })).toBeNull();
+    expect(screen.getByText('Desk Lamp')).toBeTruthy();
+    expect(screen.queryByText('Kettle Plug')).toBeNull();
+    expect(screen.getByRole('button', { name: /Area: Office/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeTruthy();
+  });
+
+  it('drops the draft when closed with Escape, and returns focus to Filters', async () => {
+    const user = await renderApp();
+    let sheet = await openSheet(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Office 1' }));
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog', { name: 'Filters' })).toBeNull();
+    expect(screen.getByText('Kettle Plug')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Filters' }));
+
+    sheet = await openSheet(user);
+    expect(within(sheet).getByRole('button', { name: 'Office 1' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('keeps options with no devices behind Show all, and Reset clears the draft', async () => {
+    const user = await renderApp();
+    const sheet = await openSheet(user);
+
+    // No device is unassigned, so that option waits behind Show all.
+    expect(within(sheet).queryByRole('button', { name: /^Unassigned/ })).toBeNull();
+    await user.click(within(sheet).getByRole('button', { name: /Show all 3 areas/ }));
+    expect(within(sheet).getByRole('button', { name: 'Unassigned 0' })).toBeTruthy();
+
+    await user.click(within(sheet).getByRole('button', { name: 'Kitchen 2' }));
+    expect(within(sheet).getByRole('button', { name: 'Show 2 devices' })).toBeTruthy();
+    await user.click(within(sheet).getByRole('button', { name: 'Reset' }));
+    expect(within(sheet).getByRole('button', { name: 'Show 3 devices' })).toBeTruthy();
+  });
+
+  it('says so when nothing matches, keeping the search', async () => {
+    const user = await renderApp();
+    await user.type(screen.getAllByPlaceholderText(/Search devices/)[0]!, 'Lamp');
+    const sheet = await openSheet(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Kitchen 2' }));
+    expect(within(sheet).getByRole('button', { name: 'No devices match' })).toBeTruthy();
+    await user.click(within(sheet).getByRole('button', { name: 'Reset' }));
+    // Reset leaves the search alone: only the lamp matches "Lamp".
+    expect(within(sheet).getByRole('button', { name: 'Show 1 device' })).toBeTruthy();
+  });
+});

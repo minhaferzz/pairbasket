@@ -7,3 +7,4 @@ export * from './zwave/smartStart.js';
 export * from './codes.js';
 export * from './schemas.js';
 export * from './deviceFilters.js';
+export * from './deviceList.js';

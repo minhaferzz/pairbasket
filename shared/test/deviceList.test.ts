@@ -1,7 +1,7 @@
-import type { Device } from '@mattervault/shared';
+import type { Device } from '../src/schemas.js';
 import { describe, expect, it } from 'vitest';
 
-import { NO_CRITERIA, UNASSIGNED, filterDevices, filterOptions, sortDevices } from '../src/lib/filters';
+import { NO_CRITERIA, UNASSIGNED, filterDevices, filterOptions, sortDevices } from '../src/deviceList.js';
 
 function device(id: string, extra: Partial<Device> = {}): Device {
   return {
