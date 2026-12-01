@@ -41,7 +41,6 @@ function setup() {
       onClose={onClose}
       onEdit={vi.fn()}
       onDelete={vi.fn()}
-      onToggleFavorite={vi.fn()}
     />
   );
   return { onClose, user: userEvent.setup() };

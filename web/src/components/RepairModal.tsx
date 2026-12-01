@@ -1,5 +1,5 @@
 import type { Category, Device, ParseResponse, Room } from '@mattervault/shared';
-import { Check, ChevronDown, Copy, Download, Pencil, Plus, QrCode, Star, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Download, Pencil, Plus, QrCode, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ApiClientError, api } from '../lib/api.js';
 import { PROTOCOL_LABELS, manualCodeName } from '../lib/codes.js';
@@ -102,7 +102,6 @@ interface RepairModalProps {
   onClose: () => void;
   onEdit: (device: Device) => void;
   onDelete: (device: Device) => void;
-  onToggleFavorite: (device: Device) => void;
   /** A code was added here; the parent swaps in the updated device and refreshes. */
   onDeviceUpdated?: (device: Device) => void;
   /** The built-in HTTPS port, for the live camera when adding a code over plain HTTP. */
@@ -118,7 +117,6 @@ export function RepairModal({
   onClose,
   onEdit,
   onDelete,
-  onToggleFavorite,
   onDeviceUpdated,
   httpsPort,
   startAddingCode = false,
@@ -264,16 +262,6 @@ export function RepairModal({
             )}
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => onToggleFavorite(device)}
-              title={device.isFavorite ? 'Remove from favorites' : 'Pin as favorite'}
-              className={`p-1.5 rounded-lg bg-slate-100 dark:bg-[#1a2234] cursor-pointer ${
-                device.isFavorite ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'
-              }`}
-            >
-              <Star className={`w-4 h-4 ${device.isFavorite ? 'fill-amber-500' : ''}`} />
-            </button>
             <button
               type="button"
               onClick={onClose}

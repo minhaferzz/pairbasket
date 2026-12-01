@@ -1,5 +1,5 @@
 import type { Category, Device, Room } from '@mattervault/shared';
-import { Check, Star } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { PROTOCOL_BADGE, PROTOCOL_LABELS, PROTOCOL_MONOGRAM, deviceProtocols, typedCode } from '../lib/codes.js';
 import { QrDisplay } from './QrDisplay.js';
 
@@ -44,7 +44,6 @@ interface DeviceCardProps {
   selectMode?: boolean;
   selected?: boolean;
   onSelect: (device: Device) => void;
-  onToggleFavorite: (device: Device) => void;
 }
 
 export function DeviceCard({
@@ -55,7 +54,6 @@ export function DeviceCard({
   selectMode = false,
   selected = false,
   onSelect,
-  onToggleFavorite,
 }: DeviceCardProps) {
   const missing: string[] = [];
   if (!device.name?.trim()) missing.push('name');
@@ -91,24 +89,6 @@ export function DeviceCard({
     </span>
   ) : null;
 
-  const starButton = !selectMode ? (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onToggleFavorite(device);
-      }}
-      title={device.isFavorite ? 'Remove from favorites' : 'Pin as favorite'}
-      aria-label={device.isFavorite ? 'Remove from favorites' : 'Pin as favorite'}
-      className={`p-1 rounded-md transition-colors cursor-pointer ${
-        device.isFavorite
-          ? 'text-amber-500'
-          : 'text-slate-400 hover:text-amber-500 opacity-70 hover:opacity-100'
-      }`}
-    >
-      <Star className={`w-3.5 h-3.5 ${device.isFavorite ? 'fill-amber-500' : ''}`} />
-    </button>
-  ) : null;
 
   const cardBorderClass = selected
     ? 'border-blue-500 ring-1 ring-blue-500/40'
@@ -166,7 +146,6 @@ export function DeviceCard({
             </span>
           )}
           <ProtocolBadges device={device} />
-          {starButton}
         </div>
       </div>
     );
@@ -212,7 +191,6 @@ export function DeviceCard({
           </div>
           <div className="flex items-center gap-1">
             <div className="font-semibold text-sm truncate">{displayTitle}</div>
-            {starButton}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
             {subtitle || (primary ? `${PROTOCOL_LABELS[primary.protocol]} device` : 'Device')}

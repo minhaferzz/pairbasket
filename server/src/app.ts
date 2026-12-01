@@ -661,7 +661,7 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
             d.deleted_at AS deletedAt
           FROM devices d
           ${whereSql}
-          ORDER BY d.is_favorite DESC, d.updated_at DESC`
+          ORDER BY d.updated_at DESC`
         )
         .all(...params) as any[];
 

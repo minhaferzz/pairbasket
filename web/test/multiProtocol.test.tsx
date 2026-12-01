@@ -306,7 +306,6 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
         onClose={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
-        onToggleFavorite={vi.fn()}
       />
     );
     const user = userEvent.setup();
@@ -398,7 +397,6 @@ describe('Re-pair with several codes', () => {
         onClose={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
-        onToggleFavorite={vi.fn()}
         onDeviceUpdated={onDeviceUpdated}
       />
     );
@@ -498,7 +496,6 @@ describe('Device card', () => {
         device={makeDevice({ codes: [matterCode(MATTER), homekitCode(HOMEKIT)] })}
         viewMode="grid"
         onSelect={vi.fn()}
-        onToggleFavorite={vi.fn()}
       />
     );
     expect(screen.getByText('Matter')).toBeTruthy();
@@ -523,7 +520,6 @@ describe('Device card', () => {
         })}
         viewMode="list"
         onSelect={vi.fn()}
-        onToggleFavorite={vi.fn()}
       />
     );
     expect(screen.getByText('PIN 18234')).toBeTruthy();
@@ -594,7 +590,7 @@ describe('Copying from the label', () => {
 
   function renderWith(codes: Device['codes']) {
     render(
-      <RepairModal device={makeDevice({ codes })} onClose={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onToggleFavorite={vi.fn()} />
+      <RepairModal device={makeDevice({ codes })} onClose={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />
     );
     return userEvent.setup();
   }

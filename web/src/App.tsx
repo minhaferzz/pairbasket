@@ -299,7 +299,6 @@ export function App() {
       (d.name || d.model || d.manufacturer || '').toLowerCase();
 
     return [...filtered].sort((a, b) => {
-      if (a.isFavorite !== b.isFavorite) return a.isFavorite ? -1 : 1;
       if (sortBy === 'name') {
         return displayName(a).localeCompare(displayName(b));
       }
@@ -389,19 +388,6 @@ export function App() {
     setSelectedCategoryIds([]);
     setSelectedTagNames([]);
     setSelectedProtocols([]);
-  };
-
-  const handleToggleFavorite = async (device: Device) => {
-    try {
-      const updated = await api.updateDevice(device.id, { isFavorite: !device.isFavorite });
-      setDevices((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
-      setActiveDevice((prev) => (prev && prev.id === updated.id ? updated : prev));
-    } catch (err) {
-      setNotice({
-        kind: 'error',
-        message: `Couldn't update favorite for ${describeDevice(device)}: ${errorMessage(err, 'request failed')}`,
-      });
-    }
   };
 
   const handleUndoDelete = async (ids: string[]) => {
@@ -917,7 +903,6 @@ export function App() {
                             selectMode={selectMode}
                             selected={selectedIds.has(d.id)}
                             onSelect={selectMode ? toggleSelected : setActiveDevice}
-                            onToggleFavorite={(dev) => void handleToggleFavorite(dev)}
                           />
                         ))}
                       </div>
@@ -944,7 +929,6 @@ export function App() {
                   selectMode={selectMode}
                   selected={selectedIds.has(d.id)}
                   onSelect={selectMode ? toggleSelected : setActiveDevice}
-                  onToggleFavorite={(dev) => void handleToggleFavorite(dev)}
                 />
               ))}
             </div>
@@ -1063,7 +1047,6 @@ export function App() {
             setEditingDevice(dev);
           }}
           onDelete={(dev) => void handleDeleteDevice(dev)}
-          onToggleFavorite={(dev) => void handleToggleFavorite(dev)}
           httpsPort={httpsPort}
           startAddingCode={addCodeOnOpen}
           onDeviceUpdated={(dev) => {
