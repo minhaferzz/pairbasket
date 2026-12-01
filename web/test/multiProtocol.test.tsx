@@ -461,7 +461,6 @@ describe('Device card', () => {
     render(
       <DeviceCard
         device={makeDevice({ codes: [matterCode(MATTER), homekitCode(HOMEKIT)] })}
-        viewMode="grid"
         onSelect={vi.fn()}
       />
     );
@@ -485,7 +484,6 @@ describe('Device card', () => {
             },
           ],
         })}
-        viewMode="list"
         onSelect={vi.fn()}
       />
     );

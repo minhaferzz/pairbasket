@@ -40,7 +40,6 @@ interface DeviceCardProps {
   device: Device;
   area?: Area;
   category?: Category;
-  viewMode: 'grid' | 'list';
   selectMode?: boolean;
   selected?: boolean;
   onSelect: (device: Device) => void;
@@ -50,7 +49,6 @@ export function DeviceCard({
   device,
   area,
   category,
-  viewMode,
   selectMode = false,
   selected = false,
   onSelect,
@@ -93,63 +91,6 @@ export function DeviceCard({
   const cardBorderClass = selected
     ? 'border-blue-500 ring-1 ring-blue-500/40'
     : 'border-slate-200 dark:border-[#263148] hover:border-blue-500';
-
-  if (viewMode === 'list') {
-    return (
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => onSelect(device)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onSelect(device);
-          }
-        }}
-        className={`w-full text-left bg-white dark:bg-[#121826] border ${cardBorderClass} rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-colors cursor-pointer ${
-          device.status === 'retired' ? 'opacity-70' : ''
-        }`}
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          {selectionBox}
-          <div className="shrink-0 rounded-lg border border-slate-200 bg-white p-0.5">
-            {qrPayload ? (
-              <QrDisplay value={qrPayload} size={36} />
-            ) : (
-              <CodeOnlyMark device={device} className="w-9 h-9 text-[11px]" />
-            )}
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-sm truncate">{displayTitle}</span>
-              {missingLabel && (
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                  {missingLabel}
-                </span>
-              )}
-              {statusLabel && (
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-200 dark:bg-[#1a2234] text-slate-600 dark:text-slate-300">
-                  {statusLabel}
-                </span>
-              )}
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-              {area ? area.name : 'No area'} {category ? `· ${category.name}` : ''}{' '}
-              {subtitle ? `· ${subtitle}` : ''}
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {codeText && (
-            <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148]">
-              {codeText}
-            </span>
-          )}
-          <ProtocolBadges device={device} />
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div
