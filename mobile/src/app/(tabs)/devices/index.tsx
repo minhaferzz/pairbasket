@@ -1,11 +1,12 @@
 import { PROTOCOL_LABELS, type Device } from '@mattervault/shared';
 import { Stack, useRouter } from 'expo-router';
-import { GalleryHorizontalEnd, SlidersHorizontal } from 'lucide-react-native';
+import { ArrowUpDown, ChevronDown, GalleryHorizontalEnd, SlidersHorizontal } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { DeviceCard, cardFromDevice, type CardData } from '@/components/DeviceCard';
 import { FilterSheet } from '@/components/FilterSheet';
+import { PickerSheet } from '@/components/PickerSheet';
 import { Button } from '@/components/ui';
 import {
   NO_CRITERIA,
@@ -37,6 +38,7 @@ export default function DevicesScreen() {
   const [criteria, setCriteria] = useState<Criteria>(NO_CRITERIA);
   const [sortBy, setSortBy] = useState<SortBy>('updated');
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
   const set = <K extends keyof Criteria>(key: K, value: Criteria[K]) => setCriteria((c) => ({ ...c, [key]: value }));
 
   const areaName = useMemo(() => new Map(snapshot.areas.map((a) => [a.id, a.name])), [snapshot.areas]);
@@ -138,7 +140,7 @@ export default function DevicesScreen() {
       <View style={styles.toolbar}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={activeCount ? `Filters and sort, ${activeCount} on` : 'Filters and sort'}
+          accessibilityLabel={activeCount ? `Filters, ${activeCount} on` : 'Filters'}
           onPress={() => setSheetOpen(true)}
           style={({ pressed }) => [
             styles.filtersButton,
@@ -153,22 +155,29 @@ export default function DevicesScreen() {
             </View>
           ) : null}
         </Pressable>
-        {filtering ? (
-          <View style={styles.summary}>
-            <Text style={styles.summaryText}>
-              {visible.length} of {snapshot.devices.length}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={() => setCriteria((c) => ({ ...NO_CRITERIA, search: c.search }))}>
-              <Text style={styles.clearAll}>Clear all</Text>
-            </Pressable>
-          </View>
-        ) : sortBy !== 'updated' ? (
-          <Text style={styles.summaryText}>Sort: {SORT_LABELS[sortBy]}</Text>
-        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Sort: ${SORT_LABELS[sortBy]}`}
+          onPress={() => setSortOpen(true)}
+          style={({ pressed }) => [styles.filtersButton, pressed && { opacity: 0.75 }]}>
+          <ArrowUpDown size={16} color={colors.textSoft} />
+          <Text style={styles.filtersText}>{SORT_LABELS[sortBy]}</Text>
+          <ChevronDown size={15} color={colors.textMuted} />
+        </Pressable>
       </View>
+      {filtering ? (
+        <View style={styles.summary}>
+          <Text style={styles.summaryText}>
+            {visible.length} of {snapshot.devices.length} devices
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => setCriteria((c) => ({ ...NO_CRITERIA, search: c.search }))}>
+            <Text style={styles.clearAll}>Clear all</Text>
+          </Pressable>
+        </View>
+      ) : null}
       {offline ? (
         <Text style={styles.offline} accessibilityLiveRegion="polite">
           Offline · showing your copy from {timeLabel(snapshot.syncedAt)}
@@ -230,16 +239,20 @@ export default function DevicesScreen() {
         <FilterSheet
           visible
           criteria={criteria}
-          sortBy={sortBy}
           choices={options}
           countFor={(c) => filterDevices(snapshot.devices, c, names).length}
-          onApply={(c, sort) => {
-            setCriteria(c);
-            setSortBy(sort);
-          }}
+          onApply={setCriteria}
           onClose={() => setSheetOpen(false)}
         />
       ) : null}
+      <PickerSheet
+        visible={sortOpen}
+        title="Sort by"
+        selected={sortBy}
+        options={(Object.keys(SORT_LABELS) as SortBy[]).map((s) => ({ value: s, label: SORT_LABELS[s] }))}
+        onSelect={(v) => setSortBy((v ?? 'updated') as SortBy)}
+        onClose={() => setSortOpen(false)}
+      />
     </>
   );
 }
@@ -248,7 +261,7 @@ const makeStyles = (colors: Colors) =>
   StyleSheet.create({
     content: { paddingHorizontal: 16, paddingBottom: 32, gap: 0 },
     header: { gap: 10, paddingTop: 4, paddingBottom: 12 },
-    toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     filtersButton: {
       minHeight: 38,
       paddingHorizontal: 14,
@@ -272,7 +285,7 @@ const makeStyles = (colors: Colors) =>
       justifyContent: 'center',
     },
     badgeText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
-    summary: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+    summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     summaryText: { color: colors.textMuted, fontSize: 13 },
     clearAll: { color: colors.blueText, fontSize: 14, fontWeight: '600' },
     offline: { color: colors.amber, fontSize: 13 },

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { NO_CRITERIA, SORT_LABELS, type Criteria, type Option, type SortBy } from '@/lib/filters';
+import { NO_CRITERIA, type Criteria, type Option } from '@/lib/filters';
 import { type Colors, useStyles, useTheme } from '@/theme';
 
 type Multi = 'areaIds' | 'categoryIds' | 'tagNames' | 'protocols';
@@ -18,14 +18,14 @@ export interface FilterChoices {
 }
 
 /**
- * Every filter and the sort in one sheet. Changes are a draft until "Show N devices", which
+ * Every filter in one sheet. Options that match no device stay hidden (unless picked) behind
+ * "Show all", so the sheet stays short. Changes are a draft until "Show N devices", which
  * previews how many devices the draft would show; closing the sheet drops the draft. Render it
  * only while open, so each opening starts from what's applied.
  */
 export function FilterSheet({
   visible,
   criteria,
-  sortBy,
   choices,
   countFor,
   onApply,
@@ -33,10 +33,9 @@ export function FilterSheet({
 }: {
   visible: boolean;
   criteria: Criteria;
-  sortBy: SortBy;
   choices: FilterChoices;
   countFor: (c: Criteria) => number;
-  onApply: (c: Criteria, sortBy: SortBy) => void;
+  onApply: (c: Criteria) => void;
   onClose: () => void;
 }) {
   const styles = useStyles(makeStyles);
@@ -44,7 +43,7 @@ export function FilterSheet({
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [draft, setDraft] = useState(criteria);
-  const [draftSort, setDraftSort] = useState(sortBy);
+  const [expanded, setExpanded] = useState<Multi[]>([]);
 
   const toggle = (key: Multi, value: string) =>
     setDraft((d) => {
@@ -55,23 +54,39 @@ export function FilterSheet({
   const clear = (key: Multi) => setDraft((d) => ({ ...d, [key]: [] }));
   const count = countFor(draft);
 
-  const group = (title: string, key: Multi, options: Option[]) => (
-    <View style={styles.group}>
-      <Text style={styles.groupTitle}>{title}</Text>
-      <View style={styles.pills}>
-        <Pill label="All" selected={!(draft[key] as string[]).length} onPress={() => clear(key)} />
-        {options.map((o) => (
-          <Pill
-            key={`value:${o.value}`}
-            label={o.label}
-            count={o.count}
-            selected={(draft[key] as string[]).includes(o.value)}
-            onPress={() => toggle(key, o.value)}
-          />
-        ))}
+  const group = (title: string, key: Multi, options: Option[]) => {
+    const picked = draft[key] as string[];
+    const open = expanded.includes(key);
+    const shown = open ? options : options.filter((o) => o.count > 0 || picked.includes(o.value));
+    const hidden = options.length - shown.length;
+    return (
+      <View style={styles.group}>
+        <Text style={styles.groupTitle}>{title}</Text>
+        <View style={styles.pills}>
+          <Pill label="All" selected={!picked.length} onPress={() => clear(key)} />
+          {shown.map((o) => (
+            <Pill
+              key={`value:${o.value}`}
+              label={o.label}
+              count={o.count}
+              selected={picked.includes(o.value)}
+              onPress={() => toggle(key, o.value)}
+            />
+          ))}
+          {hidden > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Show all ${options.length} ${title.toLowerCase()}, including ${hidden} with no devices`}
+              onPress={() => setExpanded((e) => [...e, key])}
+              hitSlop={6}
+              style={styles.more}>
+              <Text style={styles.moreText}>Show all {options.length}</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
-    </View>
-  );
+    );
+  };
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -80,21 +95,13 @@ export function FilterSheet({
         <View style={styles.grabber} />
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header">
-            Filters and sort
+            Filters
           </Text>
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
             <X size={22} color={colors.textMuted} />
           </Pressable>
         </View>
         <ScrollView contentContainerStyle={styles.body}>
-          <View style={styles.group}>
-            <Text style={styles.groupTitle}>Sort by</Text>
-            <View style={styles.pills}>
-              {(Object.keys(SORT_LABELS) as SortBy[]).map((s) => (
-                <Pill key={s} label={SORT_LABELS[s]} selected={draftSort === s} radio onPress={() => setDraftSort(s)} />
-              ))}
-            </View>
-          </View>
           {choices.incomplete > 0 || choices.retired > 0 ? (
             <View style={styles.group}>
               <Text style={styles.groupTitle}>Show</Text>
@@ -131,7 +138,6 @@ export function FilterSheet({
             accessibilityRole="button"
             onPress={() => {
               setDraft((d) => ({ ...NO_CRITERIA, search: d.search }));
-              setDraftSort('updated');
             }}
             style={({ pressed }) => [styles.footerButton, styles.reset, pressed && { opacity: 0.7 }]}>
             <Text style={styles.resetText}>Reset</Text>
@@ -139,7 +145,7 @@ export function FilterSheet({
           <Pressable
             accessibilityRole="button"
             onPress={() => {
-              onApply(draft, draftSort);
+              onApply(draft);
               onClose();
             }}
             style={({ pressed }) => [styles.footerButton, styles.apply, pressed && { opacity: 0.85 }]}>
@@ -226,6 +232,8 @@ const makeStyles = (colors: Colors) =>
     pillSelected: { borderColor: colors.blueBorder, backgroundColor: colors.blueTint },
     pillWarning: { borderColor: colors.amber, backgroundColor: colors.amberTint },
     pillText: { fontSize: 15 },
+    more: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 6 },
+    moreText: { fontSize: 15, fontWeight: '600', color: colors.blueText },
     pillCount: { fontSize: 13, color: colors.textFaint, fontVariant: ['tabular-nums'] },
     footer: {
       flexDirection: 'row',
