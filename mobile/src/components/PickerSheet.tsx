@@ -89,7 +89,7 @@ export function PickerSheet({
               const isSelected = o.value === selected;
               return (
                 <Pressable
-                  key={o.value ?? "__none__"}
+                  key={o.value === null ? "null" : `value:${o.value}`}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
                   onPress={() => {
