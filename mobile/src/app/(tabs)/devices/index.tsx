@@ -7,7 +7,7 @@ import { DeviceCard, cardFromDevice, type CardData } from '@/components/DeviceCa
 import { PickerSheet } from '@/components/PickerSheet';
 import { Button } from '@/components/ui';
 import type { PendingDevice } from '@/lib/sync';
-import { colors } from '@/theme';
+import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
 
 type Item = { key: string; data: CardData; open: () => void };
@@ -18,6 +18,8 @@ function timeLabel(iso: string | null): string {
 }
 
 export default function DevicesScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const router = useRouter();
   const { snapshot, queue, online, syncing, sync, lastSyncError } = useVault();
   const [search, setSearch] = useState('');
@@ -202,6 +204,8 @@ export default function DevicesScreen() {
 }
 
 function FilterChip({ label, active, onPress, toggle }: { label: string; active: boolean; onPress: () => void; toggle?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -216,7 +220,8 @@ function FilterChip({ label, active, onPress, toggle }: { label: string; active:
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   content: { paddingHorizontal: 16, paddingBottom: 32, gap: 0 },
   header: { gap: 10, paddingTop: 4, paddingBottom: 12 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

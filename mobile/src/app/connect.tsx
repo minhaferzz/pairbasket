@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Scanner } from '@/components/Scanner';
 import { Button } from '@/components/ui';
 import { ApiClientError, NetworkError, normalizeServerUrl, parseConnectionQr, type Connection } from '@/lib/api';
-import { colors } from '@/theme';
+import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
 
 function explain(err: unknown): string {
@@ -22,6 +22,8 @@ function explain(err: unknown): string {
 
 /** First run: link this phone to the vault, by the web app's QR or by typing. */
 export default function ConnectScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const { connect } = useVault();
   const [mode, setMode] = useState<'intro' | 'scan' | 'manual'>('intro');
   const [server, setServer] = useState('');
@@ -153,7 +155,8 @@ export default function ConnectScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   content: { padding: 24, paddingTop: 48, gap: 28, flexGrow: 1 },
   hero: { alignItems: 'center', gap: 14 },
   icon: { width: 72, height: 72, borderRadius: 18, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },

@@ -7,10 +7,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Scanner } from '@/components/Scanner';
 import { TypeCodeSheet } from '@/components/TypeCodeSheet';
 import { Button, ProtocolBadge } from '@/components/ui';
-import { colors, fonts } from '@/theme';
+import { type Colors, fonts, useStyles } from '@/theme';
 import { useVault, type CheckedCode } from '@/vault';
 
 export default function ScanScreen() {
+  const styles = useStyles(makeStyles);
   const router = useRouter();
   const focused = useIsFocused();
   const { checkCode, snapshot } = useVault();
@@ -114,7 +115,8 @@ export default function ScanScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
   sheet: {
     position: 'absolute',

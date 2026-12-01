@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState, StyleSheet, Text, View } from 'react-native';
 
 import { loadPrefs, savePrefs, type Prefs } from '@/lib/storage';
-import { colors } from '@/theme';
+import { type Colors, useStyles } from '@/theme';
 
 import { Button } from './ui';
 
@@ -38,6 +38,7 @@ async function authenticate(prompt: string): Promise<boolean> {
  * and after a minute in the background. The codes are the keys to someone's home.
  */
 export function AppLock({ children }: { children: ReactNode }) {
+  const styles = useStyles(makeStyles);
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [locked, setLocked] = useState(false);
   const backgroundedAt = useRef<number | null>(null);
@@ -75,9 +76,7 @@ export function AppLock({ children }: { children: ReactNode }) {
       const ready = (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync());
       if (!ready || !(await authenticate('Turn on the lock'))) return false;
     }
-    const next = { requireBiometrics: on };
-    await savePrefs(next);
-    setPrefs(next);
+    setPrefs(await savePrefs({ requireBiometrics: on }));
     return true;
   }, []);
 
@@ -96,7 +95,8 @@ export function AppLock({ children }: { children: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   cover: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colors.backgroundDeep,

@@ -5,11 +5,13 @@ import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, Sc
 
 import { DeviceForm, fieldsFromValues, valuesFromDevice, type FormValues } from '@/components/DeviceForm';
 import { Button, ProtocolBadge, Section } from '@/components/ui';
-import { colors, fonts } from '@/theme';
+import { type Colors, fonts, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
 
 /** Editing a saved device: its details and its codes. Needs the server. */
 export default function EditDeviceScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { snapshot, updateDevice } = useVault();
@@ -99,7 +101,8 @@ export default function EditDeviceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   content: { padding: 16, gap: 18, paddingBottom: 48 },
   action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
   code: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },

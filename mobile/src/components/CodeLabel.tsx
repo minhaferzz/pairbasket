@@ -1,7 +1,7 @@
 import type { Protocol } from '@mattervault/shared';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, fonts } from '@/theme';
+import { type Colors, fixed, fonts, useStyles } from '@/theme';
 
 import { QrCode } from './QrCode';
 
@@ -29,6 +29,7 @@ const SIZES = {
  * Z-Wave: the QR, then the S2 PIN, then the full DSK with the PIN underlined.
  */
 export function CodeLabel({ code, size = 'md' }: { code: LabelCode; size?: keyof typeof SIZES }) {
+  const styles = useStyles(makeStyles);
   const s = SIZES[size];
   const qr = code.qrPayload ? <QrCode value={code.qrPayload} size={s.qr} margin={2} /> : null;
   const noQrHint = !code.qrPayload ? (
@@ -90,16 +91,17 @@ export function CodeLabel({ code, size = 'md' }: { code: LabelCode; size?: keyof
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   label: {
     alignSelf: 'center',
-    backgroundColor: colors.paper,
+    backgroundColor: fixed.paper,
     borderRadius: 20,
     alignItems: 'center',
     gap: 12,
   },
   center: { alignItems: 'center' },
-  mono: { fontFamily: fonts.mono, color: colors.ink },
+  mono: { fontFamily: fonts.mono, color: fixed.ink },
   pinLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: '#475569' },
   dsk: { color: '#334155', textAlign: 'center' },
   hint: { fontSize: 11, lineHeight: 15, color: '#64748b', textAlign: 'center' },

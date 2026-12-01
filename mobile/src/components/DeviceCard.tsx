@@ -1,7 +1,7 @@
 import { getMissingFields, type Device, type Protocol } from '@mattervault/shared';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, fonts } from '@/theme';
+import { type Colors, fixed, fonts, useStyles , useTheme } from '@/theme';
 
 import { zwavePin, type LabelCode } from './CodeLabel';
 import { QrCode } from './QrCode';
@@ -38,6 +38,8 @@ export function cardFromDevice(d: Device, areaName: string | null, categoryName:
 
 /** The web app's device card: chips, name, maker, a QR thumbnail and the primary code. */
 export function DeviceCard({ data, onPress }: { data: CardData; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const primary = data.codes[0];
   const protocols = [...new Set(data.codes.map((c) => c.protocol))];
   const shown =
@@ -49,7 +51,7 @@ export function DeviceCard({ data, onPress }: { data: CardData; onPress: () => v
       accessibilityRole="button"
       accessibilityLabel={`${data.title}${data.areaName ? `, ${data.areaName}` : ''}`}
       onPress={onPress}
-      android_ripple={{ color: 'rgba(255,255,255,0.08)' }}
+      android_ripple={{ color: colors.ripple }}
       style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
       <View style={styles.top}>
         <View style={styles.info}>
@@ -94,7 +96,8 @@ export function DeviceCard({ data, onPress }: { data: CardData; onPress: () => v
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -112,8 +115,10 @@ const styles = StyleSheet.create({
   thumb: {
     width: 56,
     height: 56,
-    backgroundColor: colors.paper,
+    backgroundColor: fixed.paper,
     borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
     padding: 5,
     alignItems: 'center',
     justifyContent: 'center',

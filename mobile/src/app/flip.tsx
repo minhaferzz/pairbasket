@@ -9,8 +9,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CodeLabel, zwavePin } from '@/components/CodeLabel';
 import { Chip } from '@/components/ui';
-import { colors } from '@/theme';
+import { type Colors, palettes } from '@/theme';
 import { useVault } from '@/vault';
+
+const colors = palettes.dark;
+
 
 interface Step {
   key: string;
@@ -167,7 +170,8 @@ export default function FlipScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.backgroundDeep },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
   count: { color: colors.text, fontSize: 16, fontWeight: '700' },
@@ -224,3 +228,5 @@ const styles = StyleSheet.create({
   markOn: { borderColor: colors.green, backgroundColor: colors.greenTint },
   markText: { color: colors.text, fontWeight: '600', fontSize: 16 },
 });
+
+const styles = makeStyles(colors);

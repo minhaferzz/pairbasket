@@ -1,9 +1,10 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
-import { colors } from '@/theme';
+import { useTheme } from '@/theme';
 import { useVault } from '@/vault';
 
 export default function TabsLayout() {
+  const { colors } = useTheme();
   const { queue } = useVault();
   const waiting = queue.filter((q) => q.state === 'waiting').length;
   return (

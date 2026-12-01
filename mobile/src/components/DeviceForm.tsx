@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import type { DeviceFields } from '@/lib/api';
-import { colors } from '@/theme';
+import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
 
 import { PickerSheet } from './PickerSheet';
@@ -78,6 +78,8 @@ const STATUS_OPTIONS = [
 
 /** The device fields, shared by New device and Edit. */
 export function DeviceForm({ values, onChange }: { values: FormValues; onChange: (v: FormValues) => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const { snapshot, online, createArea, createCategory } = useVault();
   const [picker, setPicker] = useState<'area' | 'category' | 'status' | null>(null);
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) => onChange({ ...values, [key]: value });
@@ -145,6 +147,8 @@ export function DeviceForm({ values, onChange }: { values: FormValues; onChange:
 }
 
 function Field({ label, last, ...input }: TextInputProps & { label: string; last?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   return (
     <View style={[styles.field, !last && styles.divider]}>
       <Text style={styles.label}>{label}</Text>
@@ -159,7 +163,8 @@ function Field({ label, last, ...input }: TextInputProps & { label: string; last
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   field: { minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 12 },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   label: { width: 110, fontSize: 16, color: colors.text },

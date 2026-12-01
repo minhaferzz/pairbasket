@@ -12,10 +12,12 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { colors, fonts, protocolBadge } from '@/theme';
+import { BADGE_LABELS, type Colors, fonts, useStyles, useTheme } from '@/theme';
 
 /** Area chip (blue) or category chip (outlined), as on the web app's cards. */
 export function Chip({ label, tone = 'outline' }: { label: string; tone?: 'area' | 'outline' | 'warning' }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const style =
     tone === 'area' ? styles.chipArea : tone === 'warning' ? styles.chipWarning : styles.chipOutline;
   const text = tone === 'area' ? colors.blueText : tone === 'warning' ? colors.amber : colors.textSoft;
@@ -27,10 +29,11 @@ export function Chip({ label, tone = 'outline' }: { label: string; tone?: 'area'
 }
 
 export function ProtocolBadge({ protocol }: { protocol: Protocol }) {
-  const p = protocolBadge[protocol];
+  const styles = useStyles(makeStyles);
+  const p = useTheme().badges[protocol];
   return (
     <View style={[styles.protocol, { backgroundColor: p.background }]}>
-      <Text style={[styles.protocolText, { color: p.text }]}>{p.label}</Text>
+      <Text style={[styles.protocolText, { color: p.text }]}>{BADGE_LABELS[protocol]}</Text>
     </View>
   );
 }
@@ -45,6 +48,8 @@ export function Button({
   style,
   ...rest
 }: PressableProps & { title: string; tone?: ButtonTone; icon?: ReactNode; busy?: boolean; style?: StyleProp<ViewStyle> }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const tones: Record<ButtonTone, { bg: string; border: string; text: string }> = {
     primary: { bg: colors.blue, border: colors.blue, text: '#ffffff' },
     secondary: { bg: colors.surfaceRaised, border: colors.borderStrong, text: colors.text },
@@ -55,7 +60,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      android_ripple={{ color: 'rgba(255,255,255,0.12)' }}
+      android_ripple={{ color: colors.ripple }}
       style={({ pressed }) => [
         styles.button,
         { backgroundColor: t.bg, borderColor: t.border },
@@ -72,6 +77,7 @@ export function Button({
 
 /** A grouped list section, iOS Settings style. */
 export function Section({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
+  const styles = useStyles(makeStyles);
   return (
     <View style={{ gap: 6 }}>
       {title ? <Text style={styles.sectionTitle}>{title}</Text> : null}
@@ -96,6 +102,8 @@ export function Row({
   children?: ReactNode;
   destructive?: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const content = (
     <>
       <Text style={[styles.rowLabel, destructive && { color: colors.red }]}>{label}</Text>
@@ -112,7 +120,8 @@ export function Row({
   );
 }
 
-export const styles = StyleSheet.create({
+export const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   chip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
   chipArea: { backgroundColor: colors.blueTint },
   chipOutline: { borderWidth: 1, borderColor: colors.borderStrong },

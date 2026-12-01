@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors } from '@/theme';
+import { type Colors, useStyles, useTheme } from '@/theme';
 import type { AddressCheck } from '@/vault';
 
 import { Button } from './ui';
@@ -50,6 +50,8 @@ export function AddressSheet({
   onClose: () => void;
   onSave: (url: string | null) => Promise<AddressCheck>;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const copy = COPY[kind];
   const [text, setText] = useState(initial);
@@ -132,8 +134,9 @@ export function AddressSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: colors.backdrop },
   sheet: { backgroundColor: colors.menu, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, gap: 12 },
   title: { fontSize: 18, fontWeight: '700', color: colors.text },
   help: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },

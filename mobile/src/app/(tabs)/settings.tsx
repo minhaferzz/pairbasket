@@ -1,13 +1,13 @@
 import Constants from 'expo-constants';
 import { useState } from 'react';
-import { Alert, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AddressSheet } from '@/components/AddressSheet';
 import { useLock } from '@/components/AppLock';
 import { Button, Row, Section } from '@/components/ui';
-import { colors } from '@/theme';
+import { type Colors, useStyles, useTheme } from '@/theme';
+import type { ThemePreference } from '@/lib/storage';
 import { useVault } from '@/vault';
 
 function when(iso: string | null): string {
@@ -20,9 +20,12 @@ function when(iso: string | null): string {
 }
 
 export default function SettingsScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const { connection, route, online, snapshot, queue, syncing, sync, disconnect, setAddress, lastSyncError } = useVault();
   const [editing, setEditing] = useState<'home' | 'away' | null>(null);
   const { prefs, setRequireBiometrics } = useLock();
+  const { preference, setPreference } = useTheme();
   const [lockBusy, setLockBusy] = useState(false);
   const biometricName = Platform.OS === 'ios' ? 'Face ID' : 'fingerprint or face unlock';
   const waiting = queue.filter((q) => q.state === 'waiting').length;
@@ -105,6 +108,23 @@ export default function SettingsScreen() {
           </Row>
         </Section>
 
+        <Section title="Appearance">
+          <View style={styles.segments} accessibilityRole="radiogroup">
+            {(['system', 'light', 'dark'] as ThemePreference[]).map((p) => (
+              <Pressable
+                key={p}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: preference === p }}
+                onPress={() => setPreference(p)}
+                style={[styles.segment, preference === p && styles.segmentOn]}>
+                <Text style={[styles.segmentText, preference === p && styles.segmentTextOn]}>
+                  {p === 'system' ? 'System' : p === 'light' ? 'Light' : 'Dark'}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </Section>
+
         <Section
           title="Offline copy"
           footer="Codes and labels open without your server. New devices saved offline wait here and sync on their own. Sticker photos aren’t kept on the phone.">
@@ -128,7 +148,8 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   content: { padding: 16, gap: 20, paddingBottom: 48 },
   title: { fontSize: 34, fontWeight: '700', color: colors.text },
   status: { padding: 14, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
@@ -136,5 +157,10 @@ const styles = StyleSheet.create({
   statusText: { color: colors.text, fontSize: 16, fontWeight: '600' },
   url: { color: colors.textMuted, fontSize: 14 },
   footnote: { color: colors.textMuted, fontSize: 13, lineHeight: 18, marginTop: -12, marginHorizontal: 12 },
+  segments: { flexDirection: 'row', gap: 4, padding: 4, margin: 10, borderRadius: 10, backgroundColor: colors.surfaceRaised },
+  segment: { flex: 1, minHeight: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  segmentOn: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong },
+  segmentText: { color: colors.textMuted, fontSize: 15, fontWeight: '600' },
+  segmentTextOn: { color: colors.text },
   version: { color: colors.textFaint, fontSize: 12, textAlign: 'center' },
 });

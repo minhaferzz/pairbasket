@@ -2,9 +2,12 @@ import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'ex
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/theme';
+import { type Colors, fixed, palettes } from '@/theme';
 
 import { Button } from './ui';
+
+const colors = palettes.dark;
+
 
 const ULTRA_WIDE = 'AVCaptureDeviceTypeBuiltInUltraWideCamera';
 
@@ -94,7 +97,7 @@ export function Scanner({
             accessibilityState={{ selected: closeUp }}
             onPress={() => setCloseUp((v) => !v)}
             style={[styles.control, closeUp && styles.controlOn]}>
-            <Text style={[styles.controlText, closeUp && { color: colors.ink }]}>Close-up</Text>
+            <Text style={[styles.controlText, closeUp && { color: fixed.ink }]}>Close-up</Text>
           </Pressable>
         ) : null}
         <Pressable
@@ -103,7 +106,7 @@ export function Scanner({
           accessibilityState={{ selected: torch }}
           onPress={() => setTorch((v) => !v)}
           style={[styles.control, torch && styles.controlOn]}>
-          <Text style={[styles.controlText, torch && { color: colors.ink }]}>Torch</Text>
+          <Text style={[styles.controlText, torch && { color: fixed.ink }]}>Torch</Text>
         </Pressable>
       </View>
       {overlay}
@@ -111,7 +114,8 @@ export function Scanner({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   camera: { flex: 1, backgroundColor: '#000' },
   permission: { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14 },
   permissionTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
@@ -138,3 +142,5 @@ const styles = StyleSheet.create({
   controlOn: { backgroundColor: colors.amber },
   controlText: { color: colors.text, fontSize: 14, fontWeight: '600' },
 });
+
+const styles = makeStyles(colors);

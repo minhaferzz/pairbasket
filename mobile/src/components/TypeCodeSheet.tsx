@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, fonts } from '@/theme';
+import { type Colors, fonts, useStyles, useTheme } from '@/theme';
 
 import { Button } from './ui';
 
@@ -20,6 +20,8 @@ export function TypeCodeSheet({
   onClose: () => void;
   onSubmit: (payload: string, protocol?: Protocol) => Promise<void>;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   // The guess follows the digits until the person picks a protocol themselves.
@@ -96,8 +98,9 @@ export function TypeCodeSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: colors.backdrop },
   sheet: { backgroundColor: colors.menu, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, gap: 12 },
   title: { fontSize: 18, fontWeight: '700', color: colors.text },
   input: {

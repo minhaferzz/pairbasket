@@ -2,7 +2,7 @@ import QRCode from 'qrcode';
 import { useMemo } from 'react';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { colors } from '@/theme';
+import { fixed } from '@/theme';
 
 /**
  * A QR code drawn as one SVG path, from the same `qrcode` library and settings as the web
@@ -26,8 +26,8 @@ export function QrCode({ value, size, margin = 0 }: { value: string; size: numbe
 
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${count} ${count}`} accessibilityLabel="QR code">
-      <Rect width={count} height={count} fill={colors.paper} />
-      <Path d={path} fill={colors.ink} />
+      <Rect width={count} height={count} fill={fixed.paper} />
+      <Path d={path} fill={fixed.ink} />
     </Svg>
   );
 }

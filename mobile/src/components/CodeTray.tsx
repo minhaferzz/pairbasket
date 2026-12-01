@@ -3,7 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/theme';
+import { type Colors, useStyles, useTheme } from '@/theme';
 
 import { CodeLabel, zwavePin, type LabelCode } from './CodeLabel';
 import { Button } from './ui';
@@ -19,6 +19,8 @@ const USAGE: Record<LabelCode['protocol'], string> = {
  * and Copy code (Copy PIN for Z-Wave) / Copy QR text, as on the web.
  */
 export function CodeTray({ codes }: { codes: (LabelCode & { id?: string })[] }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const [index, setIndex] = useState(0);
   const [copied, setCopied] = useState<'code' | 'qr' | null>(null);
   const code = codes[Math.min(index, codes.length - 1)];
@@ -73,13 +75,14 @@ export function CodeTray({ codes }: { codes: (LabelCode & { id?: string })[] }) 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   switch: { flexDirection: 'row', padding: 3, borderRadius: 10, backgroundColor: colors.surfaceRaised },
   tab: { flex: 1, minHeight: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   tabOn: { backgroundColor: colors.borderStrong },
   tabText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
   tray: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.tray,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 18,

@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { colors } from "@/theme";
+import { type Colors, useStyles, useTheme } from '@/theme';
 
 export interface PickerOption {
   value: string | null;
@@ -41,6 +41,8 @@ export function PickerSheet({
   onCreate?: (name: string) => Promise<void>;
   createLabel?: string;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -149,8 +151,9 @@ export function PickerSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)" },
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: colors.backdrop },
   sheet: {
     backgroundColor: colors.menu,
     borderTopLeftRadius: 22,

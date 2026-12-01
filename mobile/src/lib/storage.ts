@@ -13,12 +13,15 @@ const SNAPSHOT_KEY = 'vault.snapshot';
 const QUEUE_KEY = 'vault.queue';
 const PREFS_KEY = 'app.prefs';
 
+export type ThemePreference = 'system' | 'light' | 'dark';
+
 export interface Prefs {
   /** Ask for Face ID / fingerprint when the app opens or returns after a minute away. */
   requireBiometrics: boolean;
+  theme: ThemePreference;
 }
 
-const DEFAULT_PREFS: Prefs = { requireBiometrics: false };
+const DEFAULT_PREFS: Prefs = { requireBiometrics: false, theme: 'system' };
 
 export async function loadConnection(): Promise<Connection | null> {
   const raw = await SecureStore.getItemAsync(CONNECTION_KEY);
@@ -54,7 +57,12 @@ export async function loadQueue(): Promise<PendingDevice[]> {
 export const saveQueue = (q: PendingDevice[]) => Storage.setItem(QUEUE_KEY, JSON.stringify(q));
 
 export const loadPrefs = () => readJson<Prefs>(PREFS_KEY, DEFAULT_PREFS);
-export const savePrefs = (p: Prefs) => Storage.setItem(PREFS_KEY, JSON.stringify(p));
+/** Saves some preferences, keeping the others as they are. */
+export async function savePrefs(change: Partial<Prefs>): Promise<Prefs> {
+  const next = { ...(await loadPrefs()), ...change };
+  await Storage.setItem(PREFS_KEY, JSON.stringify(next));
+  return next;
+}
 
 /** Disconnect: the key, the copy and the queue all leave the phone. */
 export async function clearAll(): Promise<void> {

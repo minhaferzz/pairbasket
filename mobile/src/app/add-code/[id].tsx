@@ -6,11 +6,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Scanner } from '@/components/Scanner';
 import { TypeCodeSheet } from '@/components/TypeCodeSheet';
 import { Button } from '@/components/ui';
-import { colors } from '@/theme';
+import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
 
 /** Scanning a second sticker (HomeKit next to Matter, say) onto a device being edited. */
 export default function AddCodeScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { snapshot, checkCode, addCode } = useVault();
@@ -70,7 +72,8 @@ export default function AddCodeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
   sheet: {
     position: 'absolute',

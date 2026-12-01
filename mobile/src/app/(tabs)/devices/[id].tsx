@@ -5,12 +5,13 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { CodeTray } from '@/components/CodeTray';
 import { Button, Chip, Row, Section } from '@/components/ui';
 import type { PendingDevice } from '@/lib/sync';
-import { colors } from '@/theme';
+import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
 
 const STATUS_LABELS = { active: 'Active', storage: 'In storage', retired: 'Retired' } as const;
 
 export default function DeviceScreen() {
+  const styles = useStyles(makeStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { snapshot, queue } = useVault();
   const pending = queue.find((q) => q.localId === id);
@@ -28,6 +29,8 @@ export default function DeviceScreen() {
 }
 
 function SavedDeviceView({ deviceId }: { deviceId: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const router = useRouter();
   const { snapshot, online, deleteDevice } = useVault();
   const [deleting, setDeleting] = useState(false);
@@ -112,6 +115,7 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
 }
 
 function PendingDeviceView({ item }: { item: PendingDevice }) {
+  const styles = useStyles(makeStyles);
   const router = useRouter();
   const { removeQueued, addQueuedToExisting, snapshot, online } = useVault();
   const [busy, setBusy] = useState(false);
@@ -191,7 +195,8 @@ function PendingDeviceView({ item }: { item: PendingDevice }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   content: { padding: 16, gap: 18, paddingBottom: 40 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   title: { fontSize: 28, fontWeight: '700', color: colors.text },

@@ -6,11 +6,13 @@ import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, Sc
 import { CodeLabel } from '@/components/CodeLabel';
 import { DeviceForm, EMPTY_VALUES, fieldsFromValues, type FormValues } from '@/components/DeviceForm';
 import type { PendingCode } from '@/lib/sync';
-import { colors } from '@/theme';
+import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
 
 /** Saving a scanned or typed code as a new device. Offline, it waits in the queue. */
 export default function NewDeviceScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const router = useRouter();
   const params = useLocalSearchParams<{ payload: string; protocol?: string; name?: string; manufacturer?: string }>();
   const { saveNewDevice, online } = useVault();
@@ -89,7 +91,8 @@ export default function NewDeviceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   content: { padding: 16, gap: 18, paddingBottom: 48 },
   action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
   bold: { fontWeight: '600' },
