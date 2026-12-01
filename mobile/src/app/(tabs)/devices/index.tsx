@@ -1,11 +1,11 @@
 import { PROTOCOL_LABELS, type Device } from '@mattervault/shared';
 import { Stack, useRouter } from 'expo-router';
-import { AlertCircle, ChevronDown, GalleryHorizontalEnd } from 'lucide-react-native';
+import { GalleryHorizontalEnd, SlidersHorizontal } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { DeviceCard, cardFromDevice, type CardData } from '@/components/DeviceCard';
-import { PickerSheet } from '@/components/PickerSheet';
+import { FilterSheet } from '@/components/FilterSheet';
 import { Button } from '@/components/ui';
 import {
   NO_CRITERIA,
@@ -16,7 +16,6 @@ import {
   hasActiveFilters,
   sortDevices,
   type Criteria,
-  type Option,
   type SortBy,
 } from '@/lib/filters';
 import type { PendingDevice } from '@/lib/sync';
@@ -24,18 +23,10 @@ import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
 
 type Item = { key: string; data: CardData; open: () => void };
-type Picker = 'areas' | 'categories' | 'tags' | 'protocols' | 'sort';
 
 function timeLabel(iso: string | null): string {
   if (!iso) return 'never';
   return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-}
-
-/** A filter chip's label: its name, the one value picked, or how many are picked. */
-function chipLabel(name: string, picked: string[], options: Option[]): string {
-  if (!picked.length) return name;
-  if (picked.length === 1) return options.find((o) => o.value === picked[0])?.label ?? name;
-  return `${name} · ${picked.length}`;
 }
 
 export default function DevicesScreen() {
@@ -45,7 +36,7 @@ export default function DevicesScreen() {
   const { snapshot, queue, online, syncing, sync, lastSyncError } = useVault();
   const [criteria, setCriteria] = useState<Criteria>(NO_CRITERIA);
   const [sortBy, setSortBy] = useState<SortBy>('updated');
-  const [picker, setPicker] = useState<Picker | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const set = <K extends keyof Criteria>(key: K, value: Criteria[K]) => setCriteria((c) => ({ ...c, [key]: value }));
 
   const areaName = useMemo(() => new Map(snapshot.areas.map((a) => [a.id, a.name])), [snapshot.areas]);
@@ -135,68 +126,49 @@ export default function DevicesScreen() {
 
   const offline = online === false;
   const filtering = hasActiveFilters(criteria);
+  const activeCount =
+    criteria.areaIds.length +
+    criteria.categoryIds.length +
+    criteria.tagNames.length +
+    criteria.protocols.length +
+    (criteria.incompleteOnly ? 1 : 0) +
+    (criteria.showRetired ? 1 : 0);
   const header = (
     <View style={styles.header}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-        {options.incomplete > 0 ? (
-          <FilterChip
-            label={`Incomplete (${options.incomplete})`}
-            active={criteria.incompleteOnly}
-            tone="warning"
-            icon={<AlertCircle size={15} color={colors.amber} />}
-            onPress={() => set('incompleteOnly', !criteria.incompleteOnly)}
-          />
+      <View style={styles.toolbar}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={activeCount ? `Filters and sort, ${activeCount} on` : 'Filters and sort'}
+          onPress={() => setSheetOpen(true)}
+          style={({ pressed }) => [
+            styles.filtersButton,
+            activeCount > 0 && styles.filtersButtonActive,
+            pressed && { opacity: 0.75 },
+          ]}>
+          <SlidersHorizontal size={16} color={activeCount ? colors.blueText : colors.textSoft} />
+          <Text style={[styles.filtersText, activeCount > 0 && { color: colors.blueText }]}>Filters</Text>
+          {activeCount ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{activeCount}</Text>
+            </View>
+          ) : null}
+        </Pressable>
+        {filtering ? (
+          <View style={styles.summary}>
+            <Text style={styles.summaryText}>
+              {visible.length} of {snapshot.devices.length}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => setCriteria((c) => ({ ...NO_CRITERIA, search: c.search }))}>
+              <Text style={styles.clearAll}>Clear all</Text>
+            </Pressable>
+          </View>
+        ) : sortBy !== 'updated' ? (
+          <Text style={styles.summaryText}>Sort: {SORT_LABELS[sortBy]}</Text>
         ) : null}
-        <FilterChip
-          label={chipLabel('Areas', criteria.areaIds, options.areas)}
-          active={criteria.areaIds.length > 0}
-          menu
-          onPress={() => setPicker('areas')}
-        />
-        <FilterChip
-          label={chipLabel('Categories', criteria.categoryIds, options.categories)}
-          active={criteria.categoryIds.length > 0}
-          menu
-          onPress={() => setPicker('categories')}
-        />
-        {options.tags.length ? (
-          <FilterChip
-            label={chipLabel('Tags', criteria.tagNames, options.tags)}
-            active={criteria.tagNames.length > 0}
-            menu
-            onPress={() => setPicker('tags')}
-          />
-        ) : null}
-        {options.protocols.length > 1 || criteria.protocols.length ? (
-          <FilterChip
-            label={chipLabel('Protocols', criteria.protocols, options.protocols)}
-            active={criteria.protocols.length > 0}
-            menu
-            onPress={() => setPicker('protocols')}
-          />
-        ) : null}
-        {options.retired > 0 ? (
-          <FilterChip
-            label={`Retired (${options.retired})`}
-            active={criteria.showRetired}
-            onPress={() => set('showRetired', !criteria.showRetired)}
-          />
-        ) : null}
-        <FilterChip label={`Sort: ${SORT_LABELS[sortBy]}`} active={false} menu onPress={() => setPicker('sort')} />
-      </ScrollView>
-      {filtering ? (
-        <View style={styles.summary}>
-          <Text style={styles.summaryText}>
-            {visible.length} of {snapshot.devices.length} devices
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={() => setCriteria((c) => ({ ...NO_CRITERIA, search: c.search }))}>
-            <Text style={styles.clearAll}>Clear all</Text>
-          </Pressable>
-        </View>
-      ) : null}
+      </View>
       {offline ? (
         <Text style={styles.offline} accessibilityLiveRegion="polite">
           Offline · showing your copy from {timeLabel(snapshot.syncedAt)}
@@ -206,11 +178,6 @@ export default function DevicesScreen() {
       ) : null}
     </View>
   );
-
-  const multi = (key: 'areaIds' | 'categoryIds' | 'tagNames' | 'protocols') => ({
-    values: criteria[key] as string[],
-    onChange: (values: string[]) => set(key, values as Criteria[typeof key]),
-  });
 
   return (
     <>
@@ -259,84 +226,21 @@ export default function DevicesScreen() {
           </View>
         }
       />
-      <PickerSheet
-        visible={picker === 'areas'}
-        title="Areas"
-        selected={null}
-        options={options.areas}
-        multiple={multi('areaIds')}
-        onSelect={() => undefined}
-        onClose={() => setPicker(null)}
-      />
-      <PickerSheet
-        visible={picker === 'categories'}
-        title="Categories"
-        selected={null}
-        options={options.categories}
-        multiple={multi('categoryIds')}
-        onSelect={() => undefined}
-        onClose={() => setPicker(null)}
-      />
-      <PickerSheet
-        visible={picker === 'tags'}
-        title="Tags"
-        selected={null}
-        options={options.tags}
-        multiple={multi('tagNames')}
-        onSelect={() => undefined}
-        onClose={() => setPicker(null)}
-      />
-      <PickerSheet
-        visible={picker === 'protocols'}
-        title="Protocols"
-        selected={null}
-        options={options.protocols}
-        multiple={multi('protocols')}
-        onSelect={() => undefined}
-        onClose={() => setPicker(null)}
-      />
-      <PickerSheet
-        visible={picker === 'sort'}
-        title="Sort"
-        selected={sortBy}
-        options={(Object.keys(SORT_LABELS) as SortBy[]).map((s) => ({ value: s, label: SORT_LABELS[s] }))}
-        onSelect={(v) => setSortBy((v ?? 'updated') as SortBy)}
-        onClose={() => setPicker(null)}
-      />
+      {sheetOpen ? (
+        <FilterSheet
+          visible
+          criteria={criteria}
+          sortBy={sortBy}
+          choices={options}
+          countFor={(c) => filterDevices(snapshot.devices, c, names).length}
+          onApply={(c, sort) => {
+            setCriteria(c);
+            setSortBy(sort);
+          }}
+          onClose={() => setSheetOpen(false)}
+        />
+      ) : null}
     </>
-  );
-}
-
-function FilterChip({
-  label,
-  active,
-  onPress,
-  menu,
-  tone,
-  icon,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-  /** Opens a menu (shows a chevron) rather than switching on and off. */
-  menu?: boolean;
-  tone?: 'warning';
-  icon?: React.ReactNode;
-}) {
-  const { colors } = useTheme();
-  const styles = useStyles(makeStyles);
-  const activeStyle = tone === 'warning' ? styles.chipWarning : styles.chipActive;
-  const activeText = tone === 'warning' ? colors.amber : colors.blueText;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={menu ? undefined : { selected: active }}
-      onPress={onPress}
-      style={[styles.chip, active && activeStyle]}>
-      {icon}
-      <Text style={[styles.chipText, active && { color: activeText, fontWeight: '600' }]}>{label}</Text>
-      {menu ? <ChevronDown size={15} color={active ? activeText : colors.textMuted} /> : null}
-    </Pressable>
   );
 }
 
@@ -344,22 +248,31 @@ const makeStyles = (colors: Colors) =>
   StyleSheet.create({
     content: { paddingHorizontal: 16, paddingBottom: 32, gap: 0 },
     header: { gap: 10, paddingTop: 4, paddingBottom: 12 },
-    filters: { flexDirection: 'row', gap: 8, paddingRight: 16 },
-    chip: {
-      minHeight: 36,
-      paddingHorizontal: 12,
+    toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    filtersButton: {
+      minHeight: 38,
+      paddingHorizontal: 14,
       borderRadius: 999,
       borderWidth: 1,
       borderColor: colors.border,
       backgroundColor: colors.surface,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
+      gap: 7,
     },
-    chipActive: { borderColor: colors.blueBorder, backgroundColor: colors.blueTint },
-    chipWarning: { borderColor: colors.amber, backgroundColor: colors.amberTint },
-    chipText: { color: colors.textSoft, fontSize: 14 },
-    summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    filtersButtonActive: { borderColor: colors.blueBorder, backgroundColor: colors.blueTint },
+    filtersText: { color: colors.textSoft, fontSize: 15, fontWeight: '600' },
+    badge: {
+      minWidth: 20,
+      height: 20,
+      borderRadius: 10,
+      paddingHorizontal: 5,
+      backgroundColor: colors.blue,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    badgeText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
+    summary: { flexDirection: 'row', alignItems: 'center', gap: 14 },
     summaryText: { color: colors.textMuted, fontSize: 13 },
     clearAll: { color: colors.blueText, fontSize: 14, fontWeight: '600' },
     offline: { color: colors.amber, fontSize: 13 },
