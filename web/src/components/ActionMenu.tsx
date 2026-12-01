@@ -74,8 +74,8 @@ export function ActionMenu({
   }, [open]);
 
   const itemClass = (separated?: boolean) =>
-    `block w-full px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-[#1a2234] cursor-pointer ${
-      separated ? 'border-t border-slate-100 dark:border-[#263148]' : ''
+    `block w-full px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-[#2a3550] cursor-pointer ${
+      separated ? 'border-t border-slate-200 dark:border-[#334061]' : ''
     }`;
   const body = (item: ActionMenuItem) => (
     <>
@@ -105,7 +105,7 @@ export function ActionMenu({
           role="menu"
           className={`absolute ${direction === 'up' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} ${
             side === 'right' ? 'right-0' : 'left-0'
-          } w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] shadow-xl py-1 z-20`}
+          } w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-300 dark:border-[#3a4766] bg-white dark:bg-[#1c2538] shadow-2xl shadow-black/50 ring-1 ring-black/5 dark:ring-black/40 py-1 z-20`}
         >
           {items.map((item) =>
             item.href ? (
