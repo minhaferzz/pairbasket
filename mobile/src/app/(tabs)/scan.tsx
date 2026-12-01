@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useIsFocused, useRouter } from 'expo-router';
 import { ImageIcon, Keyboard } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PickerSheet } from '@/components/PickerSheet';
@@ -12,6 +12,7 @@ import { Scanner } from '@/components/Scanner';
 import { TypeCodeSheet } from '@/components/TypeCodeSheet';
 import { Button, ProtocolBadge } from '@/components/ui';
 import { pairingCodesIn, type PhotoCode } from '@/lib/photoCodes';
+import { inQueue, pendingCodeOf, quickSaveInput, requestIncompleteReview, savedLine } from '@/lib/scanSeveral';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
 import { useVault, type CheckedCode } from '@/vault';
 
@@ -20,18 +21,49 @@ export default function ScanScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const focused = useIsFocused();
-  const { checkCode, snapshot } = useVault();
+  const { checkCode, snapshot, queue, online, saveNewDevice, createArea } = useVault();
   const [found, setFound] = useState<CheckedCode | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
   // Choosing a photo: the live scanner pauses meanwhile, so it can't read a code behind the picker.
   const [picking, setPicking] = useState(false);
   const [photoCodes, setPhotoCodes] = useState<PhotoCode[] | null>(null);
+  // Scan several devices: each sticker is saved as soon as it's read, into the chosen area.
+  const [several, setSeveral] = useState(false);
+  const [areaId, setAreaId] = useState<string | null>(null);
+  const [areaPicker, setAreaPicker] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
+  const [status, setStatus] = useState<string | null>(null);
+  // An area deleted elsewhere since it was chosen counts as none.
+  const area = snapshot.areas.find((a) => a.id === areaId) ?? null;
 
-  const check = async (payload: string, protocol?: Protocol) => {
+  /** Saves a code straight away (Scan several). A code already saved, or already waiting to sync, is skipped. */
+  const quickSave = async (code: CheckedCode) => {
+    if (code.duplicateDeviceId && code.duplicateBlocking) {
+      const owner = snapshot.devices.find((d) => d.id === code.duplicateDeviceId);
+      setStatus(`Already saved${owner?.name?.trim() ? ` as ${owner.name.trim()}` : ''} (skipped).`);
+      return;
+    }
+    if (inQueue(queue, code)) {
+      setStatus('Already waiting to sync (skipped).');
+      return;
+    }
+    const result = await saveNewDevice(quickSaveInput(code, area?.id ?? null), [pendingCodeOf(code)]);
+    setSavedCount((n) => n + 1);
+    setStatus(savedLine(code, area?.name ?? null, result.kind === 'queued'));
+  };
+
+  /** Checks a code. A typed code always opens the found sheet; scanned and photo codes are saved straight away when scanning several. */
+  const check = async (payload: string, protocol?: Protocol, typed = false) => {
     try {
       setProblem(null);
-      setFound(await checkCode(payload, protocol));
+      const code = await checkCode(payload, protocol);
+      if (several && !typed) {
+        setStatus(null);
+        await quickSave(code);
+      } else {
+        setFound(code);
+      }
     } catch (err) {
       if (payload.trim().startsWith('{') && payload.includes('apiKey')) {
         setProblem('That’s the connection QR. You’re already connected; scan a device’s sticker instead.');
@@ -137,6 +169,49 @@ export default function ScanScreen() {
   ) : (
     <View style={styles.sheet}>
       {problem ? <Text style={styles.problem}>{problem}</Text> : null}
+      {several && status && !problem ? <Text style={styles.status}>{status}</Text> : null}
+      <View style={styles.switchRow}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.switchLabel}>Scan several devices</Text>
+          <Text style={styles.sub}>Each sticker is saved as soon as it’s read. Name them later under Incomplete.</Text>
+        </View>
+        <Switch
+          value={several}
+          onValueChange={(on) => {
+            setSeveral(on);
+            setStatus(null);
+            if (!on) setSavedCount(0);
+          }}
+          accessibilityLabel="Scan several devices"
+        />
+      </View>
+      {several ? (
+        <View style={styles.row}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Put them in: ${area?.name ?? 'No area'}`}
+            onPress={() => setAreaPicker(true)}
+            style={styles.areaButton}>
+            <Text style={styles.sub}>Put them in</Text>
+            <Text style={styles.areaName} numberOfLines={1}>
+              {area?.name ?? 'No area'} ›
+            </Text>
+          </Pressable>
+          {savedCount ? (
+            <Button
+              title={`${savedCount} saved · Review`}
+              tone="primary"
+              style={{ flex: 1 }}
+              onPress={() => {
+                setSavedCount(0);
+                setStatus(null);
+                requestIncompleteReview();
+                router.navigate('/devices');
+              }}
+            />
+          ) : null}
+        </View>
+      ) : null}
       <View style={styles.row}>
         <Button
           title="Type code"
@@ -158,7 +233,7 @@ export default function ScanScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       {focused ? (
-        <Scanner hint="Point at the QR on the sticker or box" paused={!!found || picking || !!photoCodes} onCode={(d) => check(d).catch(() => undefined)} overlay={sheet} />
+        <Scanner hint="Point at the QR on the sticker or box" paused={!!found || picking || !!photoCodes || areaPicker} onCode={(d) => check(d).catch(() => undefined)} overlay={sheet} />
       ) : (
         <View style={{ flex: 1 }} />
       )}
@@ -173,11 +248,21 @@ export default function ScanScreen() {
         }}
         onClose={() => setPhotoCodes(null)}
       />
+      <PickerSheet
+        visible={areaPicker}
+        title="Put them in"
+        selected={area?.id ?? null}
+        options={[{ value: null, label: 'No area' }, ...snapshot.areas.map((a) => ({ value: a.id, label: a.name }))]}
+        onSelect={(v) => setAreaId(v)}
+        onClose={() => setAreaPicker(false)}
+        createLabel="New area"
+        onCreate={online !== false ? async (name) => setAreaId(await createArea(name)) : undefined}
+      />
       <TypeCodeSheet
         visible={typing}
         onClose={() => setTyping(false)}
         onSubmit={async (payload, protocol) => {
-          await check(payload, protocol);
+          await check(payload, protocol, true);
           setTyping(false);
         }}
       />
@@ -206,4 +291,17 @@ const makeStyles = (colors: Colors) =>
   sub: { color: colors.textMuted, fontSize: 14, lineHeight: 19 },
   row: { flexDirection: 'row', gap: 8 },
   problem: { color: colors.amber, fontSize: 14, lineHeight: 19 },
+  status: { color: colors.green, fontSize: 14, lineHeight: 19 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  switchLabel: { color: colors.text, fontSize: 16, fontWeight: '600' },
+  areaButton: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 1,
+  },
+  areaName: { color: colors.text, fontSize: 15, fontWeight: '600' },
 });

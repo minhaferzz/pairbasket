@@ -19,6 +19,7 @@ import {
   type Criteria,
   type SortBy,
 } from '@/lib/filters';
+import { onIncompleteReview } from '@/lib/scanSeveral';
 import { idsParam, onSelectionEnded } from '@/lib/selection';
 import type { PendingDevice } from '@/lib/sync';
 import { type Colors, useStyles, useTheme } from '@/theme';
@@ -98,6 +99,16 @@ export default function DevicesScreen() {
 
   // Bulk Edit and Merge end the selection when they save; Android's back button ends it too.
   useEffect(() => onSelectionEnded(stopSelecting), [stopSelecting]);
+  // Review on the Scan tab (Scan several): show Incomplete, where the devices just saved wait
+  // for names, with every other filter and the search cleared, as the web app does.
+  useEffect(
+    () =>
+      onIncompleteReview(() => {
+        stopSelecting();
+        setCriteria({ ...NO_CRITERIA, incompleteOnly: true });
+      }),
+    [stopSelecting],
+  );
   useEffect(() => {
     if (!selecting) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
