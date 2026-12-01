@@ -8,6 +8,8 @@ import { EMPTY_SNAPSHOT, type PendingDevice, type VaultSnapshot } from './sync';
  * The API key lives in the iPhone Keychain or the Android Keystore. The vault copy and the
  * offline queue live in the app's own SQLite store, which only this app can read.
  */
+// Still named after MatterVault, PairBasket's old name: renaming it would disconnect
+// every phone already linked.
 const CONNECTION_KEY = 'mattervault.connection';
 const SNAPSHOT_KEY = 'vault.snapshot';
 const QUEUE_KEY = 'vault.queue';

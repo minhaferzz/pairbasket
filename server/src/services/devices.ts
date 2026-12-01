@@ -1,4 +1,4 @@
-import type { Device, Tag } from '@mattervault/shared';
+import type { Device, Tag } from '@pairbasket/shared';
 import type Database from 'better-sqlite3';
 import { loadCodesByDevice } from './codes.js';
 

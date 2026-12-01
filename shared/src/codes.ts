@@ -19,7 +19,7 @@ import type {
 import { ZWaveParseError, looksLikeZWaveQr, parseZWaveDsk, parseZWaveQr } from './zwave/smartStart.js';
 
 /**
- * One entry point for every pairing code MatterVault stores: Matter, HomeKit and Z-Wave.
+ * One entry point for every pairing code PairBasket stores: Matter, HomeKit and Z-Wave.
  *
  * Scanned codes identify themselves by prefix (`MT:`, `X-HM://`, `90…`). Typed codes
  * are plain digits, so the length decides unless the caller passes the protocol:
@@ -209,7 +209,7 @@ export function parsePairingInput(raw: string, protocol?: Protocol | null): Pars
       }
     }
     throw new PairingCodeError(
-      'Not a pairing code MatterVault knows. Matter codes are 11 or 21 digits, HomeKit codes 8, and a Z-Wave DSK 40.'
+      'Not a pairing code PairBasket knows. Matter codes are 11 or 21 digits, HomeKit codes 8, and a Z-Wave DSK 40.'
     );
   }
   try {

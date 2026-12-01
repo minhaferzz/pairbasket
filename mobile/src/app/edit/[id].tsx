@@ -1,4 +1,4 @@
-import { PROTOCOL_LABELS } from '@mattervault/shared';
+import { PROTOCOL_LABELS } from '@pairbasket/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import {

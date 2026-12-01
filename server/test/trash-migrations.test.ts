@@ -1,10 +1,10 @@
-import { deriveManualCodeFromQr } from '@mattervault/shared';
+import { deriveManualCodeFromQr } from '@pairbasket/shared';
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createMatterVaultServer, type ServerContext } from '../src/app.js';
+import { createPairBasketServer, type ServerContext } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { LATEST_SCHEMA_VERSION, MIGRATIONS, runMigrations } from '../src/db/migrations.js';
 
@@ -16,7 +16,7 @@ const tempDirs: string[] = [];
 const activeContexts: ServerContext[] = [];
 
 function makeTempDir(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mattervault-test-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pairbasket-test-'));
   tempDirs.push(dir);
   return dir;
 }
@@ -29,7 +29,7 @@ function createTestServer(dataDir = makeTempDir(), overrides: Parameters<typeof 
     webDistDir: path.join(dataDir, 'nonexistent-web-dist'),
     ...overrides,
   });
-  const ctx = createMatterVaultServer(config);
+  const ctx = createPairBasketServer(config);
   activeContexts.push(ctx);
   return ctx;
 }
@@ -123,7 +123,7 @@ describe('Schema migrations (MV-08)', () => {
   it('refuses to open a database written by a newer build', () => {
     const sqlite = new Database(':memory:');
     sqlite.pragma(`user_version = ${LATEST_SCHEMA_VERSION + 5}`);
-    expect(() => runMigrations(sqlite)).toThrow(/newer than this MatterVault build supports/);
+    expect(() => runMigrations(sqlite)).toThrow(/newer than this PairBasket build supports/);
     sqlite.close();
   });
 });

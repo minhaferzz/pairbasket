@@ -13,7 +13,7 @@ import {
   type Protocol,
   type Area,
   type Tag,
-} from '@mattervault/shared';
+} from '@pairbasket/shared';
 import {
   AlertCircle,
   ChevronDown,
@@ -598,7 +598,7 @@ export function App() {
               <QrCode className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <div className="font-semibold text-sm leading-tight tracking-tight truncate">MatterVault</div>
+              <div className="font-semibold text-sm leading-tight tracking-tight truncate">PairBasket</div>
               <div className="text-xs text-slate-500 dark:text-slate-400 leading-tight truncate">
                 {meta ? `v${meta.appVersion} · ${meta.deviceCount} devices` : 'Loading...'}
               </div>
@@ -940,7 +940,7 @@ export function App() {
             <div className="py-16 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-[#263148] bg-white/50 dark:bg-[#121826]/50 space-y-3">
               <QrCode className="w-10 h-10 mx-auto text-slate-400" />
               <div className="text-sm font-semibold">
-                {devices.length === 0 ? 'Your MatterVault is empty' : 'No matching devices'}
+                {devices.length === 0 ? 'Your PairBasket is empty' : 'No matching devices'}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
                 {devices.length === 0

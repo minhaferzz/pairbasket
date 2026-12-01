@@ -1,4 +1,4 @@
-import { MAX_CODES_PER_DEVICE, type Device, type Area } from '@mattervault/shared';
+import { MAX_CODES_PER_DEVICE, type Device, type Area } from '@pairbasket/shared';
 import { Merge, X } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../lib/api.js';

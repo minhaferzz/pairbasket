@@ -11,4 +11,4 @@ export {
   type Criteria,
   type FilterOption as Option,
   type SortBy,
-} from '@mattervault/shared';
+} from '@pairbasket/shared';

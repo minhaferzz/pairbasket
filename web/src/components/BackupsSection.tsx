@@ -1,4 +1,4 @@
-import type { ExportBundle } from '@mattervault/shared';
+import type { ExportBundle } from '@pairbasket/shared';
 import { AlertCircle, Download, FileJson, FileSpreadsheet, FileArchive, HardDrive, Upload } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { api, type BackupLogItem, type ImportSummary, type SettingsState } from '../lib/api.js';
@@ -96,13 +96,13 @@ export function BackupsSection({
     });
 
   const chooseFile = (file: File) =>
-    runAction('That isn’t a MatterVault backup file', async () => {
+    runAction('That isn’t a PairBasket backup file', async () => {
       setPreview(null);
       let bundle: ExportBundle;
       try {
         bundle = JSON.parse(await file.text()) as ExportBundle;
       } catch {
-        throw new Error(`${file.name} isn’t a MatterVault backup file. Choose a .json file made by Download a copy.`);
+        throw new Error(`${file.name} isn’t a PairBasket backup file. Choose a .json file made by Download a copy.`);
       }
       setImportFile({ name: file.name, bundle });
       await runPreview(bundle, strategy);

@@ -1,4 +1,4 @@
-import { parsePairingInput, type Protocol } from '@mattervault/shared';
+import { parsePairingInput, type Protocol } from '@pairbasket/shared';
 
 export interface PhotoCode {
   /** The QR's text, to check and save as if it had been scanned live. */

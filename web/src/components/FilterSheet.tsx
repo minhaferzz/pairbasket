@@ -3,7 +3,7 @@ import {
   type Criteria,
   type FilterChoices,
   type FilterOption,
-} from '@mattervault/shared';
+} from '@pairbasket/shared';
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 

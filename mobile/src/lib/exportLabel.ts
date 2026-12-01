@@ -3,7 +3,7 @@ import { Album, Asset, requestPermissionsAsync } from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
-const ALBUM = 'MatterVault';
+const ALBUM = 'PairBasket';
 
 /** Same rule as the web app's file names (web/src/lib/labelCard.ts, sanitizeFilename). */
 export function sanitizeFilename(name: string): string {
@@ -23,14 +23,14 @@ function named(tmpUri: string, filename: string): File {
 }
 
 /**
- * Android: saves the PNG to the phone's photos, in a MatterVault album (it also shows in
+ * Android: saves the PNG to the phone's photos, in a PairBasket album (it also shows in
  * the Files app under Images). Android doesn't let apps choose Downloads itself, and this is
  * where Android keeps saved images. Asks only for permission to add photos, not to read them.
  */
 async function downloadOnAndroid(file: File): Promise<void> {
   const permission = await requestPermissionsAsync(true);
   if (!permission.granted) {
-    throw new Error('MatterVault needs permission to add photos to save the image. You can allow it in Settings › Apps.');
+    throw new Error('PairBasket needs permission to add photos to save the image. You can allow it in Settings › Apps.');
   }
   const album = await Album.get(ALBUM);
   if (album) {

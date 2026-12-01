@@ -16,7 +16,7 @@ export interface AppConfig {
   trustedProxyIps: string[];
   /** Extra hostnames answered in AUTH_MODE=none (DNS-rebinding guard). `*.example.com` allowed. */
   allowedHosts: string[];
-  /** Extra origins allowed to embed MatterVault in a frame (e.g. a Home Assistant panel). */
+  /** Extra origins allowed to embed PairBasket in a frame (e.g. a Home Assistant panel). */
   frameAncestors: string[];
   apiKey?: string;
   autoJsonMirror: boolean;
@@ -59,6 +59,8 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
       overrides.tlsKeyPath ??
       (process.env.TLS_KEY_PATH?.trim() || path.join(dataDir, 'certs', 'key.pem')),
     dataDir,
+    // Still named after MatterVault, PairBasket's old name: renaming it would leave
+    // existing vaults behind.
     dbPath: overrides.dbPath ?? path.join(dataDir, 'mattervault.db'),
     mirrorPath: overrides.mirrorPath ?? path.join(dataDir, 'vault.json'),
     uploadsDir: overrides.uploadsDir ?? path.join(dataDir, 'uploads'),

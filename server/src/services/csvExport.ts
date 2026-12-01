@@ -1,4 +1,4 @@
-import { PROTOCOL_LABELS, decodeStoredCode, type ExportBundle } from '@mattervault/shared';
+import { PROTOCOL_LABELS, decodeStoredCode, type ExportBundle } from '@pairbasket/shared';
 
 /**
  * Every code in the vault as a spreadsheet: one row per code, so a device with Matter and

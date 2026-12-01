@@ -1,4 +1,4 @@
-import { getMissingFields, type Device } from '@mattervault/shared';
+import { getMissingFields, type Device } from '@pairbasket/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronDown, Ellipsis, EllipsisVertical, Pencil, QrCode, SquareText, Trash2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';

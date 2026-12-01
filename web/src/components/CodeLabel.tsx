@@ -1,4 +1,4 @@
-import type { PairingCode } from '@mattervault/shared';
+import type { PairingCode } from '@pairbasket/shared';
 import { QrDisplay } from './QrDisplay.js';
 
 /**

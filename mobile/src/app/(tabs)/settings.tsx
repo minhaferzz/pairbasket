@@ -152,7 +152,7 @@ export default function SettingsScreen() {
           onClose={() => setEditing(null)}
           onSave={(url) => setAddress(editing ?? 'away', url)}
         />
-        <Text style={styles.version}>MatterVault {Constants.expoConfig?.version ?? ''}</Text>
+        <Text style={styles.version}>PairBasket {Constants.expoConfig?.version ?? ''}</Text>
       </ScrollView>
     </SafeAreaView>
   );

@@ -198,7 +198,7 @@ describe('Settings · Backups', () => {
     id: 'b',
     kind: 'scheduled',
     status: 'success',
-    filePath: 'mattervault-x.db',
+    filePath: 'pairbasket-x.db',
     sizeBytes: 48 * 1024,
     createdAt: new Date().toISOString(),
     errorMessage: null,

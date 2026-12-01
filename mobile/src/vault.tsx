@@ -1,4 +1,4 @@
-import { parsePairingInput, type Device, type ParseResponse, type Protocol } from '@mattervault/shared';
+import { parsePairingInput, type Device, type ParseResponse, type Protocol } from '@pairbasket/shared';
 import * as Crypto from 'expo-crypto';
 import { addNetworkStateListener } from 'expo-network';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -59,7 +59,7 @@ export class UnrecognizedServerError extends Error {
 /** The server answered but is older than this app: it can't prove it holds the key yet. */
 export class OutdatedServerError extends Error {
   constructor() {
-    super('Your MatterVault server needs updating before this app can use it. Showing the copy on this phone.');
+    super('Your PairBasket server needs updating before this app can use it. Showing the copy on this phone.');
     this.name = 'OutdatedServerError';
   }
 }

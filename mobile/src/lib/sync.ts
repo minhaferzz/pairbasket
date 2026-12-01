@@ -1,4 +1,4 @@
-import type { Area, Category, Device, Protocol, Tag } from '@mattervault/shared';
+import type { Area, Category, Device, Protocol, Tag } from '@pairbasket/shared';
 
 import { ApiClientError, NetworkError, type Api, type CreateDeviceInput } from './api';
 

@@ -1,4 +1,4 @@
-import type { Device } from '@mattervault/shared';
+import type { Device } from '@pairbasket/shared';
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 

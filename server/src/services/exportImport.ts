@@ -8,7 +8,7 @@ import {
   type ParsedPairingCode,
   type Area,
   type Tag,
-} from '@mattervault/shared';
+} from '@pairbasket/shared';
 import type Database from 'better-sqlite3';
 import { newId } from '../utils/id.js';
 import { assertDistinct, findBlockingOwner, insertCodes, matterIdentity, type CodeIdentity } from './codes.js';
@@ -206,7 +206,7 @@ export function importVaultBundle(
       'INSERT OR IGNORE INTO categories (id, name, icon, color) VALUES (?, ?, ?, ?)'
     );
 
-    // MV-05: a file from another MatterVault instance has its own ids for "Kitchen" or
+    // MV-05: a file from another PairBasket instance has its own ids for "Kitchen" or
     // "Lighting". Match by id first, then by name (case-insensitive, like the area and
     // category APIs), and only create what is genuinely new. `areaIdMap` translates the
     // file's ids into this vault's ids for the devices below.

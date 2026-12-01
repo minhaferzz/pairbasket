@@ -1,4 +1,4 @@
-import type { Category, Area } from '@mattervault/shared';
+import type { Category, Area } from '@pairbasket/shared';
 import { X } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../lib/api.js';

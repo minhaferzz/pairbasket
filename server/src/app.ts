@@ -34,7 +34,7 @@ import {
   parsePairingInput,
   ProtocolSchema,
   type ParsedPairingCode,
-} from '@mattervault/shared';
+} from '@pairbasket/shared';
 import { zipSync } from 'fflate';
 import type { AppConfig } from './config.js';
 import { openDatabase, type DbHandle } from './db/index.js';
@@ -111,7 +111,7 @@ const SettingsResponseSchema = z.object({
   apiKey: z.string().nullable().optional(),
 });
 
-export function createMatterVaultServer(config: AppConfig): ServerContext {
+export function createPairBasketServer(config: AppConfig): ServerContext {
   fs.mkdirSync(config.dataDir, { recursive: true });
   fs.mkdirSync(config.uploadsDir, { recursive: true });
   fs.mkdirSync(config.backupsDir, { recursive: true });
@@ -176,7 +176,7 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
     // entirely unauthenticated. The opaque errorId is what ties a report back to the log line.
     const errorId = crypto.randomUUID();
     console.error(
-      `[MatterVault] Unhandled error ${errorId} on ${c.req.method} ${c.req.path}:`,
+      `[PairBasket] Unhandled error ${errorId} on ${c.req.method} ${c.req.path}:`,
       err
     );
     return c.json(
@@ -191,7 +191,7 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
     );
   });
 
-  // Browser hardening on every response. Framing is limited to MatterVault itself plus any
+  // Browser hardening on every response. Framing is limited to PairBasket itself plus any
   // FRAME_ANCESTORS (so a Home Assistant or dashboard iframe can still be allowed), which
   // stops another site from framing the app to trick clicks. nosniff keeps uploads and JSON
   // from ever being read as HTML or script.
@@ -218,7 +218,7 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
       return c.json(
         jsonError(
           'HOST_NOT_ALLOWED',
-          `MatterVault doesn't answer to "${name}" yet. If that is your own address for it, add ALLOWED_HOSTS=${name} to the container's environment and restart. (This blocks websites that try to reach your vault through DNS rebinding.)`
+          `PairBasket doesn't answer to "${name}" yet. If that is your own address for it, add ALLOWED_HOSTS=${name} to the container's environment and restart. (This blocks websites that try to reach your vault through DNS rebinding.)`
         ),
         421
       );
@@ -265,12 +265,12 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
   app.doc31('/api/v1/openapi.json', {
     openapi: '3.1.0',
     info: {
-      title: 'MatterVault API',
+      title: 'PairBasket API',
       version: config.appVersion,
       description:
         'Self-hosted Matter pairing code vault API. Designed for both the web app and Phase 2 native mobile clients.',
     },
-    servers: [{ url: '/', description: 'Current MatterVault instance' }],
+    servers: [{ url: '/', description: 'Current PairBasket instance' }],
     // Every /api/v1 route needs the key (or a session cookie) unless AUTH_MODE=none; the
     // few public routes override this with `security: []`.
     security: [{ BearerAuth: [] }],
@@ -280,7 +280,7 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
     '/api/docs',
     Scalar({
       url: '/api/v1/openapi.json',
-      pageTitle: 'MatterVault API Docs',
+      pageTitle: 'PairBasket API Docs',
     })
   );
 
@@ -2065,7 +2065,7 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
     if (format === 'csv') {
       return c.body(buildCodesCsv(bundle), 200, {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="mattervault-codes-${dateSlug}.csv"`,
+        'Content-Disposition': `attachment; filename="pairbasket-codes-${dateSlug}.csv"`,
       });
     }
 
@@ -2074,7 +2074,7 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
     if (format === 'json') {
       return c.body(jsonBytes, 200, {
         'Content-Type': 'application/json; charset=utf-8',
-        'Content-Disposition': `attachment; filename="mattervault-export-${dateSlug}.json"`,
+        'Content-Disposition': `attachment; filename="pairbasket-export-${dateSlug}.json"`,
       });
     }
 
@@ -2101,7 +2101,7 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
     const zipped = zipSync(entries, { level: 6 });
     return c.body(Buffer.from(zipped), 200, {
       'Content-Type': 'application/zip',
-      'Content-Disposition': `attachment; filename="mattervault-export-${dateSlug}.zip"`,
+      'Content-Disposition': `attachment; filename="pairbasket-export-${dateSlug}.zip"`,
     });
   });
 
@@ -2111,7 +2111,7 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
       method: 'post',
       path: '/api/v1/import',
       tags: ['Backup & Export'],
-      summary: 'Import a MatterVault JSON export bundle',
+      summary: 'Import a PairBasket JSON export bundle',
       description: 'Accepts current exports (schemaVersion 2) and older ones (schemaVersion 1, one Matter code per device).',
       request: {
         query: z.object({

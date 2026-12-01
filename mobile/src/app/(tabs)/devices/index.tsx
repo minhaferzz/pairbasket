@@ -1,4 +1,4 @@
-import { PROTOCOL_LABELS, type Device } from '@mattervault/shared';
+import { PROTOCOL_LABELS, type Device } from '@pairbasket/shared';
 import { Stack, useRouter } from 'expo-router';
 import { ArrowUpDown, ChevronDown, GalleryHorizontalEnd, Merge, Pencil, SlidersHorizontal, Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';

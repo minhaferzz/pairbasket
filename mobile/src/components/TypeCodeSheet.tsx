@@ -1,4 +1,4 @@
-import { PROTOCOL_LABELS, detectProtocol, type Protocol } from '@mattervault/shared';
+import { PROTOCOL_LABELS, detectProtocol, type Protocol } from '@pairbasket/shared';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

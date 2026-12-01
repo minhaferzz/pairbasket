@@ -8,7 +8,7 @@ import type {
   ParseResponse,
   Protocol,
   Tag,
-} from '@mattervault/shared';
+} from '@pairbasket/shared';
 
 /** Where the vault is and the key that opens it, from the web app's "Connect a mobile app" QR. */
 export interface Connection {

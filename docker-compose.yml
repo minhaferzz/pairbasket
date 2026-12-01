@@ -1,7 +1,7 @@
 services:
-  mattervault:
+  pairbasket:
     build: .
-    container_name: mattervault
+    container_name: pairbasket
     restart: unless-stopped
     ports:
       - "8484:3000"
@@ -25,7 +25,7 @@ services:
       - TRASH_RETENTION_DAYS=30
       # AUTH_MODE=none only: extra hostnames you reach the vault by (IPs and .local/.lan names always work)
       # - ALLOWED_HOSTS=vault.example.com
-      # Dashboards allowed to show MatterVault in an iframe (e.g. a Home Assistant panel)
+      # Dashboards allowed to show PairBasket in an iframe (e.g. a Home Assistant panel)
       # - FRAME_ANCESTORS=http://homeassistant.local:8123
-      # - TLS_SANS=IP:192.168.1.50,DNS:mattervault.local
+      # - TLS_SANS=IP:192.168.1.50,DNS:pairbasket.local
       # - API_KEY=your-optional-mobile-bearer-token

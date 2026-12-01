@@ -1,4 +1,4 @@
-import type { Category, Device, Area } from '@mattervault/shared';
+import type { Category, Device, Area } from '@pairbasket/shared';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { CodeLabel } from './CodeLabel.js';
 
@@ -47,7 +47,7 @@ export function PrintSheet({ devices, areas, categories, onBack }: PrintSheetPro
         <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-5">
           <div>
             <div className="text-lg font-bold tracking-tight text-slate-900">
-              MatterVault — pairing code reference sheet
+              PairBasket — pairing code reference sheet
             </div>
             <div className="text-xs text-slate-500">
               Generated {new Date().toLocaleDateString()} · {devices.length} devices · Store in a

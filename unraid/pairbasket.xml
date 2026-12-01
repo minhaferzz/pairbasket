@@ -1,14 +1,14 @@
 <?xml version="1.0"?>
 <Container version="2">
-  <Name>MatterVault</Name>
-  <Repository>ghcr.io/minhaferzz/mattervault:latest</Repository>
+  <Name>PairBasket</Name>
+  <Repository>ghcr.io/minhaferzz/pairbasket:latest</Repository>
   <Registry>https://ghcr.io/</Registry>
   <Network>bridge</Network>
   <MyIP/>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/minhaferzz/mattervault</Support>
-  <Project>https://github.com/minhaferzz/mattervault</Project>
+  <Support>https://github.com/minhaferzz/pairbasket</Support>
+  <Project>https://github.com/minhaferzz/pairbasket</Project>
   <Overview>Self-hosted vault for storing, decoding, organizing, and printing smart-home pairing codes: Matter, HomeKit and Z-Wave QR codes and setup codes, with several codes per device. Stores data in SQLite with an automatic human-readable /data/vault.json mirror.</Overview>
   <Category>HomeAutomation: Tools:</Category>
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>
@@ -23,7 +23,7 @@
   <Requires/>
   <Config Name="WebUI Port (HTTP)" Target="3000" Default="8484" Mode="tcp" Description="HTTP Web UI and API port" Type="Port" Display="always" Required="true" Mask="false">8484</Config>
   <Config Name="HTTPS Port (Live Camera)" Target="3443" Default="8443" Mode="tcp" Description="Built-in self-signed HTTPS port so mobile browsers allow live camera scanning on LAN without a reverse proxy" Type="Port" Display="always" Required="false" Mask="false">8443</Config>
-  <Config Name="Appdata Directory" Target="/data" Default="/mnt/user/appdata/mattervault" Mode="rw" Description="Persistent storage for mattervault.db, vault.json mirror, TLS certs, uploaded photos, and backups" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/mattervault</Config>
+  <Config Name="Appdata Directory" Target="/data" Default="/mnt/user/appdata/pairbasket" Mode="rw" Description="Persistent storage for mattervault.db, vault.json mirror, TLS certs, uploaded photos, and backups" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/pairbasket</Config>
   <Config Name="AUTO_TLS" Target="AUTO_TLS" Default="true" Mode="" Description="Generate self-signed HTTPS cert in /data/certs and listen on port 3443 for mobile camera scanning" Type="Variable" Display="always" Required="false" Mask="false">true</Config>
   <Config Name="PUBLIC_HTTPS_PORT" Target="PUBLIC_HTTPS_PORT" Default="8443" Mode="" Description="Host HTTPS port advertised in the WebUI switch-to-HTTPS button" Type="Variable" Display="advanced" Required="false" Mask="false">8443</Config>
   <Config Name="TLS_SANS" Target="TLS_SANS" Default="" Mode="" Description="Optional extra SubjectAltNames for auto-generated cert (e.g., IP:192.168.1.50,DNS:unraid.local)" Type="Variable" Display="advanced" Required="false" Mask="false"/>
@@ -38,7 +38,7 @@
   <Config Name="AUTO_BACKUP_CRON" Target="AUTO_BACKUP_CRON" Default="0 3 * * *" Mode="" Description="Cron schedule for automatic WAL-safe SQLite and JSON snapshots" Type="Variable" Display="advanced" Required="false" Mask="false">0 3 * * *</Config>
   <Config Name="AUTO_BACKUP_RETENTION" Target="AUTO_BACKUP_RETENTION" Default="14" Mode="" Description="Number of scheduled snapshots to retain in /data/backups" Type="Variable" Display="advanced" Required="false" Mask="false">14</Config>
   <Config Name="TRASH_RETENTION_DAYS" Target="TRASH_RETENTION_DAYS" Default="30" Mode="" Description="Days a deleted device stays in Settings - Trash (restorable, photos kept) before it is purged for good" Type="Variable" Display="advanced" Required="false" Mask="false">30</Config>
-  <Config Name="ALLOWED_HOSTS" Target="ALLOWED_HOSTS" Default="" Mode="" Description="AUTH_MODE=none only. Extra hostnames you open MatterVault by, comma-separated (e.g. vault.example.com or *.example.com). IP addresses, tower, tower.local and other .local/.lan/.home.arpa/.ts.net names always work. Blocks websites that try to reach your vault through DNS rebinding." Type="Variable" Display="advanced" Required="false" Mask="false"/>
-  <Config Name="FRAME_ANCESTORS" Target="FRAME_ANCESTORS" Default="" Mode="" Description="Sites allowed to show MatterVault in an iframe, e.g. a Home Assistant panel (http://homeassistant.local:8123). Empty = only MatterVault itself." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="ALLOWED_HOSTS" Target="ALLOWED_HOSTS" Default="" Mode="" Description="AUTH_MODE=none only. Extra hostnames you open PairBasket by, comma-separated (e.g. vault.example.com or *.example.com). IP addresses, tower, tower.local and other .local/.lan/.home.arpa/.ts.net names always work. Blocks websites that try to reach your vault through DNS rebinding." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="FRAME_ANCESTORS" Target="FRAME_ANCESTORS" Default="" Mode="" Description="Sites allowed to show PairBasket in an iframe, e.g. a Home Assistant panel (http://homeassistant.local:8123). Empty = only PairBasket itself." Type="Variable" Display="advanced" Required="false" Mask="false"/>
   <Config Name="DEBUG_ERRORS" Target="DEBUG_ERRORS" Default="false" Mode="" Description="Troubleshooting only. Returns the underlying message on unexpected 500 responses instead of a generic one; the detail can include filesystem paths and SQL. Errors are always logged in full regardless, with an errorId matching the response." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
 </Container>

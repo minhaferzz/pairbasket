@@ -6,7 +6,7 @@ import {
   type PairingCodeInput,
   type ParsedPairingCode,
   type Protocol,
-} from '@mattervault/shared';
+} from '@pairbasket/shared';
 import type Database from 'better-sqlite3';
 import { newId } from '../utils/id.js';
 

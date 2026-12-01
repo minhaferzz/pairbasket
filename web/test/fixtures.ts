@@ -1,4 +1,4 @@
-import type { Category, Device, MetaResponse, PairingCode, Area } from '@mattervault/shared';
+import type { Category, Device, MetaResponse, PairingCode, Area } from '@pairbasket/shared';
 import type { TrashedDevice } from '../src/lib/api.js';
 
 let seq = 0;

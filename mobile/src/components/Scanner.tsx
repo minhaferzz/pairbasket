@@ -64,7 +64,7 @@ export function Scanner({
     return (
       <View style={[styles.camera, styles.permission]}>
         <Text style={styles.permissionTitle}>Camera access is off</Text>
-        <Text style={styles.permissionText}>MatterVault uses the camera only to read the QR on a sticker.</Text>
+        <Text style={styles.permissionText}>PairBasket uses the camera only to read the QR on a sticker.</Text>
         <Button
           title={permission.canAskAgain ? 'Allow camera' : 'Open Settings'}
           tone="primary"

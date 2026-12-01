@@ -1,10 +1,10 @@
-import { deriveManualCodeFromQr, isIncomplete, matchesSearch, type Device } from '@mattervault/shared';
+import { deriveManualCodeFromQr, isIncomplete, matchesSearch, type Device } from '@pairbasket/shared';
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createMatterVaultServer, type ServerContext } from '../src/app.js';
+import { createPairBasketServer, type ServerContext } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { runMigrations } from '../src/db/migrations.js';
 import {
@@ -18,9 +18,9 @@ const tempDirs: string[] = [];
 const activeContexts: ServerContext[] = [];
 
 function createTestServer() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mattervault-test-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pairbasket-test-'));
   tempDirs.push(dir);
-  const ctx = createMatterVaultServer(
+  const ctx = createPairBasketServer(
     loadConfig({ dataDir: dir, dclLookupEnabled: false, autoJsonMirror: false, webDistDir: path.join(dir, 'none') })
   );
   activeContexts.push(ctx);

@@ -27,7 +27,7 @@ const RESULT: Record<Exclude<AddressCheck, 'removed'>, { text: string; good: boo
     good: false,
   },
   outdated: {
-    text: 'Saved. Something answered, but it needs a newer MatterVault server before the app can use it.',
+    text: 'Saved. Something answered, but it needs a newer PairBasket server before the app can use it.',
     good: false,
   },
   unrecognized: {

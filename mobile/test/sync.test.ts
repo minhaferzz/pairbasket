@@ -1,4 +1,4 @@
-import type { Device } from '@mattervault/shared';
+import type { Device } from '@pairbasket/shared';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiClientError, NetworkError } from '../src/lib/api';

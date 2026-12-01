@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 export type ThemePreference = 'dark' | 'light' | 'system';
 
 /** Also read by the inline script in index.html, which applies the theme before first paint. */
+// Still named after MatterVault, PairBasket's old name: renaming it would forget
+// everyone's chosen theme.
 export const THEME_STORAGE_KEY = 'mattervault-theme';
 const STORAGE_KEY = THEME_STORAGE_KEY;
 

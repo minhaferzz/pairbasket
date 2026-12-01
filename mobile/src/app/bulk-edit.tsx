@@ -1,4 +1,4 @@
-import type { Device } from '@mattervault/shared';
+import type { Device } from '@pairbasket/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import {

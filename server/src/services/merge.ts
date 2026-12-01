@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { MAX_CODES_PER_DEVICE, parsePairingInput, type Device } from '@mattervault/shared';
+import { MAX_CODES_PER_DEVICE, parsePairingInput, type Device } from '@pairbasket/shared';
 import type Database from 'better-sqlite3';
 import { assertDistinct, insertCodes, matterIdentity, type CodeIdentity } from './codes.js';
 import type { TrashService } from './trash.js';

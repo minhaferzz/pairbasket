@@ -1,4 +1,4 @@
-import { PROTOCOL_LABELS, type Protocol } from '@mattervault/shared';
+import { PROTOCOL_LABELS, type Protocol } from '@pairbasket/shared';
 import { ChevronRight } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import {

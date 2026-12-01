@@ -1,4 +1,4 @@
-import { encodeHomeKitQr } from '@mattervault/shared';
+import { encodeHomeKitQr } from '@pairbasket/shared';
 import { describe, expect, it } from 'vitest';
 
 import { pairingCodesIn } from '../src/lib/photoCodes';
