@@ -20,6 +20,7 @@ import {
   List,
   Monitor,
   Moon,
+  Merge,
   Pencil,
   Plus,
   Printer,
@@ -35,6 +36,7 @@ import { AddScanModal } from './components/AddScanModal.js';
 import { BulkEditModal } from './components/BulkEditModal.js';
 import { DeviceCard } from './components/DeviceCard.js';
 import { EditDeviceModal } from './components/EditDeviceModal.js';
+import { MergeModal } from './components/MergeModal.js';
 import { MultiSelectDropdown } from './components/MultiSelectDropdown.js';
 import { PrintSheet } from './components/PrintSheet.js';
 import { RepairModal } from './components/RepairModal.js';
@@ -97,6 +99,7 @@ export function App() {
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [showBulkEditModal, setShowBulkEditModal] = useState(false);
+  const [showMergeModal, setShowMergeModal] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
   // Notices dismiss themselves; an undo offer stays a little longer than plain info,
@@ -984,6 +987,16 @@ export function App() {
               </button>
               <button
                 type="button"
+                disabled={selectedDevices.length < 2}
+                onClick={() => setShowMergeModal(true)}
+                title="Combine devices saved twice, such as one per sticker"
+                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] disabled:opacity-40 font-semibold inline-flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+              >
+                <Merge className="w-3.5 h-3.5" />
+                <span>Merge</span>
+              </button>
+              <button
+                type="button"
                 disabled={selectedDevices.length === 0}
                 onClick={() => void handleBulkDelete()}
                 className="px-3 py-1.5 rounded-lg bg-red-600/10 hover:bg-red-600/20 disabled:opacity-40 text-red-600 dark:text-red-400 font-semibold inline-flex items-center gap-1 cursor-pointer"
@@ -1073,6 +1086,26 @@ export function App() {
           onTaxonomyChanged={() => void refreshAll()}
           httpsPort={httpsPort}
           startAddingCode={addCodeOnOpen}
+        />
+      )}
+
+      {showMergeModal && selectedDevices.length >= 2 && (
+        <MergeModal
+          devices={selectedDevices}
+          rooms={rooms}
+          onClose={() => setShowMergeModal(false)}
+          onMerged={(merged, removed) => {
+            setShowMergeModal(false);
+            setSelectMode(false);
+            setSelectedIds(new Set());
+            setNotice({
+              kind: 'info',
+              message: `Merged into ${describeDevice(merged)}. ${
+                removed === 1 ? 'The other device is' : `The other ${removed} are`
+              } in Trash as a backup.`,
+            });
+            void refreshAll();
+          }}
         />
       )}
 

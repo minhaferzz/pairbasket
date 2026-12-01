@@ -17,6 +17,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       deleteDevice: vi.fn(),
       bulkDeleteDevices: vi.fn(),
       restoreDevices: vi.fn(),
+      mergeDevices: vi.fn(),
     },
   };
 });
@@ -220,5 +221,43 @@ describe('App · loading', () => {
     vi.mocked(api.getMeta).mockRejectedValue(new Error('Could not reach the server'));
     render(<App />);
     expect(await screen.findByText(/Could not reach the server/)).toBeTruthy();
+  });
+});
+
+describe('App · merge', () => {
+  async function selectDevices(user: ReturnType<typeof userEvent.setup>, names: string[]) {
+    await user.click(screen.getByRole('button', { name: 'Select multiple devices' }));
+    for (const n of names) await user.click(screen.getByText(n));
+  }
+
+  it('needs two devices, keeps the one you choose, and says where the other went', async () => {
+    vi.mocked(api.mergeDevices).mockResolvedValue(makeDevice({ id: 'plug', name: 'Kettle Plug' }));
+    const user = await renderApp();
+    await selectDevices(user, ['Desk Lamp']);
+    expect(screen.getByRole('button', { name: 'Merge' })).toHaveProperty('disabled', true);
+
+    await user.click(screen.getByText('Kettle Plug'));
+    await user.click(screen.getByRole('button', { name: 'Merge' }));
+    const dialog = screen.getByRole('dialog', { name: 'Merge 2 devices' });
+    expect(within(dialog).getByText(/will have 2 codes \(Matter\)/)).toBeTruthy();
+
+    await user.click(within(dialog).getByRole('radio', { name: /Kettle Plug/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Merge' }));
+    expect(api.mergeDevices).toHaveBeenCalledWith('plug', ['lamp']);
+    expect(await screen.findByText(/Merged into Kettle Plug\. The other device is in Trash as a backup\./)).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Merge 2 devices' })).toBeNull();
+    expect(screen.queryByText(/selected$/)).toBeNull();
+  });
+
+  it('a failed merge stays open and says why', async () => {
+    vi.mocked(api.mergeDevices).mockRejectedValue(
+      new ApiClientError(422, 'TOO_MANY_CODES', 'Together these devices have 11 codes; a device can hold up to 10.')
+    );
+    const user = await renderApp();
+    await selectDevices(user, ['Desk Lamp', 'Kettle Plug']);
+    await user.click(screen.getByRole('button', { name: 'Merge' }));
+    const dialog = screen.getByRole('dialog', { name: 'Merge 2 devices' });
+    await user.click(within(dialog).getByRole('button', { name: 'Merge' }));
+    expect(await within(dialog).findByText(/a device can hold up to 10/)).toBeTruthy();
   });
 });

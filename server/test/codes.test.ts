@@ -250,3 +250,76 @@ describe('Pairing codes for Matter, HomeKit and Z-Wave', () => {
     expect(spec.paths['/api/v1/devices/{id}/codes/{codeId}'].delete).toBeDefined();
   });
 });
+
+describe('Merging devices', () => {
+  async function upload(ctx: ServerContext, id: string) {
+    const fd = new FormData();
+    fd.append('file', new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' }), 'x.jpg');
+    return ctx.app.request(`/api/v1/devices/${id}/images/sticker`, { method: 'POST', body: fd });
+  }
+
+  it('folds a second device into the first: codes, empty fields, notes, tags, favorite and photo', async () => {
+    const ctx = server();
+    const room = (await call(ctx, 'POST', '/api/v1/rooms', { name: 'Office' })).body;
+    const keep = (
+      await call(ctx, 'POST', '/api/v1/devices', {
+        name: 'Eve Energy',
+        codes: [{ payload: CHIP_QR }],
+        notes: 'Hold 10 s to reset.',
+        tagNames: ['Thread'],
+      })
+    ).body;
+    const other = (
+      await call(ctx, 'POST', '/api/v1/devices', {
+        name: 'Unnamed scan',
+        roomId: room.id,
+        codes: [{ payload: HK_QR }],
+        notes: 'HomeKit sticker under the base.',
+        tagNames: ['Apple Home'],
+        isFavorite: true,
+      })
+    ).body;
+    expect((await upload(ctx, other.id)).status).toBe(200);
+
+    const merged = await call(ctx, 'POST', '/api/v1/devices/merge', { targetId: keep.id, sourceIds: [other.id] });
+    expect(merged.status).toBe(200);
+    expect(merged.body).toMatchObject({
+      id: keep.id,
+      name: 'Eve Energy', // the kept device's own value wins
+      roomId: room.id, // an empty field is filled in
+      isFavorite: true,
+      notes: 'Hold 10 s to reset.\n\nHomeKit sticker under the base.',
+      vendorId: 65521,
+    });
+    expect(merged.body.codes.map((c: any) => c.protocol)).toEqual(['matter', 'homekit']);
+    expect(merged.body.tags.map((t: any) => t.name).sort()).toEqual(['Apple Home', 'Thread']);
+    expect(merged.body.stickerImagePath).toMatch(new RegExp(`^${keep.id}-sticker-`));
+    expect((await ctx.app.request(`/api/v1/devices/${keep.id}/images/sticker`)).status).toBe(200);
+
+    // The other device is in Trash as a backup, and can't come back while its code is taken.
+    expect((await call(ctx, 'GET', '/api/v1/devices')).body.map((d: any) => d.id)).toEqual([keep.id]);
+    expect((await call(ctx, 'GET', '/api/v1/trash')).body.map((d: any) => d.id)).toEqual([other.id]);
+    expect((await call(ctx, 'POST', `/api/v1/trash/${other.id}/restore`)).status).toBe(409);
+  });
+
+  it('refuses nothing to merge, a missing device, and more codes than a device holds', async () => {
+    const ctx = server();
+    const a = (await call(ctx, 'POST', '/api/v1/devices', { codes: [{ payload: CHIP_MANUAL }] })).body;
+    expect((await call(ctx, 'POST', '/api/v1/devices/merge', { targetId: a.id, sourceIds: [a.id] })).body.error.code).toBe(
+      'NOTHING_TO_MERGE'
+    );
+    expect((await call(ctx, 'POST', '/api/v1/devices/merge', { targetId: a.id, sourceIds: ['ghost'] })).status).toBe(404);
+
+    const many = (n: number, offset: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        payload: deriveManualCodeFromQr({ discriminator: 100 + offset + i, passcode: 10000000 + (offset + i) * 7 }),
+      }));
+    const six = (await call(ctx, 'POST', '/api/v1/devices', { codes: many(6, 0) })).body;
+    const five = (await call(ctx, 'POST', '/api/v1/devices', { codes: many(5, 6) })).body;
+    const tooMany = await call(ctx, 'POST', '/api/v1/devices/merge', { targetId: six.id, sourceIds: [five.id] });
+    expect(tooMany.status).toBe(422);
+    expect(tooMany.body.error.code).toBe('TOO_MANY_CODES');
+    // Nothing changed.
+    expect((await call(ctx, 'GET', '/api/v1/devices')).body).toHaveLength(3);
+  });
+});

@@ -60,6 +60,7 @@ import {
   parseCodeInputs,
 } from './services/codes.js';
 import { DEVICE_SELECT_COLUMNS, hydrateDevices } from './services/devices.js';
+import { mergeDevices } from './services/merge.js';
 import { buildExportBundle, importVaultBundle } from './services/exportImport.js';
 import { VaultMirrorService } from './services/mirror.js';
 import { TrashService } from './services/trash.js';
@@ -1220,6 +1221,55 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
         mirror.schedule();
       }
       return c.json({ deleted }, 200);
+    }
+  );
+
+  // Merge: one device with every sticker's code (e.g. a device scanned twice while scanning several)
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/devices/merge',
+      tags: ['Devices'],
+      summary: 'Merge devices into one, keeping every code',
+      description:
+        "Moves the other devices' codes onto `targetId`, fills its empty fields from them, combines notes and " +
+        'tags, copies a photo it lacks, then moves the other devices to Trash as a backup.',
+      request: {
+        body: {
+          content: {
+            'application/json': {
+              schema: z.object({
+                targetId: z.string().min(1),
+                sourceIds: z.array(z.string().min(1)).min(1).max(20),
+              }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: { description: 'The merged device', content: { 'application/json': { schema: DeviceSchema } } },
+        404: { description: 'A device was not found', content: { 'application/json': { schema: ApiErrorSchema } } },
+        422: {
+          description: 'Nothing to merge, or more codes than a device can hold (TOO_MANY_CODES)',
+          content: { 'application/json': { schema: ApiErrorSchema } },
+        },
+      },
+    }),
+    (c) => {
+      const { targetId, sourceIds } = c.req.valid('json');
+      const ids = [...new Set(sourceIds)].filter((id) => id !== targetId);
+      if (ids.length === 0) {
+        return c.json(jsonError('NOTHING_TO_MERGE', 'Choose at least one other device to merge.'), 422);
+      }
+      const target = getDeviceById(targetId);
+      const sources = ids.map((id) => getDeviceById(id));
+      if (!target || sources.some((d) => !d)) {
+        return c.json(jsonError('NOT_FOUND', 'One of these devices is no longer in your vault.'), 404);
+      }
+      const result = mergeDevices(sqlite, trash, config.uploadsDir, target, sources as NonNullable<typeof target>[]);
+      if (!result.ok) return c.json(jsonError(result.code, result.message), result.status);
+      mirror.schedule();
+      return c.json(getDeviceById(targetId)!, 200);
     }
   );
 

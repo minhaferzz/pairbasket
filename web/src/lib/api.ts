@@ -155,6 +155,14 @@ export const api = {
       body: JSON.stringify(code),
     }),
 
+  /** Folds `sourceIds` into `targetId`; the others go to Trash. Returns the merged device. */
+  mergeDevices: (targetId: string, sourceIds: string[]) =>
+    request<Device>('/api/v1/devices/merge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetId, sourceIds }),
+    }),
+
   removeCode: (deviceId: string, codeId: string) =>
     request<Device>(`/api/v1/devices/${deviceId}/codes/${codeId}`, { method: 'DELETE' }),
 
