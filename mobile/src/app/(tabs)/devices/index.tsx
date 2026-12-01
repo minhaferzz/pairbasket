@@ -380,19 +380,21 @@ export default function DevicesScreen() {
             <Text style={styles.barCount} accessibilityLiveRegion="polite">
               {selected.length ? `${selected.length} selected` : 'Tap devices to select them'}
             </Text>
-            {selected.length < visible.length ? (
-              <Pressable
-                accessibilityRole="button"
-                hitSlop={8}
-                onPress={() => setSelectedIds(new Set(visible.map((d) => d.id)))}>
-                <Text style={styles.barLink}>Select all ({visible.length})</Text>
-              </Pressable>
-            ) : null}
-            {selected.length ? (
-              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setSelectedIds(new Set())}>
-                <Text style={styles.barMuted}>Clear</Text>
-              </Pressable>
-            ) : null}
+            <View style={styles.barLinks}>
+              {selected.length < visible.length ? (
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  onPress={() => setSelectedIds(new Set(visible.map((d) => d.id)))}>
+                  <Text style={styles.barLink}>Select all ({visible.length})</Text>
+                </Pressable>
+              ) : null}
+              {selected.length ? (
+                <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setSelectedIds(new Set())}>
+                  <Text style={styles.barMuted}>Clear</Text>
+                </Pressable>
+              ) : null}
+            </View>
           </View>
           <View style={styles.barActions}>
             <Button
@@ -488,7 +490,9 @@ const makeStyles = (colors: Colors) =>
       paddingTop: 12,
       gap: 12,
     },
-    barTop: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 24 },
+    // The count on the left; Select all and Clear together on the right.
+    barTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, minHeight: 24 },
+    barLinks: { flexDirection: 'row', alignItems: 'center', gap: 20 },
     barCount: { color: colors.text, fontSize: 16, fontWeight: '600', flexShrink: 1 },
     barLink: { color: colors.blueText, fontSize: 15, fontWeight: '600' },
     barMuted: { color: colors.textMuted, fontSize: 15 },
