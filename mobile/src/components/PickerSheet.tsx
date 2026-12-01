@@ -7,11 +7,14 @@ import { type Colors, useStyles, useTheme } from '@/theme';
 export interface PickerOption {
   value: string | null;
   label: string;
+  /** How many devices this choice would show, as in the web app's filter menus. */
+  count?: number;
 }
 
 /**
- * A bottom sheet listing choices: areas, categories, status, filters. Optionally lets the
- * person add a new choice (a new area while editing a device).
+ * A bottom sheet listing choices: areas, categories, status, filters. One choice closes it;
+ * with `multiple`, choices toggle (filters) and Done closes. Optionally lets the person add
+ * a new choice (a new area while editing a device).
  */
 export function PickerSheet({
   visible,
@@ -22,6 +25,7 @@ export function PickerSheet({
   onClose,
   onCreate,
   createLabel = 'New',
+  multiple,
 }: {
   visible: boolean;
   title: string;
@@ -31,6 +35,8 @@ export function PickerSheet({
   onClose: () => void;
   onCreate?: (name: string) => Promise<void>;
   createLabel?: string;
+  /** Pick several: the chosen values and a setter. `selected`/`onSelect` are then unused. */
+  multiple?: { values: string[]; onChange: (values: string[]) => void };
 }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
@@ -60,19 +66,34 @@ export function PickerSheet({
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 12 }]}>
           <View style={styles.header}>
             <Text style={styles.title}>{title}</Text>
-            <Pressable onPress={onClose} accessibilityRole="button" hitSlop={10}>
-              <Text style={styles.done}>Done</Text>
-            </Pressable>
+            <View style={styles.headerActions}>
+              {multiple?.values.length ? (
+                <Pressable onPress={() => multiple.onChange([])} accessibilityRole="button" hitSlop={10}>
+                  <Text style={styles.clear}>Clear</Text>
+                </Pressable>
+              ) : null}
+              <Pressable onPress={onClose} accessibilityRole="button" hitSlop={10}>
+                <Text style={styles.done}>Done</Text>
+              </Pressable>
+            </View>
           </View>
           <ScrollView style={{ maxHeight: 420 }}>
             {options.map((o) => {
-              const isSelected = o.value === selected;
+              const isSelected = multiple
+                ? o.value !== null && multiple.values.includes(o.value)
+                : o.value === selected;
               return (
                 <Pressable
                   key={o.value === null ? 'null' : `value:${o.value}`}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: isSelected }}
+                  accessibilityRole={multiple ? 'checkbox' : 'button'}
+                  accessibilityState={multiple ? { checked: isSelected } : { selected: isSelected }}
                   onPress={() => {
+                    if (multiple) {
+                      const v = o.value;
+                      if (v === null) return;
+                      multiple.onChange(isSelected ? multiple.values.filter((x) => x !== v) : [...multiple.values, v]);
+                      return;
+                    }
                     onSelect(o.value);
                     onClose();
                   }}
@@ -87,7 +108,10 @@ export function PickerSheet({
                     ]}>
                     {o.label}
                   </Text>
-                  {isSelected ? <Text style={styles.check}>✓</Text> : null}
+                  <View style={styles.optionEnd}>
+                    {o.count !== undefined ? <Text style={styles.count}>{o.count}</Text> : null}
+                    {isSelected ? <Text style={styles.check}>✓</Text> : multiple ? <View style={styles.box} /> : null}
+                  </View>
                 </Pressable>
               );
             })}
@@ -138,6 +162,11 @@ const makeStyles = (colors: Colors) =>
     },
     title: { fontSize: 17, fontWeight: '700', color: colors.text },
     done: { fontSize: 16, color: colors.blueText, fontWeight: '600' },
+    clear: { fontSize: 16, color: colors.textMuted },
+    headerActions: { flexDirection: 'row', alignItems: 'center', gap: 20 },
+    optionEnd: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    count: { fontSize: 14, color: colors.textMuted, fontVariant: ['tabular-nums'] },
+    box: { width: 16, height: 16, borderRadius: 4, borderWidth: 1.5, borderColor: colors.borderStrong },
     option: {
       minHeight: 48,
       paddingHorizontal: 18,

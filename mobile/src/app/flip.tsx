@@ -43,7 +43,7 @@ export default function FlipScreen() {
       .filter((d): d is Device => !!d)
       .flatMap((device) =>
         device.codes
-          .filter((c) => !protocol || c.protocol === protocol)
+          .filter((c) => !protocol || protocol.split(',').includes(c.protocol))
           .map((code) => ({ key: code.id, device, code }))
       );
   }, [ids, protocol, snapshot.devices]);
