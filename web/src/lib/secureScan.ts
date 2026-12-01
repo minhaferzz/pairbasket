@@ -16,13 +16,13 @@ export const SCAN_CAMERA = 'camera';
 /** Carries an explicit Light or Dark choice across the switch (see index.html). */
 export const THEME_PARAM = 'theme';
 
-/** Adding a code to a saved device: which device, and which dialog to reopen it in. */
+/** Adding a code to a saved device: which device to reopen in Edit. */
 export const DEVICE_PARAM = 'device';
 export const FROM_PARAM = 'from';
 
 export interface ScanTarget {
   deviceId: string;
-  from: 'edit' | 'repair';
+  from: 'edit';
 }
 
 /** Where the scanner opens after the switch: a new device, or a code for a saved one. */
@@ -89,7 +89,7 @@ export async function probeHttpsTrusted(
 
 /**
  * The scanner to reopen when the page was opened with `?scan=camera` (and, for a code on a
- * saved device, `&device=…&from=edit|repair`), or null. The flags are removed from the
+ * saved device, `&device=…&from=edit`), or null. The flags are removed from the
  * address bar so a reload or a bookmark doesn't reopen the scanner.
  */
 export function consumeScanParam(): ScanRequest | null {
@@ -100,7 +100,8 @@ export function consumeScanParam(): ScanRequest | null {
   for (const key of [SCAN_PARAM, DEVICE_PARAM, FROM_PARAM]) url.searchParams.delete(key);
   window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
   return {
-    target: deviceId && (from === 'edit' || from === 'repair') ? { deviceId, from } : null,
+    // `repair` is from links made before adding codes moved to Edit only; it opens Edit too.
+    target: deviceId && (from === 'edit' || from === 'repair') ? { deviceId, from: 'edit' } : null,
   };
 }
 

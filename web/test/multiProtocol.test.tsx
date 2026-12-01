@@ -299,23 +299,6 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
     expect(screen.queryByText('NEW', { selector: 'form *' })).toBeNull();
   });
 
-  it('Re-pair: Add another code opens the Add dialog for this device', async () => {
-    render(
-      <RepairModal
-        device={makeDevice({ name: 'Eve Energy', codes: [matterCode(MATTER)] })}
-        onClose={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-      />
-    );
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Add another code' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add another code' });
-    expect(within(dialog).getByText('For Eve Energy')).toBeTruthy();
-    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog', { name: 'Add another code' })).toBeNull();
-    expect(screen.getByTestId('code-label')).toBeTruthy();
-  });
 });
 
 describe('Edit: pairing codes', () => {
@@ -390,17 +373,9 @@ describe('Re-pair with several codes', () => {
     createdAt: '2026-11-01T00:00:00.000Z',
   } as const;
 
-  function renderRepair(device: Device, onDeviceUpdated = vi.fn()) {
-    render(
-      <RepairModal
-        device={device}
-        onClose={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onDeviceUpdated={onDeviceUpdated}
-      />
-    );
-    return { user: userEvent.setup(), onDeviceUpdated };
+  function renderRepair(device: Device) {
+    render(<RepairModal device={device} onClose={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    return { user: userEvent.setup() };
   }
 
   it('shows one tab per code and switches between them', async () => {
@@ -445,6 +420,12 @@ describe('Re-pair with several codes', () => {
     expect(screen.getByTestId('code-usage-note').textContent).toMatch(/Invite people to your home/);
   });
 
+  it('is for reading and copying: adding codes happens in Edit', () => {
+    renderRepair(makeDevice({ codes: [matterCode(MATTER)] }));
+    expect(screen.queryByRole('button', { name: 'Add another code' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Edit Details/ })).toBeTruthy();
+  });
+
   it('a single code shows no switch', () => {
     renderRepair(makeDevice({ codes: [matterCode(MATTER)] }));
     expect(screen.queryByRole('tablist', { name: 'Which code' })).toBeNull();
@@ -457,36 +438,6 @@ describe('Re-pair with several codes', () => {
     expect(within(screen.getByTestId('code-label')).getByText('18234', { selector: '.underline' })).toBeTruthy();
   });
 
-  it('Add another code reviews the code, then saves it to the device', async () => {
-    const updated = makeDevice({ id: 'eve', codes: [matterCode(MATTER), homekitCode(HOMEKIT)] });
-    vi.mocked(api.addCode).mockResolvedValue(updated);
-    const { user, onDeviceUpdated } = renderRepair(makeDevice({ id: 'eve', codes: [matterCode(MATTER)] }));
-
-    await user.click(screen.getByRole('button', { name: 'Add another code' }));
-    await user.click(screen.getByRole('tab', { name: 'Type code' }));
-    await typeCode(user, '48291357');
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(api.addCode).not.toHaveBeenCalled();
-
-    await user.click(await screen.findByRole('button', { name: 'Add to this device' }));
-    expect(api.addCode).toHaveBeenCalledWith('eve', { payload: HOMEKIT, protocol: 'homekit' });
-    expect(onDeviceUpdated).toHaveBeenCalledWith(updated);
-  });
-
-  it("won't add a code that is already on this device", async () => {
-    vi.mocked(api.parsePayload).mockResolvedValue(
-      parsed('matter', MATTER, { duplicateDeviceId: 'eve', duplicateBlocking: true })
-    );
-    const { user } = renderRepair(makeDevice({ id: 'eve', codes: [matterCode(MATTER)] }));
-    await user.click(screen.getByRole('button', { name: 'Add another code' }));
-    await user.click(screen.getByRole('tab', { name: 'Type code' }));
-    await typeCode(user, '34970112332');
-    await act(async () => {
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-    });
-    expect(await screen.findByText('Already on this device')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add to this device' })).toHaveProperty('disabled', true);
-  });
 });
 
 describe('Device card', () => {

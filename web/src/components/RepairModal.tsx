@@ -1,10 +1,8 @@
-import type { Category, Device, ParseResponse, Room } from '@mattervault/shared';
-import { Check, ChevronDown, Copy, Download, Pencil, Plus, QrCode, Trash2, X } from 'lucide-react';
+import type { Category, Device, Room } from '@mattervault/shared';
+import { Check, ChevronDown, Copy, Download, Pencil, QrCode, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { ApiClientError, api } from '../lib/api.js';
 import { PROTOCOL_LABELS, manualCodeName } from '../lib/codes.js';
 import { downloadLabelPng, downloadLabelSvg, downloadQrPng } from '../lib/labelCard.js';
-import { AddScanModal } from './AddScanModal.js';
 import { copyText } from '../lib/clipboard.js';
 import { CodeLabel } from './CodeLabel.js';
 
@@ -102,12 +100,6 @@ interface RepairModalProps {
   onClose: () => void;
   onEdit: (device: Device) => void;
   onDelete: (device: Device) => void;
-  /** A code was added here; the parent swaps in the updated device and refreshes. */
-  onDeviceUpdated?: (device: Device) => void;
-  /** The built-in HTTPS port, for the live camera when adding a code over plain HTTP. */
-  httpsPort?: number | null;
-  /** Open with "Add a code" showing (after switching to HTTPS from here). */
-  startAddingCode?: boolean;
 }
 
 export function RepairModal({
@@ -117,16 +109,11 @@ export function RepairModal({
   onClose,
   onEdit,
   onDelete,
-  onDeviceUpdated,
-  httpsPort,
-  startAddingCode = false,
 }: RepairModalProps) {
   // Which of the device's codes is shown. Only offered as a switch when there are several.
   const [codeIndex, setCodeIndex] = useState(0);
   const code = device.codes[Math.min(codeIndex, device.codes.length - 1)];
   const qrPayload = code?.qrPayload ?? null;
-  // "Add a code" opens the Add dialog for this device (targetDevice), which saves through addCode.
-  const [adding, setAdding] = useState(startAddingCode);
   // Copy feedback: 'code' or 'qr' while "Copied" shows, or 'failed' if the browser refused.
   const [copyState, setCopyState] = useState<{ what: 'code' | 'qr'; ok: boolean } | null>(null);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
@@ -182,25 +169,6 @@ export function RepairModal({
   };
   const copyLabel = (what: 'code' | 'qr', idle: string) =>
     copyState?.what === what ? (copyState.ok ? 'Copied' : "Couldn't copy") : idle;
-
-  const addCode = async (res: ParseResponse) => {
-    try {
-      const updated = await api.addCode(device.id, {
-        payload: res.code.qrPayload ?? res.code.manualCode,
-        protocol: res.code.protocol,
-      });
-      setCodeIndex(updated.codes.length - 1);
-      onDeviceUpdated?.(updated);
-    } catch (err) {
-      throw new Error(
-        err instanceof ApiClientError && err.status === 409
-          ? 'That code is already in your vault.'
-          : err instanceof Error
-            ? err.message
-            : 'Could not add the code'
-      );
-    }
-  };
 
   /**
    * Every download path can fail (QR encoding, SVG rasterizing, canvas availability).
@@ -407,17 +375,6 @@ export function RepairModal({
           </div>
         )}
 
-        {/* Occasional: the second sticker you find while holding the device. Kept with the device
-            actions, below the code and how to use it. */}
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="w-full h-10 rounded-xl border border-dashed border-slate-300 dark:border-[#334155] text-xs font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center justify-center gap-1.5 cursor-pointer hover:border-blue-500"
-        >
-          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          Add another code
-        </button>
-
         {/* Footer Actions */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-[#263148]">
           <button
@@ -516,15 +473,6 @@ export function RepairModal({
           </div>
         </div>
       </div>
-      {adding && (
-        <AddScanModal
-          targetDevice={device}
-          targetFrom="repair"
-          httpsPort={httpsPort}
-          onAddCode={addCode}
-          onClose={() => setAdding(false)}
-        />
-      )}
     </div>
   );
 }

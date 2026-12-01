@@ -16,23 +16,17 @@ interface AddScanModalProps {
   onSaved?: () => void;
   onTaxonomyChanged?: () => void;
   /**
-   * Add a code to this existing device instead of creating a device: the same scanner as
-   * step 1, then a review, then `onAddCode`. Re-pair saves the code there; Edit holds it
-   * until its Save. An error thrown by `onAddCode` is shown here and the dialog stays open.
+   * Add a code to this existing device instead of creating a device (Edit's "Add another
+   * code"): the same scanner as step 1, handing each code to `onAddCode`, which holds it until
+   * Edit's Save. An error thrown by `onAddCode` is shown here and the dialog stays open.
    */
   targetDevice?: Device;
   onAddCode?: (res: ParseResponse) => Promise<void> | void;
   /** A line under the title when adding to a device, such as when the code is saved. */
   targetNote?: string;
-  /** Which dialog opened this for a device, so the HTTPS switch can reopen it there. */
-  targetFrom?: 'edit' | 'repair';
   /** Shown with the HTTPS switch when adding to a device. */
   switchNote?: string;
-  /**
-   * Show the code for a second look before `onAddCode`. Re-pair wants it, because the code is
-   * saved at once; Edit doesn't, since nothing is saved until its own Save.
-   */
-  reviewBeforeAdding?: boolean;
+
   /** Close the scanner and show the Incomplete filter, to finish devices saved while scanning several. */
   onReviewIncomplete?: () => void;
 }
@@ -73,9 +67,7 @@ export function AddScanModal({
   targetDevice,
   onAddCode,
   targetNote,
-  targetFrom = 'repair',
   switchNote,
-  reviewBeforeAdding = true,
 }: AddScanModalProps) {
   const [step, setStep] = useState<Step>('code');
   const [tab, setTab] = useState<TabMode>('camera');
@@ -88,8 +80,6 @@ export function AddScanModal({
   // The device's codes, primary first. A device with stickers for two ecosystems (say
   // Matter and HomeKit) gets both here, via "Add another code".
   const [codes, setCodes] = useState<ParseResponse[]>([]);
-  // With a targetDevice: the code read, shown for review before onAddCode.
-  const [reviewing, setReviewing] = useState<ParseResponse | null>(null);
   // Each step starts at the top, so the camera is always where the eye expects it.
   const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -278,12 +268,8 @@ export function AddScanModal({
 
   if (targetDevice) {
     const deviceName = targetDevice.name || targetDevice.model || targetDevice.manufacturer || 'this device';
-    const blocked = Boolean(
-      reviewing?.duplicateDeviceId &&
-        (reviewing.duplicateBlocking || reviewing.duplicateDeviceId === targetDevice.id)
-    );
-    const confirm = async (res: ParseResponse | null = reviewing) => {
-      if (!res || !onAddCode) return;
+    const add = async (res: ParseResponse) => {
+      if (!onAddCode) return;
       setSaving(true);
       setError(null);
       try {
@@ -297,7 +283,7 @@ export function AddScanModal({
     };
     return (
       <div
-        // Above the Re-pair or Edit dialog it was opened from.
+        // Above the Edit dialog it was opened from.
         className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
@@ -340,49 +326,22 @@ export function AddScanModal({
             </div>
           )}
 
-          {reviewing ? (
-            <div className="space-y-3 text-xs">
-              <CodeTile code={reviewing.code} isNew warning={duplicateNote(reviewing, targetDevice.id)} />
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setError(null);
-                    setReviewing(null);
-                  }}
-                  className="h-11 rounded-lg border border-slate-300 dark:border-[#334155] bg-slate-50 dark:bg-[#1a2234] font-semibold cursor-pointer"
-                >
-                  Scan again
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void confirm()}
-                  disabled={saving || blocked}
-                  className="h-11 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-                >
-                  {saving ? 'Adding…' : 'Add to this device'}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <CodeCapture
-              active={!reviewing}
-              httpsPort={httpsPort}
-              switchTarget={{ deviceId: targetDevice.id, from: targetFrom }}
-              switchNote={switchNote}
-              initialTab={tab}
-              onTabChange={setTab}
-              ownDeviceId={targetDevice.id}
-              onCode={(res) => {
-                setError(null);
-                if (reviewBeforeAdding) setReviewing(res);
-                else void confirm(res);
-              }}
-              onStatus={setStatusMessage}
-              onError={setError}
-              continueLabel="Continue"
-            />
-          )}
+          <CodeCapture
+            active={!saving}
+            httpsPort={httpsPort}
+            switchTarget={{ deviceId: targetDevice.id, from: 'edit' }}
+            switchNote={switchNote}
+            initialTab={tab}
+            onTabChange={setTab}
+            ownDeviceId={targetDevice.id}
+            onCode={(res) => {
+              setError(null);
+              void add(res);
+            }}
+            onStatus={setStatusMessage}
+            onError={setError}
+            continueLabel="Continue"
+          />
         </div>
       </div>
     );

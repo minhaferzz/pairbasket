@@ -359,8 +359,6 @@ export function EditDeviceModal({
         <AddScanModal
           targetDevice={device}
           targetNote="saved when you press Save"
-          targetFrom="edit"
-          reviewBeforeAdding={false}
           httpsPort={httpsPort}
           switchNote="The page reloads: save other changes first, or they're lost."
           onAddCode={handleNewCode}

@@ -114,15 +114,6 @@ describe('App · live camera when adding a code to a saved device', () => {
   const openLamp = async (user: ReturnType<typeof userEvent.setup>) =>
     user.click(screen.getAllByRole('button').find((b) => b.textContent?.includes('Desk Lamp'))!);
 
-  it('Re-pair offers the switch, and the link brings you back to this device', async () => {
-    const user = await renderApp();
-    await openLamp(user);
-    await user.click(screen.getByRole('button', { name: 'Add another code' }));
-
-    const link = within(addCodeDialog()!).getByRole('link', { name: /Use live camera \(HTTPS\)/ });
-    expect(link.getAttribute('href')).toBe('https://localhost:8443/?scan=camera&device=lamp&from=repair');
-  });
-
   it('Edit offers the switch too, and warns that unsaved changes are lost', async () => {
     const user = await renderApp();
     await openLamp(user);
@@ -136,14 +127,13 @@ describe('App · live camera when adding a code to a saved device', () => {
     expect(within(dialog).getByText(/save other changes first, or they're lost/)).toBeTruthy();
   });
 
-  it('arriving from Re-pair reopens the device with Add a code showing', async () => {
+  it('an older link made from Re-pair opens Edit with Add another code showing', async () => {
     setSecureContext(true);
     window.history.replaceState(null, '', '/?scan=camera&device=lamp&from=repair');
     await renderApp();
 
-    expect(await screen.findByRole('dialog', { name: 'Add another code' })).toBeTruthy();
-    expect(screen.getByText('For Desk Lamp')).toBeTruthy();
-    expect(scanner()).toBeNull();
+    expect(await screen.findByText('For Desk Lamp · saved when you press Save')).toBeTruthy();
+    expect(screen.getByText('Edit Device')).toBeTruthy();
     expect(window.location.search).toBe('');
   });
 

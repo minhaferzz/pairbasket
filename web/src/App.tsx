@@ -162,8 +162,8 @@ export function App() {
   }, [shouldProbeHttps, httpsPort]);
 
   // Arrived from that switch (?scan=camera): open the scanner straight away. A switch made
-  // while adding a code to a saved device reopens that device's Edit or Re-pair dialog with
-  // "Add a code" showing, once the devices have loaded.
+  // while adding a code to a saved device reopens its Edit dialog with "Add another code"
+  // showing, once the devices have loaded.
   const [scanTarget, setScanTarget] = useState<ScanTarget | null>(null);
   const [addCodeOnOpen, setAddCodeOnOpen] = useState(false);
   useEffect(() => {
@@ -182,13 +182,12 @@ export function App() {
       return;
     }
     setAddCodeOnOpen(true);
-    if (scanTarget.from === 'edit') setEditingDevice(device);
-    else setActiveDevice(device);
+    setEditingDevice(device);
   }, [scanTarget, devices, meta]);
   // The dialog reads the flag when it opens; clear it so the next one opens normally.
   useEffect(() => {
-    if (addCodeOnOpen && (activeDevice || editingDevice)) setAddCodeOnOpen(false);
-  }, [addCodeOnOpen, activeDevice, editingDevice]);
+    if (addCodeOnOpen && editingDevice) setAddCodeOnOpen(false);
+  }, [addCodeOnOpen, editingDevice]);
 
   const openAddModal = () => {
     if (httpsTrusted && canSwitchToHttps(httpsPort)) {
@@ -1047,12 +1046,6 @@ export function App() {
             setEditingDevice(dev);
           }}
           onDelete={(dev) => void handleDeleteDevice(dev)}
-          httpsPort={httpsPort}
-          startAddingCode={addCodeOnOpen}
-          onDeviceUpdated={(dev) => {
-            setActiveDevice(dev);
-            void refreshAll();
-          }}
         />
       )}
 
