@@ -9,6 +9,8 @@ export interface PickerOption {
   label: string;
   /** How many devices this choice would show, as in the web app's filter menus. */
   count?: number;
+  /** Shown in red, for an action like Delete. */
+  destructive?: boolean;
 }
 
 /**
@@ -101,6 +103,7 @@ export function PickerSheet({
                   <Text
                     style={[
                       styles.optionText,
+                      o.destructive && { color: colors.red, fontWeight: '600' },
                       isSelected && {
                         color: colors.blueText,
                         fontWeight: '600',

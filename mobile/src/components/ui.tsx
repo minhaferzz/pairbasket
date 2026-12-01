@@ -1,4 +1,4 @@
-import type { Protocol } from '@mattervault/shared';
+import { PROTOCOL_LABELS, type Protocol } from '@mattervault/shared';
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -33,6 +33,17 @@ export function Chip({ label, tone = 'outline' }: { label: string; tone?: 'area'
         style={[styles.chipText, { color: text }, (tone === 'area' || tone === 'warning') && { fontWeight: '600' }]}>
         {label}
       </Text>
+    </View>
+  );
+}
+
+/** The protocol as a pill beside the area and category chips, in the badge colors. */
+export function ProtocolChip({ protocol }: { protocol: Protocol }) {
+  const styles = useStyles(makeStyles);
+  const p = useTheme().badges[protocol];
+  return (
+    <View style={[styles.chip, { backgroundColor: p.background, borderColor: p.background }]}>
+      <Text style={[styles.chipText, { color: p.text, fontWeight: '600' }]}>{PROTOCOL_LABELS[protocol]}</Text>
     </View>
   );
 }

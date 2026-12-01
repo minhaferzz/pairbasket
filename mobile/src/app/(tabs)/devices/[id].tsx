@@ -1,6 +1,6 @@
 import { getMissingFields, type Device } from '@mattervault/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronDown, Download, Pencil, Share, Trash2 } from 'lucide-react-native';
+import { ChevronDown, Download, Ellipsis, EllipsisVertical, Pencil, Share } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -8,7 +8,7 @@ import { CodeTray } from '@/components/CodeTray';
 import { LabelExport, type LabelExportHandle } from '@/components/LabelExport';
 import { PickerSheet } from '@/components/PickerSheet';
 import { deliverPng, sanitizeFilename } from '@/lib/exportLabel';
-import { Button, Chip } from '@/components/ui';
+import { Button, Chip, ProtocolChip } from '@/components/ui';
 import type { PendingDevice } from '@/lib/sync';
 import { technicalDetails } from '@/lib/technical';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
@@ -40,6 +40,7 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
   const [deleting, setDeleting] = useState(false);
   const [shown, setShown] = useState<Device['codes'][number] | null>(null);
   const [exportMenu, setExportMenu] = useState(false);
+  const [moreMenu, setMoreMenu] = useState(false);
   const exporter = useRef<LabelExportHandle>(null);
   const device = snapshot.devices.find((d) => d.id === deviceId)!;
   const area = snapshot.areas.find((a) => a.id === device.areaId);
@@ -48,6 +49,7 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
   const maker = [device.manufacturer, device.model].filter(Boolean).join(' · ');
   const missing = device.status === 'retired' ? [] : getMissingFields(device);
   const offline = online === false;
+  const protocols = [...new Set(device.codes.map((c) => c.protocol))];
 
   const edit = () => {
     if (offline) {
@@ -74,6 +76,10 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
   };
 
   const confirmDelete = () => {
+    if (offline) {
+      Alert.alert('You’re offline', 'Connect to your server to delete this device.');
+      return;
+    }
     Alert.alert(`Move ${title} to Trash?`, 'You can restore it from Settings › Trash in the web app.', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -116,6 +122,19 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
                 <Pencil size={17} color={offline ? colors.textFaint : colors.blueText} />
                 <Text style={[styles.headerAction, offline && { color: colors.textFaint }]}>Edit</Text>
               </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="More"
+                onPress={() => setMoreMenu(true)}
+                hitSlop={8}
+                disabled={deleting}
+                style={styles.headerButton}>
+                {Platform.OS === 'android' ? (
+                  <EllipsisVertical size={20} color={colors.blueText} />
+                ) : (
+                  <Ellipsis size={22} color={colors.blueText} />
+                )}
+              </Pressable>
             </View>
           ),
         }}
@@ -123,6 +142,9 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
         <View style={{ gap: 6 }}>
           <View style={styles.chips}>
+            {protocols.map((p) => (
+              <ProtocolChip key={p} protocol={p} />
+            ))}
             {area ? <Chip label={area.name} tone="area" /> : null}
             {category ? <Chip label={category.name} /> : null}
             {missing.length ? <Chip label={`Missing ${missing.join(' · ')}`} tone="warning" /> : null}
@@ -149,17 +171,19 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
             {device.notes ? <Text style={[styles.notesText, styles.notesMuted]}>{device.notes}</Text> : null}
           </View>
         ) : null}
-
-        <Button
-          title="Delete"
-          tone="destructive"
-          icon={<Trash2 size={17} color={colors.red} />}
-          busy={deleting}
-          disabled={offline}
-          onPress={confirmDelete}
-        />
       </ScrollView>
       {shown ? <LabelExport ref={exporter} code={shown} title={title} /> : null}
+      <PickerSheet
+        visible={moreMenu}
+        title={title}
+        selected={null}
+        options={[{ value: 'delete', label: 'Delete', destructive: true }]}
+        onSelect={(v) => {
+          // Let the sheet close before the confirmation appears.
+          if (v === 'delete') setTimeout(confirmDelete, 350);
+        }}
+        onClose={() => setMoreMenu(false)}
+      />
       <PickerSheet
         visible={exportMenu}
         title={exportVerb}
