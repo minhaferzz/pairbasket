@@ -1,6 +1,6 @@
 import type { Category, ParseResponse, Room } from '@mattervault/shared';
-import { AlertTriangle, CheckCircle2, Plus, X } from 'lucide-react';
-import { useState } from 'react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Plus, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { api, ApiClientError } from '../lib/api.js';
 import { resizeImageForUpload } from '../lib/qrScanner.js';
 import { CodeCapture, NEXT_PROMPT, duplicateNote, type TabMode } from './CodeCapture.js';
@@ -18,8 +18,12 @@ interface AddScanModalProps {
   onReviewIncomplete?: () => void;
 }
 
-/** Step 1 is getting the code (three ways in); step 2 is one details form for all of them. */
-type Step = 'code' | 'details';
+/**
+ * Step 1 is getting the code (three ways in); step 2 is one details form for all of them.
+ * "extra" is step 1 again for a device's second code: the same full-size scanner, then back
+ * to the details.
+ */
+type Step = 'code' | 'details' | 'extra';
 
 /** A parsed code as the API takes it back. */
 const toInput = (res: ParseResponse) => ({
@@ -59,7 +63,11 @@ export function AddScanModal({
   // The device's codes, primary first. A device with stickers for two ecosystems (say
   // Matter and HomeKit) gets both here, via "Add another code".
   const [codes, setCodes] = useState<ParseResponse[]>([]);
-  const [addingCode, setAddingCode] = useState(false);
+  // Each step starts at the top, so the camera is always where the eye expects it.
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    dialogRef.current?.scrollTo?.({ top: 0 });
+  }, [step]);
 
   // Device metadata fields
   const [name, setName] = useState('');
@@ -136,14 +144,13 @@ export function AddScanModal({
     setError(null);
     fillFromDcl(res);
     setCodes((prev) => [...prev, res]);
-    setAddingCode(false);
+    setStep('details');
   };
 
   // Back to step 1 for a different primary code. Everything typed so far is kept.
   const changeCode = () => {
     setError(null);
     setStatusMessage(null);
-    setAddingCode(false);
     setStep('code');
   };
 
@@ -200,7 +207,6 @@ export function AddScanModal({
         return null;
       });
       setCodes([]);
-      setAddingCode(false);
       setStep('code');
       setStatusMessage(`Saved ${savedLabel}${roomName ? ` to ${roomName}` : ''}. ${NEXT_PROMPT[tab]}`);
     } catch (err) {
@@ -231,15 +237,20 @@ export function AddScanModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-device-title"
+        ref={dialogRef}
         className="bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 id="add-device-title" className="text-base font-semibold">
-              Add a device
+              {step === 'extra' ? 'Add another code' : 'Add a device'}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {step === 'code' ? 'Step 1 of 2 · Get the code' : 'Step 2 of 2 · Details'}
+              {step === 'code'
+                ? 'Step 1 of 2 · Get the code'
+                : step === 'details'
+                  ? 'Step 2 of 2 · Details'
+                  : `For ${name.trim() || "the device you're adding"}`}
             </p>
             {batchCount > 0 && (
               <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
@@ -352,6 +363,30 @@ export function AddScanModal({
           />
         )}
 
+        {step === 'extra' && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setStep('details');
+              }}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              Back to details
+            </button>
+            <CodeCapture
+              active={step === 'extra'}
+              httpsPort={null}
+              onCode={(res) => handleExtraCode(res)}
+              onStatus={setStatusMessage}
+              onError={setError}
+              continueLabel="Add to this device"
+            />
+          </>
+        )}
+
         {step === 'details' && codes.length > 0 && (
           <form
             onSubmit={(e) => {
@@ -396,45 +431,22 @@ export function AddScanModal({
                 />
               ))}
 
-              {addingCode ? (
-                <div className="rounded-xl border border-blue-500/60 p-3 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-sm">Add another code</span>
-                    <button
-                      type="button"
-                      onClick={() => setAddingCode(false)}
-                      className="font-semibold text-slate-500 dark:text-slate-400 hover:underline cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                  <CodeCapture
-                    active={addingCode}
-                    onCode={(res) => handleExtraCode(res)}
-                    onStatus={setStatusMessage}
-                    onError={setError}
-                    continueLabel="Add to this device"
-                  />
-                </div>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setError(null);
-                      setAddingCode(true);
-                    }}
-                    className="h-11 w-full rounded-xl border border-dashed border-slate-300 dark:border-[#334155] text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-blue-500"
-                  >
-                    <Plus className="w-4 h-4" aria-hidden="true" />
-                    Add another code
-                  </button>
-                  {codes.length === 1 && (
-                    <p className="text-slate-500 dark:text-slate-400">
-                      For devices with more than one sticker, like Matter and HomeKit.
-                    </p>
-                  )}
-                </>
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setStatusMessage(null);
+                  setStep('extra');
+                }}
+                className="h-11 w-full rounded-xl border border-dashed border-slate-300 dark:border-[#334155] text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-blue-500"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                Add another code
+              </button>
+              {codes.length === 1 && (
+                <p className="text-slate-500 dark:text-slate-400">
+                  For devices with more than one sticker, like Matter and HomeKit.
+                </p>
               )}
             </div>
 

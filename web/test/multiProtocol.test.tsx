@@ -206,6 +206,75 @@ describe('Add: a second code on the same device', () => {
   });
 });
 
+describe('Another code uses the full-size scanner, not an inline panel', () => {
+  it('Add: the details give way to the scanner, and Back returns with what was typed', async () => {
+    render(
+      <AddScanModal rooms={ROOMS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '34970112332');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.type(await screen.findByLabelText('Name'), 'Eve Energy');
+
+    await user.click(screen.getByRole('button', { name: 'Add another code' }));
+    expect(screen.getByRole('heading', { name: 'Add another code' })).toBeTruthy();
+    expect(screen.getByText('For Eve Energy')).toBeTruthy();
+    expect(screen.queryByLabelText('Name')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save to Vault' })).toBeNull();
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Camera', 'Photo', 'Type code']);
+    // A second code is for this device only: no "Scan several devices" here.
+    expect(screen.queryByRole('switch')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Back to details' }));
+    expect(screen.getByLabelText('Name')).toHaveProperty('value', 'Eve Energy');
+    expect(screen.getByText('Step 2 of 2 · Details')).toBeTruthy();
+  });
+
+  it('Edit: the form gives way to the scanner and comes back unchanged', async () => {
+    render(
+      <EditDeviceModal
+        device={makeDevice({ name: 'Eve Energy', codes: [matterCode(MATTER)] })}
+        rooms={ROOMS}
+        categories={CATEGORIES}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+        onTaxonomyChanged={vi.fn()}
+      />
+    );
+    const user = userEvent.setup();
+    const nameInput = screen.getByDisplayValue('Eve Energy');
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Office plug');
+
+    await user.click(screen.getByRole('button', { name: 'Add another code' }));
+    expect(screen.getByRole('heading', { name: 'Add another code' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save Changes' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Back to the device' }));
+    expect(screen.getByDisplayValue('Office plug')).toBeTruthy();
+  });
+
+  it('Re-pair: the codes give way to the scanner until Back', async () => {
+    render(
+      <RepairModal
+        device={makeDevice({ codes: [matterCode(MATTER)] })}
+        onClose={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onToggleFavorite={vi.fn()}
+      />
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Add a code' }));
+    expect(screen.getByRole('heading', { name: 'Add a code' })).toBeTruthy();
+    expect(screen.queryByText('Manual pairing code')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Edit Details/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Back to the codes' }));
+    expect(screen.getByText('Manual pairing code')).toBeTruthy();
+  });
+});
+
 describe('Edit: pairing codes', () => {
   function renderEdit(device: Device) {
     const onSaved = vi.fn();
