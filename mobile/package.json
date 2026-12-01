@@ -60,6 +60,7 @@
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
+    "android:fresh": "expo prebuild --clean -p android && expo run:android --device",
     "ios": "expo run:ios",
     "lint": "expo lint",
     "test": "vitest run",
