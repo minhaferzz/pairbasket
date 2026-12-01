@@ -1,6 +1,7 @@
 {
-  "name": "@mattervault/server",
+  "name": "@pairbasket/server",
   "version": "1.0.0",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -14,7 +15,7 @@
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "@hono/zod-openapi": "^1.6.3",
-    "@mattervault/shared": "*",
+    "@pairbasket/shared": "*",
     "@scalar/hono-api-reference": "^0.12.27",
     "better-sqlite3": "^12.11.1",
     "drizzle-orm": "^0.45.4",

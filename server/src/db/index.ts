@@ -39,13 +39,13 @@ export function openDatabase(dbPath: string, options: OpenDatabaseOptions = {}):
   const migration = runMigrations(sqlite, { backupsDir: options.backupsDir });
   if (migration.applied.length > 0 && migration.fromVersion > 0) {
     console.log(
-      `[MatterVault] Migrated database schema v${migration.fromVersion} -> v${migration.toVersion} ` +
+      `[PairBasket] Migrated database schema v${migration.fromVersion} -> v${migration.toVersion} ` +
         `(${migration.applied.join(', ')})` +
         (migration.snapshotPath ? `; pre-migration snapshot: ${migration.snapshotPath}` : '')
     );
   } else if (migration.applied.length > 0 && migration.snapshotPath) {
     console.log(
-      `[MatterVault] Adopted existing database into schema migrations (now v${migration.toVersion}); ` +
+      `[PairBasket] Adopted existing database into schema migrations (now v${migration.toVersion}); ` +
         `pre-migration snapshot: ${migration.snapshotPath}`
     );
   }

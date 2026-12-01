@@ -1,4 +1,4 @@
-import type { Protocol } from '@mattervault/shared';
+import type { Protocol } from '@pairbasket/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';

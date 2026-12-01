@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseMatterInput } from '@mattervault/shared';
+import { parseMatterInput } from '@pairbasket/shared';
 import type Database from 'better-sqlite3';
 import { newId } from '../utils/id.js';
 
@@ -159,7 +159,7 @@ export const MIGRATIONS: Migration[] = [
       const moved = trashDuplicates('qr_payload') + trashDuplicates('manual_code');
       if (moved > 0) {
         console.warn(
-          `[MatterVault] Found ${moved} device(s) duplicating another device's pairing code. ` +
+          `[PairBasket] Found ${moved} device(s) duplicating another device's pairing code. ` +
             'Kept the most recently edited copy of each and moved the others to Settings → Trash.'
         );
       }
@@ -303,8 +303,8 @@ export function runMigrations(
 
   if (fromVersion > latest) {
     throw new Error(
-      `Database schema version ${fromVersion} is newer than this MatterVault build supports (${latest}). ` +
-        'It was opened by a newer version — upgrade MatterVault rather than downgrading, or restore a backup taken with this version.'
+      `Database schema version ${fromVersion} is newer than this PairBasket build supports (${latest}). ` +
+        'It was opened by a newer version — upgrade PairBasket rather than downgrading, or restore a backup taken with this version.'
     );
   }
 

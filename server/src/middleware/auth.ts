@@ -7,6 +7,7 @@ import { getCookie } from 'hono/cookie';
 
 export type AuthMode = 'none' | 'proxy' | 'apikey';
 
+// Still named after MatterVault, PairBasket's old name: renaming it would sign every browser out.
 export const SESSION_COOKIE = 'mattervault_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -44,6 +45,8 @@ export function issueSessionToken(activeKey: string, now = Date.now()): string {
  * another network can't produce it, so the app never hands its key to the wrong machine.
  * The label keeps these proofs from ever matching a session token's MAC (`session:…`).
  */
+// Still named after MatterVault, PairBasket's old name: renaming it would stop
+// existing phone apps from trusting this server. The app has the same constant.
 export const SERVER_PROOF_LABEL = 'mattervault-server-proof:v1:';
 
 export function serverProof(activeKey: string, nonce: string): string {

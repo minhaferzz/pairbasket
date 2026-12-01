@@ -1,4 +1,4 @@
-import type { Category, Device, PairingCode, ParseResponse, Area } from '@mattervault/shared';
+import type { Category, Device, PairingCode, ParseResponse, Area } from '@pairbasket/shared';
 import { Plus, Upload, X } from 'lucide-react';
 import { useState } from 'react';
 import { ApiClientError, api } from '../lib/api.js';

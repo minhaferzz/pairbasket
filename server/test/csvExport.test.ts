@@ -1,9 +1,9 @@
-import { encodeHomeKitQr, encodeZWaveQr } from '@mattervault/shared';
+import { encodeHomeKitQr, encodeZWaveQr } from '@pairbasket/shared';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createMatterVaultServer, type ServerContext } from '../src/app.js';
+import { createPairBasketServer, type ServerContext } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { csvCell } from '../src/services/csvExport.js';
 
@@ -20,9 +20,9 @@ afterEach(() => {
 });
 
 function server() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mattervault-csv-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pairbasket-csv-'));
   dirs.push(dir);
-  const ctx = createMatterVaultServer(
+  const ctx = createPairBasketServer(
     loadConfig({ dataDir: dir, dclLookupEnabled: false, autoJsonMirror: false, webDistDir: path.join(dir, 'none') })
   );
   contexts.push(ctx);
@@ -88,7 +88,7 @@ describe('CSV export', () => {
     const res = await ctx.app.request('/api/v1/export?format=csv');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('text/csv; charset=utf-8');
-    expect(res.headers.get('content-disposition')).toMatch(/attachment; filename="mattervault-codes-\d{4}-\d{2}-\d{2}\.csv"/);
+    expect(res.headers.get('content-disposition')).toMatch(/attachment; filename="pairbasket-codes-\d{4}-\d{2}-\d{2}\.csv"/);
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]); // UTF-8 BOM, for Excel
     const text = new TextDecoder().decode(bytes); // drops the BOM, as spreadsheets do

@@ -1,18 +1,18 @@
 {
   "expo": {
-    "name": "MatterVault",
-    "slug": "mattervault",
+    "name": "PairBasket",
+    "slug": "pairbasket",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mattervault",
+    "scheme": "pairbasket",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.mattervault.app",
+      "bundleIdentifier": "com.emptytea.pairbasket",
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocalNetworkUsageDescription": "MatterVault connects to your MatterVault server on your home network.",
+        "NSLocalNetworkUsageDescription": "PairBasket connects to your PairBasket server on your home network.",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         }
@@ -26,7 +26,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.mattervault.app"
+      "package": "com.emptytea.pairbasket"
     },
     "plugins": [
       "expo-router",
@@ -41,7 +41,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "MatterVault uses the camera to read the QR code on a device’s pairing sticker.",
+          "cameraPermission": "PairBasket uses the camera to read the QR code on a device’s pairing sticker.",
           "microphonePermission": false,
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
@@ -50,7 +50,7 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "MatterVault can ask for Face ID before showing your pairing codes."
+          "faceIDPermission": "PairBasket can ask for Face ID before showing your pairing codes."
         }
       ],
       [
@@ -73,15 +73,15 @@
         "expo-media-library",
         {
           "photosPermission": false,
-          "savePhotosPermission": "MatterVault saves label images you download to your photos.",
+          "savePhotosPermission": "PairBasket saves label images you download to your photos.",
           "isAccessMediaLocationEnabled": false
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "MatterVault reads the QR code from a photo of a pairing sticker you choose.",
-          "cameraPermission": "MatterVault uses the camera to read the QR code on a device’s pairing sticker.",
+          "photosPermission": "PairBasket reads the QR code from a photo of a pairing sticker you choose.",
+          "cameraPermission": "PairBasket uses the camera to read the QR code on a device’s pairing sticker.",
           "microphonePermission": false
         }
       ]

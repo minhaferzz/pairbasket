@@ -1,4 +1,4 @@
-import type { Category, Device, Area } from '@mattervault/shared';
+import type { Category, Device, Area } from '@pairbasket/shared';
 import { Check, ChevronDown, Copy, Download, Pencil, QrCode, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { PROTOCOL_LABELS, manualCodeName } from '../lib/codes.js';

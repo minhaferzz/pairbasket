@@ -1,4 +1,4 @@
-import type { PairingCodeDraft, Protocol } from '@mattervault/shared';
+import type { PairingCodeDraft, Protocol } from '@pairbasket/shared';
 import { AlertTriangle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PROTOCOL_MONOGRAM, describeCode } from '../lib/codes.js';

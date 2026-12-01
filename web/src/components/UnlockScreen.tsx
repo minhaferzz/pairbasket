@@ -44,7 +44,7 @@ export function UnlockScreen({ onUnlocked }: UnlockScreenProps) {
             <QrCode className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="font-semibold text-sm leading-tight tracking-tight">MatterVault</h1>
+            <h1 className="font-semibold text-sm leading-tight tracking-tight">PairBasket</h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-tight">
               This vault is locked
             </p>
@@ -57,11 +57,11 @@ export function UnlockScreen({ onUnlocked }: UnlockScreenProps) {
         </p>
 
         <div>
-          <label htmlFor="mattervault-api-key" className="block text-xs font-medium mb-1">
+          <label htmlFor="pairbasket-api-key" className="block text-xs font-medium mb-1">
             API key
           </label>
           <input
-            id="mattervault-api-key"
+            id="pairbasket-api-key"
             type="password"
             autoComplete="current-password"
             autoFocus

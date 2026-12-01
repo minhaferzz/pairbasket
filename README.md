@@ -1,4 +1,4 @@
-# MatterVault
+# PairBasket
 
 A self-hosted vault for your smart-home pairing codes: Matter, HomeKit and Z-Wave. Scan the QR sticker or type the code once, and you'll have it when a device needs re-pairing after a factory reset, long after the sticker or box is gone.
 
@@ -6,7 +6,7 @@ It runs as one Docker container (Unraid template included), stores everything in
 
 ## Features
 
-- **Add devices quickly.** Scan the QR sticker with your phone's camera, upload a photo, or type the code. MatterVault recognizes Matter (`MT:` QR codes and 11- or 21-digit codes), HomeKit (`X-HM://` QR codes and 8-digit setup codes) and Z-Wave (SmartStart QR codes and 40-digit DSKs), and checks each one. For Matter devices it fills in the manufacturer and model from the public [CSA DCL](https://on.dcl.csa-iot.org) when known. Your pairing codes are never sent anywhere.
+- **Add devices quickly.** Scan the QR sticker with your phone's camera, upload a photo, or type the code. PairBasket recognizes Matter (`MT:` QR codes and 11- or 21-digit codes), HomeKit (`X-HM://` QR codes and 8-digit setup codes) and Z-Wave (SmartStart QR codes and 40-digit DSKs), and checks each one. For Matter devices it fills in the manufacturer and model from the public [CSA DCL](https://on.dcl.csa-iot.org) when known. Your pairing codes are never sent anywhere.
 - **One device, several codes.** Many devices ship with both a Matter and a HomeKit sticker. Use **Add another code** when adding or editing a device, so both live on one entry. (When scanning several devices at once, scan one sticker per device and add the other afterwards. If a device did end up saved twice, select both and choose **Merge**.)
 - **Scan several at once.** Turn on **Scan several devices** to save each sticker the moment it's read, optionally straight into an area, and add names later.
 - **Re-pair in seconds.** Open any device to see each code the way its sticker prints it: Matter's QR with the manual code under it, HomeKit's 8 digits in two rows of four above its QR, Z-Wave's QR with the S2 PIN and DSK. A device with several codes has a switch to pick the one your controller wants. **Copy code** and **Copy QR text** (for tools such as matter.js or chip-tool that take the QR's text) sit right under it. You can also download the QR code or a printable replacement label in the same style.
@@ -28,17 +28,17 @@ Then open `http://<your-server>:8484`. Your data is stored in `./data`.
 The included [`docker-compose.yml`](docker-compose.yml) uses sensible defaults. To use the prebuilt image instead of building, replace `build: .` with:
 
 ```yaml
-image: ghcr.io/minhaferzz/mattervault:latest
+image: ghcr.io/minhaferzz/pairbasket:latest
 ```
 
-To scan with a phone's live camera, see [Live camera over HTTPS](#live-camera-over-https). Before exposing MatterVault beyond devices you trust, read [Access and security](#access-and-security).
+To scan with a phone's live camera, see [Live camera over HTTPS](#live-camera-over-https). Before exposing PairBasket beyond devices you trust, read [Access and security](#access-and-security).
 
 ### Unraid
 
-A template is included at [`unraid/mattervault.xml`](unraid/mattervault.xml).
+A template is included at [`unraid/pairbasket.xml`](unraid/pairbasket.xml).
 
 1. Copy it to `/boot/config/plugins/dockerMan/templates-user/`, then add the container from **Docker → Add Container**.
-2. Keep `/data` mapped to `/mnt/user/appdata/mattervault`. Files are owned by `PUID=99` / `PGID=100`.
+2. Keep `/data` mapped to `/mnt/user/appdata/pairbasket`. Files are owned by `PUID=99` / `PGID=100`.
 3. Keep port `8484 → 3000` (web UI), and `8443 → 3443` if you want the built-in HTTPS port for phone cameras.
 
 ## Live camera over HTTPS
@@ -48,10 +48,10 @@ Phone browsers only allow the **live** camera on HTTPS. Over plain HTTP everythi
 ### 1. Tailscale Serve
 
 1. In the Tailscale admin console, turn on **MagicDNS** and **HTTPS Certificates**.
-2. Serve MatterVault on your tailnet: use the Tailscale option in Unraid 7's container settings, or run `tailscale serve --bg 8484` on the host.
+2. Serve PairBasket on your tailnet: use the Tailscale option in Unraid 7's container settings, or run `tailscale serve --bg 8484` on the host.
 3. Open `https://<machine>.<tailnet>.ts.net` on your phone.
 
-The certificate is trusted, and MatterVault needs no extra settings. Each phone needs the Tailscale app connected.
+The certificate is trusted, and PairBasket needs no extra settings. Each phone needs the Tailscale app connected.
 
 ### 2. Your reverse proxy
 
@@ -65,13 +65,13 @@ Add a proxy host such as `vault.example.com` → `http://<server>:8484` with a L
 
 ### 3. The built-in HTTPS port
 
-With `AUTO_TLS=true` (the default in the compose file and Unraid template), MatterVault also serves HTTPS on port `8443` with its own certificate. On a phone, the scanner offers **Use live camera (HTTPS)**. The first time, your browser warns about the certificate; accept it once and you land in the scanner with the camera running. After that, **Add** takes you straight there. Adding a second code from Edit offers the same switch and reopens Edit afterwards. From Edit, save your other changes first, since the page reloads. For a device you haven't saved yet, the button reads **Save and use live camera**: it saves the device, then continues in its Edit dialog over HTTPS. Simplest of all, bookmark the `https://…:8443` address once your phone trusts it, and every scanner has the live camera without switching. Desktops are never redirected.
+With `AUTO_TLS=true` (the default in the compose file and Unraid template), PairBasket also serves HTTPS on port `8443` with its own certificate. On a phone, the scanner offers **Use live camera (HTTPS)**. The first time, your browser warns about the certificate; accept it once and you land in the scanner with the camera running. After that, **Add** takes you straight there. Adding a second code from Edit offers the same switch and reopens Edit afterwards. From Edit, save your other changes first, since the page reloads. For a device you haven't saved yet, the button reads **Save and use live camera**: it saves the device, then continues in its Edit dialog over HTTPS. Simplest of all, bookmark the `https://…:8443` address once your phone trusts it, and every scanner has the live camera without switching. Desktops are never redirected.
 
 To include your server's address in the generated certificate, set `TLS_SANS`, for example `IP:192.168.1.50,DNS:tower.local`.
 
 ## Access and security
 
-Choose how MatterVault is protected with `AUTH_MODE`:
+Choose how PairBasket is protected with `AUTH_MODE`:
 
 | Mode | Who can use it | Use it when |
 | --- | --- | --- |
@@ -88,7 +88,7 @@ Protections that are always on:
 
 - 10 wrong keys within 5 minutes block that address until the 5 minutes are up. Behind a trusted proxy, this applies per visitor rather than to the proxy.
 - The login cookie is `HttpOnly`, `SameSite=Strict`, and `Secure` over HTTPS, including behind a TLS-terminating proxy listed in `TRUSTED_PROXY_IPS`.
-- Other websites can't frame MatterVault. Allow your own dashboards with `FRAME_ANCESTORS`.
+- Other websites can't frame PairBasket. Allow your own dashboards with `FRAME_ANCESTORS`.
 - In `none` mode, the API only answers to IP addresses, local names (`tower`, `*.local`, `*.lan`, `*.home.arpa`, `*.internal`, `*.ts.net`) and `ALLOWED_HOSTS`. This stops malicious websites from reaching your vault through your browser (DNS rebinding).
 
 Backups (`.db` snapshots) contain your pairing codes and the stored API key, so keep them as private as the vault itself.
@@ -105,9 +105,9 @@ Everything lives in `/data`:
 | `uploads/` | Sticker and device photos |
 | `certs/` | The built-in HTTPS certificate |
 
-**Settings → Backups** says when automatic backups run and how many are kept, lets you back up now and download any backup that's still kept, download a copy, and restore from one. Copies come as JSON (restores back), ZIP with photos (restore the `vault.json` inside it; photos aren't restored) and **CSV (codes)**: every code as a spreadsheet, one row per code (device, area, category, protocol, code, Z-Wave PIN, QR text and details), for Excel, Numbers, a password manager or scripts. CSV is export-only: use JSON or ZIP to back up. Imports show a preview first, and exports from earlier versions of MatterVault still import. Areas and categories are matched by name, so importing from another MatterVault doesn't create a second "Kitchen". Devices in Trash are left out of exports and `vault.json`, but are included in `.db` snapshots.
+**Settings → Backups** says when automatic backups run and how many are kept, lets you back up now and download any backup that's still kept, download a copy, and restore from one. Copies come as JSON (restores back), ZIP with photos (restore the `vault.json` inside it; photos aren't restored) and **CSV (codes)**: every code as a spreadsheet, one row per code (device, area, category, protocol, code, Z-Wave PIN, QR text and details), for Excel, Numbers, a password manager or scripts. CSV is export-only: use JSON or ZIP to back up. Imports show a preview first, and exports from earlier versions of PairBasket still import. Areas and categories are matched by name, so importing from another PairBasket doesn't create a second "Kitchen". Devices in Trash are left out of exports and `vault.json`, but are included in `.db` snapshots.
 
-**Upgrades** are applied automatically when a new version starts. Before changing your database, MatterVault saves a copy to `backups/pre-migration-…db`. These copies aren't deleted automatically. To roll back: stop the container, replace `mattervault.db` with the copy (and delete `mattervault.db-wal` and `mattervault.db-shm`), then run the previous version. MatterVault won't start on a database from a newer version.
+**Upgrades** are applied automatically when a new version starts. Before changing your database, PairBasket saves a copy to `backups/pre-migration-…db`. These copies aren't deleted automatically. To roll back: stop the container, replace `mattervault.db` with the copy (and delete `mattervault.db-wal` and `mattervault.db-shm`), then run the previous version. PairBasket won't start on a database from a newer version.
 
 ## Configuration
 
@@ -118,8 +118,8 @@ All settings are environment variables. The defaults suit most installs.
 | `AUTH_MODE` | `none` | `none`, `apikey` or `proxy`. See [Access and security](#access-and-security) |
 | `API_KEY` | | A fixed API key. You can also generate one in **Settings → API** |
 | `TRUSTED_PROXY_IPS` | | Your reverse proxy's IPs or IPv4 ranges, comma-separated (e.g. `172.16.0.0/12`). Required for `proxy` mode |
-| `ALLOWED_HOSTS` | | `none` mode only: extra hostnames you open MatterVault by (`vault.example.com`, `*.example.com`) |
-| `FRAME_ANCESTORS` | | Sites allowed to show MatterVault in a frame, such as `http://homeassistant.local:8123` |
+| `ALLOWED_HOSTS` | | `none` mode only: extra hostnames you open PairBasket by (`vault.example.com`, `*.example.com`) |
+| `FRAME_ANCESTORS` | | Sites allowed to show PairBasket in a frame, such as `http://homeassistant.local:8123` |
 | `AUTO_TLS` | `false` (`true` in compose and Unraid) | Serves HTTPS with a generated certificate |
 | `PUBLIC_HTTPS_PORT` | `8443` | The HTTPS port phones are sent to for the live camera |
 | `TLS_SANS` | | Extra names for the generated certificate, e.g. `IP:192.168.1.50,DNS:tower.local` |
@@ -164,3 +164,7 @@ npm run build
 ```
 
 The project has three workspaces: `shared` (code parsing and shared types), `server` (the Hono API and SQLite) and `web` (the React app). The mobile app in `mobile/` is deliberately not a workspace: it has its own lockfile, uses `shared` directly, and is left out of the Docker image and its CI build (see [mobile/README.md](mobile/README.md)). CI runs the typecheck and tests on every push before building the Docker image.
+
+## License
+
+PairBasket is open source under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for the copyright notice.

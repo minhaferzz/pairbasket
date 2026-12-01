@@ -1,6 +1,7 @@
 {
-  "name": "@mattervault/web",
+  "name": "@pairbasket/web",
   "version": "1.0.0",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@mattervault/shared": "*",
+    "@pairbasket/shared": "*",
     "lucide-react": "^0.487.0",
     "qrcode": "^1.5.4",
     "react": "^19.1.0",

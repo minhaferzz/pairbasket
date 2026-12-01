@@ -44,7 +44,7 @@ export function AppLock({ children }: { children: ReactNode }) {
   const backgroundedAt = useRef<number | null>(null);
 
   const unlock = useCallback(async () => {
-    if (await authenticate('Unlock MatterVault')) setLocked(false);
+    if (await authenticate('Unlock PairBasket')) setLocked(false);
   }, []);
 
   const lock = useCallback(() => {
@@ -87,7 +87,7 @@ export function AppLock({ children }: { children: ReactNode }) {
       {children}
       {locked ? (
         <View style={styles.cover} accessibilityViewIsModal>
-          <Text style={styles.title}>MatterVault is locked</Text>
+          <Text style={styles.title}>PairBasket is locked</Text>
           <Button title="Unlock" tone="primary" onPress={() => void unlock()} style={{ alignSelf: 'stretch' }} />
         </View>
       ) : null}

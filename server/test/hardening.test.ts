@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createMatterVaultServer, type ServerContext } from '../src/app.js';
+import { createPairBasketServer, type ServerContext } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { FailureLimiter, isAllowedHost } from '../src/middleware/auth.js';
 
@@ -11,9 +11,9 @@ const tempDirs: string[] = [];
 const contexts: ServerContext[] = [];
 
 function createTestServer(overrides: Parameters<typeof loadConfig>[0] = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mattervault-hardening-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pairbasket-hardening-'));
   tempDirs.push(dir);
-  const ctx = createMatterVaultServer(
+  const ctx = createPairBasketServer(
     loadConfig({ dataDir: dir, dclLookupEnabled: false, webDistDir: path.join(dir, 'no-web'), ...overrides })
   );
   contexts.push(ctx);
@@ -181,7 +181,7 @@ describe('session cookie behind a TLS-terminating proxy', () => {
 });
 
 describe('browser security headers', () => {
-  it('limit framing to MatterVault itself and turn off content sniffing', async () => {
+  it('limit framing to PairBasket itself and turn off content sniffing', async () => {
     const ctx = createTestServer();
     for (const url of ['/api/health', '/api/v1/devices', '/api/v1/nope']) {
       const res = await ctx.app.request(url);

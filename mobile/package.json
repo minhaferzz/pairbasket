@@ -1,10 +1,11 @@
 {
   "name": "mobile",
   "version": "1.0.0",
+  "license": "Apache-2.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.0.30",
-    "@mattervault/shared": "file:../shared",
+    "@pairbasket/shared": "file:../shared",
     "expo": "~58.1.0",
     "expo-build-properties": "~58.0.12",
     "expo-camera": "~58.0.14",

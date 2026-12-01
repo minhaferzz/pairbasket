@@ -1,31 +1,31 @@
 import fs from 'node:fs';
 import https from 'node:https';
 import { serve, type ServerType } from '@hono/node-server';
-import { createMatterVaultServer } from './app.js';
+import { createPairBasketServer } from './app.js';
 import { loadConfig } from './config.js';
 import { getActiveApiKey } from './middleware/auth.js';
 
 const config = loadConfig();
-const ctx = createMatterVaultServer(config);
+const ctx = createPairBasketServer(config);
 
 // Surface auth misconfiguration at boot: both of these look like they are protecting the
 // vault from inside the UI, and neither actually is.
 const activeKey = getActiveApiKey(ctx.dbHandle.sqlite, config.apiKey);
 if (config.authMode === 'none' && activeKey) {
   console.warn(
-    '[MatterVault] An API key is set but AUTH_MODE=none, so /api/v1/* is open to anyone who can reach this port. ' +
+    '[PairBasket] An API key is set but AUTH_MODE=none, so /api/v1/* is open to anyone who can reach this port. ' +
       'Set AUTH_MODE=apikey to require the key, or AUTH_MODE=proxy if a reverse proxy authenticates for you.'
   );
 }
 if (config.authMode === 'proxy' && config.trustedProxyIps.length === 0) {
   console.error(
-    '[MatterVault] AUTH_MODE=proxy but TRUSTED_PROXY_IPS is empty, so identity headers are rejected and only ' +
+    '[PairBasket] AUTH_MODE=proxy but TRUSTED_PROXY_IPS is empty, so identity headers are rejected and only ' +
       'Bearer API keys will work. Set TRUSTED_PROXY_IPS to your reverse proxy address (e.g. 172.16.0.0/12).'
   );
 }
 if (config.authMode === 'apikey' && !activeKey) {
   console.error(
-    '[MatterVault] AUTH_MODE=apikey but no API key is configured, so every request will be rejected. ' +
+    '[PairBasket] AUTH_MODE=apikey but no API key is configured, so every request will be rejected. ' +
       'Set API_KEY to a long random value.'
   );
 }
@@ -45,7 +45,7 @@ const server = serve(
   },
   (info) => {
     console.log(
-      `[MatterVault] v${config.appVersion} listening on http://0.0.0.0:${info.port} (data: ${config.dataDir}, auth: ${config.authMode})`
+      `[PairBasket] v${config.appVersion} listening on http://0.0.0.0:${info.port} (data: ${config.dataDir}, auth: ${config.authMode})`
     );
   }
 );
@@ -65,19 +65,19 @@ if (config.autoTls) {
       },
       (info) => {
         console.log(
-          `[MatterVault] HTTPS listening on https://0.0.0.0:${info.port} (public port: ${config.publicHttpsPort})`
+          `[PairBasket] HTTPS listening on https://0.0.0.0:${info.port} (public port: ${config.publicHttpsPort})`
         );
       }
     );
   } else {
     console.warn(
-      `[MatterVault] AUTO_TLS is enabled, but cert/key not found at ${config.tlsCertPath}`
+      `[PairBasket] AUTO_TLS is enabled, but cert/key not found at ${config.tlsCertPath}`
     );
   }
 }
 
 const shutdown = async () => {
-  console.log('[MatterVault] Shutting down...');
+  console.log('[PairBasket] Shutting down...');
   await ctx.mirror.flushNow();
   server.close();
   httpsServer?.close();

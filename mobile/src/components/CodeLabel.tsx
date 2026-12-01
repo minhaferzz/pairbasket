@@ -1,4 +1,4 @@
-import type { Protocol } from '@mattervault/shared';
+import type { Protocol } from '@pairbasket/shared';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { type Colors, fixed, fonts, useStyles } from '@/theme';

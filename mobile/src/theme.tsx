@@ -1,4 +1,4 @@
-import type { Protocol } from '@mattervault/shared';
+import type { Protocol } from '@pairbasket/shared';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 

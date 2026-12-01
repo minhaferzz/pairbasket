@@ -334,7 +334,7 @@ export const ExportBundleSchema = z.object({
 export type ExportBundle = z.infer<typeof ExportBundleSchema>;
 
 /**
- * Exports from MatterVault before multi-protocol codes: one Matter code per device, and
+ * Exports from PairBasket before multi-protocol codes: one Matter code per device, and
  * areas still called rooms (`rooms`, `roomId`).
  */
 export const ExportBundleV1Schema = z.object({

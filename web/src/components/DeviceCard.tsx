@@ -1,4 +1,4 @@
-import type { Category, Device, Area } from '@mattervault/shared';
+import type { Category, Device, Area } from '@pairbasket/shared';
 import { Check } from 'lucide-react';
 import { useEffect, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { PROTOCOL_BADGE, PROTOCOL_LABELS, PROTOCOL_MONOGRAM, deviceProtocols, typedCode } from '../lib/codes.js';

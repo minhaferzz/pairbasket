@@ -1,4 +1,4 @@
-import { parsePairingInput, type Protocol } from '@mattervault/shared';
+import { parsePairingInput, type Protocol } from '@pairbasket/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';

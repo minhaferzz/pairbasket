@@ -1,4 +1,4 @@
-import { PROTOCOL_LABELS } from '@mattervault/shared';
+import { PROTOCOL_LABELS } from '@pairbasket/shared';
 import * as Clipboard from 'expo-clipboard';
 import { Check, Copy, QrCode } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';

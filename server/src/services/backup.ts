@@ -56,8 +56,8 @@ export class BackupService {
     const id = newId();
     const createdAt = new Date().toISOString();
     const stamp = createdAt.replace(/[:.]/g, '-');
-    const dbFile = path.join(this.backupsDir, `mattervault-${stamp}.db`);
-    const jsonFile = path.join(this.backupsDir, `mattervault-${stamp}.json`);
+    const dbFile = path.join(this.backupsDir, `pairbasket-${stamp}.db`);
+    const jsonFile = path.join(this.backupsDir, `pairbasket-${stamp}.json`);
 
     try {
       await fsp.mkdir(this.backupsDir, { recursive: true });
@@ -113,8 +113,11 @@ export class BackupService {
   private async pruneOldSnapshots(): Promise<void> {
     if (!fs.existsSync(this.backupsDir)) return;
     const files = await fsp.readdir(this.backupsDir);
-    const dbFiles = files.filter((f) => f.startsWith('mattervault-') && f.endsWith('.db')).sort();
-    const jsonFiles = files.filter((f) => f.startsWith('mattervault-') && f.endsWith('.json')).sort();
+    // Backups made before the rename are called mattervault-…; they count toward the limit too, and
+    // sort before pairbasket-… ones, so the oldest go first.
+    const snapshot = (f: string) => /^(pairbasket|mattervault)-/.test(f);
+    const dbFiles = files.filter((f) => snapshot(f) && f.endsWith('.db')).sort();
+    const jsonFiles = files.filter((f) => snapshot(f) && f.endsWith('.json')).sort();
 
     for (const list of [dbFiles, jsonFiles]) {
       while (list.length > this.retention) {

@@ -1,4 +1,4 @@
-import { getMissingFields, type Device, type Protocol } from '@mattervault/shared';
+import { getMissingFields, type Device, type Protocol } from '@pairbasket/shared';
 import { Check } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 

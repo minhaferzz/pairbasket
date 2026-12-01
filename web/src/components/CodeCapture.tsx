@@ -5,7 +5,7 @@ import {
   parsePairingInput,
   type ParseResponse,
   type Protocol,
-} from '@mattervault/shared';
+} from '@pairbasket/shared';
 import { Camera, Check, Flashlight, Keyboard, Lock, RefreshCw, Upload } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../lib/api.js';
@@ -159,7 +159,7 @@ export function CodeCapture({
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Not a pairing code';
         setParsed(null);
-        onError(`Scanned "${text.slice(0, 80)}", which isn't a pairing code MatterVault knows: ${msg}`);
+        onError(`Scanned "${text.slice(0, 80)}", which isn't a pairing code PairBasket knows: ${msg}`);
         return;
       }
       try {
@@ -504,7 +504,7 @@ export function CodeCapture({
                   ? 'Take a photo of the sticker instead. It is read on this device.'
                   : switchPort
                     ? "Take a photo here, or switch to the live camera. The first time, accept the vault's own certificate when your browser warns about it."
-                    : 'Take a photo of the sticker, which works right here. For live scanning, open MatterVault over HTTPS (for example through Tailscale Serve or your reverse proxy).'}
+                    : 'Take a photo of the sticker, which works right here. For live scanning, open PairBasket over HTTPS (for example through Tailscale Serve or your reverse proxy).'}
               </p>
               <div className={`grid gap-2 ${switchPort ? 'sm:grid-cols-2' : ''}`}>
                 <label className="h-11 w-full px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold inline-flex items-center justify-center gap-2 cursor-pointer focus-within:ring-2 focus-within:ring-blue-400">

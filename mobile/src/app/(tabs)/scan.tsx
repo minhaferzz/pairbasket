@@ -1,4 +1,4 @@
-import { PROTOCOL_LABELS, PairingCodeError, type Protocol } from '@mattervault/shared';
+import { PROTOCOL_LABELS, PairingCodeError, type Protocol } from '@pairbasket/shared';
 import { scanFromURLAsync } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { useIsFocused, useRouter } from 'expo-router';

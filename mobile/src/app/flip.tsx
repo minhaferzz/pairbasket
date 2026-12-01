@@ -1,4 +1,4 @@
-import { PROTOCOL_LABELS, type Device, type PairingCode } from '@mattervault/shared';
+import { PROTOCOL_LABELS, type Device, type PairingCode } from '@pairbasket/shared';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';

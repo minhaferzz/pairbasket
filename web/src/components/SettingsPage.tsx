@@ -1,4 +1,4 @@
-import type { Category, Device, Area, Tag } from '@mattervault/shared';
+import type { Category, Device, Area, Tag } from '@pairbasket/shared';
 import {
   ArrowLeft,
   BookOpen,

@@ -1,7 +1,7 @@
-# MatterVault mobile
+# PairBasket mobile
 
-The iPhone and Android app for MatterVault, built with Expo (React Native, TypeScript).
-It talks to your MatterVault server with the API key from the web app, keeps a copy of
+The iPhone and Android app for PairBasket, built with Expo (React Native, TypeScript).
+It talks to your PairBasket server with the API key from the web app, keeps a copy of
 the vault on the phone so codes open offline, and queues devices added while offline.
 
 ## What it does
@@ -22,7 +22,7 @@ the vault on the phone so codes open offline, and queues devices added while off
   a Filters sheet (incomplete, retired, areas, categories, tags, protocols; options with no
   devices stay behind "Show all") and a Sort menu (Updated, Name, Newest, Group by area).
   Tap a device for its codes, Copy code / Copy PIN, Copy QR text, Technical details and
-  Edit. The ⋯ menu downloads the label card or QR (Photos › MatterVault album on Android,
+  Edit. The ⋯ menu downloads the label card or QR (Photos › PairBasket album on Android,
   the share sheet on iPhone) and deletes.
 - **Select several:** Select in the toolbar, or press and hold a device. Then Edit (area,
   category, status, add tags), Merge (one device saved twice) or Delete (to Trash, with

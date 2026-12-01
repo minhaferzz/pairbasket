@@ -9,7 +9,7 @@ import type {
   Protocol,
   Area,
   Tag,
-} from '@mattervault/shared';
+} from '@pairbasket/shared';
 
 export class ApiClientError extends Error {
   constructor(

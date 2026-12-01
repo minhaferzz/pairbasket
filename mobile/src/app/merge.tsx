@@ -1,4 +1,4 @@
-import { MAX_CODES_PER_DEVICE, PROTOCOL_LABELS, type Device } from '@mattervault/shared';
+import { MAX_CODES_PER_DEVICE, PROTOCOL_LABELS, type Device } from '@pairbasket/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';

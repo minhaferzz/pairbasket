@@ -14,7 +14,7 @@ function explain(err: unknown): string {
   }
   if (err instanceof NetworkError) {
     return Platform.OS === 'ios'
-      ? 'Couldn’t reach your vault. Check the phone is on your home Wi-Fi, and that MatterVault is allowed under Settings › Privacy & Security › Local Network.'
+      ? 'Couldn’t reach your vault. Check the phone is on your home Wi-Fi, and that PairBasket is allowed under Settings › Privacy & Security › Local Network.'
       : 'Couldn’t reach your vault. Check the phone is on your home Wi-Fi and the address is right.';
   }
   return err instanceof Error ? err.message : 'Couldn’t connect.';
@@ -81,7 +81,7 @@ export default function ConnectScreen() {
               Connect to your vault
             </Text>
             <Text style={styles.lead}>
-              MatterVault keeps your pairing codes on your own server. Link this phone once and the codes stay with you,
+              PairBasket keeps your pairing codes on your own server. Link this phone once and the codes stay with you,
               even offline.
             </Text>
           </View>
@@ -93,7 +93,7 @@ export default function ConnectScreen() {
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>Where’s the QR?</Text>
                 <Text style={styles.cardText}>
-                  Open MatterVault in a browser, then Settings › API › Connect a mobile app.
+                  Open PairBasket in a browser, then Settings › API › Connect a mobile app.
                 </Text>
               </View>
               {Platform.OS === 'ios' ? (

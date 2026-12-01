@@ -1,6 +1,8 @@
 import type { Connection } from './api';
 
 /** Matches the server's label (server/src/middleware/auth.ts, SERVER_PROOF_LABEL). */
+// Still named after MatterVault, PairBasket's old name: renaming it would break the proof
+// with every server already running. The server has the same constant.
 export const SERVER_PROOF_LABEL = 'mattervault-server-proof:v1:';
 
 export type RouteName = 'home' | 'away';
@@ -17,7 +19,7 @@ export interface FindResult {
    * the same address on someone else's network, or this vault with a rotated key.
    */
   unrecognized: boolean;
-  /** Something answered but has no proof endpoint: a MatterVault server older than this app. */
+  /** Something answered but has no proof endpoint: a PairBasket server older than this app. */
   outdated: boolean;
 }
 

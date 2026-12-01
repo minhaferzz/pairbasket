@@ -1,10 +1,10 @@
-import { deriveManualCodeFromQr } from '@mattervault/shared';
+import { deriveManualCodeFromQr } from '@pairbasket/shared';
 import { ipMatches } from '../src/middleware/auth.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createMatterVaultServer, type ServerContext } from '../src/app.js';
+import { createPairBasketServer, type ServerContext } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 
 const CHIP_QR = 'MT:Y.K9042C00KA0648G00';
@@ -14,7 +14,7 @@ const tempDirs: string[] = [];
 const activeContexts: ServerContext[] = [];
 
 function createTestServer(overrides: Parameters<typeof loadConfig>[0] = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mattervault-test-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pairbasket-test-'));
   tempDirs.push(dir);
   const config = loadConfig({
     dataDir: dir,
@@ -23,7 +23,7 @@ function createTestServer(overrides: Parameters<typeof loadConfig>[0] = {}) {
     webDistDir: path.join(dir, 'nonexistent-web-dist'),
     ...overrides,
   });
-  const ctx = createMatterVaultServer(config);
+  const ctx = createPairBasketServer(config);
   activeContexts.push(ctx);
   return ctx;
 }
@@ -43,7 +43,7 @@ afterEach(() => {
   }
 });
 
-describe('MatterVault Server API', () => {
+describe('PairBasket Server API', () => {
   it('documents every /api/v1 route in the OpenAPI spec, with auth declared (MV-13)', async () => {
     const ctx = createTestServer();
     const spec = (await (await ctx.app.request('/api/v1/openapi.json')).json()) as {

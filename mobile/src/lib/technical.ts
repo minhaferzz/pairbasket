@@ -1,4 +1,4 @@
-import type { Device } from '@mattervault/shared';
+import type { Device } from '@pairbasket/shared';
 
 const hex4 = (n: number) => `0x${n.toString(16).toUpperCase().padStart(4, '0')}`;
 

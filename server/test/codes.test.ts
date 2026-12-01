@@ -1,10 +1,10 @@
-import { decodeBase38, deriveManualCodeFromQr, encodeBase38, encodeHomeKitQr, encodeZWaveQr } from '@mattervault/shared';
+import { decodeBase38, deriveManualCodeFromQr, encodeBase38, encodeHomeKitQr, encodeZWaveQr } from '@pairbasket/shared';
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createMatterVaultServer, type ServerContext } from '../src/app.js';
+import { createPairBasketServer, type ServerContext } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { MIGRATIONS, runMigrations } from '../src/db/migrations.js';
 
@@ -26,9 +26,9 @@ const tempDirs: string[] = [];
 const contexts: ServerContext[] = [];
 
 function server(dataDir?: string): ServerContext {
-  const dir = dataDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'mattervault-codes-'));
+  const dir = dataDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'pairbasket-codes-'));
   if (!dataDir) tempDirs.push(dir);
-  const ctx = createMatterVaultServer(
+  const ctx = createPairBasketServer(
     loadConfig({ dataDir: dir, dclLookupEnabled: false, autoJsonMirror: false, webDistDir: path.join(dir, 'none') })
   );
   contexts.push(ctx);
@@ -221,7 +221,7 @@ describe('Pairing codes for Matter, HomeKit and Z-Wave', () => {
   });
 
   it('migrates a version 3 vault: codes move out of devices, nothing else changes', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mattervault-v3-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pairbasket-v3-'));
     tempDirs.push(dir);
     const v3 = new Database(path.join(dir, 'mattervault.db'));
     runMigrations(v3, { migrations: MIGRATIONS.filter((m) => m.version <= 3) });
@@ -249,7 +249,7 @@ describe('Pairing codes for Matter, HomeKit and Z-Wave', () => {
   });
 
   it('migration 5 renames rooms to areas in place, keeping every assignment', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mattervault-v4-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pairbasket-v4-'));
     tempDirs.push(dir);
     const v4 = new Database(path.join(dir, 'mattervault.db'));
     runMigrations(v4, { migrations: MIGRATIONS.filter((m) => m.version <= 4) });

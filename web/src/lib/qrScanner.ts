@@ -1,5 +1,5 @@
 import { prepareZXingModule, readBarcodes, type ReaderOptions } from 'zxing-wasm/reader';
-import { isSelfDescribingCode } from '@mattervault/shared';
+import { isSelfDescribingCode } from '@pairbasket/shared';
 import zxingWasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
 
 let modulePrepared = false;

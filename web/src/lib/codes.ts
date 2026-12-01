@@ -1,4 +1,4 @@
-import { PROTOCOL_LABELS, type Device, type PairingCode, type PairingCodeDraft, type Protocol } from '@mattervault/shared';
+import { PROTOCOL_LABELS, type Device, type PairingCode, type PairingCodeDraft, type Protocol } from '@pairbasket/shared';
 
 export { PROTOCOL_LABELS };
 
