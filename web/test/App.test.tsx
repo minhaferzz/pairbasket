@@ -444,6 +444,21 @@ describe('App · Settings page', () => {
     expect(await screen.findByText('Desk Lamp')).toBeTruthy();
   });
 
+  it('Appearance applies the theme at once and remembers it; the header has no theme button', async () => {
+    window.history.replaceState(null, '', '/#settings/appearance');
+    render(<App />);
+    const user = userEvent.setup();
+    const dark = await screen.findByRole('radio', { name: 'Dark' });
+    expect(screen.queryByTitle(/Cycle theme/)).toBeNull();
+    await user.click(dark);
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(localStorage.getItem('mattervault-theme')).toBe('dark');
+
+    await user.click(screen.getByRole('radio', { name: 'Light' }));
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(localStorage.getItem('mattervault-theme')).toBe('light');
+  });
+
   it('a link to #settings/trash opens Trash; Vault goes back to the devices', async () => {
     vi.mocked(api.listTrash).mockResolvedValue([]);
     window.history.replaceState(null, '', '/#settings/trash');

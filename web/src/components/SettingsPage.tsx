@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Shapes,
   Smartphone,
+  SunMoon,
   Tag as TagIcon,
   Trash2,
   Upload,
@@ -26,6 +27,7 @@ import {
   type SettingsState,
   type TrashedDevice,
 } from '../lib/api.js';
+import type { ThemePreference } from '../hooks/useTheme.js';
 import type { SettingsSection } from '../lib/settingsRoute.js';
 import { ActionMenu } from './ActionMenu.js';
 import { Select } from './Select.js';
@@ -38,6 +40,9 @@ interface SettingsPageProps {
   /** Live devices, used to show how many an area/category/tag delete will affect. */
   devices: Device[];
   trashRetentionDays: number;
+  /** Light, dark, or following the device: kept in this browser. */
+  theme: ThemePreference;
+  onThemeChange: (theme: ThemePreference) => void;
   /** The section on show; null lists the sections on a phone and shows Areas on wider screens. */
   section: SettingsSection | null;
   /** Moves to a section, or back to the list (null). */
@@ -79,6 +84,18 @@ const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: 
     icon: <Smartphone className="w-4 h-4" />,
     intro: 'Connect the iPhone or Android app, and the API it uses.',
   },
+  {
+    key: 'appearance',
+    label: 'Appearance',
+    icon: <SunMoon className="w-4 h-4" />,
+    intro: 'How MatterVault looks in this browser. System follows your device’s light or dark setting.',
+  },
+];
+
+const THEMES: { value: ThemePreference; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
 ];
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -100,6 +117,8 @@ export function SettingsPage({
   tags,
   devices,
   trashRetentionDays,
+  theme,
+  onThemeChange,
   section,
   onNavigate,
   onClose,
@@ -996,6 +1015,30 @@ export function SettingsPage({
               </div>
             </div>
 
+          </div>
+        )}
+        {shown === 'appearance' && (
+          <div
+            role="radiogroup"
+            aria-label="Theme"
+            className="inline-grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] text-sm font-medium"
+          >
+            {THEMES.map((t) => (
+              <button
+                key={t.value}
+                type="button"
+                role="radio"
+                aria-checked={theme === t.value}
+                onClick={() => onThemeChange(t.value)}
+                className={`px-5 py-1.5 rounded-lg cursor-pointer ${
+                  theme === t.value
+                    ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
         )}
         </section>

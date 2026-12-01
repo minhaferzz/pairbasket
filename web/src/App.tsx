@@ -19,8 +19,6 @@ import {
   ChevronDown,
   ChevronRight,
   GalleryHorizontalEnd,
-  Monitor,
-  Moon,
   Merge,
   Pencil,
   Plus,
@@ -29,7 +27,6 @@ import {
   Search,
   Settings,
   SlidersHorizontal,
-  Sun,
   Trash2,
   X,
 } from 'lucide-react';
@@ -75,7 +72,7 @@ type Notice = {
 };
 
 export function App() {
-  const { preference, cycleTheme } = useTheme();
+  const { preference, setPreference } = useTheme();
   const [meta, setMeta] = useState<MetaResponse | null>(null);
   const [devices, setDevices] = useState<Device[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
@@ -557,7 +554,6 @@ export function App() {
     await refreshAll();
   };
 
-  const ThemeIcon = preference === 'dark' ? Moon : preference === 'light' ? Sun : Monitor;
 
   if (locked) {
     return <UnlockScreen onUnlocked={() => void refreshAll()} />;
@@ -649,16 +645,6 @@ export function App() {
 
             <button
               type="button"
-              onClick={cycleTheme}
-              className="px-2.5 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] hover:opacity-90 flex items-center gap-1.5 cursor-pointer capitalize"
-              title="Cycle theme (Dark / Light / System)"
-            >
-              <ThemeIcon className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{preference}</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => {
                 if (settingsView) {
                   navigateSettings(null);
@@ -674,7 +660,7 @@ export function App() {
                   ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
                   : 'border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234]'
               }`}
-              title="Settings, export and API docs"
+              title="Settings: areas, backups, Trash, the mobile app, appearance"
               aria-label="Settings"
             >
               <Settings className="w-4 h-4" />
@@ -699,6 +685,8 @@ export function App() {
           tags={tags}
           devices={devices}
           trashRetentionDays={meta?.trashRetentionDays ?? 30}
+          theme={preference}
+          onThemeChange={setPreference}
           section={settingsView.section}
           onNavigate={(section) => navigateSettings({ section })}
           onClose={() => navigateSettings(null)}

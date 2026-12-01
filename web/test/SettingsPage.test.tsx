@@ -22,6 +22,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
 vi.mock('../src/components/QrDisplay.js', () => ({ QrDisplay: () => null }));
 
 import { SettingsPage } from '../src/components/SettingsPage.js';
+import type { ThemePreference } from '../src/hooks/useTheme.js';
 import type { SettingsSection } from '../src/lib/settingsRoute.js';
 import { api } from '../src/lib/api.js';
 
@@ -49,9 +50,11 @@ beforeEach(() => {
 function renderSettings(devices = [makeDevice()]) {
   const onChanged = vi.fn();
   const onClose = vi.fn();
+  const onThemeChange = vi.fn();
   // The app keeps the section in the address; here it's plain state.
   function Page() {
     const [section, setSection] = useState<SettingsSection | null>(null);
+    const [theme, setTheme] = useState<ThemePreference>('system');
     return (
       <SettingsPage
         areas={AREAS}
@@ -59,6 +62,11 @@ function renderSettings(devices = [makeDevice()]) {
         tags={[]}
         devices={devices}
         trashRetentionDays={14}
+        theme={theme}
+        onThemeChange={(t) => {
+          onThemeChange(t);
+          setTheme(t);
+        }}
         section={section}
         onNavigate={setSection}
         onClose={onClose}
@@ -67,7 +75,7 @@ function renderSettings(devices = [makeDevice()]) {
     );
   }
   render(<Page />);
-  return { onChanged, onClose, user: userEvent.setup() };
+  return { onChanged, onClose, onThemeChange, user: userEvent.setup() };
 }
 
 const nav = () => within(screen.getByRole('navigation', { name: 'Settings sections' }));
@@ -212,6 +220,7 @@ describe('Settings · the page', () => {
       'Backups',
       'Trash',
       'Mobile app & API',
+      'Appearance',
     ]);
     // Nothing chosen yet: wider screens show Areas, but no section is marked as the current page.
     expect(screen.getByRole('heading', { name: 'Areas' })).toBeTruthy();
@@ -240,5 +249,19 @@ describe('Settings · the page', () => {
     const { user, onClose } = renderSettings();
     await user.click(screen.getByRole('button', { name: 'Vault' }));
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe('Settings · Appearance', () => {
+  it('chooses System, Light or Dark in one step', async () => {
+    const { user, onThemeChange } = renderSettings();
+    await user.click(nav().getByRole('button', { name: 'Appearance' }));
+    const themes = within(screen.getByRole('radiogroup', { name: 'Theme' }));
+    expect(themes.getByRole('radio', { name: 'System' }).getAttribute('aria-checked')).toBe('true');
+
+    await user.click(themes.getByRole('radio', { name: 'Dark' }));
+    expect(onThemeChange).toHaveBeenCalledWith('dark');
+    expect(themes.getByRole('radio', { name: 'Dark' }).getAttribute('aria-checked')).toBe('true');
+    expect(themes.getByRole('radio', { name: 'System' }).getAttribute('aria-checked')).toBe('false');
   });
 });
