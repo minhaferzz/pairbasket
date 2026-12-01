@@ -36,6 +36,11 @@ function httpsHome(port: number): string {
   return `https://${host}:${port}${window.location.pathname}`;
 }
 
+/** A typed code is checked once typing pauses this long… */
+const CHECK_PAUSE_MS = 300;
+/** …but a mistake is only pointed out after a longer pause. */
+const ERROR_PAUSE_MS = 900;
+
 export const NEXT_PROMPT: Record<TabMode, string> = {
   camera: 'Point the camera at the next sticker.',
   photo: 'Choose the next photo.',
@@ -118,6 +123,8 @@ export function CodeCapture({
   const [parseError, setParseError] = useState<string | null>(null);
   // Typed digits only: the protocol the user picked. Null means "guess from the length".
   const [protocolChoice, setProtocolChoice] = useState<Protocol | null>(null);
+  // The protocol picker stays hidden behind "Not Matter?" until it's wanted.
+  const [chooserOpen, setChooserOpen] = useState(false);
 
   // Camera state
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -292,8 +299,10 @@ export function CodeCapture({
     return () => window.removeEventListener('paste', onPaste);
   }, [active]);
 
-  // Typed codes: checked locally on every keystroke; the server check (duplicates, DCL)
-  // waits until typing pauses, and a stale answer is dropped (MV-10).
+  // Typed codes stay quiet while you type. When typing pauses, the code is checked: locally
+  // first, then with the server (duplicates, DCL), and a stale answer is dropped (MV-10). A
+  // mistake is only pointed out after a longer pause, or straight away on Continue, so a
+  // half-typed code is never called wrong.
   const isDigits = (val: string) => /^[\d\s-]+$/.test(val.trim()) && /\d/.test(val);
   const effectiveProtocol = (val: string, choice: Protocol | null): Protocol | undefined =>
     isDigits(val) && !isSelfDescribingCode(val) ? (choice ?? detectProtocol(val) ?? undefined) : undefined;
@@ -306,38 +315,51 @@ export function CodeCapture({
     []
   );
 
-  const validate = (val: string, choice: Protocol | null) => {
+  /** The local check: an error message, or null when the code reads correctly. */
+  const localError = (val: string, choice: Protocol | null): string | null => {
+    try {
+      parsePairingInput(val, effectiveProtocol(val, choice));
+      return null;
+    } catch (err) {
+      return err instanceof PairingCodeError ? err.message : 'Not a valid code';
+    }
+  };
+
+  const validate = (val: string, choice: Protocol | null, opts: { errorNow?: boolean } = {}) => {
     onError(null);
     if (manualTimer.current !== null) {
       window.clearTimeout(manualTimer.current);
       manualTimer.current = null;
     }
     setParsed(null);
-    if (!val.trim()) {
-      setParseError(null);
-      return;
-    }
+    setParseError(null);
+    if (!val.trim()) return;
     const protocol = effectiveProtocol(val, choice);
-    try {
-      parsePairingInput(val, protocol);
-      setParseError(null);
-    } catch (err) {
-      setParseError(err instanceof PairingCodeError ? err.message : 'Not a valid code');
+    const problem = localError(val, choice);
+    if (problem && opts.errorNow) {
+      setParseError(problem);
       return;
     }
-    manualTimer.current = window.setTimeout(() => {
-      manualTimer.current = null;
-      void (async () => {
-        try {
-          const res = await api.parsePayload(val, protocol);
-          if (rawInputRef.current !== val) return;
-          setParsed(res);
-        } catch (err) {
-          if (rawInputRef.current !== val) return;
-          setParseError(err instanceof Error ? err.message : 'Could not check this code with the server');
+    manualTimer.current = window.setTimeout(
+      () => {
+        manualTimer.current = null;
+        if (problem) {
+          setParseError(problem);
+          return;
         }
-      })();
-    }, 300);
+        void (async () => {
+          try {
+            const res = await api.parsePayload(val, protocol);
+            if (rawInputRef.current !== val) return;
+            setParsed(res);
+          } catch (err) {
+            if (rawInputRef.current !== val) return;
+            setParseError(err instanceof Error ? err.message : 'Could not check this code with the server');
+          }
+        })();
+      },
+      problem ? ERROR_PAUSE_MS : CHECK_PAUSE_MS
+    );
   };
 
   const handleInput = (val: string) => {
@@ -346,9 +368,10 @@ export function CodeCapture({
     validate(val, protocolChoice);
   };
 
+  // An explicit choice is an action, not typing: its result shows straight away.
   const pickProtocol = (p: Protocol) => {
     setProtocolChoice(p);
-    validate(rawInput, p);
+    validate(rawInput, p, { errorNow: true });
   };
 
   const [checking, setChecking] = useState(false);
@@ -363,6 +386,11 @@ export function CodeCapture({
       manualTimer.current = null;
     }
     const val = rawInput;
+    const problem = localError(val, protocolChoice);
+    if (problem) {
+      setParseError(problem);
+      return;
+    }
     setChecking(true);
     try {
       const res = await api.parsePayload(val, effectiveProtocol(val, protocolChoice));
@@ -378,8 +406,19 @@ export function CodeCapture({
 
   const field =
     'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] hover:border-slate-300 dark:hover:border-[#33405c] focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500';
-  const showProtocolChoice = isDigits(rawInput) && !isSelfDescribingCode(rawInput);
-  const shownProtocol = showProtocolChoice ? effectiveProtocol(rawInput, protocolChoice) : undefined;
+  // Typed digits can be read as another protocol; QR text names its own.
+  const canChooseProtocol = isDigits(rawInput) && !isSelfDescribingCode(rawInput);
+  const shownProtocol = canChooseProtocol ? effectiveProtocol(rawInput, protocolChoice) : undefined;
+  const chooserLink =
+    canChooseProtocol && !chooserOpen && (parsed || parseError) ? (
+      <button
+        type="button"
+        onClick={() => setChooserOpen(true)}
+        className="font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+      >
+        {shownProtocol ? `Not ${PROTOCOL_LABELS[shownProtocol]}?` : 'Which kind of code is this?'}
+      </button>
+    ) : null;
   const dupNote = parsed ? duplicateNote(parsed, ownDeviceId) : null;
 
   return (
@@ -592,7 +631,28 @@ export function CodeCapture({
             />
           </div>
 
-          {showProtocolChoice && (
+          {parseError && (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="text-red-600 dark:text-red-400">{parseError}</span>
+              {chooserLink}
+            </div>
+          )}
+          {parsed && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <span className="text-emerald-600 dark:text-emerald-400">
+                Valid{' '}
+                {parsed.code.qrPayload
+                  ? `${PROTOCOL_LABELS[parsed.code.protocol]} QR code`
+                  : manualCodeName(parsed.code.protocol)}
+              </span>
+              {dupNote && <span className="text-amber-600 dark:text-amber-400 font-semibold">· {dupNote}</span>}
+              {chooserLink && <span aria-hidden="true" className="text-slate-400">·</span>}
+              {chooserLink}
+            </div>
+          )}
+
+          {canChooseProtocol && chooserOpen && (
             <div className="space-y-1.5">
               <span id="code-protocol-label" className="block font-semibold">
                 This code is for
@@ -615,30 +675,10 @@ export function CodeCapture({
                   </button>
                 ))}
               </div>
-              {shownProtocol && (
-                <p className="text-slate-500 dark:text-slate-400">
-                  {protocolChoice ? '' : 'Picked from the length. '}
-                  {TYPE_HINTS[shownProtocol]}
-                </p>
-              )}
+              {shownProtocol && <p className="text-slate-500 dark:text-slate-400">{TYPE_HINTS[shownProtocol]}</p>}
             </div>
           )}
 
-          {parseError && <div className="text-red-600 dark:text-red-400">{parseError}</div>}
-          {parsed && (
-            <div className="flex flex-wrap items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-              <Check className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>
-                Valid{' '}
-                {parsed.code.qrPayload
-                  ? `${PROTOCOL_LABELS[parsed.code.protocol]} QR code`
-                  : manualCodeName(parsed.code.protocol)}
-              </span>
-              {dupNote && (
-                <span className="text-amber-600 dark:text-amber-400 font-semibold">· {dupNote}</span>
-              )}
-            </div>
-          )}
           <p id="pairing-code-hint" className="text-slate-500 dark:text-slate-400">
             The number on the sticker or box, or the text printed under its QR code.
           </p>

@@ -157,7 +157,9 @@ describe('detectProtocol and parsePairingInput', () => {
   });
 
   it('gives a readable error for unknown input', () => {
-    expect(() => parsePairingInput('12345')).toThrow(/Matter codes are 11 or 21 digits/);
+    expect(() => parsePairingInput('1234567')).toThrow(/Matter codes are 11 or 21 digits/);
+    // Five digits alone reads as a Z-Wave PIN, and says what to type instead.
+    expect(() => parsePairingInput('18234')).toThrow(/looks like the 5-digit PIN/);
     try {
       parsePairingInput('34970112331');
     } catch (err) {

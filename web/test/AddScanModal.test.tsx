@@ -110,10 +110,13 @@ describe('AddScanModal · step 1, Type code (MV-10)', () => {
     expect(screen.queryByText('Manual Entry')).toBeNull();
   });
 
-  it('a bad checksum is reported at once and never sent to the server', async () => {
+  it('a bad checksum is pointed out after a pause, and never sent to the server', async () => {
     const { user } = setup();
     await enter(user, await openTypeCode(user), '3497-011-2333');
 
+    // Quiet while typing: the code might not be finished yet.
+    expect(screen.queryByText(/check digit|checksum|invalid/i)).toBeNull();
+    await advance(900);
     expect(screen.getByText(/check digit|checksum|invalid/i)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Continue' })).toHaveProperty('disabled', true);
     await advance(DEBOUNCE_MS * 2);

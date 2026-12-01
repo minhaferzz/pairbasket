@@ -100,35 +100,46 @@ describe('Typed codes: the protocol choice', () => {
     return userEvent.setup();
   }
 
-  it('picks HomeKit for 8 digits, says so, and asks the server with that protocol', async () => {
+  it('stays quiet while a code is half typed, then says what is wrong after a pause', async () => {
+    const user = renderAdd();
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '3497');
+    await new Promise((r) => setTimeout(r, 400));
+    expect(screen.queryByText(/Matter codes are 11 or 21 digits/)).toBeNull();
+    expect(await screen.findByText(/Matter codes are 11 or 21 digits/, {}, { timeout: 2000 })).toBeTruthy();
+  });
+
+  it('reads 8 digits as HomeKit without asking, and offers "Not HomeKit?"', async () => {
     const user = renderAdd();
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
     await typeCode(user, '48291357');
 
-    const group = screen.getByRole('radiogroup', { name: 'This code is for' });
-    expect(within(group).getByRole('radio', { name: 'HomeKit' }).getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText(/Picked from the length/)).toBeTruthy();
+    expect(await screen.findByText('Valid HomeKit setup code')).toBeTruthy();
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Not HomeKit?' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(api.parsePayload).toHaveBeenCalledWith('48291357', 'homekit');
     expect(await screen.findByText('HomeKit · setup code')).toBeTruthy();
   });
 
-  it('switching the protocol re-checks the code against that protocol', async () => {
+  it('"Not HomeKit?" opens the choice, and picking another protocol re-checks at once', async () => {
     const user = renderAdd();
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
     await typeCode(user, '48291357');
-    await user.click(screen.getByRole('radio', { name: 'Z-Wave' }));
+    await user.click(await screen.findByRole('button', { name: 'Not HomeKit?' }));
 
+    const group = screen.getByRole('radiogroup', { name: 'This code is for' });
+    expect(within(group).getByRole('radio', { name: 'HomeKit' }).getAttribute('aria-checked')).toBe('true');
+    await user.click(within(group).getByRole('radio', { name: 'Z-Wave' }));
     expect(screen.getByText(/A Z-Wave DSK is 40 digits/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Continue' })).toHaveProperty('disabled', true);
   });
 
-  it('explains a bare Z-Wave PIN', async () => {
+  it('explains a bare Z-Wave PIN without being asked', async () => {
     const user = renderAdd();
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
     await typeCode(user, '18234');
-    await user.click(screen.getByRole('radio', { name: 'Z-Wave' }));
-    expect(screen.getByText(/looks like the 5-digit PIN/)).toBeTruthy();
+    expect(await screen.findByText(/looks like the 5-digit PIN/, {}, { timeout: 2000 })).toBeTruthy();
   });
 
   it('hides the choice for a QR payload, which names its own protocol', async () => {
@@ -254,14 +265,14 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
     await user.type(nameInput, 'Office plug');
 
     await user.click(screen.getByRole('button', { name: 'Add another code' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add a code' });
+    const dialog = screen.getByRole('dialog', { name: 'Add another code' });
     expect(within(dialog).getByText('For Eve Energy · saved when you press Save')).toBeTruthy();
     expect(within(dialog).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Camera', 'Photo', 'Type code']);
     // Adding to a device: no "Scan several devices", no details step.
     expect(within(dialog).queryByRole('switch')).toBeNull();
 
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog', { name: 'Add a code' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Add another code' })).toBeNull();
     expect(screen.getByDisplayValue('Office plug')).toBeTruthy();
   });
 
@@ -280,15 +291,15 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
     await user.click(screen.getByRole('button', { name: 'Add another code' }));
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
     await typeCode(user, '48291357');
-    await user.click(screen.getByRole('button', { name: 'Review code' }));
-    await user.click(await screen.findByRole('button', { name: 'Add to this device' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
 
-    const dialog = screen.getByRole('dialog', { name: 'Add a code' });
+    const dialog = await screen.findByRole('dialog', { name: 'Add another code' });
+    await within(dialog).findByText('That code is already on this device.');
     expect(within(dialog).getByText('That code is already on this device.')).toBeTruthy();
     expect(screen.queryByText('NEW', { selector: 'form *' })).toBeNull();
   });
 
-  it('Re-pair: Add a code opens the Add dialog for this device', async () => {
+  it('Re-pair: Add another code opens the Add dialog for this device', async () => {
     render(
       <RepairModal
         device={makeDevice({ name: 'Eve Energy', codes: [matterCode(MATTER)] })}
@@ -299,12 +310,12 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
       />
     );
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Add a code' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add a code' });
+    await user.click(screen.getByRole('button', { name: 'Add another code' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add another code' });
     expect(within(dialog).getByText('For Eve Energy')).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog', { name: 'Add a code' })).toBeNull();
-    expect(screen.getByText('Manual pairing code')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Add another code' })).toBeNull();
+    expect(screen.getByText('Manual code only')).toBeTruthy();
   });
 });
 
@@ -338,11 +349,12 @@ describe('Edit: pairing codes', () => {
     await user.click(screen.getByRole('button', { name: 'Add another code' }));
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
     await typeCode(user, '48291357');
-    await user.click(screen.getByRole('button', { name: 'Review code' }));
-    await user.click(await screen.findByRole('button', { name: 'Add to this device' }));
+    // Edit saves nothing until Save, so Continue adds the code with no review step.
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.queryByRole('button', { name: 'Add to this device' })).toBeNull();
 
     // The Add dialog closes; the code waits in the form, marked NEW.
-    expect(screen.queryByRole('dialog', { name: 'Add a code' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Add another code' })).toBeNull();
     expect(await screen.findByText('NEW')).toBeTruthy();
     expect(screen.getByText('2 codes · 1 unsaved')).toBeTruthy();
     expect(screen.getByText('New codes are saved when you press Save.')).toBeTruthy();
@@ -398,10 +410,12 @@ describe('Re-pair with several codes', () => {
     const { user } = renderRepair(makeDevice({ codes: [matterCode(MATTER), homekitCode(HOMEKIT)] }));
     const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
     expect(tabs).toEqual(['Matter', 'HomeKit']);
-    expect(screen.getByText('Manual pairing code')).toBeTruthy();
+    // A code without a QR is shown once, with its own Copy, not again in a copy row.
+    expect(screen.getByText('Manual code only')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(1);
 
     await user.click(screen.getByRole('tab', { name: 'HomeKit' }));
-    expect(screen.getByText('HomeKit setup code')).toBeTruthy();
+    expect(screen.getByText('Setup code only')).toBeTruthy();
     expect(screen.getByText(/In the Home app, choose Add Accessory/)).toBeTruthy();
   });
 
@@ -416,15 +430,15 @@ describe('Re-pair with several codes', () => {
     expect(screen.getByText('Full DSK')).toBeTruthy();
   });
 
-  it('Add a code reviews the scanned code, then saves it to the device', async () => {
+  it('Add another code reviews the code, then saves it to the device', async () => {
     const updated = makeDevice({ id: 'eve', codes: [matterCode(MATTER), homekitCode(HOMEKIT)] });
     vi.mocked(api.addCode).mockResolvedValue(updated);
     const { user, onDeviceUpdated } = renderRepair(makeDevice({ id: 'eve', codes: [matterCode(MATTER)] }));
 
-    await user.click(screen.getByRole('button', { name: 'Add a code' }));
+    await user.click(screen.getByRole('button', { name: 'Add another code' }));
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
     await typeCode(user, '48291357');
-    await user.click(screen.getByRole('button', { name: 'Review code' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(api.addCode).not.toHaveBeenCalled();
 
     await user.click(await screen.findByRole('button', { name: 'Add to this device' }));
@@ -437,11 +451,11 @@ describe('Re-pair with several codes', () => {
       parsed('matter', MATTER, { duplicateDeviceId: 'eve', duplicateBlocking: true })
     );
     const { user } = renderRepair(makeDevice({ id: 'eve', codes: [matterCode(MATTER)] }));
-    await user.click(screen.getByRole('button', { name: 'Add a code' }));
+    await user.click(screen.getByRole('button', { name: 'Add another code' }));
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
     await typeCode(user, '34970112332');
     await act(async () => {
-      await user.click(screen.getByRole('button', { name: 'Review code' }));
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
     });
     expect(await screen.findByText('Already on this device')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add to this device' })).toHaveProperty('disabled', true);

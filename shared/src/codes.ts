@@ -200,6 +200,14 @@ export function parsePairingInput(raw: string, protocol?: Protocol | null): Pars
   const detected = detectProtocol(trimmed);
   const chosen = isSelfDescribingCode(trimmed) ? detected : (protocol ?? detected);
   if (!chosen) {
+    // Five digits on their own is almost always a Z-Wave PIN: explain what to type instead.
+    if (/^\d{5}$/.test(trimmed.replace(/[\s-]+/g, ''))) {
+      try {
+        parseZWaveDsk(trimmed);
+      } catch (err) {
+        throw new PairingCodeError((err as Error).message, 'zwave');
+      }
+    }
     throw new PairingCodeError(
       'Not a pairing code MatterVault knows. Matter codes are 11 or 21 digits, HomeKit codes 8, and a Z-Wave DSK 40.'
     );

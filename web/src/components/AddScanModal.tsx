@@ -28,6 +28,11 @@ interface AddScanModalProps {
   targetFrom?: 'edit' | 'repair';
   /** Shown with the HTTPS switch when adding to a device. */
   switchNote?: string;
+  /**
+   * Show the code for a second look before `onAddCode`. Re-pair wants it, because the code is
+   * saved at once; Edit doesn't, since nothing is saved until its own Save.
+   */
+  reviewBeforeAdding?: boolean;
   /** Close the scanner and show the Incomplete filter, to finish devices saved while scanning several. */
   onReviewIncomplete?: () => void;
 }
@@ -70,6 +75,7 @@ export function AddScanModal({
   targetNote,
   targetFrom = 'repair',
   switchNote,
+  reviewBeforeAdding = true,
 }: AddScanModalProps) {
   const [step, setStep] = useState<Step>('code');
   const [tab, setTab] = useState<TabMode>('camera');
@@ -276,12 +282,12 @@ export function AddScanModal({
       reviewing?.duplicateDeviceId &&
         (reviewing.duplicateBlocking || reviewing.duplicateDeviceId === targetDevice.id)
     );
-    const confirm = async () => {
-      if (!reviewing || !onAddCode) return;
+    const confirm = async (res: ParseResponse | null = reviewing) => {
+      if (!res || !onAddCode) return;
       setSaving(true);
       setError(null);
       try {
-        await onAddCode(reviewing);
+        await onAddCode(res);
         onClose();
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Could not add the code');
@@ -306,7 +312,7 @@ export function AddScanModal({
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 id="add-code-title" className="text-base font-semibold">
-                Add a code
+                Add another code
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 For {deviceName}
@@ -369,11 +375,12 @@ export function AddScanModal({
               ownDeviceId={targetDevice.id}
               onCode={(res) => {
                 setError(null);
-                setReviewing(res);
+                if (reviewBeforeAdding) setReviewing(res);
+                else void confirm(res);
               }}
               onStatus={setStatusMessage}
               onError={setError}
-              continueLabel="Review code"
+              continueLabel="Continue"
             />
           )}
         </div>
@@ -480,6 +487,7 @@ export function AddScanModal({
                       </div>
                       <p id="scan-several-hint" className="text-slate-500 dark:text-slate-400">
                         Each code is saved as soon as it's read. Add names later under Incomplete.
+                        Device with two stickers? Scan one, then add the other from the device.
                       </p>
                     </div>
                     <button

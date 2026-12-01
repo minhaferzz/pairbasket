@@ -363,6 +363,7 @@ export function EditDeviceModal({
           targetDevice={device}
           targetNote="saved when you press Save"
           targetFrom="edit"
+          reviewBeforeAdding={false}
           httpsPort={httpsPort}
           switchNote="Switching reloads the page, so changes here that you haven't saved are lost. Save first if you've edited anything."
           onAddCode={handleNewCode}

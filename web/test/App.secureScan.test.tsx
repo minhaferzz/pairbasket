@@ -110,14 +110,14 @@ describe('App · getting to the live camera', () => {
 });
 
 describe('App · live camera when adding a code to a saved device', () => {
-  const addCodeDialog = () => screen.queryByRole('dialog', { name: 'Add a code' });
+  const addCodeDialog = () => screen.queryByRole('dialog', { name: 'Add another code' });
   const openLamp = async (user: ReturnType<typeof userEvent.setup>) =>
     user.click(screen.getAllByRole('button').find((b) => b.textContent?.includes('Desk Lamp'))!);
 
   it('Re-pair offers the switch, and the link brings you back to this device', async () => {
     const user = await renderApp();
     await openLamp(user);
-    await user.click(screen.getByRole('button', { name: 'Add a code' }));
+    await user.click(screen.getByRole('button', { name: 'Add another code' }));
 
     const link = within(addCodeDialog()!).getByRole('link', { name: /Use live camera \(HTTPS\)/ });
     expect(link.getAttribute('href')).toBe('https://localhost:8443/?scan=camera&device=lamp&from=repair');
@@ -141,7 +141,7 @@ describe('App · live camera when adding a code to a saved device', () => {
     window.history.replaceState(null, '', '/?scan=camera&device=lamp&from=repair');
     await renderApp();
 
-    expect(await screen.findByRole('dialog', { name: 'Add a code' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Add another code' })).toBeTruthy();
     expect(screen.getByText('For Desk Lamp')).toBeTruthy();
     expect(scanner()).toBeNull();
     expect(window.location.search).toBe('');

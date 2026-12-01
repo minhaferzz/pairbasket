@@ -296,7 +296,17 @@ export function RepairModal({
             <div className="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-600 dark:text-blue-400">
               {code.protocol === 'homekit' ? 'Setup code only' : 'Manual code only'}
             </div>
-            <div className="font-mono text-2xl font-bold tracking-widest py-1">{code.manualCode}</div>
+            <div className="flex items-center justify-center gap-3 py-1">
+              <span className="font-mono text-2xl font-bold tracking-widest">{code.manualCode}</span>
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copied ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
             <div className="text-xs text-slate-500 dark:text-slate-400">
               {code.protocol === 'homekit' ? (
                 <>
@@ -314,8 +324,9 @@ export function RepairModal({
           </div>
         ) : null}
 
-        {/* Copyable typed code (Z-Wave shows its PIN above instead). */}
-        {code && code.protocol !== 'zwave' && (
+        {/* The typed code under a QR code. Z-Wave shows its PIN above, and a code without a QR
+            is already shown, with Copy, in the box above. */}
+        {code && code.protocol !== 'zwave' && qrPayload && (
           <div className="bg-slate-100 dark:bg-[#1a2234] rounded-xl p-3 flex items-center justify-between gap-2 border border-slate-200 dark:border-[#263148]">
             <div>
               <div className="text-xs text-slate-500 dark:text-slate-400">
@@ -333,16 +344,6 @@ export function RepairModal({
             </button>
           </div>
         )}
-
-        {/* Add a code: for the second sticker you find while holding the device. */}
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="w-full h-10 rounded-xl border border-dashed border-slate-300 dark:border-[#334155] text-xs font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center justify-center gap-1.5 cursor-pointer hover:border-blue-500"
-        >
-          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          Add a code
-        </button>
 
         {/* What re-pairing means for this kind of code. */}
         <div className="rounded-xl p-3 text-xs border border-amber-500/30 bg-amber-500/10">
@@ -427,6 +428,17 @@ export function RepairModal({
             {downloadError}
           </div>
         )}
+
+        {/* Occasional: the second sticker you find while holding the device. Kept with the device
+            actions, below the code and how to use it. */}
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="w-full h-10 rounded-xl border border-dashed border-slate-300 dark:border-[#334155] text-xs font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center justify-center gap-1.5 cursor-pointer hover:border-blue-500"
+        >
+          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+          Add another code
+        </button>
 
         {/* Footer Actions */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-[#263148]">
