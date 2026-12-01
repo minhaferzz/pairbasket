@@ -53,6 +53,21 @@ export class UnrecognizedServerError extends Error {
   }
 }
 
+/** The server answered but is older than this app: it can't prove it holds the key yet. */
+export class OutdatedServerError extends Error {
+  constructor() {
+    super('Your MatterVault server needs updating before this app can use it. Showing the copy on this phone.');
+    this.name = 'OutdatedServerError';
+  }
+}
+
+/** Why no address could be used: an old server, the wrong server or key, or no answer at all. */
+function notFoundError(found: { outdated: boolean; unrecognized: boolean }): Error {
+  if (found.outdated) return new OutdatedServerError();
+  if (found.unrecognized) return new UnrecognizedServerError();
+  return new NetworkError();
+}
+
 const routeDeps = {
   fetchImpl: (...args: Parameters<typeof fetch>) => fetch(...args),
   sha256: async (data: Uint8Array) =>
@@ -132,8 +147,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         const found = await findServer(c, routeDeps);
         if (!found.route) {
           applyRoute(null);
-          setOnline(false);
-          throw found.unrecognized ? new UnrecognizedServerError() : new NetworkError();
+          const err = notFoundError(found);
+          // "Offline" only when nothing answered; an old or different server did answer.
+          setOnline(err instanceof NetworkError ? false : true);
+          throw err;
         }
         applyRoute(found.route);
       }
@@ -224,7 +241,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     async (next: Connection) => {
       assertSafeConnection(next);
       const found = await findServer(next, routeDeps);
-      if (!found.route) throw found.unrecognized ? new UnrecognizedServerError() : new NetworkError();
+      if (!found.route) throw notFoundError(found);
       await createApi({ ...next, serverUrl: found.route.url }).getMeta();
       await store.saveConnection(next);
       connectionRef.current = next;
@@ -313,7 +330,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           checkedOnline: true,
         };
       } catch (err) {
-        if (err instanceof NetworkError || err instanceof UnrecognizedServerError) return base;
+        if (err instanceof NetworkError || err instanceof UnrecognizedServerError || err instanceof OutdatedServerError) {
+          return base;
+        }
         throw err;
       }
     },

@@ -51,7 +51,7 @@ describe('findServer', () => {
   it('skips a stranger’s device at the home address and never sends it the key', async () => {
     const { fetchImpl, calls } = network({ [HOME]: null, [AWAY]: KEY });
     const result = await findServer({ serverUrl: HOME, apiKey: KEY, awayUrl: AWAY }, { fetchImpl, sha256, randomBytes });
-    expect(result).toEqual({ route: { name: 'away', url: AWAY }, unrecognized: true });
+    expect(result).toEqual({ route: { name: 'away', url: AWAY }, unrecognized: true, outdated: false });
     for (const call of calls) {
       expect(JSON.stringify(call)).not.toContain(KEY);
       expect(call.headers.Authorization).toBeUndefined();
@@ -61,13 +61,19 @@ describe('findServer', () => {
   it('reports a key the vault no longer accepts', async () => {
     const { fetchImpl } = network({ [HOME]: 'rotated-key' });
     const result = await findServer({ serverUrl: HOME, apiKey: KEY }, { fetchImpl, sha256, randomBytes });
-    expect(result).toEqual({ route: null, unrecognized: true });
+    expect(result).toEqual({ route: null, unrecognized: true, outdated: false });
   });
 
   it('reports nothing reachable as offline', async () => {
     const { fetchImpl } = network({});
     const result = await findServer({ serverUrl: HOME, apiKey: KEY, awayUrl: AWAY }, { fetchImpl, sha256, randomBytes });
-    expect(result).toEqual({ route: null, unrecognized: false });
+    expect(result).toEqual({ route: null, unrecognized: false, outdated: false });
+  });
+
+  it('recognizes a server too old to have the proof endpoint', async () => {
+    const fetchImpl = vi.fn(async () => new Response('{"error":{}}', { status: 404 })) as unknown as typeof fetch;
+    const result = await findServer({ serverUrl: HOME, apiKey: KEY }, { fetchImpl, sha256, randomBytes });
+    expect(result).toEqual({ route: null, unrecognized: false, outdated: true });
   });
 
   it('tries home quickly and the away address with a normal wait', () => {

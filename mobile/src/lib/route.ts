@@ -17,6 +17,8 @@ export interface FindResult {
    * the same address on someone else's network, or this vault with a rotated key.
    */
   unrecognized: boolean;
+  /** Something answered but has no proof endpoint: a MatterVault server older than this app. */
+  outdated: boolean;
 }
 
 export type Digest = (data: Uint8Array) => Promise<Uint8Array>;
@@ -68,6 +70,7 @@ export async function findServer(
   deps: { fetchImpl: typeof fetch; sha256: Digest; randomBytes: (n: number) => Uint8Array }
 ): Promise<FindResult> {
   let unrecognized = false;
+  let outdated = false;
   for (const c of candidates(connection)) {
     const nonce = nonceFrom(deps.randomBytes(16));
     const controller = new AbortController();
@@ -80,12 +83,13 @@ export async function findServer(
         signal: controller.signal,
       });
       if (!res.ok) {
-        unrecognized = true;
+        if (res.status === 404) outdated = true;
+        else unrecognized = true;
         continue;
       }
       const { proof } = (await res.json()) as { proof?: unknown };
       const expected = await hmacSha256Hex(connection.apiKey, `${SERVER_PROOF_LABEL}${nonce}`, deps.sha256);
-      if (typeof proof === 'string' && proof === expected) return { route: { name: c.name, url: c.url }, unrecognized };
+      if (typeof proof === 'string' && proof === expected) return { route: { name: c.name, url: c.url }, unrecognized, outdated };
       unrecognized = true;
     } catch {
       // unreachable from here: try the next address
@@ -93,5 +97,5 @@ export async function findServer(
       clearTimeout(timer);
     }
   }
-  return { route: null, unrecognized };
+  return { route: null, unrecognized, outdated };
 }

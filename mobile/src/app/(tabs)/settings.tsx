@@ -20,7 +20,7 @@ function when(iso: string | null): string {
 }
 
 export default function SettingsScreen() {
-  const { connection, route, online, snapshot, queue, syncing, sync, disconnect, setAwayUrl } = useVault();
+  const { connection, route, online, snapshot, queue, syncing, sync, disconnect, setAwayUrl, lastSyncError } = useVault();
   const [editingAway, setEditingAway] = useState(false);
   const { prefs, setRequireBiometrics } = useLock();
   const [lockBusy, setLockBusy] = useState(false);
@@ -56,10 +56,12 @@ export default function SettingsScreen() {
         <Section title="Server">
           <View style={styles.status}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={[styles.dot, { backgroundColor: online === false ? colors.amber : colors.green }]} />
+              <View style={[styles.dot, { backgroundColor: route ? colors.green : colors.amber }]} />
               <Text style={styles.statusText}>
-                {online === false || !route
-                  ? 'Can’t reach your vault'
+                {!route
+                  ? online === false
+                    ? 'Can’t reach your vault'
+                    : 'Not connected'
                   : route.name === 'home'
                     ? 'Connected at home'
                     : 'Connected away from home'}
@@ -69,6 +71,8 @@ export default function SettingsScreen() {
               <Text style={styles.url} selectable>
                 {route.url}
               </Text>
+            ) : lastSyncError && online !== false ? (
+              <Text style={styles.url}>{lastSyncError}</Text>
             ) : null}
           </View>
           <Row label="Home address" value={connection?.serverUrl.replace(/^https?:\/\//, '')} />
