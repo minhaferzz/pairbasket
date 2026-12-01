@@ -423,19 +423,15 @@ export function RepairModal({
           </div>
         )}
 
-        {/* What re-pairing means for this kind of code. */}
-        <div className="rounded-xl p-3 text-xs border border-amber-500/30 bg-amber-500/10">
-          <div className="font-semibold text-amber-600 dark:text-amber-400 mb-0.5">
-            {code?.protocol === 'zwave' ? 'Adding the device again' : 'Initial Setup / Post-Factory-Reset Only'}
-          </div>
-          <div className="text-slate-600 dark:text-slate-300">
-            {code?.protocol === 'homekit'
-              ? 'A HomeKit setup code works when the accessory is new or factory reset. To share an accessory that is already in Apple Home, invite people to your home instead.'
-              : code?.protocol === 'zwave'
-                ? 'After excluding or resetting the device, include it again from your controller. It asks for the PIN when adding it with S2 security.'
-                : 'To add an already-paired device to another ecosystem (Matter Multi-Admin), generate a temporary pairing code inside your active smart-home controller.'}
-          </div>
-        </div>
+        {/* One quiet line on when the code works. The common surprise is using it to add an
+            already-paired device to a second app; Z-Wave's PIN box already says when to use it. */}
+        {code && code.protocol !== 'zwave' && (
+          <p data-testid="code-usage-note" className="-mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            {code.protocol === 'homekit'
+              ? 'For a new or reset accessory. Already in Apple Home? Invite people to your home instead.'
+              : 'For a new or reset device. Already set up? Share it from your current app instead.'}
+          </p>
+        )}
 
         {/* Technical details for the code shown: collapsed, since pairing never needs them. */}
         {code && technicalDetails(code, device).length > 0 && (

@@ -436,6 +436,14 @@ describe('Re-pair with several codes', () => {
     expect(within(details).getByText(/find this device among others waiting to pair/)).toBeTruthy();
   });
 
+  it('says in one quiet line when the code works, per protocol, and nothing extra for Z-Wave', async () => {
+    const { user } = renderRepair(makeDevice({ codes: [matterCode(MATTER), homekitCode(HOMEKIT)] }));
+    expect(screen.getByTestId('code-usage-note').textContent).toMatch(/Share it from your current app/);
+    expect(screen.queryByText(/Initial Setup/)).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'HomeKit' }));
+    expect(screen.getByTestId('code-usage-note').textContent).toMatch(/Invite people to your home/);
+  });
+
   it('a single code shows no switch', () => {
     renderRepair(makeDevice({ codes: [matterCode(MATTER)] }));
     expect(screen.queryByRole('tablist', { name: 'Which code' })).toBeNull();
