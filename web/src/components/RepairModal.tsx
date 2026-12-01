@@ -143,8 +143,8 @@ export function RepairModal({
   }, [downloadMenuOpen]);
 
   const displayTitle = device.name || device.model || device.manufacturer || 'Unnamed device';
-  // The room is already the badge above the name, so it isn't repeated here.
-  const subtitle = [device.manufacturer, device.model, category?.name]
+  // What the device is. Room and category are badges above the name.
+  const subtitle = [device.manufacturer, device.model]
     .filter(Boolean)
     .join(' · ');
 
@@ -201,9 +201,15 @@ export function RepairModal({
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
+              {/* How it's organized: room, category, then tags. The subtitle says what it is. */}
               {room && (
                 <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-500/15 text-blue-600 dark:text-blue-400">
                   {room.name}
+                </span>
+              )}
+              {category && (
+                <span className="px-2 py-0.5 rounded-full text-xs font-medium border border-slate-300 dark:border-[#334155] text-slate-600 dark:text-slate-300">
+                  {category.name}
                 </span>
               )}
               {(() => {

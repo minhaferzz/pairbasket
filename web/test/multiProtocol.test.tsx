@@ -426,6 +426,22 @@ describe('Re-pair with several codes', () => {
     expect(screen.getByRole('button', { name: /Edit Details/ })).toBeTruthy();
   });
 
+  it('shows room and category as badges, and only manufacturer and model as the subtitle', () => {
+    render(
+      <RepairModal
+        device={makeDevice({ codes: [matterCode(MATTER)], manufacturer: 'IKEA of Sweden', model: 'ALPSTUGA' })}
+        room={ROOMS[1]}
+        category={CATEGORIES[0]}
+        onClose={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+      />
+    );
+    expect(screen.getByText('Office')).toBeTruthy();
+    expect(screen.getByText('Lights')).toBeTruthy();
+    expect(screen.getByText('IKEA of Sweden · ALPSTUGA')).toBeTruthy();
+  });
+
   it('a single code shows no switch', () => {
     renderRepair(makeDevice({ codes: [matterCode(MATTER)] }));
     expect(screen.queryByRole('tablist', { name: 'Which code' })).toBeNull();
