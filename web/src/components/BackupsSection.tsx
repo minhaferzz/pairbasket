@@ -33,21 +33,23 @@ const DOWNLOADS = [
   {
     href: '/api/v1/export?format=json',
     icon: <FileJson className="w-4 h-4" />,
-    title: 'Vault backup (.json)',
-    detail: 'Every device, area, category and tag, without photos. Restore it below.',
+    title: 'Vault',
+    type: '.json',
+    detail: 'Restores here. No photos.',
   },
   {
     href: '/api/v1/export?format=zip',
     icon: <FileArchive className="w-4 h-4" />,
-    title: 'Backup with photos (.zip)',
-    detail:
-      'The same, plus sticker and device photos. To restore, unzip it and choose the vault.json inside; photos aren’t restored.',
+    title: 'With photos',
+    type: '.zip',
+    detail: 'Restore its vault.json. Photos aren’t restored.',
   },
   {
     href: '/api/v1/export?format=csv',
     icon: <FileSpreadsheet className="w-4 h-4" />,
-    title: 'Spreadsheet (.csv)',
-    detail: 'One row per code, for a spreadsheet or password manager. It can’t be restored.',
+    title: 'Spreadsheet',
+    type: '.csv',
+    detail: 'One row per code. Can’t be restored.',
   },
 ];
 
@@ -213,18 +215,20 @@ export function BackupsSection({
       </Group>
 
       <Group title="Download a copy">
-        <ul className="space-y-2">
+        {/* Side by side where there's room, stacked on a phone. */}
+        <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {DOWNLOADS.map((d) => (
             <li key={d.href}>
               <a
                 href={d.href}
-                className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-[#263148] hover:border-blue-500 hover:bg-blue-500/5"
+                className="h-full flex flex-col gap-1 p-3 rounded-xl border border-slate-200 dark:border-[#263148] hover:border-blue-500 hover:bg-blue-500/5"
               >
-                <span className="text-blue-600 dark:text-blue-400 mt-0.5">{d.icon}</span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">{d.title}</span>
-                  <span className="block text-slate-500 dark:text-slate-400">{d.detail}</span>
+                <span className="flex items-center gap-2 text-sm font-medium">
+                  <span className="text-blue-600 dark:text-blue-400">{d.icon}</span>
+                  {d.title}
+                  <span className="font-normal text-slate-400">{d.type}</span>
                 </span>
+                <span className="text-slate-500 dark:text-slate-400">{d.detail}</span>
               </a>
             </li>
           ))}

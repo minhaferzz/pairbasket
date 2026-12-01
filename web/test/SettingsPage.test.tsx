@@ -238,16 +238,16 @@ describe('Settings · Backups', () => {
 
   it('offers three downloads, honest about what restores', async () => {
     await openBackups();
-    const json = screen.getByRole('link', { name: /Vault backup \(\.json\)/ });
-    const zip = screen.getByRole('link', { name: /Backup with photos \(\.zip\)/ });
-    const csv = screen.getByRole('link', { name: /Spreadsheet \(\.csv\)/ });
+    const json = screen.getByRole('link', { name: /^Vault\s*\.json/ });
+    const zip = screen.getByRole('link', { name: /^With photos\s*\.zip/ });
+    const csv = screen.getByRole('link', { name: /^Spreadsheet\s*\.csv/ });
     expect([json, zip, csv].map((a) => a.getAttribute('href'))).toEqual([
       '/api/v1/export?format=json',
       '/api/v1/export?format=zip',
       '/api/v1/export?format=csv',
     ]);
-    expect(zip.textContent).toContain('photos aren’t restored');
-    expect(csv.textContent).toContain('can’t be restored');
+    expect(zip.textContent).toContain('Photos aren’t restored');
+    expect(csv.textContent).toContain('Can’t be restored');
   });
 
   it('previews a restore in words, rechecks when the choice changes, then restores', async () => {
