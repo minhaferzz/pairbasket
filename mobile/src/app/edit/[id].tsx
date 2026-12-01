@@ -1,10 +1,20 @@
 import { PROTOCOL_LABELS } from '@mattervault/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { DeviceForm, fieldsFromValues, valuesFromDevice, type FormValues } from '@/components/DeviceForm';
-import { Button, ProtocolBadge, Section } from '@/components/ui';
+import { Button, HeaderButton, ProtocolBadge, Section } from '@/components/ui';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
 
@@ -55,17 +65,17 @@ export default function EditDeviceScreen() {
           headerStyle: { backgroundColor: colors.surface },
           headerTitleStyle: { color: colors.text },
           headerLeft: () => (
-            <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={8}>
+            <HeaderButton onPress={() => router.back()}>
               <Text style={styles.action}>Cancel</Text>
-            </Pressable>
+            </HeaderButton>
           ),
           headerRight: () =>
             saving ? (
               <ActivityIndicator color={colors.blueText} />
             ) : (
-              <Pressable accessibilityRole="button" onPress={() => void save()} hitSlop={8}>
+              <HeaderButton onPress={() => void save()}>
                 <Text style={[styles.action, { fontWeight: '600' }]}>Save</Text>
-              </Pressable>
+              </HeaderButton>
             ),
         }}
       />
@@ -103,11 +113,11 @@ export default function EditDeviceScreen() {
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-  content: { padding: 16, gap: 18, paddingBottom: 48 },
-  action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
-  code: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
-  divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  codeText: { flex: 1, fontFamily: fonts.mono, fontSize: 15, color: colors.text },
-  remove: { color: colors.red, fontSize: 15 },
-  missing: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-});
+    content: { padding: 16, gap: 18, paddingBottom: 48 },
+    action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
+    code: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
+    divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+    codeText: { flex: 1, fontFamily: fonts.mono, fontSize: 15, color: colors.text },
+    remove: { color: colors.red, fontSize: 15 },
+    missing: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  });

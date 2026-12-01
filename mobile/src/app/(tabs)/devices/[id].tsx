@@ -8,7 +8,7 @@ import { CodeTray } from '@/components/CodeTray';
 import { LabelExport, type LabelExportHandle } from '@/components/LabelExport';
 import { PickerSheet } from '@/components/PickerSheet';
 import { deliverPng, sanitizeFilename } from '@/lib/exportLabel';
-import { Button, Chip, ProtocolChip } from '@/components/ui';
+import { Button, Chip, HeaderButton, ProtocolChip } from '@/components/ui';
 import type { PendingDevice } from '@/lib/sync';
 import { technicalDetails } from '@/lib/technical';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
@@ -105,23 +105,17 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
         options={{
           headerRight: () => (
             <View style={styles.headerButtons}>
-              <Pressable accessibilityRole="button" onPress={edit} hitSlop={8} style={styles.headerButton}>
+              <HeaderButton onPress={edit}>
                 <Pencil size={17} color={offline ? colors.textFaint : colors.blueText} />
                 <Text style={[styles.headerAction, offline && { color: colors.textFaint }]}>Edit</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="More"
-                onPress={() => setMoreMenu(true)}
-                hitSlop={8}
-                disabled={deleting}
-                style={styles.headerButton}>
+              </HeaderButton>
+              <HeaderButton accessibilityLabel="More" onPress={() => setMoreMenu(true)} disabled={deleting}>
                 {Platform.OS === 'android' ? (
                   <EllipsisVertical size={20} color={colors.blueText} />
                 ) : (
                   <Ellipsis size={22} color={colors.blueText} />
                 )}
-              </Pressable>
+              </HeaderButton>
             </View>
           ),
         }}
@@ -362,8 +356,7 @@ const makeStyles = (colors: Colors) =>
     },
     techHelp: { color: colors.textMuted, fontSize: 12, lineHeight: 16 },
     notes: { color: colors.text, fontSize: 15, lineHeight: 21, padding: 14 },
-    headerButtons: { flexDirection: 'row', alignItems: 'center', gap: 20 },
-    headerButton: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    headerButtons: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     headerAction: { color: colors.blueText, fontSize: 17 },
     missing: {
       flex: 1,

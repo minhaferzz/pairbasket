@@ -48,6 +48,35 @@ export function ProtocolChip({ protocol }: { protocol: Protocol }) {
   );
 }
 
+/**
+ * A button in the navigation header with a full 44 pt touch target. hitSlop can't reach
+ * outside the header's bounds on Android, so the padding is real rather than a slop.
+ */
+export function HeaderButton({
+  onPress,
+  children,
+  disabled,
+  accessibilityLabel,
+}: {
+  onPress: () => void;
+  children: ReactNode;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+}) {
+  const styles = useStyles(makeStyles);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={disabled ? { disabled } : undefined}
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [styles.headerButton, pressed && { opacity: 0.5 }]}>
+      {children}
+    </Pressable>
+  );
+}
+
 export function ProtocolBadge({ protocol }: { protocol: Protocol }) {
   const styles = useStyles(makeStyles);
   const p = useTheme().badges[protocol];
@@ -171,6 +200,15 @@ export const makeStyles = (colors: Colors) =>
     // Tags: a quiet filled chip, as on the web app's device screen.
     chipTag: { backgroundColor: colors.surfaceRaised },
     chipText: { fontSize: 12 },
+    headerButton: {
+      minWidth: 44,
+      minHeight: 44,
+      paddingHorizontal: 8,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
     protocol: { paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5 },
     protocolText: {
       fontFamily: fonts.mono,

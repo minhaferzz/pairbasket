@@ -1,11 +1,11 @@
 import type { Protocol } from '@mattervault/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Scanner } from '@/components/Scanner';
 import { TypeCodeSheet } from '@/components/TypeCodeSheet';
-import { Button } from '@/components/ui';
+import { Button, HeaderButton } from '@/components/ui';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
 
@@ -44,9 +44,9 @@ export default function AddCodeScreen() {
           headerStyle: { backgroundColor: colors.surface },
           headerTitleStyle: { color: colors.text },
           headerLeft: () => (
-            <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={8}>
+            <HeaderButton onPress={() => router.back()}>
               <Text style={styles.action}>Cancel</Text>
-            </Pressable>
+            </HeaderButton>
           ),
         }}
       />
@@ -74,18 +74,18 @@ export default function AddCodeScreen() {
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-  action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
-  sheet: {
-    position: 'absolute',
-    left: 8,
-    right: 8,
-    bottom: 24,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: 22,
-    padding: 12,
-    gap: 8,
-  },
-  problem: { color: colors.amber, fontSize: 14, lineHeight: 19, paddingHorizontal: 6 },
-});
+    action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
+    sheet: {
+      position: 'absolute',
+      left: 8,
+      right: 8,
+      bottom: 24,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      borderRadius: 22,
+      padding: 12,
+      gap: 8,
+    },
+    problem: { color: colors.amber, fontSize: 14, lineHeight: 19, paddingHorizontal: 6 },
+  });

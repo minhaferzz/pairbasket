@@ -7,7 +7,7 @@ import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from '
 import { DeviceCard, cardFromDevice, type CardData } from '@/components/DeviceCard';
 import { FilterSheet } from '@/components/FilterSheet';
 import { PickerSheet } from '@/components/PickerSheet';
-import { Button } from '@/components/ui';
+import { Button, HeaderButton } from '@/components/ui';
 import {
   NO_CRITERIA,
   SORT_LABELS,
@@ -204,10 +204,10 @@ export default function DevicesScreen() {
             barTintColor: colors.surfaceRaised,
           },
           headerRight: () => (
-            <Pressable accessibilityRole="button" onPress={flipThrough} hitSlop={8} style={styles.headerButton}>
+            <HeaderButton onPress={flipThrough}>
               <GalleryHorizontalEnd size={18} color={colors.blueText} />
               <Text style={styles.headerAction}>Flip through</Text>
-            </Pressable>
+            </HeaderButton>
           ),
         }}
       />
@@ -290,7 +290,6 @@ const makeStyles = (colors: Colors) =>
     clearAll: { color: colors.blueText, fontSize: 14, fontWeight: '600' },
     offline: { color: colors.amber, fontSize: 13 },
     sectionTitle: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginTop: 16, marginBottom: 8 },
-    headerButton: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     headerAction: { color: colors.blueText, fontSize: 16 },
     empty: { alignItems: 'center', gap: 16, paddingTop: 48 },
     emptyTitle: { color: colors.textMuted, fontSize: 16 },

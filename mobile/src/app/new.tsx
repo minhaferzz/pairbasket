@@ -1,12 +1,13 @@
 import { parsePairingInput, type Protocol } from '@mattervault/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { CodeLabel } from '@/components/CodeLabel';
 import { DeviceForm, EMPTY_VALUES, fieldsFromValues, type FormValues } from '@/components/DeviceForm';
 import type { PendingCode } from '@/lib/sync';
 import { type Colors, useStyles, useTheme } from '@/theme';
+import { HeaderButton } from '@/components/ui';
 import { useVault } from '@/vault';
 
 /** Saving a scanned or typed code as a new device. Offline, it waits in the queue. */
@@ -39,12 +40,15 @@ export default function NewDeviceScreen() {
     try {
       const result = await saveNewDevice(
         { ...fieldsFromValues(values), codes: [{ payload: params.payload, protocol }] },
-        [code]
+        [code],
       );
       if (result.kind === 'saved') {
         router.dismissTo({ pathname: '/devices/[id]', params: { id: result.device.id } });
       } else {
-        Alert.alert('Saved on this phone', 'Your vault couldn’t be reached. This device will be added the next time it can.');
+        Alert.alert(
+          'Saved on this phone',
+          'Your vault couldn’t be reached. This device will be added the next time it can.',
+        );
         router.dismissTo('/devices');
       }
     } catch (err) {
@@ -64,17 +68,17 @@ export default function NewDeviceScreen() {
           headerStyle: { backgroundColor: colors.surface },
           headerTitleStyle: { color: colors.text },
           headerLeft: () => (
-            <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={8}>
+            <HeaderButton onPress={() => router.back()}>
               <Text style={styles.action}>Cancel</Text>
-            </Pressable>
+            </HeaderButton>
           ),
           headerRight: () =>
             saving ? (
               <ActivityIndicator color={colors.blueText} />
             ) : (
-              <Pressable accessibilityRole="button" onPress={() => void save()} disabled={!code} hitSlop={8}>
+              <HeaderButton onPress={() => void save()} disabled={!code}>
                 <Text style={[styles.action, styles.bold]}>Save</Text>
-              </Pressable>
+              </HeaderButton>
             ),
         }}
       />
@@ -93,9 +97,9 @@ export default function NewDeviceScreen() {
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-  content: { padding: 16, gap: 18, paddingBottom: 48 },
-  action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
-  bold: { fontWeight: '600' },
-  offline: { color: colors.amber, fontSize: 14, lineHeight: 19 },
-  error: { color: colors.red, fontSize: 15 },
-});
+    content: { padding: 16, gap: 18, paddingBottom: 48 },
+    action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
+    bold: { fontWeight: '600' },
+    offline: { color: colors.amber, fontSize: 14, lineHeight: 19 },
+    error: { color: colors.red, fontSize: 15 },
+  });
