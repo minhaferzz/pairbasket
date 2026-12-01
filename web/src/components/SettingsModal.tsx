@@ -650,6 +650,13 @@ export function SettingsModal({
               >
                 <Download className="w-3.5 h-3.5" /> Export ZIP (with Photos)
               </a>
+              <a
+                href="/api/v1/export?format=csv"
+                title="One row per code, for a spreadsheet or password manager. Export only: use JSON or ZIP to back up."
+                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] font-semibold inline-flex items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" /> Export CSV (codes)
+              </a>
               <button
                 type="button"
                 onClick={() =>

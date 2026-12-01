@@ -61,6 +61,7 @@ import {
 } from './services/codes.js';
 import { DEVICE_SELECT_COLUMNS, hydrateDevices } from './services/devices.js';
 import { mergeDevices } from './services/merge.js';
+import { buildCodesCsv } from './services/csvExport.js';
 import { buildExportBundle, importVaultBundle } from './services/exportImport.js';
 import { VaultMirrorService } from './services/mirror.js';
 import { TrashService } from './services/trash.js';
@@ -1941,10 +1942,10 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
     tags: ['Backup & Export'],
     summary: 'Download the whole vault',
     description:
-      'Returns every device not in Trash, with areas, categories and tags, as an attachment. `format=json` (default) is the vault bundle accepted by `POST /api/v1/import`; `format=zip` wraps it as `vault.json` together with the photos under `uploads/`.',
+      'Returns every device not in Trash, with areas, categories and tags, as an attachment. `format=json` (default) is the vault bundle accepted by `POST /api/v1/import`; `format=zip` wraps it as `vault.json` together with the photos under `uploads/`; `format=csv` is a spreadsheet with one row per code (Device, Area, Category, Protocol, Code, PIN, QR text, …), for spreadsheets, password managers and scripts. CSV is export-only.',
     request: {
       query: z.object({
-        format: z.enum(['json', 'zip']).optional().openapi({ description: 'Defaults to json' }),
+        format: z.enum(['json', 'zip', 'csv']).optional().openapi({ description: 'Defaults to json' }),
       }),
     },
     responses: {
@@ -1953,15 +1954,25 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
         content: {
           'application/json': { schema: ExportBundleSchema },
           'application/zip': { schema: z.string().openapi({ type: 'string', format: 'binary' }) },
+          'text/csv': { schema: z.string().openapi({ type: 'string' }) },
         },
       },
     },
   });
   app.get('/api/v1/export', async (c) => {
-    const format = c.req.query('format') === 'zip' ? 'zip' : 'json';
+    const requested = c.req.query('format');
+    const format = requested === 'zip' || requested === 'csv' ? requested : 'json';
     const bundle = buildExportBundle(sqlite, config.appVersion);
-    const jsonBytes = new TextEncoder().encode(JSON.stringify(bundle, null, 2) + '\n');
     const dateSlug = new Date().toISOString().slice(0, 10);
+
+    if (format === 'csv') {
+      return c.body(buildCodesCsv(bundle), 200, {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="mattervault-codes-${dateSlug}.csv"`,
+      });
+    }
+
+    const jsonBytes = new TextEncoder().encode(JSON.stringify(bundle, null, 2) + '\n');
 
     if (format === 'json') {
       return c.body(jsonBytes, 200, {
