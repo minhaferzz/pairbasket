@@ -411,7 +411,7 @@ export function RepairModal({
               className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 flex items-center gap-1.5 cursor-pointer"
             >
               <Pencil className="w-3.5 h-3.5" />
-              <span>Edit details</span>
+              <span>Edit</span>
             </button>
           </div>
         </div>

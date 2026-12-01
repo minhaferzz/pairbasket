@@ -117,7 +117,7 @@ describe('App · live camera when adding a code to a saved device', () => {
   it('Edit offers the switch too, and warns that unsaved changes are lost', async () => {
     const user = await renderApp();
     await openLamp(user);
-    await user.click(screen.getByRole('button', { name: /Edit details/ }));
+    await user.click(screen.getByRole('button', { name: /^Edit$/ }));
     await user.click(screen.getByRole('button', { name: 'Add another code' }));
 
     const dialog = addCodeDialog()!;

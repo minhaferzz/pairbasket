@@ -1,5 +1,6 @@
 import { getMissingFields, type Device } from '@mattervault/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Pencil, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -54,7 +55,7 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
     Alert.alert(`Move ${title} to Trash?`, 'You can restore it from Settings › Trash in the web app.', [
       { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Move to Trash',
+        text: 'Delete',
         style: 'destructive',
         onPress: async () => {
           setDeleting(true);
@@ -76,7 +77,8 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable accessibilityRole="button" onPress={edit} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={edit} hitSlop={8} style={styles.headerButton}>
+              <Pencil size={17} color={offline ? colors.textFaint : colors.blueText} />
               <Text style={[styles.headerAction, offline && { color: colors.textFaint }]}>Edit</Text>
             </Pressable>
           ),
@@ -108,7 +110,14 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
           </View>
         ) : null}
 
-        <Button title="Move to Trash" tone="destructive" busy={deleting} disabled={offline} onPress={confirmDelete} />
+        <Button
+          title="Delete"
+          tone="destructive"
+          icon={<Trash2 size={17} color={colors.red} />}
+          busy={deleting}
+          disabled={offline}
+          onPress={confirmDelete}
+        />
       </ScrollView>
     </>
   );
@@ -291,6 +300,7 @@ const makeStyles = (colors: Colors) =>
     },
     techHelp: { color: colors.textMuted, fontSize: 12, lineHeight: 16 },
     notes: { color: colors.text, fontSize: 15, lineHeight: 21, padding: 14 },
+    headerButton: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     headerAction: { color: colors.blueText, fontSize: 17 },
     missing: {
       flex: 1,

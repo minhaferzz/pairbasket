@@ -1,5 +1,6 @@
 import { PROTOCOL_LABELS, hasProtocol, matchesSearch, type Device, type Protocol } from '@mattervault/shared';
 import { Stack, useRouter } from 'expo-router';
+import { GalleryHorizontalEnd } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
 
@@ -148,7 +149,8 @@ export default function DevicesScreen() {
             hideWhenScrolling: false,
           },
           headerRight: () => (
-            <Pressable accessibilityRole="button" onPress={flipThrough} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={flipThrough} hitSlop={8} style={styles.headerButton}>
+              <GalleryHorizontalEnd size={18} color={colors.blueText} />
               <Text style={styles.headerAction}>Flip through</Text>
             </Pressable>
           ),
@@ -238,6 +240,7 @@ const makeStyles = (colors: Colors) =>
   chipText: { color: colors.textSoft, fontSize: 14 },
   offline: { color: colors.amber, fontSize: 13 },
   sectionTitle: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginTop: 16, marginBottom: 8 },
+  headerButton: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   headerAction: { color: colors.blueText, fontSize: 16 },
   empty: { alignItems: 'center', gap: 16, paddingTop: 48 },
   emptyTitle: { color: colors.textMuted, fontSize: 16 },

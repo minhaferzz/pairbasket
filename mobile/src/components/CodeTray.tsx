@@ -1,5 +1,6 @@
 import { PROTOCOL_LABELS } from '@mattervault/shared';
 import * as Clipboard from 'expo-clipboard';
+import { Check, Copy, QrCode } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -69,12 +70,14 @@ export function CodeTray<T extends LabelCode & { id?: string }>({
           <Button
             style={{ flex: 1 }}
             tone="primary"
+            icon={copied === 'code' ? <Check size={17} color="#ffffff" /> : <Copy size={17} color="#ffffff" />}
             title={copied === 'code' ? 'Copied' : isZWave ? 'Copy PIN' : 'Copy code'}
             onPress={() => void copy('code')}
           />
           {code.qrPayload ? (
             <Button
               style={{ flex: 1 }}
+              icon={copied === 'qr' ? <Check size={17} color={colors.text} /> : <QrCode size={17} color={colors.text} />}
               title={copied === 'qr' ? 'Copied' : 'Copy QR text'}
               onPress={() => void copy('qr')}
             />
