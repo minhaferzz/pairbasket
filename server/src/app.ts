@@ -1950,6 +1950,62 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
 
   app.openapi(
     createRoute({
+      method: 'patch',
+      path: '/api/v1/tags/{id}',
+      tags: ['Tags'],
+      summary: 'Rename a tag, merging it into another tag of that name',
+      description:
+        'Renames the tag. When another tag already has the new name (ignoring case), the two are merged: ' +
+        'devices with this tag get that one instead, and this tag is removed. The response is the tag the ' +
+        'devices now carry, with `merged` saying which happened.',
+      request: {
+        params: z.object({ id: z.string() }),
+        body: { content: { 'application/json': { schema: CreateTagSchema } } },
+      },
+      responses: {
+        200: {
+          description: 'The renamed tag, or the tag it was merged into',
+          content: { 'application/json': { schema: TagSchema.extend({ merged: z.boolean() }) } },
+        },
+        404: { description: 'Not found', content: { 'application/json': { schema: ApiErrorSchema } } },
+      },
+    }),
+    (c) => {
+      const { id } = c.req.valid('param');
+      const { name } = c.req.valid('json');
+      const existing = sqlite.prepare('SELECT id, name FROM tags WHERE id = ?').get(id) as
+        | { id: string; name: string }
+        | undefined;
+      if (!existing) return c.json(jsonError('NOT_FOUND', 'Tag not found'), 404);
+      const target = sqlite
+        .prepare('SELECT id, name FROM tags WHERE LOWER(name) = LOWER(?) AND id != ? LIMIT 1')
+        .get(name, id) as { id: string; name: string } | undefined;
+
+      sqlite.transaction(() => {
+        // The devices' tag list changes either way, so delta sync must hand them out again.
+        sqlite
+          .prepare('UPDATE devices SET updated_at = ? WHERE id IN (SELECT device_id FROM device_tags WHERE tag_id = ?)')
+          .run(new Date().toISOString(), id);
+        if (target) {
+          sqlite
+            .prepare(
+              'INSERT OR IGNORE INTO device_tags (device_id, tag_id) SELECT device_id, ? FROM device_tags WHERE tag_id = ?'
+            )
+            .run(target.id, id);
+          sqlite.prepare('DELETE FROM device_tags WHERE tag_id = ?').run(id);
+          sqlite.prepare('DELETE FROM tags WHERE id = ?').run(id);
+        } else {
+          sqlite.prepare('UPDATE tags SET name = ? WHERE id = ?').run(name, id);
+        }
+        touchVault();
+      })();
+      mirror.schedule();
+      return c.json(target ? { ...target, merged: true } : { id, name, merged: false }, 200);
+    }
+  );
+
+  app.openapi(
+    createRoute({
       method: 'delete',
       path: '/api/v1/tags/{id}',
       tags: ['Tags'],

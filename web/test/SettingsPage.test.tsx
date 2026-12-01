@@ -17,6 +17,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       purgeTrashedDevice: vi.fn(),
       emptyTrash: vi.fn(),
       deleteArea: vi.fn(),
+      renameTag: vi.fn(),
       importBundle: vi.fn(),
       runBackupNow: vi.fn(),
       updateSettings: vi.fn(),
@@ -361,5 +362,80 @@ describe('Settings · General · device details', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     await user.click(toggle);
     expect(api.updateSettings).toHaveBeenCalledWith({ dclLookupEnabled: true });
+  });
+});
+
+describe('Settings · Tags', () => {
+  const TAGS = [
+    { id: 't1', name: 'Thred' },
+    { id: 't2', name: 'Thread' },
+    { id: 't3', name: 'Old' },
+  ];
+  function renderTags() {
+    const onChanged = vi.fn();
+    const devices = [
+      makeDevice({ tags: [TAGS[0]!] }),
+      makeDevice({ tags: [TAGS[0]!, TAGS[1]!] }),
+      makeDevice({ tags: [TAGS[1]!] }),
+    ];
+    function Page() {
+      const [section, setSection] = useState<SettingsSection | null>('tags');
+      return (
+        <SettingsPage
+          areas={AREAS}
+          categories={CATEGORIES}
+          tags={TAGS}
+          devices={devices}
+          trashRetentionDays={14}
+          theme="system"
+          onThemeChange={vi.fn()}
+          section={section}
+          onNavigate={setSection}
+          onClose={vi.fn()}
+          onChanged={onChanged}
+        />
+      );
+    }
+    render(<Page />);
+    return { onChanged, user: userEvent.setup() };
+  }
+
+  it('shows how many devices have each tag, and marks unused ones', () => {
+    renderTags();
+    const row = (name: string) => screen.getByRole('button', { name: `Rename tag ${name}` }).closest('li')!;
+    expect(row('Thred').textContent).toContain('2 devices');
+    expect(row('Thread').textContent).toContain('2 devices');
+    expect(row('Old').textContent).toContain('Unused');
+  });
+
+  it('renames a tag', async () => {
+    vi.mocked(api.renameTag).mockResolvedValue({ id: 't3', name: 'Legacy', merged: false });
+    const { user, onChanged } = renderTags();
+    await user.click(screen.getByRole('button', { name: 'Rename tag Old' }));
+    const field = screen.getByRole('textbox', { name: 'New name for Old' });
+    await user.clear(field);
+    await user.type(field, 'Legacy{Enter}');
+    expect(api.renameTag).toHaveBeenCalledWith('t3', 'Legacy');
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(await screen.findByText('Renamed “Old” to “Legacy”.')).toBeTruthy();
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('asks before renaming onto another tag, which merges them', async () => {
+    vi.mocked(api.renameTag).mockResolvedValue({ id: 't2', name: 'Thread', merged: true });
+    const { user } = renderTags();
+    await user.click(screen.getByRole('button', { name: 'Rename tag Thred' }));
+    const field = screen.getByRole('textbox', { name: 'New name for Thred' });
+    await user.clear(field);
+
+    confirmSpy.mockReturnValueOnce(false);
+    await user.type(field, 'thread{Enter}');
+    expect(String(confirmSpy.mock.calls[0]![0])).toContain('Merge “Thred” into “Thread”?');
+    expect(String(confirmSpy.mock.calls[0]![0])).toContain('2 devices tagged “Thred” will be tagged “Thread” instead');
+    expect(api.renameTag).not.toHaveBeenCalled();
+
+    await user.keyboard('{Enter}');
+    expect(api.renameTag).toHaveBeenCalledWith('t1', 'thread');
+    expect(await screen.findByText('Merged “Thred” into “Thread”.')).toBeTruthy();
   });
 });

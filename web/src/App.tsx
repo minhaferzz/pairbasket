@@ -287,6 +287,9 @@ export function App() {
     [areaMap, catMap]
   );
 
+  // Tags with how many devices have each, suggested while typing a device's tags.
+  const tagSuggestions = useMemo(() => tagOptions.map((o) => ({ name: o.label, count: o.count })), [tagOptions]);
+
   const filteredDevices = useMemo(
     () => sortDevices(filterDevices(devices, criteria, names), sortBy, names),
     [devices, criteria, names, sortBy]
@@ -1138,6 +1141,7 @@ export function App() {
 
       {showBulkEditModal && (
         <BulkEditModal
+          tagSuggestions={tagSuggestions}
           selectedIds={selectedDevices.map((d) => d.id)}
           areas={areas}
           categories={categories}
@@ -1153,6 +1157,7 @@ export function App() {
 
       {showAddModal && (
         <AddScanModal
+          tagSuggestions={tagSuggestions}
           areas={areas}
           categories={categories}
           httpsPort={httpsPort}
@@ -1184,6 +1189,7 @@ export function App() {
 
       {editingDevice && (
         <EditDeviceModal
+          tagSuggestions={tagSuggestions}
           device={editingDevice}
           areas={areas}
           categories={categories}

@@ -72,7 +72,7 @@ const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: 
     key: 'tags',
     label: 'Tags',
     icon: <TagIcon className="w-4 h-4" />,
-    intro: 'Tags are added while editing a device. Deleting one removes it from every device.',
+    intro: 'Tags are added on a device as you type. Rename one to fix it everywhere; renaming onto another tag merges the two.',
   },
   {
     key: 'backups',
@@ -127,6 +127,7 @@ export function SettingsPage({
   const [newCategory, setNewCategory] = useState('');
   const [editingArea, setEditingArea] = useState<{ id: string; name: string } | null>(null);
   const [editingCategory, setEditingCategory] = useState<{ id: string; name: string } | null>(null);
+  const [editingTag, setEditingTag] = useState<{ id: string; name: string } | null>(null);
 
   const [settings, setSettings] = useState<SettingsState | null>(null);
   const [backups, setBackups] = useState<BackupLogItem[]>([]);
@@ -195,6 +196,33 @@ export function SettingsPage({
     if (!window.confirm(`Delete the category "${category.name}"?${detail}`)) return;
     void runAction('Failed to delete category', async () => {
       await api.deleteCategory(category.id);
+      onChanged();
+    });
+  };
+
+  const tagCount = (tag: Tag) => devices.filter((d) => d.tags.some((t) => t.id === tag.id)).length;
+
+  /** Renames a tag. Onto another tag's name it merges the two, which asks first. */
+  const handleRenameTag = (tag: Tag, raw: string) => {
+    const name = raw.trim();
+    if (!name || name === tag.name) {
+      setEditingTag(null);
+      return;
+    }
+    const target = tags.find((t) => t.id !== tag.id && t.name.toLowerCase() === name.toLowerCase());
+    if (
+      target &&
+      !window.confirm(
+        `Merge “${tag.name}” into “${target.name}”?\n\n` +
+          `${plural(tagCount(tag), 'device')} tagged “${tag.name}” will be tagged “${target.name}” instead, and “${tag.name}” goes away.`
+      )
+    ) {
+      return;
+    }
+    void runAction('Failed to rename tag', async () => {
+      const res = await api.renameTag(tag.id, name);
+      setEditingTag(null);
+      setMessage(res.merged ? `Merged “${tag.name}” into “${res.name}”.` : `Renamed “${tag.name}” to “${res.name}”.`);
       onChanged();
     });
   };
@@ -596,29 +624,88 @@ export function SettingsPage({
               <div className="space-y-2.5">
                 {tags.length === 0 ? (
                   <div className="py-6 text-center rounded-xl border border-dashed border-slate-200 dark:border-[#263148] text-slate-500 dark:text-slate-400">
-                    No tags yet. Add tags when creating or editing any device.
+                    No tags yet. Add them while adding or editing a device.
                   </div>
                 ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {tags.map((t) => (
-                      <span
-                        key={t.id}
-                        className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148]"
-                      >
-                        <span>{t.name}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteTag(t)}
-                          className="p-1.5 rounded-full text-slate-400 hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
-                          title="Delete tag"
-                          aria-label={`Delete tag ${t.name}`}
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {tags.map((t) => {
+                      const count = tagCount(t);
+                      const editing = editingTag?.id === t.id;
+                      return (
+                        <li
+                          key={t.id}
+                          className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border ${
+                            editing ? 'border-blue-500' : 'border-slate-200 dark:border-[#263148]'
+                          }`}
                         >
-                          {/* A chip's remove mark, as on the filter chips; it still asks first. */}
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
+                          {editing ? (
+                            <input
+                              type="text"
+                              value={editingTag.name}
+                              onChange={(e) => setEditingTag({ id: t.id, name: e.target.value })}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') setEditingTag(null);
+                                if (e.key === 'Enter') handleRenameTag(t, editingTag.name);
+                              }}
+                              aria-label={`New name for ${t.name}`}
+                              autoFocus
+                              className="flex-1 min-w-0 bg-transparent text-xs focus:outline-none"
+                            />
+                          ) : (
+                            <span className="min-w-0 flex items-baseline gap-2">
+                              <span className="truncate font-medium">{t.name}</span>
+                              <span className={`shrink-0 ${count ? 'text-slate-500 dark:text-slate-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                                {count ? plural(count, 'device') : 'Unused'}
+                              </span>
+                            </span>
+                          )}
+                          <div className="flex items-center gap-1 shrink-0">
+                            {editing ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRenameTag(t, editingTag.name)}
+                                  className="p-2 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
+                                  title="Save"
+                                >
+                                  <Check className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingTag(null)}
+                                  className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 dark:hover:bg-slate-700/40 cursor-pointer"
+                                  title="Cancel"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingTag({ id: t.id, name: t.name })}
+                                  className="p-2 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-500/10 cursor-pointer"
+                                  title="Rename tag"
+                                  aria-label={`Rename tag ${t.name}`}
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteTag(t)}
+                                  className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
+                                  title="Delete tag"
+                                  aria-label={`Delete tag ${t.name}`}
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 )}
               </div>
             )}

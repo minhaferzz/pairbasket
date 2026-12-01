@@ -404,6 +404,48 @@ describe('MatterVault Server API', () => {
     logs.mockRestore();
   });
 
+  it('renames a tag, and merges it into an existing tag of the new name', async () => {
+    const ctx = createTestServer();
+    const json = (method: string, body: unknown) => ({
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const create = async (code: string, tagNames: string[]) =>
+      (await (
+        await ctx.app.request('/api/v1/devices', json('POST', { codes: [{ payload: code, protocol: 'homekit' }], tagNames }))
+      ).json()) as any;
+    const a = await create('482-91-357', ['Thred']);
+    const b = await create('482-91-358', ['Thread']);
+    const both = await create('482-91-359', ['Thred', 'Thread']);
+    const tags = (await (await ctx.app.request('/api/v1/tags')).json()) as any[];
+    const thred = tags.find((t) => t.name === 'Thred');
+    const thread = tags.find((t) => t.name === 'Thread');
+    const before = new Date().toISOString();
+    await new Promise((r) => setTimeout(r, 5));
+
+    // A plain rename keeps the tag.
+    const cased = (await (await ctx.app.request(`/api/v1/tags/${thread.id}`, json('PATCH', { name: 'Thread network' }))).json()) as any;
+    expect(cased).toEqual({ id: thread.id, name: 'Thread network', merged: false });
+
+    // Renaming onto an existing name (in any case) merges.
+    const merged = await ctx.app.request(`/api/v1/tags/${thred.id}`, json('PATCH', { name: 'thread NETWORK' }));
+    expect(merged.status).toBe(200);
+    expect(await merged.json()).toEqual({ id: thread.id, name: 'Thread network', merged: true });
+
+    const after = (await (await ctx.app.request('/api/v1/tags')).json()) as any[];
+    expect(after.map((t) => t.name)).toEqual(['Thread network']);
+    const devices = (await (await ctx.app.request('/api/v1/devices')).json()) as any[];
+    for (const id of [a.id, b.id, both.id]) {
+      expect(devices.find((d) => d.id === id).tags.map((t: any) => t.name)).toEqual(['Thread network']);
+    }
+    // Every device whose tags changed comes back in a delta sync.
+    const delta = (await (await ctx.app.request(`/api/v1/devices?updatedSince=${encodeURIComponent(before)}`)).json()) as any[];
+    expect(delta.map((d) => d.id).sort()).toEqual([a.id, b.id, both.id].sort());
+
+    expect((await ctx.app.request('/api/v1/tags/nope', json('PATCH', { name: 'x' }))).status).toBe(404);
+  });
+
   it('takes the vault.json mirror from AUTO_JSON_MIRROR only, dropping an override saved by the old switch', async () => {
     const ctx = createTestServer({ autoJsonMirror: true });
     ctx.dbHandle.sqlite.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('auto_json_mirror', 'false')").run();

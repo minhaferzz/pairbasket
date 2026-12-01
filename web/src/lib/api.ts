@@ -249,6 +249,13 @@ export const api = {
     request<{ ok: true }>(`/api/v1/categories/${id}`, { method: 'DELETE' }),
 
   listTags: () => request<Tag[]>('/api/v1/tags'),
+  /** Renames a tag; onto another tag's name (any case) it merges into that one (`merged`). */
+  renameTag: (id: string, name: string) =>
+    request<Tag & { merged: boolean }>(`/api/v1/tags/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    }),
   deleteTag: (id: string) => request<{ ok: true }>(`/api/v1/tags/${id}`, { method: 'DELETE' }),
 
   importBundle: (bundle: ExportBundle, opts: { dryRun: boolean; strategy: 'skip' | 'overwrite' }) =>

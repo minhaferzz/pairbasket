@@ -25,6 +25,7 @@ function setup() {
     onClose: vi.fn(),
     onSaved: vi.fn(),
     onTaxonomyChanged: vi.fn(),
+    tagSuggestions: [{ name: 'Thread', count: 4 }],
   };
   render(<BulkEditModal {...props} />);
   return { props, user: userEvent.setup() };
@@ -92,5 +93,12 @@ describe('BulkEditModal', () => {
 
     expect(await screen.findByText('Vault is read-only')).toBeTruthy();
     expect(props.onSaved).not.toHaveBeenCalled();
+  });
+
+  it('adds tags picked from the vault’s, in the vault’s spelling', async () => {
+    const { user } = setup();
+    await user.type(screen.getByLabelText(/Add tags/), 'thread{Enter}Garage{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
+    expect(api.bulkUpdateDevices).toHaveBeenCalledWith({ ids: ['d1', 'd2'], addTags: ['Thread', 'Garage'] });
   });
 });
