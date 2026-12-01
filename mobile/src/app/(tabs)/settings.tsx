@@ -20,8 +20,8 @@ function when(iso: string | null): string {
 }
 
 export default function SettingsScreen() {
-  const { connection, route, online, snapshot, queue, syncing, sync, disconnect, setAwayUrl, lastSyncError } = useVault();
-  const [editingAway, setEditingAway] = useState(false);
+  const { connection, route, online, snapshot, queue, syncing, sync, disconnect, setAddress, lastSyncError } = useVault();
+  const [editing, setEditing] = useState<'home' | 'away' | null>(null);
   const { prefs, setRequireBiometrics } = useLock();
   const [lockBusy, setLockBusy] = useState(false);
   const biometricName = Platform.OS === 'ios' ? 'Face ID' : 'fingerprint or face unlock';
@@ -75,11 +75,15 @@ export default function SettingsScreen() {
               <Text style={styles.url}>{lastSyncError}</Text>
             ) : null}
           </View>
-          <Row label="Home address" value={connection?.serverUrl.replace(/^https?:\/\//, '')} />
+          <Row
+            label="Home address"
+            value={connection?.serverUrl.replace(/^https?:\/\//, '')}
+            onPress={() => setEditing('home')}
+          />
           <Row
             label="Away address"
             value={connection?.awayUrl ? connection.awayUrl.replace(/^https?:\/\//, '') : 'Add'}
-            onPress={() => setEditingAway(true)}
+            onPress={() => setEditing('away')}
           />
           <Row label="Devices" value={String(snapshot.devices.length)} />
           <Row label="Waiting to sync" value={String(waiting)} last />
@@ -112,13 +116,11 @@ export default function SettingsScreen() {
 
         <Button title="Disconnect this phone" tone="destructive" onPress={confirmDisconnect} />
         <AddressSheet
-          visible={editingAway}
-          initial={connection?.awayUrl ?? ''}
-          onClose={() => setEditingAway(false)}
-          onSave={async (url) => {
-            await setAwayUrl(url);
-            setEditingAway(false);
-          }}
+          kind={editing ?? 'away'}
+          visible={editing !== null}
+          initial={(editing === 'home' ? connection?.serverUrl : connection?.awayUrl) ?? ''}
+          onClose={() => setEditing(null)}
+          onSave={(url) => setAddress(editing ?? 'away', url)}
         />
         <Text style={styles.version}>MatterVault {Constants.expoConfig?.version ?? ''}</Text>
       </ScrollView>

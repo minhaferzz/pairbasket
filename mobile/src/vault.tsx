@@ -75,6 +75,9 @@ const routeDeps = {
   randomBytes: (n: number) => Crypto.getRandomBytes(n),
 };
 
+/** What checking a newly entered address found. */
+export type AddressCheck = 'verified' | 'unreachable' | 'unrecognized' | 'outdated' | 'removed';
+
 export type SaveResult = { kind: 'saved'; device: Device } | { kind: 'queued'; item: PendingDevice };
 
 interface VaultContextValue {
@@ -90,8 +93,12 @@ interface VaultContextValue {
   lastSyncError: string | null;
   connect: (connection: Connection) => Promise<void>;
   disconnect: () => Promise<void>;
-  /** Sets or clears the away (Tailscale) address. */
-  setAwayUrl: (url: string | null) => Promise<void>;
+  /**
+   * Changes the home address or sets/clears the away address, saving it even if it can't be
+   * checked from here (the key still only goes to an address that proves itself), and says
+   * what the check found.
+   */
+  setAddress: (which: 'home' | 'away', url: string | null) => Promise<AddressCheck>;
   sync: () => Promise<void>;
   checkCode: (payload: string, protocol?: Protocol) => Promise<CheckedCode>;
   saveNewDevice: (input: CreateDeviceInput, codes: PendingCode[]) => Promise<SaveResult>;
@@ -255,18 +262,28 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     [commitSnapshot, commitQueue, applyRoute]
   );
 
-  const setAwayUrl = useCallback(
-    async (url: string | null) => {
+  const setAddress = useCallback(
+    async (which: 'home' | 'away', url: string | null): Promise<AddressCheck> => {
       const c = connectionRef.current;
-      if (!c) return;
-      const next: Connection = { ...c, awayUrl: url?.trim() ? normalizeServerUrl(url) : null };
+      if (!c) throw new Error('Not connected to a vault.');
+      const value = url?.trim() ? normalizeServerUrl(url) : null;
+      if (which === 'home' && !value) throw new Error('The home address can’t be empty.');
+      const next: Connection = which === 'home' ? { ...c, serverUrl: value! } : { ...c, awayUrl: value };
       assertSafeConnection(next);
+      // Check just this address. Saved either way: until it proves itself it's never sent the key.
+      let check: AddressCheck = 'removed';
+      if (value) {
+        const found = await findServer({ serverUrl: value, apiKey: c.apiKey }, routeDeps);
+        check = found.route ? 'verified' : found.outdated ? 'outdated' : found.unrecognized ? 'unrecognized' : 'unreachable';
+      }
       await store.saveConnection(next);
       connectionRef.current = next;
       setConnection(next);
+      applyRoute(null);
       void sync();
+      return check;
     },
-    [sync]
+    [sync, applyRoute]
   );
 
   const disconnect = useCallback(async () => {
@@ -439,7 +456,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       lastSyncError,
       connect,
       disconnect,
-      setAwayUrl,
+      setAddress,
       sync,
       checkCode,
       saveNewDevice,
@@ -462,7 +479,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       lastSyncError,
       connect,
       disconnect,
-      setAwayUrl,
+      setAddress,
       sync,
       checkCode,
       saveNewDevice,
