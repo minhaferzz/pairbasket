@@ -355,8 +355,8 @@ describe('Settings · General · device details', () => {
     vi.mocked(api.updateSettings).mockResolvedValue({} as never);
     const { user } = renderSettings();
     await user.click(nav().getByRole('button', { name: 'General' }));
-    const toggle = await screen.findByRole('switch', { name: 'Look up makers and models' });
-    expect((toggle as HTMLInputElement).checked).toBe(false);
+    const toggle = await screen.findByRole('switch', { name: 'Look up maker and model' });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
     await user.click(toggle);
     expect(api.updateSettings).toHaveBeenCalledWith({ dclLookupEnabled: true });
   });

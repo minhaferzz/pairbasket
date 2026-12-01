@@ -28,6 +28,7 @@ import {
 import type { ThemePreference } from '../hooks/useTheme.js';
 import type { SettingsSection } from '../lib/settingsRoute.js';
 import { BackupsSection } from './BackupsSection.js';
+import { Switch } from './Switch.js';
 import { QrDisplay } from './QrDisplay.js';
 
 interface SettingsPageProps {
@@ -802,16 +803,17 @@ export function SettingsPage({
           </div>
         )}
         {shown === 'general' && (
-          <div className="space-y-4">
-            <section className="rounded-2xl border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] p-4 space-y-3">
-              <h4 className="text-sm font-semibold">Appearance</h4>
-              <p className="text-slate-600 dark:text-slate-300">
-                How MatterVault looks in this browser. System follows your device’s light or dark setting.
-              </p>
+          // One list of settings, each a label on the left and its control on the right.
+          <div className="rounded-2xl border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] divide-y divide-slate-200 dark:divide-[#263148]">
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4">
+              <div className="min-w-0">
+                <div className="text-sm font-medium">Theme</div>
+                <div className="text-slate-500 dark:text-slate-400">System follows your device’s light or dark setting.</div>
+              </div>
               <div
                 role="radiogroup"
                 aria-label="Theme"
-                className="inline-grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] text-sm font-medium"
+                className="inline-grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] text-xs font-medium"
               >
                 {THEMES.map((t) => (
                   <button
@@ -820,7 +822,7 @@ export function SettingsPage({
                     role="radio"
                     aria-checked={theme === t.value}
                     onClick={() => onThemeChange(t.value)}
-                    className={`px-5 py-1.5 rounded-lg cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-lg cursor-pointer ${
                       theme === t.value
                         ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white shadow-xs'
                         : 'text-slate-500 dark:text-slate-400'
@@ -830,32 +832,26 @@ export function SettingsPage({
                   </button>
                 ))}
               </div>
-            </section>
+            </div>
 
             {settings && (
-              <section className="rounded-2xl border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] p-4 space-y-3">
-                <h4 className="text-sm font-semibold">Device details</h4>
-                <label className="flex items-start justify-between gap-4 cursor-pointer">
-                  <span className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                    When you add a Matter device, fill in its maker and model from the Connectivity Standards
-                    Alliance’s public product list. Only the vendor and product IDs are looked up, never the setup
-                    code.
-                  </span>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    aria-label="Look up makers and models"
-                    checked={settings.dclLookupEnabled}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      void runAction('That setting couldn’t be saved', async () => {
-                        setSettings(await api.updateSettings({ dclLookupEnabled: checked }));
-                      });
-                    }}
-                    className="accent-blue-600 mt-1 shrink-0"
-                  />
-                </label>
-              </section>
+              <div className="flex items-center justify-between gap-6 p-4">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium">Look up maker and model</div>
+                  <div className="text-slate-500 dark:text-slate-400">
+                    For new Matter devices, from the CSA’s public product list. Only the product IDs are sent.
+                  </div>
+                </div>
+                <Switch
+                  label="Look up maker and model"
+                  checked={settings.dclLookupEnabled}
+                  onChange={(checked) =>
+                    void runAction('That setting couldn’t be saved', async () => {
+                      setSettings(await api.updateSettings({ dclLookupEnabled: checked }));
+                    })
+                  }
+                />
+              </div>
             )}
           </div>
         )}
