@@ -1,4 +1,4 @@
-import type { Category, ParseResponse, Room } from '@mattervault/shared';
+import type { Category, Device, ParseResponse, Room } from '@mattervault/shared';
 import { AlertTriangle, ArrowLeft, CheckCircle2, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiClientError } from '../lib/api.js';
@@ -8,12 +8,21 @@ import { CodeTile } from './CodeTile.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
 
 interface AddScanModalProps {
-  rooms: Room[];
-  categories: Category[];
+  rooms?: Room[];
+  categories?: Category[];
   httpsPort?: number | null;
   onClose: () => void;
-  onSaved: () => void;
-  onTaxonomyChanged: () => void;
+  onSaved?: () => void;
+  onTaxonomyChanged?: () => void;
+  /**
+   * Add a code to this existing device instead of creating a device: the same scanner as
+   * step 1, then a review, then `onAddCode`. Re-pair saves the code there; Edit holds it
+   * until its Save. An error thrown by `onAddCode` is shown here and the dialog stays open.
+   */
+  targetDevice?: Device;
+  onAddCode?: (res: ParseResponse) => Promise<void> | void;
+  /** A line under the title when adding to a device, such as when the code is saved. */
+  targetNote?: string;
   /** Close the scanner and show the Incomplete filter, to finish devices saved while scanning several. */
   onReviewIncomplete?: () => void;
 }
@@ -44,13 +53,16 @@ const serialFrom = (codes: ParseResponse[]) => {
 };
 
 export function AddScanModal({
-  rooms,
-  categories,
+  rooms = [],
+  categories = [],
   httpsPort,
   onClose,
-  onSaved,
-  onTaxonomyChanged,
+  onSaved = () => {},
+  onTaxonomyChanged = () => {},
   onReviewIncomplete,
+  targetDevice,
+  onAddCode,
+  targetNote,
 }: AddScanModalProps) {
   const [step, setStep] = useState<Step>('code');
   const [tab, setTab] = useState<TabMode>('camera');
@@ -63,6 +75,8 @@ export function AddScanModal({
   // The device's codes, primary first. A device with stickers for two ecosystems (say
   // Matter and HomeKit) gets both here, via "Add another code".
   const [codes, setCodes] = useState<ParseResponse[]>([]);
+  // With a targetDevice: the code read, shown for review before onAddCode.
+  const [reviewing, setReviewing] = useState<ParseResponse | null>(null);
   // Each step starts at the top, so the camera is always where the eye expects it.
   const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -223,6 +237,115 @@ export function AddScanModal({
   const field =
     'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] hover:border-slate-300 dark:hover:border-[#33405c] focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500';
   const isDuplicate = codes.some((c) => c.duplicateDeviceId && c.duplicateBlocking);
+
+  if (targetDevice) {
+    const deviceName = targetDevice.name || targetDevice.model || targetDevice.manufacturer || 'this device';
+    const blocked = Boolean(
+      reviewing?.duplicateDeviceId &&
+        (reviewing.duplicateBlocking || reviewing.duplicateDeviceId === targetDevice.id)
+    );
+    const confirm = async () => {
+      if (!reviewing || !onAddCode) return;
+      setSaving(true);
+      setError(null);
+      try {
+        await onAddCode(reviewing);
+        onClose();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not add the code');
+      } finally {
+        setSaving(false);
+      }
+    };
+    return (
+      <div
+        // Above the Re-pair or Edit dialog it was opened from.
+        className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-code-title"
+          className="bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 id="add-code-title" className="text-base font-semibold">
+                Add a code
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                For {deviceName}
+                {targetNote ? ` · ${targetNote}` : ''}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="p-1.5 rounded-lg bg-slate-100 dark:bg-[#1a2234] text-slate-500 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {statusMessage && (
+            <div role="status" className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-600 dark:text-emerald-400">
+              {statusMessage}
+            </div>
+          )}
+          {error && (
+            <div role="alert" className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
+              {error}
+            </div>
+          )}
+
+          {reviewing ? (
+            <div className="space-y-3 text-xs">
+              <CodeTile code={reviewing.code} isNew warning={duplicateNote(reviewing, targetDevice.id)} />
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setReviewing(null);
+                  }}
+                  className="h-11 rounded-lg border border-slate-300 dark:border-[#334155] bg-slate-50 dark:bg-[#1a2234] font-semibold cursor-pointer"
+                >
+                  Scan again
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void confirm()}
+                  disabled={saving || blocked}
+                  className="h-11 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {saving ? 'Adding…' : 'Add to this device'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <CodeCapture
+              active={!reviewing}
+              httpsPort={null}
+              initialTab={tab}
+              onTabChange={setTab}
+              ownDeviceId={targetDevice.id}
+              onCode={(res) => {
+                setError(null);
+                setReviewing(res);
+              }}
+              onStatus={setStatusMessage}
+              onError={setError}
+              continueLabel="Review code"
+            />
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

@@ -231,7 +231,7 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
     expect(screen.getByText('Step 2 of 2 · Details')).toBeTruthy();
   });
 
-  it('Edit: the form gives way to the scanner and comes back unchanged', async () => {
+  it('Edit: Add another code opens the Add dialog for this device; closing it leaves the form as it was', async () => {
     render(
       <EditDeviceModal
         device={makeDevice({ name: 'Eve Energy', codes: [matterCode(MATTER)] })}
@@ -248,17 +248,44 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
     await user.type(nameInput, 'Office plug');
 
     await user.click(screen.getByRole('button', { name: 'Add another code' }));
-    expect(screen.getByRole('heading', { name: 'Add another code' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Save Changes' })).toBeNull();
+    const dialog = screen.getByRole('dialog', { name: 'Add a code' });
+    expect(within(dialog).getByText('For Eve Energy · saved when you press Save')).toBeTruthy();
+    expect(within(dialog).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Camera', 'Photo', 'Type code']);
+    // Adding to a device: no "Scan several devices", no details step.
+    expect(within(dialog).queryByRole('switch')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Back to the device' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Add a code' })).toBeNull();
     expect(screen.getByDisplayValue('Office plug')).toBeTruthy();
   });
 
-  it('Re-pair: the codes give way to the scanner until Back', async () => {
+  it('Edit: a code already on the device is refused inside the Add dialog, which stays open', async () => {
+    render(
+      <EditDeviceModal
+        device={makeDevice({ codes: [homekitCode(HOMEKIT)] })}
+        rooms={ROOMS}
+        categories={CATEGORIES}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+        onTaxonomyChanged={vi.fn()}
+      />
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Add another code' }));
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '48291357');
+    await user.click(screen.getByRole('button', { name: 'Review code' }));
+    await user.click(await screen.findByRole('button', { name: 'Add to this device' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Add a code' });
+    expect(within(dialog).getByText('That code is already on this device.')).toBeTruthy();
+    expect(screen.queryByText('NEW', { selector: 'form *' })).toBeNull();
+  });
+
+  it('Re-pair: Add a code opens the Add dialog for this device', async () => {
     render(
       <RepairModal
-        device={makeDevice({ codes: [matterCode(MATTER)] })}
+        device={makeDevice({ name: 'Eve Energy', codes: [matterCode(MATTER)] })}
         onClose={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
@@ -267,10 +294,10 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Add a code' }));
-    expect(screen.getByRole('heading', { name: 'Add a code' })).toBeTruthy();
-    expect(screen.queryByText('Manual pairing code')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Edit Details/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Back to the codes' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add a code' });
+    expect(within(dialog).getByText('For Eve Energy')).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Add a code' })).toBeNull();
     expect(screen.getByText('Manual pairing code')).toBeTruthy();
   });
 });
@@ -305,8 +332,11 @@ describe('Edit: pairing codes', () => {
     await user.click(screen.getByRole('button', { name: 'Add another code' }));
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
     await typeCode(user, '48291357');
-    await user.click(screen.getByRole('button', { name: 'Add to this device' }));
+    await user.click(screen.getByRole('button', { name: 'Review code' }));
+    await user.click(await screen.findByRole('button', { name: 'Add to this device' }));
 
+    // The Add dialog closes; the code waits in the form, marked NEW.
+    expect(screen.queryByRole('dialog', { name: 'Add a code' })).toBeNull();
     expect(await screen.findByText('NEW')).toBeTruthy();
     expect(screen.getByText('2 codes · 1 unsaved')).toBeTruthy();
     expect(screen.getByText('New codes are saved when you press Save.')).toBeTruthy();
