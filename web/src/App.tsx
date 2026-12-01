@@ -1,9 +1,13 @@
 import {
   PROTOCOL_LABELS,
-  hasProtocol,
+  activeFilterCount,
+  filterDevices,
   isIncomplete,
-  matchesSearch,
+  sortDevices,
   type Category,
+  type Criteria,
+  type NameLookup,
+  type SortBy,
   type Device,
   type MetaResponse,
   type Protocol,
@@ -27,6 +31,7 @@ import {
   QrCode,
   Search,
   Settings,
+  SlidersHorizontal,
   Sun,
   Trash2,
   X,
@@ -38,6 +43,7 @@ import { DeviceCard } from './components/DeviceCard.js';
 import { EditDeviceModal } from './components/EditDeviceModal.js';
 import { MergeModal } from './components/MergeModal.js';
 import { MultiSelectDropdown } from './components/MultiSelectDropdown.js';
+import { FilterSheet } from './components/FilterSheet.js';
 import { FlipThrough } from './components/FlipThrough.js';
 import { PrintSheet } from './components/PrintSheet.js';
 import { RepairModal } from './components/RepairModal.js';
@@ -83,7 +89,7 @@ export function App() {
 
   const [incompleteOnly, setIncompleteOnly] = useState(false);
   const [showRetired, setShowRetired] = useState(false);
-  const [sortBy, setSortBy] = useState<'updated' | 'name' | 'area' | 'newest'>('updated');
+  const [sortBy, setSortBy] = useState<SortBy>('updated');
   const [selectedAreaIds, setSelectedAreaIds] = useState<string[]>([]);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [selectedTagNames, setSelectedTagNames] = useState<string[]>([]);
@@ -93,6 +99,7 @@ export function App() {
   const [collapsedAreas, setCollapsedAreas] = useState<Set<string>>(() => new Set());
   const [printMode, setPrintMode] = useState(false);
   const [flippingThrough, setFlippingThrough] = useState(false);
+  const [showFilterSheet, setShowFilterSheet] = useState(false);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -255,78 +262,56 @@ export function App() {
     return tags.map((t) => ({ value: t.name, label: t.name, count: counts.get(t.name) ?? 0 }));
   }, [devices, tags]);
 
-  const filteredDevices = useMemo(() => {
-    const filtered = devices.filter((d) => {
-      if (!showRetired && d.status === 'retired') {
-        return false;
-      }
-      if (incompleteOnly && !isIncomplete(d)) {
-        return false;
-      }
-      if (selectedAreaIds.length > 0) {
-        const matchesUnassigned = !d.areaId && selectedAreaIds.includes('__unassigned__');
-        const matchesArea = Boolean(d.areaId && selectedAreaIds.includes(d.areaId));
-        if (!matchesUnassigned && !matchesArea) return false;
-      }
-      if (
-        selectedCategoryIds.length > 0 &&
-        (!d.categoryId || !selectedCategoryIds.includes(d.categoryId))
-      ) {
-        return false;
-      }
-      if (
-        selectedTagNames.length > 0 &&
-        !d.tags.some((t) => selectedTagNames.includes(t.name))
-      ) {
-        return false;
-      }
-      if (
-        selectedProtocols.length > 0 &&
-        !selectedProtocols.some((p) => hasProtocol(d, p as Protocol))
-      ) {
-        return false;
-      }
-      if (search.trim()) {
-        const ctx = {
-          areaName: d.areaId ? areaMap.get(d.areaId)?.name : null,
-          categoryName: d.categoryId ? catMap.get(d.categoryId)?.name : null,
-        };
-        if (!matchesSearch(d, search, ctx)) return false;
-      }
-      return true;
-    });
+  // The filter state gathered in the shape the shared rules (and the Filters sheet) use.
+  const criteria = useMemo<Criteria>(
+    () => ({
+      search,
+      areaIds: selectedAreaIds,
+      categoryIds: selectedCategoryIds,
+      tagNames: selectedTagNames,
+      protocols: selectedProtocols as Protocol[],
+      incompleteOnly,
+      showRetired,
+    }),
+    [
+      search,
+      selectedAreaIds,
+      selectedCategoryIds,
+      selectedTagNames,
+      selectedProtocols,
+      incompleteOnly,
+      showRetired,
+    ]
+  );
 
-    const displayName = (d: Device) =>
-      (d.name || d.model || d.manufacturer || '').toLowerCase();
+  const names = useMemo<NameLookup>(
+    () => ({
+      areaName: (id) => areaMap.get(id)?.name,
+      categoryName: (id) => catMap.get(id)?.name,
+    }),
+    [areaMap, catMap]
+  );
 
-    return [...filtered].sort((a, b) => {
-      if (sortBy === 'name') {
-        return displayName(a).localeCompare(displayName(b));
-      }
-      if (sortBy === 'area') {
-        const rA = a.areaId ? (areaMap.get(a.areaId)?.name ?? '') : '\uffff';
-        const rB = b.areaId ? (areaMap.get(b.areaId)?.name ?? '') : '\uffff';
-        const cmp = rA.localeCompare(rB);
-        return cmp !== 0 ? cmp : displayName(a).localeCompare(displayName(b));
-      }
-      if (sortBy === 'newest') {
-        return b.createdAt.localeCompare(a.createdAt);
-      }
-      return b.updatedAt.localeCompare(a.updatedAt);
-    });
-  }, [
-    devices,
-    showRetired,
-    incompleteOnly,
-    selectedAreaIds,
-    selectedCategoryIds,
-    selectedTagNames,
-    selectedProtocols,
-    search,
-    sortBy,
-    areaMap,
-    catMap,
-  ]);
+  const filteredDevices = useMemo(
+    () => sortDevices(filterDevices(devices, criteria, names), sortBy, names),
+    [devices, criteria, names, sortBy]
+  );
+
+  const applyCriteria = (c: Criteria) => {
+    setIncompleteOnly(c.incompleteOnly);
+    setShowRetired(c.showRetired);
+    setSelectedAreaIds(c.areaIds);
+    setSelectedCategoryIds(c.categoryIds);
+    setSelectedTagNames(c.tagNames);
+    setSelectedProtocols(c.protocols);
+  };
+
+  const countFor = useCallback(
+    (c: Criteria) => filterDevices(devices, c, names).length,
+    [devices, names]
+  );
+
+  const closeFilterSheet = useCallback(() => setShowFilterSheet(false), []);
 
   const groupedByArea = useMemo(() => {
     const groups = new Map<string, { key: string; name: string; devices: Device[] }>();
@@ -628,13 +613,31 @@ export function App() {
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar min-w-0 py-0.5">
+                {/* Phones: every filter in one sheet instead of a row of menus that scrolls
+                    off-screen. Incomplete and Sort stay in the bar. */}
+                <button
+                  type="button"
+                  onClick={() => setShowFilterSheet(true)}
+                  className={`sm:hidden shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border inline-flex items-center gap-1.5 cursor-pointer ${
+                    activeFilterCount(criteria) > 0
+                      ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
+                      : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>
+                    Filters
+                    {activeFilterCount(criteria) > 0 && ` (${activeFilterCount(criteria)})`}
+                  </span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => {
                     setIncompleteOnly(false);
                     setSelectedAreaIds([]);
                   }}
-                  className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
+                  className={`hidden sm:block shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                     !incompleteOnly && selectedAreaIds.length === 0
                       ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
                       : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-600 dark:text-slate-400'
@@ -662,57 +665,59 @@ export function App() {
                   </button>
                 )}
 
-                <MultiSelectDropdown
-                  label="Areas"
-                  options={areaOptions}
-                  selected={selectedAreaIds}
-                  onChange={setSelectedAreaIds}
-                />
-
-                <MultiSelectDropdown
-                  label="Categories"
-                  options={categoryOptions}
-                  selected={selectedCategoryIds}
-                  onChange={setSelectedCategoryIds}
-                />
-
-                {tags.length > 0 && (
+                <div className="hidden sm:contents">
                   <MultiSelectDropdown
-                    label="Tags"
-                    options={tagOptions}
-                    selected={selectedTagNames}
-                    onChange={setSelectedTagNames}
+                    label="Areas"
+                    options={areaOptions}
+                    selected={selectedAreaIds}
+                    onChange={setSelectedAreaIds}
                   />
-                )}
 
-                {(protocolOptions.length > 1 || selectedProtocols.length > 0) && (
                   <MultiSelectDropdown
-                    label="Protocols"
-                    options={protocolOptions}
-                    selected={selectedProtocols}
-                    onChange={setSelectedProtocols}
+                    label="Categories"
+                    options={categoryOptions}
+                    selected={selectedCategoryIds}
+                    onChange={setSelectedCategoryIds}
                   />
-                )}
 
-                {retiredCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowRetired((prev) => !prev)}
-                    className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
-                      showRetired
-                        ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
-                        : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    Retired ({retiredCount})
-                  </button>
-                )}
+                  {tags.length > 0 && (
+                    <MultiSelectDropdown
+                      label="Tags"
+                      options={tagOptions}
+                      selected={selectedTagNames}
+                      onChange={setSelectedTagNames}
+                    />
+                  )}
+
+                  {(protocolOptions.length > 1 || selectedProtocols.length > 0) && (
+                    <MultiSelectDropdown
+                      label="Protocols"
+                      options={protocolOptions}
+                      selected={selectedProtocols}
+                      onChange={setSelectedProtocols}
+                    />
+                  )}
+
+                  {retiredCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowRetired((prev) => !prev)}
+                      className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
+                        showRetired
+                          ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
+                          : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      Retired ({retiredCount})
+                    </button>
+                  )}
+                </div>
 
                 <div className="relative shrink-0">
                   <select
                     value={sortBy}
                     onChange={(e) =>
-                      setSortBy(e.target.value as 'updated' | 'name' | 'area' | 'newest')
+                      setSortBy(e.target.value as SortBy)
                     }
                     aria-label="Sort devices"
                     className="appearance-none pl-2.5 pr-7 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none"
@@ -1043,6 +1048,23 @@ export function App() {
           protocols={selectedProtocols}
           scope={flipScope}
           onClose={() => setFlippingThrough(false)}
+        />
+      )}
+
+      {showFilterSheet && (
+        <FilterSheet
+          criteria={criteria}
+          choices={{
+            areas: areaOptions,
+            categories: categoryOptions,
+            tags: tagOptions,
+            protocols: protocolOptions,
+            incomplete: incompleteCount,
+            retired: retiredCount,
+          }}
+          countFor={countFor}
+          onApply={applyCriteria}
+          onClose={closeFilterSheet}
         />
       )}
 
