@@ -30,7 +30,10 @@ the vault on the phone so codes open offline, and queues devices added while off
 - **Trash:** Settings › Trash lists deleted devices with Restore, Delete permanently and
   Empty, as in the web app. It needs the server; nothing in Trash is kept on the phone.
 - **Scan:** the native camera with torch and, on iPhone, the close-up (ultra-wide) lens.
-  Codes are decoded on the phone with `../shared`, so scanning works offline.
+  Codes are decoded on the phone with `../shared`, so scanning works offline. **Choose
+  photo** reads the QR from a photo already on the phone (a sticker photographed before the
+  device went in, a screenshot); with several pairing codes in one photo it asks which.
+  Only QR codes can be read from a photo; printed digits go in Type code.
 - **Offline:** the copy refreshes on launch, when the app returns to the front, when the
   network comes back and on pull to refresh (only changed devices are fetched). Offline,
   everything can be viewed and copied; editing needs the server. New devices saved
