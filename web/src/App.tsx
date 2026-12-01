@@ -20,8 +20,6 @@ import {
   ChevronDown,
   ChevronRight,
   GalleryHorizontalEnd,
-  LayoutGrid,
-  List,
   Monitor,
   Moon,
   Merge,
@@ -95,7 +93,6 @@ export function App() {
   const [selectedTagNames, setSelectedTagNames] = useState<string[]>([]);
   const [selectedProtocols, setSelectedProtocols] = useState<string[]>([]);
   const [search, setSearch] = useState('');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [collapsedAreas, setCollapsedAreas] = useState<Set<string>>(() => new Set());
   const [printMode, setPrintMode] = useState(false);
   const [flippingThrough, setFlippingThrough] = useState(false);
@@ -748,33 +745,6 @@ export function App() {
                 >
                   <CheckSquare className="w-3.5 h-3.5" />
                 </button>
-
-                <div className="inline-flex rounded-lg border border-slate-200 dark:border-[#263148] p-0.5 bg-slate-100 dark:bg-[#1a2234]">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('grid')}
-                    className={`p-1.5 rounded-md cursor-pointer ${
-                      viewMode === 'grid'
-                        ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white'
-                        : 'text-slate-500'
-                    }`}
-                    title="Grid view"
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('list')}
-                    className={`p-1.5 rounded-md cursor-pointer ${
-                      viewMode === 'list'
-                        ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white'
-                        : 'text-slate-500'
-                    }`}
-                    title="List view"
-                  >
-                    <List className="w-3.5 h-3.5" />
-                  </button>
-                </div>
               </div>
             </div>
 
@@ -861,7 +831,7 @@ export function App() {
             />
           </div>
 
-          {/* Device List / Grid / Empty State */}
+          {/* Device grid / Empty State */}
           {loading ? (
             <div className="py-16 text-center text-sm text-slate-500">Loading your vault...</div>
           ) : filteredDevices.length === 0 ? (
@@ -925,11 +895,7 @@ export function App() {
                     </div>
                     {!isCollapsed && (
                       <div
-                        className={
-                          viewMode === 'grid'
-                            ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'
-                            : 'flex flex-col gap-2'
-                        }
+                        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
                       >
                         {group.devices.map((d) => (
                           <DeviceCard
@@ -937,7 +903,6 @@ export function App() {
                             device={d}
                             area={d.areaId ? areaMap.get(d.areaId) : undefined}
                             category={d.categoryId ? catMap.get(d.categoryId) : undefined}
-                            viewMode={viewMode}
                             selectMode={selectMode}
                             selected={selectedIds.has(d.id)}
                             onSelect={selectMode ? toggleSelected : setActiveDevice}
@@ -951,11 +916,7 @@ export function App() {
             </div>
           ) : (
             <div
-              className={
-                viewMode === 'grid'
-                  ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'
-                  : 'flex flex-col gap-2'
-              }
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
             >
               {filteredDevices.map((d) => (
                 <DeviceCard
@@ -963,7 +924,6 @@ export function App() {
                   device={d}
                   area={d.areaId ? areaMap.get(d.areaId) : undefined}
                   category={d.categoryId ? catMap.get(d.categoryId) : undefined}
-                  viewMode={viewMode}
                   selectMode={selectMode}
                   selected={selectedIds.has(d.id)}
                   onSelect={selectMode ? toggleSelected : setActiveDevice}
