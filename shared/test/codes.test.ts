@@ -175,7 +175,7 @@ describe('export bundles', () => {
       schemaVersion: 1,
       exportedAt: '2026-11-01T00:00:00.000Z',
       appVersion: '1.0.0',
-      rooms: [],
+      rooms: [{ id: 'r1', name: 'Kitchen', sortOrder: 0 }],
       categories: [],
       tags: [],
       devices: [
@@ -188,7 +188,7 @@ describe('export bundles', () => {
           vendorId: 65521,
           productId: 32768,
           categoryId: null,
-          roomId: null,
+          roomId: 'r1',
           locationDetail: null,
           manufacturer: null,
           model: null,
@@ -209,5 +209,10 @@ describe('export bundles', () => {
       { protocol: 'matter', qrPayload: 'MT:Y.K9042C00KA0648G00', manualCode: '3497-011-2332' },
     ]);
     expect(upgraded.devices[0]).not.toHaveProperty('qrPayload');
+    // Rooms were renamed areas: the old keys map across.
+    expect(upgraded.areas).toEqual([{ id: 'r1', name: 'Kitchen', sortOrder: 0 }]);
+    expect(upgraded.devices[0]).toMatchObject({ areaId: 'r1' });
+    expect(upgraded).not.toHaveProperty('rooms');
+    expect(upgraded.devices[0]).not.toHaveProperty('roomId');
   });
 });

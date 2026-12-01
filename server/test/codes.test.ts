@@ -194,14 +194,18 @@ describe('Pairing codes for Matter, HomeKit and Z-Wave', () => {
     expect(copy.codes.map((c: any) => c.manualCode)).toEqual([CHIP_MANUAL, '482-91-357']);
 
     // A file from before multi-protocol codes: one Matter code per device.
+    const { areas, ...rest } = exported;
+    const { areaId, ...device } = exported.devices[0];
     const v1 = {
-      ...exported,
+      ...rest,
       schemaVersion: 1,
+      rooms: areas, // version 1 exports call areas rooms
       devices: [
         {
-          ...exported.devices[0],
+          ...device,
           id: 'v1-device',
           codes: undefined,
+          roomId: areaId,
           protocol: 'matter',
           qrPayload: null,
           manualCode: OTHER_MANUAL,
@@ -244,6 +248,42 @@ describe('Pairing codes for Matter, HomeKit and Z-Wave', () => {
     expect(trashed.codes[0]).toMatchObject({ qrPayload: CHIP_QR_WITH_SERIAL, manualCode: CHIP_MANUAL });
   });
 
+  it('migration 5 renames rooms to areas in place, keeping every assignment', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mattervault-v4-'));
+    tempDirs.push(dir);
+    const v4 = new Database(path.join(dir, 'mattervault.db'));
+    runMigrations(v4, { migrations: MIGRATIONS.filter((m) => m.version <= 4) });
+    v4.prepare("INSERT INTO rooms (id, name, floor, sort_order) VALUES ('r-kitchen', 'Kitchen', 'Ground', 2)").run();
+    v4.prepare(
+      `INSERT INTO devices (id, name, room_id, created_at, updated_at)
+       VALUES ('d1', 'Kettle Plug', 'r-kitchen', '2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z')`
+    ).run();
+    v4.prepare(
+      `INSERT INTO pairing_codes (id, device_id, protocol, manual_code, created_at) VALUES ('c1', 'd1', 'matter', ?, '2026-01-01T00:00:00.000Z')`
+    ).run(CHIP_MANUAL);
+    v4.close();
+
+    const ctx = server(dir);
+    const { sqlite } = ctx.dbHandle;
+    const tables = (sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map(
+      (t) => t.name
+    );
+    expect(tables).toContain('areas');
+    expect(tables).not.toContain('rooms');
+
+    expect((await call(ctx, 'GET', '/api/v1/areas')).body).toEqual([
+      { id: 'r-kitchen', name: 'Kitchen', floor: 'Ground', icon: null, sortOrder: 2 },
+    ]);
+    const [device] = (await call(ctx, 'GET', '/api/v1/devices')).body;
+    expect(device).toMatchObject({ id: 'd1', name: 'Kettle Plug', areaId: 'r-kitchen', updatedAt: '2026-01-02T00:00:00.000Z' });
+    expect(device.codes[0].manualCode).toBe(CHIP_MANUAL);
+
+    // The foreign key followed the rename: deleting the area unassigns the device.
+    expect((await call(ctx, 'DELETE', '/api/v1/areas/r-kitchen')).status).toBe(200);
+    expect((await call(ctx, 'GET', '/api/v1/devices')).body[0].areaId).toBeNull();
+    expect(fs.readdirSync(path.join(dir, 'backups')).some((f) => f.startsWith('pre-migration-v4-to-v5-'))).toBe(true);
+  });
+
   it('documents the code routes in the OpenAPI spec', async () => {
     const spec = (await call(server(), 'GET', '/api/v1/openapi.json')).body;
     expect(spec.paths['/api/v1/devices/{id}/codes'].post).toBeDefined();
@@ -260,7 +300,7 @@ describe('Merging devices', () => {
 
   it('folds a second device into the first: codes, empty fields, notes, tags, favorite and photo', async () => {
     const ctx = server();
-    const room = (await call(ctx, 'POST', '/api/v1/rooms', { name: 'Office' })).body;
+    const area = (await call(ctx, 'POST', '/api/v1/areas', { name: 'Office' })).body;
     const keep = (
       await call(ctx, 'POST', '/api/v1/devices', {
         name: 'Eve Energy',
@@ -272,7 +312,7 @@ describe('Merging devices', () => {
     const other = (
       await call(ctx, 'POST', '/api/v1/devices', {
         name: 'Unnamed scan',
-        roomId: room.id,
+        areaId: area.id,
         codes: [{ payload: HK_QR }],
         notes: 'HomeKit sticker under the base.',
         tagNames: ['Apple Home'],
@@ -286,7 +326,7 @@ describe('Merging devices', () => {
     expect(merged.body).toMatchObject({
       id: keep.id,
       name: 'Eve Energy', // the kept device's own value wins
-      roomId: room.id, // an empty field is filled in
+      areaId: area.id, // an empty field is filled in
       isFavorite: true,
       notes: 'Hold 10 s to reset.\n\nHomeKit sticker under the base.',
       vendorId: 65521,

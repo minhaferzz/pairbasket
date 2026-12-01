@@ -120,23 +120,23 @@ export type PairingCodeUpdate = z.infer<typeof PairingCodeUpdateSchema>;
 
 export const MAX_CODES_PER_DEVICE = 10;
 
-export const RoomSchema = z.object({
+export const AreaSchema = z.object({
   id: z.string(),
   name: z.string().min(1).max(100),
   floor: z.string().max(100).nullable().optional(),
   icon: z.string().max(50).nullable().optional(),
   sortOrder: z.number().int().default(0),
 });
-export type Room = z.infer<typeof RoomSchema>;
+export type Area = z.infer<typeof AreaSchema>;
 
-export const CreateRoomSchema = z.object({
+export const CreateAreaSchema = z.object({
   name: z.string().trim().min(1).max(100),
   floor: z.string().trim().max(100).nullable().optional(),
   icon: z.string().trim().max(50).nullable().optional(),
   sortOrder: z.number().int().optional(),
 });
 
-export const UpdateRoomSchema = CreateRoomSchema.partial();
+export const UpdateAreaSchema = CreateAreaSchema.partial();
 
 export const CategorySchema = z.object({
   id: z.string(),
@@ -173,7 +173,7 @@ export const DeviceSchema = z.object({
   vendorId: z.number().int().nullable(),
   productId: z.number().int().nullable(),
   categoryId: z.string().nullable(),
-  roomId: z.string().nullable(),
+  areaId: z.string().nullable(),
   locationDetail: z.string().nullable(),
   manufacturer: z.string().nullable(),
   model: z.string().nullable(),
@@ -199,7 +199,7 @@ export const CreateDeviceSchema = z.object({
     name: z.string().trim().max(150).nullable().optional(),
     codes: z.array(PairingCodeInputSchema).min(1).max(MAX_CODES_PER_DEVICE),
     categoryId: z.string().nullable().optional(),
-    roomId: z.string().nullable().optional(),
+    areaId: z.string().nullable().optional(),
     locationDetail: z.string().trim().max(250).nullable().optional(),
     manufacturer: z.string().trim().max(120).nullable().optional(),
     model: z.string().trim().max(120).nullable().optional(),
@@ -216,7 +216,7 @@ export const UpdateDeviceSchema = z.object({
   /** Replaces the device's codes: keep existing ones by id, add new ones by payload. */
   codes: z.array(PairingCodeUpdateSchema).min(1).max(MAX_CODES_PER_DEVICE).optional(),
   categoryId: z.string().nullable().optional(),
-  roomId: z.string().nullable().optional(),
+  areaId: z.string().nullable().optional(),
   locationDetail: z.string().trim().max(250).nullable().optional(),
   manufacturer: z.string().trim().max(120).nullable().optional(),
   model: z.string().trim().max(120).nullable().optional(),
@@ -308,7 +308,7 @@ export const ExportDeviceSchema = z.object({
   vendorId: z.number().int().nullable(),
   productId: z.number().int().nullable(),
   categoryId: z.string().nullable(),
-  roomId: z.string().nullable(),
+  areaId: z.string().nullable(),
   locationDetail: z.string().nullable(),
   manufacturer: z.string().nullable(),
   model: z.string().nullable(),
@@ -326,26 +326,30 @@ export const ExportBundleSchema = z.object({
   schemaVersion: z.literal(2),
   exportedAt: z.string(),
   appVersion: z.string(),
-  rooms: z.array(RoomSchema),
+  areas: z.array(AreaSchema),
   categories: z.array(CategorySchema),
   tags: z.array(TagSchema),
   devices: z.array(ExportDeviceSchema),
 });
 export type ExportBundle = z.infer<typeof ExportBundleSchema>;
 
-/** Exports from MatterVault before multi-protocol codes: one Matter code per device. */
+/**
+ * Exports from MatterVault before multi-protocol codes: one Matter code per device, and
+ * areas still called rooms (`rooms`, `roomId`).
+ */
 export const ExportBundleV1Schema = z.object({
   schemaVersion: z.literal(1),
   exportedAt: z.string(),
   appVersion: z.string(),
-  rooms: z.array(RoomSchema),
+  rooms: z.array(AreaSchema),
   categories: z.array(CategorySchema),
   tags: z.array(TagSchema),
   devices: z.array(
-    ExportDeviceSchema.omit({ codes: true }).extend({
+    ExportDeviceSchema.omit({ codes: true, areaId: true }).extend({
       protocol: z.literal('matter').optional(),
       qrPayload: z.string().nullable(),
       manualCode: z.string().nullable(),
+      roomId: z.string().nullable(),
     })
   ),
 });
@@ -354,13 +358,16 @@ export type ExportBundleV1 = z.infer<typeof ExportBundleV1Schema>;
 /** Converts a version 1 export to the current shape. A device with no code is kept codeless, and import reports it as invalid. */
 export function upgradeExportBundle(bundle: ExportBundle | ExportBundleV1): ExportBundle {
   if (bundle.schemaVersion === 2) return bundle;
+  const { rooms, ...rest } = bundle;
   return {
-    ...bundle,
+    ...rest,
     schemaVersion: 2,
-    devices: bundle.devices.map(({ protocol: _protocol, qrPayload, manualCode, ...rest }) => {
+    areas: rooms,
+    devices: bundle.devices.map(({ protocol: _protocol, qrPayload, manualCode, roomId, ...device }) => {
       const payload = qrPayload ?? manualCode;
       return {
-        ...rest,
+        ...device,
+        areaId: roomId,
         codes: payload ? [{ protocol: 'matter' as const, qrPayload, manualCode: manualCode ?? payload }] : [],
       };
     }),

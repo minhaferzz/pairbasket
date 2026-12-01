@@ -1,4 +1,4 @@
-import type { Category, Device, ParseResponse, Room } from '@mattervault/shared';
+import type { Category, Device, ParseResponse, Area } from '@mattervault/shared';
 import { AlertTriangle, ArrowLeft, CheckCircle2, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiClientError } from '../lib/api.js';
@@ -9,7 +9,7 @@ import { CodeTile } from './CodeTile.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
 
 interface AddScanModalProps {
-  rooms?: Room[];
+  areas?: Area[];
   categories?: Category[];
   httpsPort?: number | null;
   onClose: () => void;
@@ -57,7 +57,7 @@ const serialFrom = (codes: ParseResponse[]) => {
 };
 
 export function AddScanModal({
-  rooms = [],
+  areas = [],
   categories = [],
   httpsPort,
   onClose,
@@ -71,10 +71,10 @@ export function AddScanModal({
 }: AddScanModalProps) {
   const [step, setStep] = useState<Step>('code');
   const [tab, setTab] = useState<TabMode>('camera');
-  // "Scan several devices": each code is saved as soon as it is read (into the chosen room,
+  // "Scan several devices": each code is saved as soon as it is read (into the chosen area,
   // if any) and scanning carries on; names and categories are added later under Incomplete.
   const [batchMode, setBatchMode] = useState(false);
-  const [batchRoomId, setBatchRoomId] = useState('');
+  const [batchAreaId, setBatchAreaId] = useState('');
   const [batchCount, setBatchCount] = useState(0);
 
   // The device's codes, primary first. A device with stickers for two ecosystems (say
@@ -88,7 +88,7 @@ export function AddScanModal({
 
   // Device metadata fields
   const [name, setName] = useState('');
-  const [roomId, setRoomId] = useState('');
+  const [areaId, setAreaId] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [locationDetail, setLocationDetail] = useState('');
   const [manufacturer, setManufacturer] = useState('');
@@ -129,15 +129,15 @@ export function AddScanModal({
         manufacturer: res.dcl?.vendorName ?? null,
         model: res.dcl?.productName ?? null,
         serialNumber: serialFrom([res]),
-        roomId: batchRoomId || null,
+        areaId: batchAreaId || null,
       });
       if (blob && attachImage) {
         const resized = await resizeImageForUpload(blob);
         await api.uploadDeviceImage(created.id, 'sticker', resized, 'sticker.jpg');
       }
       setBatchCount((c) => c + 1);
-      const roomName = rooms.find((r) => r.id === batchRoomId)?.name;
-      setStatusMessage(`Saved ${res.code.manualCode}${roomName ? ` to ${roomName}` : ''}. Ready for the next one.`);
+      const areaName = areas.find((r) => r.id === batchAreaId)?.name;
+      setStatusMessage(`Saved ${res.code.manualCode}${areaName ? ` to ${areaName}` : ''}. Ready for the next one.`);
       onSaved();
       return;
     }
@@ -180,7 +180,7 @@ export function AddScanModal({
     const created = await api.createDevice({
       name: name.trim() || null,
       codes: codes.map(toInput),
-      roomId: roomId || null,
+      areaId: areaId || null,
       categoryId: categoryId || null,
       locationDetail: locationDetail.trim() || null,
       manufacturer: manufacturer.trim() || null,
@@ -237,10 +237,10 @@ export function AddScanModal({
         onClose();
         return;
       }
-      // Ready for the next device. Room and category are kept: the next one is often in the
+      // Ready for the next device. Area and category are kept: the next one is often in the
       // same place.
       const savedLabel = name.trim() || model.trim() || manufacturer.trim() || codes[0]!.code.manualCode;
-      const roomName = rooms.find((r) => r.id === roomId)?.name;
+      const areaName = areas.find((r) => r.id === areaId)?.name;
       setName('');
       setLocationDetail('');
       setManufacturer('');
@@ -254,7 +254,7 @@ export function AddScanModal({
       });
       setCodes([]);
       setStep('code');
-      setStatusMessage(`Saved ${savedLabel}${roomName ? ` to ${roomName}` : ''}. ${NEXT_PROMPT[tab]}`);
+      setStatusMessage(`Saved ${savedLabel}${areaName ? ` to ${areaName}` : ''}. ${NEXT_PROMPT[tab]}`);
     } catch (err) {
       setError(saveErrorMessage(err));
     } finally {
@@ -350,7 +350,7 @@ export function AddScanModal({
   return (
     <div
       // On phones the scanner is pinned to the top rather than centred, so the camera sits high
-      // and stays still when the room picker below it opens.
+      // and stays still when the area picker below it opens.
       className="fixed inset-0 z-40 flex items-start sm:items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -436,7 +436,7 @@ export function AddScanModal({
             belowScanner={
               // Scan several devices: applies to the live camera, Take photo, and photos alike.
               // It sits below the scanner so the camera stays high on a phone and doesn't move
-              // when the room picker opens. Typing a code always goes to the details step.
+              // when the area picker opens. Typing a code always goes to the details step.
               codes.length > 0 ? null : (
                 <div className="rounded-xl border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] p-3 space-y-3 text-xs">
                   <div className="flex items-start justify-between gap-3">
@@ -470,12 +470,12 @@ export function AddScanModal({
                   {batchMode && (
                     <TaxonomySelect
                       label="Put them in"
-                      emptyOptionLabel="No room yet (sort later)"
-                      options={rooms}
-                      value={batchRoomId}
-                      onChange={setBatchRoomId}
-                      onCreate={async (roomName) => {
-                        const created = await api.createRoom({ name: roomName });
+                      emptyOptionLabel="No area yet (sort later)"
+                      options={areas}
+                      value={batchAreaId}
+                      onChange={setBatchAreaId}
+                      onCreate={async (areaName) => {
+                        const created = await api.createArea({ name: areaName });
                         onTaxonomyChanged();
                         return created;
                       }}
@@ -603,12 +603,12 @@ export function AddScanModal({
               </div>
 
               <TaxonomySelect
-                label="Room"
-                options={rooms}
-                value={roomId}
-                onChange={setRoomId}
-                onCreate={async (roomName) => {
-                  const created = await api.createRoom({ name: roomName });
+                label="Area"
+                options={areas}
+                value={areaId}
+                onChange={setAreaId}
+                onCreate={async (areaName) => {
+                  const created = await api.createArea({ name: areaName });
                   onTaxonomyChanged();
                   return created;
                 }}

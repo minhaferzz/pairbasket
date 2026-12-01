@@ -1,6 +1,6 @@
 import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
-export const rooms = sqliteTable('rooms', {
+export const areas = sqliteTable('areas', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   floor: text('floor'),
@@ -26,7 +26,7 @@ export const devices = sqliteTable('devices', {
   vendorId: integer('vendor_id'),
   productId: integer('product_id'),
   categoryId: text('category_id').references(() => categories.id, { onDelete: 'set null' }),
-  roomId: text('room_id').references(() => rooms.id, { onDelete: 'set null' }),
+  areaId: text('area_id').references(() => areas.id, { onDelete: 'set null' }),
   locationDetail: text('location_detail'),
   manufacturer: text('manufacturer'),
   model: text('model'),

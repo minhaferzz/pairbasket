@@ -7,12 +7,12 @@ import type { Device, Protocol } from './schemas.js';
  * which devices a filter returns (MV-14).
  */
 
-export type MissingField = 'name' | 'room' | 'category';
+export type MissingField = 'name' | 'area' | 'category';
 
 type FilterableDevice = Pick<
   Device,
   | 'name'
-  | 'roomId'
+  | 'areaId'
   | 'categoryId'
   | 'status'
   | 'manufacturer'
@@ -24,30 +24,30 @@ type FilterableDevice = Pick<
   | 'tags'
 >;
 
-export function getMissingFields(d: Pick<Device, 'name' | 'roomId' | 'categoryId'>): MissingField[] {
+export function getMissingFields(d: Pick<Device, 'name' | 'areaId' | 'categoryId'>): MissingField[] {
   const missing: MissingField[] = [];
   if (!d.name?.trim()) missing.push('name');
-  if (!d.roomId) missing.push('room');
+  if (!d.areaId) missing.push('area');
   if (!d.categoryId) missing.push('category');
   return missing;
 }
 
 /**
  * "Incomplete" (the web's chip, the API's `?unsorted=true`, and `meta.unsortedCount`):
- * missing a name, room, or category. A retired device is finished with, so it never is.
+ * missing a name, area, or category. A retired device is finished with, so it never is.
  */
-export function isIncomplete(d: Pick<Device, 'name' | 'roomId' | 'categoryId' | 'status'>): boolean {
+export function isIncomplete(d: Pick<Device, 'name' | 'areaId' | 'categoryId' | 'status'>): boolean {
   return d.status !== 'retired' && getMissingFields(d).length > 0;
 }
 
 export interface SearchContext {
-  roomName?: string | null;
+  areaName?: string | null;
   categoryName?: string | null;
 }
 
 /**
  * Free-text search: a case-insensitive substring match against the device's own text
- * fields, its tag names, and the names of its room and category. Characters such as
+ * fields, its tag names, and the names of its area and category. Characters such as
  * `%` and `_` are matched literally.
  */
 export function matchesSearch(d: FilterableDevice, query: string, ctx: SearchContext = {}): boolean {
@@ -62,7 +62,7 @@ export function matchesSearch(d: FilterableDevice, query: string, ctx: SearchCon
     ...d.codes.flatMap((c) => [c.manualCode, c.manualCode.replace(/[\s-]+/g, '')]),
     d.serialNumber,
     d.notes,
-    ctx.roomName,
+    ctx.areaName,
     ctx.categoryName,
     ...d.tags.map((t) => t.name),
   ]

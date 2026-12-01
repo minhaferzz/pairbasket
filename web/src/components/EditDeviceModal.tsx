@@ -1,4 +1,4 @@
-import type { Category, Device, PairingCode, ParseResponse, Room } from '@mattervault/shared';
+import type { Category, Device, PairingCode, ParseResponse, Area } from '@mattervault/shared';
 import { Plus, Upload, X } from 'lucide-react';
 import { useState } from 'react';
 import { ApiClientError, api } from '../lib/api.js';
@@ -11,7 +11,7 @@ import { TaxonomySelect } from './TaxonomySelect.js';
 
 interface EditDeviceModalProps {
   device: Device;
-  rooms: Room[];
+  areas: Area[];
   categories: Category[];
   onClose: () => void;
   onSaved: () => void;
@@ -24,7 +24,7 @@ interface EditDeviceModalProps {
 
 export function EditDeviceModal({
   device,
-  rooms,
+  areas,
   categories,
   onClose,
   onSaved,
@@ -33,7 +33,7 @@ export function EditDeviceModal({
   startAddingCode = false,
 }: EditDeviceModalProps) {
   const [name, setName] = useState(device.name ?? '');
-  const [roomId, setRoomId] = useState(device.roomId ?? '');
+  const [areaId, setAreaId] = useState(device.areaId ?? '');
   const [categoryId, setCategoryId] = useState(device.categoryId ?? '');
   const [locationDetail, setLocationDetail] = useState(device.locationDetail ?? '');
   const [manufacturer, setManufacturer] = useState(device.manufacturer ?? '');
@@ -81,7 +81,7 @@ export function EditDeviceModal({
 
       await api.updateDevice(device.id, {
         name: name.trim() || null,
-        roomId: roomId || null,
+        areaId: areaId || null,
         categoryId: categoryId || null,
         locationDetail: locationDetail.trim() || null,
         manufacturer: manufacturer.trim() || null,
@@ -222,12 +222,12 @@ export function EditDeviceModal({
           </div>
 
           <TaxonomySelect
-            label="Room"
-            options={rooms}
-            value={roomId}
-            onChange={setRoomId}
-            onCreate={async (roomName) => {
-              const created = await api.createRoom({ name: roomName });
+            label="Area"
+            options={areas}
+            value={areaId}
+            onChange={setAreaId}
+            onCreate={async (areaName) => {
+              const created = await api.createArea({ name: areaName });
               onTaxonomyChanged();
               return created;
             }}

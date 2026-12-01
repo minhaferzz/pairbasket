@@ -71,12 +71,12 @@ describe('api client', () => {
 
   it('a network failure rejects rather than resolving to undefined', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
-    await expect(api.listRooms()).rejects.toThrow('Failed to fetch');
+    await expect(api.listAreas()).rejects.toThrow('Failed to fetch');
   });
 
   it('builds the device-list query string from only the filters given', async () => {
     fetchMock.mockImplementation(async () => jsonResponse(200, []));
-    await api.listDevices({ unsorted: true, q: 'lamp & more', roomId: '' });
+    await api.listDevices({ unsorted: true, q: 'lamp & more', areaId: '' });
     expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/devices?unsorted=true&q=lamp+%26+more');
 
     await api.listDevices();

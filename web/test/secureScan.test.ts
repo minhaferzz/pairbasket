@@ -35,9 +35,9 @@ describe('secureScan', () => {
   });
 
   it('reads ?scan=camera once and removes it from the address, keeping everything else', () => {
-    window.history.replaceState(null, '', '/?scan=camera&room=kitchen#top');
+    window.history.replaceState(null, '', '/?scan=camera&area=kitchen#top');
     expect(consumeScanParam()).toEqual({ target: null });
-    expect(window.location.search).toBe('?room=kitchen');
+    expect(window.location.search).toBe('?area=kitchen');
     expect(window.location.hash).toBe('#top');
     expect(consumeScanParam()).toBeNull();
   });

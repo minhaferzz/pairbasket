@@ -23,7 +23,7 @@ function escapeXml(str: string): string {
 
 function truncate(str: string, max: number): string {
   const trimmed = str.trim();
-  // Slice by code point: cutting a surrogate pair in half (an emoji in a room name) would
+  // Slice by code point: cutting a surrogate pair in half (an emoji in an area name) would
   // produce a lone surrogate, which makes the SVG invalid XML and fails the PNG rasterize.
   const chars = [...trimmed];
   if (chars.length <= max) return trimmed;

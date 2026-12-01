@@ -1,4 +1,4 @@
-import type { Category, Device, Room } from '@mattervault/shared';
+import type { Category, Device, Area } from '@mattervault/shared';
 import { Check, ChevronDown, Copy, Download, Pencil, QrCode, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { PROTOCOL_LABELS, manualCodeName } from '../lib/codes.js';
@@ -95,7 +95,7 @@ const SECURITY_NAMES: Record<string, string> = {
 
 interface RepairModalProps {
   device: Device;
-  room?: Room;
+  area?: Area;
   category?: Category;
   onClose: () => void;
   onEdit: (device: Device) => void;
@@ -104,7 +104,7 @@ interface RepairModalProps {
 
 export function RepairModal({
   device,
-  room,
+  area,
   category,
   onClose,
   onEdit,
@@ -143,7 +143,7 @@ export function RepairModal({
   }, [downloadMenuOpen]);
 
   const displayTitle = device.name || device.model || device.manufacturer || 'Unnamed device';
-  // What the device is. Room and category are badges above the name.
+  // What the device is. Area and category are badges above the name.
   const subtitle = [device.manufacturer, device.model]
     .filter(Boolean)
     .join(' · ');
@@ -151,7 +151,7 @@ export function RepairModal({
   const labelOpts = {
     title: displayTitle,
     subtitle:
-      room?.name || [device.manufacturer, device.model].filter(Boolean).join(' · ') || undefined,
+      area?.name || [device.manufacturer, device.model].filter(Boolean).join(' · ') || undefined,
     protocol: code?.protocol,
     qrPayload,
     manualCode: code?.manualCode,
@@ -201,10 +201,10 @@ export function RepairModal({
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
-              {/* How it's organized: room, category, then tags. The subtitle says what it is. */}
-              {room && (
+              {/* How it's organized: area, category, then tags. The subtitle says what it is. */}
+              {area && (
                 <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-500/15 text-blue-600 dark:text-blue-400">
-                  {room.name}
+                  {area.name}
                 </span>
               )}
               {category && (
@@ -215,7 +215,7 @@ export function RepairModal({
               {(() => {
                 const missing: string[] = [];
                 if (!device.name?.trim()) missing.push('name');
-                if (!device.roomId) missing.push('room');
+                if (!device.areaId) missing.push('area');
                 if (!device.categoryId) missing.push('category');
                 return missing.length > 0 ? (
                   <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400">

@@ -2,13 +2,13 @@ import type { ParseResponse } from '@mattervault/shared';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CATEGORIES, ROOMS, makeDevice } from './fixtures.js';
+import { CATEGORIES, AREAS, makeDevice } from './fixtures.js';
 
 vi.mock('../src/lib/api.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/api.js')>();
   return {
     ...actual,
-    api: { parsePayload: vi.fn(), createDevice: vi.fn(), uploadDeviceImage: vi.fn(), createRoom: vi.fn() },
+    api: { parsePayload: vi.fn(), createDevice: vi.fn(), uploadDeviceImage: vi.fn(), createArea: vi.fn() },
   };
 });
 // The wasm QR decoder isn't loadable in jsdom; manual entry never calls it.
@@ -65,7 +65,7 @@ function setup() {
   vi.useFakeTimers();
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const props = {
-    rooms: ROOMS,
+    areas: AREAS,
     categories: CATEGORIES,
     onClose: vi.fn(),
     onSaved: vi.fn(),
@@ -254,18 +254,18 @@ describe('AddScanModal · step 2, Details', () => {
     expect(props.onClose).toHaveBeenCalled();
   });
 
-  it('Save & add another saves, keeps room and category, and returns to step 1', async () => {
+  it('Save & add another saves, keeps area and category, and returns to step 1', async () => {
     vi.mocked(api.createDevice).mockResolvedValue(makeDevice());
     const { user, props } = setup();
     await typeAndContinue(user);
     await user.type(screen.getByLabelText('Name'), 'Desk Lamp');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Room' }), 'Office');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Area' }), 'Office');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Category' }), 'Lights');
     await user.click(screen.getByRole('button', { name: 'Save & add another' }));
     await advance(0);
 
     expect(api.createDevice).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Desk Lamp', roomId: 'room-office', categoryId: 'cat-light' })
+      expect.objectContaining({ name: 'Desk Lamp', areaId: 'area-office', categoryId: 'cat-light' })
     );
     expect(props.onSaved).toHaveBeenCalled();
     expect(props.onClose).not.toHaveBeenCalled();
@@ -273,10 +273,10 @@ describe('AddScanModal · step 2, Details', () => {
     expect(screen.getByRole('status').textContent).toContain('Saved Desk Lamp to Office. Type the next code.');
     expect(screen.getByLabelText('Pairing code')).toHaveProperty('value', '');
 
-    // The next device starts with an empty name but the same room and category.
+    // The next device starts with an empty name but the same area and category.
     await typeAndContinue(user);
     expect(screen.getByLabelText('Name')).toHaveProperty('value', '');
-    expect(screen.getByRole('combobox', { name: 'Room' })).toHaveProperty('value', 'room-office');
+    expect(screen.getByRole('combobox', { name: 'Area' })).toHaveProperty('value', 'area-office');
     expect(screen.getByRole('combobox', { name: 'Category' })).toHaveProperty('value', 'cat-light');
   });
 
@@ -300,7 +300,7 @@ describe('AddScanModal · camera tab over plain HTTP', () => {
     Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true });
     render(
       <AddScanModal
-        rooms={ROOMS}
+        areas={AREAS}
         categories={CATEGORIES}
         httpsPort={httpsPort}
         onClose={vi.fn()}
@@ -346,7 +346,7 @@ describe('AddScanModal · scan several devices', () => {
 
   function renderModal() {
     const props = {
-      rooms: ROOMS,
+      areas: AREAS,
       categories: CATEGORIES,
       onClose: vi.fn(),
       onSaved: vi.fn(),
@@ -373,24 +373,24 @@ describe('AddScanModal · scan several devices', () => {
     expect(screen.queryByRole('switch')).toBeNull();
   });
 
-  it('turning it on reveals the room picker, which starts on "no room"', async () => {
+  it('turning it on reveals the area picker, which starts on "no area"', async () => {
     const { user } = renderModal();
     await user.click(toggle());
     expect(toggle().getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('Put them in')).toBeTruthy();
-    expect(screen.getByDisplayValue('No room yet (sort later)')).toBeTruthy();
+    expect(screen.getByDisplayValue('No area yet (sort later)')).toBeTruthy();
   });
 
-  it('saves each sticker straight away into the chosen room, then counts it with a Review link', async () => {
+  it('saves each sticker straight away into the chosen area, then counts it with a Review link', async () => {
     const { user, props } = renderModal();
     await user.click(screen.getByRole('tab', { name: 'Photo' }));
     await user.click(toggle());
-    await user.selectOptions(screen.getByDisplayValue('No room yet (sort later)'), 'Office');
+    await user.selectOptions(screen.getByDisplayValue('No area yet (sort later)'), 'Office');
     await uploadSticker(user);
 
     await waitFor(() =>
       expect(api.createDevice).toHaveBeenCalledWith(
-        expect.objectContaining({ codes: [{ payload: QR, protocol: 'matter' }], roomId: 'room-office' })
+        expect.objectContaining({ codes: [{ payload: QR, protocol: 'matter' }], areaId: 'area-office' })
       )
     );
     expect(api.uploadDeviceImage).toHaveBeenCalledWith('new-1', 'sticker', expect.any(Blob), 'sticker.jpg');
@@ -404,12 +404,12 @@ describe('AddScanModal · scan several devices', () => {
     expect(props.onSaved).toHaveBeenCalled();
   });
 
-  it('with no room chosen, saves with no room', async () => {
+  it('with no area chosen, saves with no area', async () => {
     const { user } = renderModal();
     await user.click(screen.getByRole('tab', { name: 'Photo' }));
     await user.click(toggle());
     await uploadSticker(user);
-    await waitFor(() => expect(api.createDevice).toHaveBeenCalledWith(expect.objectContaining({ roomId: null })));
+    await waitFor(() => expect(api.createDevice).toHaveBeenCalledWith(expect.objectContaining({ areaId: null })));
   });
 
   it('skips a code that is already in the vault', async () => {

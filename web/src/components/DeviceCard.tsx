@@ -1,4 +1,4 @@
-import type { Category, Device, Room } from '@mattervault/shared';
+import type { Category, Device, Area } from '@mattervault/shared';
 import { Check } from 'lucide-react';
 import { PROTOCOL_BADGE, PROTOCOL_LABELS, PROTOCOL_MONOGRAM, deviceProtocols, typedCode } from '../lib/codes.js';
 import { QrDisplay } from './QrDisplay.js';
@@ -38,7 +38,7 @@ export function ProtocolBadges({ device }: { device: Pick<Device, 'codes'> }) {
 
 interface DeviceCardProps {
   device: Device;
-  room?: Room;
+  area?: Area;
   category?: Category;
   viewMode: 'grid' | 'list';
   selectMode?: boolean;
@@ -48,7 +48,7 @@ interface DeviceCardProps {
 
 export function DeviceCard({
   device,
-  room,
+  area,
   category,
   viewMode,
   selectMode = false,
@@ -57,7 +57,7 @@ export function DeviceCard({
 }: DeviceCardProps) {
   const missing: string[] = [];
   if (!device.name?.trim()) missing.push('name');
-  if (!device.roomId) missing.push('room');
+  if (!device.areaId) missing.push('area');
   if (!device.categoryId) missing.push('category');
   const missingLabel = missing.length > 0 ? `Missing ${missing.join(' · ')}` : null;
 
@@ -134,7 +134,7 @@ export function DeviceCard({
               )}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-              {room ? room.name : 'No Room'} {category ? `· ${category.name}` : ''}{' '}
+              {area ? area.name : 'No Area'} {category ? `· ${category.name}` : ''}{' '}
               {subtitle ? `· ${subtitle}` : ''}
             </div>
           </div>
@@ -170,9 +170,9 @@ export function DeviceCard({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5 mb-1">
             {selectionBox}
-            {room && (
+            {area && (
               <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-[#1a2234] text-slate-600 dark:text-slate-300">
-                {room.name}
+                {area.name}
               </span>
             )}
             {category && (

@@ -1,4 +1,4 @@
-import { MAX_CODES_PER_DEVICE, type Device, type Room } from '@mattervault/shared';
+import { MAX_CODES_PER_DEVICE, type Device, type Area } from '@mattervault/shared';
 import { Merge, X } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../lib/api.js';
@@ -7,7 +7,7 @@ import { ProtocolBadges } from './DeviceCard.js';
 
 interface MergeModalProps {
   devices: Device[];
-  rooms: Room[];
+  areas: Area[];
   onClose: () => void;
   /** The merged device, and how many others went to Trash. */
   onMerged: (device: Device, removed: number) => void;
@@ -17,7 +17,7 @@ const titleOf = (d: Device) => d.name?.trim() || d.model || d.manufacturer || d.
 
 /** How much a device already has filled in: the best one to keep by default. */
 const completeness = (d: Device) =>
-  [d.name?.trim(), d.roomId, d.categoryId, d.manufacturer, d.model, d.notes, d.stickerImagePath].filter(Boolean)
+  [d.name?.trim(), d.areaId, d.categoryId, d.manufacturer, d.model, d.notes, d.stickerImagePath].filter(Boolean)
     .length +
   d.tags.length;
 
@@ -26,7 +26,7 @@ const completeness = (d: Device) =>
  * say) while scanning several at once. The kept device gains the others' codes and anything
  * it's missing; the others go to Trash as a backup.
  */
-export function MergeModal({ devices, rooms, onClose, onMerged }: MergeModalProps) {
+export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProps) {
   const [keepId, setKeepId] = useState(
     () => [...devices].sort((a, b) => completeness(b) - completeness(a))[0]!.id
   );
@@ -38,7 +38,7 @@ export function MergeModal({ devices, rooms, onClose, onMerged }: MergeModalProp
   const codeKeys = new Set(devices.flatMap((d) => d.codes.map((c) => `${c.protocol}:${c.qrPayload ?? c.manualCode}`)));
   const protocols = [...new Set(devices.flatMap((d) => d.codes.map((c) => c.protocol)))];
   const tooMany = codeKeys.size > MAX_CODES_PER_DEVICE;
-  const roomName = (id: string | null) => (id ? rooms.find((r) => r.id === id)?.name : null);
+  const areaName = (id: string | null) => (id ? areas.find((r) => r.id === id)?.name : null);
 
   const merge = async () => {
     setMerging(true);
@@ -114,7 +114,7 @@ export function MergeModal({ devices, rooms, onClose, onMerged }: MergeModalProp
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold text-sm truncate">{titleOf(d)}</span>
                 <span className="block text-slate-500 dark:text-slate-400 truncate">
-                  {[roomName(d.roomId), d.manufacturer, d.model].filter(Boolean).join(' · ') || 'No details yet'}
+                  {[areaName(d.areaId), d.manufacturer, d.model].filter(Boolean).join(' · ') || 'No details yet'}
                 </span>
               </span>
               <ProtocolBadges device={d} />

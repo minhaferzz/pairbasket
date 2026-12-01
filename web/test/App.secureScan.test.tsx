@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CATEGORIES, ROOMS, makeDevice, makeMeta } from './fixtures.js';
+import { CATEGORIES, AREAS, makeDevice, makeMeta } from './fixtures.js';
 
 vi.mock('../src/lib/api.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/api.js')>();
@@ -10,7 +10,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
     api: {
       getMeta: vi.fn(),
       listDevices: vi.fn(),
-      listRooms: vi.fn(),
+      listAreas: vi.fn(),
       listCategories: vi.fn(),
       listTags: vi.fn(),
     },
@@ -39,7 +39,7 @@ function setSecureContext(value: boolean) {
 beforeEach(() => {
   vi.mocked(api.getMeta).mockResolvedValue(makeMeta({ httpsEnabled: true, publicHttpsPort: 8443 }));
   vi.mocked(api.listDevices).mockResolvedValue([makeDevice({ id: 'lamp', name: 'Desk Lamp' })]);
-  vi.mocked(api.listRooms).mockResolvedValue(ROOMS);
+  vi.mocked(api.listAreas).mockResolvedValue(AREAS);
   vi.mocked(api.listCategories).mockResolvedValue(CATEGORIES);
   vi.mocked(api.listTags).mockResolvedValue([]);
   vi.mocked(isTouchDevice).mockReturnValue(true);

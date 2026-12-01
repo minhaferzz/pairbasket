@@ -252,6 +252,21 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    // Rooms are now called areas (as in Home Assistant, where areas also have floors).
+    // SQLite renames in place: every row stays, and the foreign key from devices follows
+    // the renamed table. The pre-migration copy is taken before this runs, as always.
+    version: 5,
+    name: 'rename_rooms_to_areas',
+    up: (sqlite) => {
+      sqlite.exec(`
+        ALTER TABLE rooms RENAME TO areas;
+        ALTER TABLE devices RENAME COLUMN room_id TO area_id;
+        DROP INDEX IF EXISTS idx_devices_room_id;
+        CREATE INDEX IF NOT EXISTS idx_devices_area_id ON devices(area_id);
+      `);
+    },
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;

@@ -8,7 +8,7 @@ interface DeviceRow {
   vendorId: number | null;
   productId: number | null;
   categoryId: string | null;
-  roomId: string | null;
+  areaId: string | null;
   locationDetail: string | null;
   manufacturer: string | null;
   model: string | null;
@@ -63,7 +63,7 @@ export function hydrateDevices(sqlite: Database.Database, rows: DeviceRow[]): De
     vendorId: row.vendorId,
     productId: row.productId,
     categoryId: row.categoryId,
-    roomId: row.roomId,
+    areaId: row.areaId,
     locationDetail: row.locationDetail,
     manufacturer: row.manufacturer,
     model: row.model,
@@ -87,7 +87,7 @@ export const DEVICE_SELECT_COLUMNS = `
   vendor_id AS vendorId,
   product_id AS productId,
   category_id AS categoryId,
-  room_id AS roomId,
+  area_id AS areaId,
   location_detail AS locationDetail,
   manufacturer,
   model,

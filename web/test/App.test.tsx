@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { CATEGORIES, ROOMS, makeDevice, makeMeta } from './fixtures.js';
+import { CATEGORIES, AREAS, makeDevice, makeMeta } from './fixtures.js';
 
 vi.mock('../src/lib/api.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/api.js')>();
@@ -10,7 +10,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
     api: {
       getMeta: vi.fn(),
       listDevices: vi.fn(),
-      listRooms: vi.fn(),
+      listAreas: vi.fn(),
       listCategories: vi.fn(),
       listTags: vi.fn(),
       updateDevice: vi.fn(),
@@ -29,16 +29,16 @@ vi.mock('../src/lib/labelCard.js', () => ({}));
 import { App } from '../src/App.js';
 import { ApiClientError, api } from '../src/lib/api.js';
 
-const lamp = makeDevice({ id: 'lamp', name: 'Desk Lamp', roomId: 'room-office' });
-const plug = makeDevice({ id: 'plug', name: 'Kettle Plug', roomId: 'room-kitchen' });
-const sensor = makeDevice({ id: 'sensor', name: 'Fridge Sensor', roomId: 'room-kitchen' });
+const lamp = makeDevice({ id: 'lamp', name: 'Desk Lamp', areaId: 'area-office' });
+const plug = makeDevice({ id: 'plug', name: 'Kettle Plug', areaId: 'area-kitchen' });
+const sensor = makeDevice({ id: 'sensor', name: 'Fridge Sensor', areaId: 'area-kitchen' });
 
 let confirmSpy: MockInstance<(message?: string) => boolean>;
 
 beforeEach(() => {
   vi.mocked(api.getMeta).mockResolvedValue(makeMeta({ deviceCount: 3, trashRetentionDays: 14 }));
   vi.mocked(api.listDevices).mockResolvedValue([lamp, plug, sensor]);
-  vi.mocked(api.listRooms).mockResolvedValue(ROOMS);
+  vi.mocked(api.listAreas).mockResolvedValue(AREAS);
   vi.mocked(api.listCategories).mockResolvedValue(CATEGORIES);
   vi.mocked(api.listTags).mockResolvedValue([]);
   vi.mocked(api.deleteDevice).mockResolvedValue({ ok: true });
@@ -160,7 +160,7 @@ describe('App · bulk selection (MV-16)', () => {
   }
 
   function searchBox() {
-    return screen.getByPlaceholderText('Search devices, rooms, manual codes, notes...');
+    return screen.getByPlaceholderText('Search devices, areas, manual codes, notes...');
   }
 
   it('a device hidden by the search is dropped from the selection and is never deleted', async () => {
@@ -169,7 +169,7 @@ describe('App · bulk selection (MV-16)', () => {
     await selectDevices(user, ['Desk Lamp', 'Kettle Plug']);
     expect(screen.getByText('2 selected')).toBeTruthy();
 
-    // "kitchen" matches the plug's room name, so the office lamp drops out of view.
+    // "kitchen" matches the plug's area name, so the office lamp drops out of view.
     await user.type(searchBox(), 'kitchen');
     expect(screen.getByText('1 selected')).toBeTruthy();
 

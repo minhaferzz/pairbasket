@@ -1,16 +1,16 @@
-import type { Category, Device, Room } from '@mattervault/shared';
+import type { Category, Device, Area } from '@mattervault/shared';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { CodeLabel } from './CodeLabel.js';
 
 interface PrintSheetProps {
   devices: Device[];
-  rooms: Room[];
+  areas: Area[];
   categories: Category[];
   onBack: () => void;
 }
 
-export function PrintSheet({ devices, rooms, categories, onBack }: PrintSheetProps) {
-  const roomMap = new Map(rooms.map((r) => [r.id, r]));
+export function PrintSheet({ devices, areas, categories, onBack }: PrintSheetProps) {
+  const areaMap = new Map(areas.map((r) => [r.id, r]));
   const catMap = new Map(categories.map((c) => [c.id, c]));
 
   return (
@@ -63,7 +63,7 @@ export function PrintSheet({ devices, rooms, categories, onBack }: PrintSheetPro
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 print:grid-cols-2">
             {devices.map((d) => {
-              const room = d.roomId ? roomMap.get(d.roomId) : undefined;
+              const area = d.areaId ? areaMap.get(d.areaId) : undefined;
               const cat = d.categoryId ? catMap.get(d.categoryId) : undefined;
               const title = d.name || d.model || d.manufacturer || 'Unnamed Device';
               return (
@@ -74,7 +74,7 @@ export function PrintSheet({ devices, rooms, categories, onBack }: PrintSheetPro
                   <div className="min-w-0">
                     <div className="font-semibold text-xs text-slate-900 truncate">{title}</div>
                     <div className="text-[11px] text-slate-500 truncate">
-                      {room?.name ?? 'Unassigned'}
+                      {area?.name ?? 'Unassigned'}
                       {cat ? ` · ${cat.name}` : ''}
                       {d.locationDetail ? ` · ${d.locationDetail}` : ''}
                     </div>

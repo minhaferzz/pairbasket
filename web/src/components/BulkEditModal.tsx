@@ -1,4 +1,4 @@
-import type { Category, Room } from '@mattervault/shared';
+import type { Category, Area } from '@mattervault/shared';
 import { X } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../lib/api.js';
@@ -7,7 +7,7 @@ import { TaxonomySelect } from './TaxonomySelect.js';
 
 interface BulkEditModalProps {
   selectedIds: string[];
-  rooms: Room[];
+  areas: Area[];
   categories: Category[];
   onClose: () => void;
   onSaved: () => void;
@@ -19,13 +19,13 @@ const KEEP_UNCHANGED = [{ id: UNCHANGED, name: 'Keep unchanged' }];
 
 export function BulkEditModal({
   selectedIds,
-  rooms,
+  areas,
   categories,
   onClose,
   onSaved,
   onTaxonomyChanged,
 }: BulkEditModalProps) {
-  const [roomValue, setRoomValue] = useState<string>(UNCHANGED);
+  const [areaValue, setAreaValue] = useState<string>(UNCHANGED);
   const [categoryValue, setCategoryValue] = useState<string>(UNCHANGED);
   const [statusValue, setStatusValue] = useState<string>(UNCHANGED);
   const [addTagsText, setAddTagsText] = useState('');
@@ -34,8 +34,8 @@ export function BulkEditModal({
   const [error, setError] = useState<string | null>(null);
 
   // TaxonomySelect selects the new entry and shows any error inline.
-  const handleCreateRoom = async (name: string) => {
-    const created = await api.createRoom({ name });
+  const handleCreateArea = async (name: string) => {
+    const created = await api.createArea({ name });
     onTaxonomyChanged();
     return created;
   };
@@ -54,7 +54,7 @@ export function BulkEditModal({
       .filter(Boolean);
 
     if (
-      roomValue === UNCHANGED &&
+      areaValue === UNCHANGED &&
       categoryValue === UNCHANGED &&
       statusValue === UNCHANGED &&
       addTags.length === 0
@@ -68,7 +68,7 @@ export function BulkEditModal({
     try {
       await api.bulkUpdateDevices({
         ids: selectedIds,
-        ...(roomValue !== UNCHANGED ? { roomId: roomValue || null } : {}),
+        ...(areaValue !== UNCHANGED ? { areaId: areaValue || null } : {}),
         ...(categoryValue !== UNCHANGED ? { categoryId: categoryValue || null } : {}),
         ...(statusValue !== UNCHANGED
           ? { status: statusValue as 'active' | 'storage' | 'retired' }
@@ -120,13 +120,13 @@ export function BulkEditModal({
 
         <div className="space-y-3 text-xs">
           <TaxonomySelect
-            label="Room"
-            emptyOptionLabel="Clear room (Unassigned)"
+            label="Area"
+            emptyOptionLabel="Clear area (Unassigned)"
             leadingOptions={KEEP_UNCHANGED}
-            options={rooms}
-            value={roomValue}
-            onChange={setRoomValue}
-            onCreate={handleCreateRoom}
+            options={areas}
+            value={areaValue}
+            onChange={setAreaValue}
+            onCreate={handleCreateArea}
           />
 
           <TaxonomySelect

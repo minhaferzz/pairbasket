@@ -1,4 +1,4 @@
-import type { Category, Device, MetaResponse, PairingCode, Room } from '@mattervault/shared';
+import type { Category, Device, MetaResponse, PairingCode, Area } from '@mattervault/shared';
 import type { TrashedDevice } from '../src/lib/api.js';
 
 let seq = 0;
@@ -22,7 +22,7 @@ export function makeDevice(overrides: Partial<Device> = {}): Device {
     vendorId: null,
     productId: null,
     categoryId: 'cat-light',
-    roomId: 'room-kitchen',
+    areaId: 'area-kitchen',
     locationDetail: null,
     manufacturer: null,
     model: null,
@@ -50,9 +50,9 @@ export function makeTrashed(overrides: Partial<TrashedDevice> = {}): TrashedDevi
   } as TrashedDevice;
 }
 
-export const ROOMS: Room[] = [
-  { id: 'room-kitchen', name: 'Kitchen', sortOrder: 0 },
-  { id: 'room-office', name: 'Office', sortOrder: 1 },
+export const AREAS: Area[] = [
+  { id: 'area-kitchen', name: 'Kitchen', sortOrder: 0 },
+  { id: 'area-office', name: 'Office', sortOrder: 1 },
 ];
 
 export const CATEGORIES: Category[] = [{ id: 'cat-light', name: 'Lights' }];

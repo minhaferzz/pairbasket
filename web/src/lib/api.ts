@@ -7,7 +7,7 @@ import type {
   PairingCodeUpdate,
   ParseResponse,
   Protocol,
-  Room,
+  Area,
   Tag,
 } from '@mattervault/shared';
 
@@ -77,7 +77,7 @@ export interface ImportSummary {
   skipped: number;
   restored: number;
   invalid: number;
-  roomsCreated: number;
+  areasCreated: number;
   categoriesCreated: number;
 }
 
@@ -104,7 +104,7 @@ export const api = {
 
   listDevices: (params?: {
     unsorted?: boolean;
-    roomId?: string;
+    areaId?: string;
     categoryId?: string;
     tag?: string;
     status?: string;
@@ -112,7 +112,7 @@ export const api = {
   }) => {
     const sp = new URLSearchParams();
     if (params?.unsorted) sp.set('unsorted', 'true');
-    if (params?.roomId) sp.set('roomId', params.roomId);
+    if (params?.areaId) sp.set('areaId', params.areaId);
     if (params?.categoryId) sp.set('categoryId', params.categoryId);
     if (params?.tag) sp.set('tag', params.tag);
     if (params?.status) sp.set('status', params.status);
@@ -125,7 +125,7 @@ export const api = {
     name?: string | null;
     codes: PairingCodeInput[];
     categoryId?: string | null;
-    roomId?: string | null;
+    areaId?: string | null;
     locationDetail?: string | null;
     manufacturer?: string | null;
     model?: string | null;
@@ -171,7 +171,7 @@ export const api = {
 
   bulkUpdateDevices: (data: {
     ids: string[];
-    roomId?: string | null;
+    areaId?: string | null;
     categoryId?: string | null;
     status?: 'active' | 'storage' | 'retired';
     addTags?: string[];
@@ -215,20 +215,20 @@ export const api = {
   deleteDeviceImage: (id: string, kind: 'sticker' | 'device') =>
     request<{ ok: boolean }>(`/api/v1/devices/${id}/images/${kind}`, { method: 'DELETE' }),
 
-  listRooms: () => request<Room[]>('/api/v1/rooms'),
-  createRoom: (data: { name: string }) =>
-    request<Room>('/api/v1/rooms', {
+  listAreas: () => request<Area[]>('/api/v1/areas'),
+  createArea: (data: { name: string }) =>
+    request<Area>('/api/v1/areas', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     }),
-  updateRoom: (id: string, data: { name: string }) =>
-    request<Room>(`/api/v1/rooms/${id}`, {
+  updateArea: (id: string, data: { name: string }) =>
+    request<Area>(`/api/v1/areas/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     }),
-  deleteRoom: (id: string) => request<{ ok: true }>(`/api/v1/rooms/${id}`, { method: 'DELETE' }),
+  deleteArea: (id: string) => request<{ ok: true }>(`/api/v1/areas/${id}`, { method: 'DELETE' }),
 
   listCategories: () => request<Category[]>('/api/v1/categories'),
   createCategory: (data: { name: string }) =>

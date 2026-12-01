@@ -2,7 +2,7 @@ import type { Device, ParseResponse } from '@mattervault/shared';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CATEGORIES, ROOMS, homekitCode, makeDevice, matterCode } from './fixtures.js';
+import { CATEGORIES, AREAS, homekitCode, makeDevice, matterCode } from './fixtures.js';
 
 vi.mock('../src/lib/api.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/api.js')>();
@@ -14,7 +14,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       updateDevice: vi.fn(),
       addCode: vi.fn(),
       uploadDeviceImage: vi.fn(),
-      createRoom: vi.fn(),
+      createArea: vi.fn(),
       createCategory: vi.fn(),
     },
   };
@@ -95,7 +95,7 @@ beforeEach(() => {
 describe('Typed codes: the protocol choice', () => {
   function renderAdd() {
     render(
-      <AddScanModal rooms={ROOMS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
+      <AddScanModal areas={AREAS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
     );
     return userEvent.setup();
   }
@@ -155,7 +155,7 @@ describe('Add: a second code on the same device', () => {
     vi.mocked(api.createDevice).mockResolvedValue(makeDevice());
     const onClose = vi.fn();
     render(
-      <AddScanModal rooms={ROOMS} categories={CATEGORIES} onClose={onClose} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
+      <AddScanModal areas={AREAS} categories={CATEGORIES} onClose={onClose} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
@@ -183,7 +183,7 @@ describe('Add: a second code on the same device', () => {
 
   it('refuses a second code already in the vault, and the same code twice', async () => {
     render(
-      <AddScanModal rooms={ROOMS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
+      <AddScanModal areas={AREAS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
@@ -211,7 +211,7 @@ describe('Add: a second code on the same device', () => {
       parsed('homekit', HOMEKIT, { duplicateDeviceId: 'other', duplicateBlocking: false })
     );
     render(
-      <AddScanModal rooms={ROOMS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
+      <AddScanModal areas={AREAS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
@@ -226,7 +226,7 @@ describe('Add: a second code on the same device', () => {
 describe('Another code uses the full-size scanner, not an inline panel', () => {
   it('Add: the details give way to the scanner, and Back returns with what was typed', async () => {
     render(
-      <AddScanModal rooms={ROOMS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
+      <AddScanModal areas={AREAS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
@@ -252,7 +252,7 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
     render(
       <EditDeviceModal
         device={makeDevice({ name: 'Eve Energy', codes: [matterCode(MATTER)] })}
-        rooms={ROOMS}
+        areas={AREAS}
         categories={CATEGORIES}
         onClose={vi.fn()}
         onSaved={vi.fn()}
@@ -280,7 +280,7 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
     render(
       <EditDeviceModal
         device={makeDevice({ codes: [homekitCode(HOMEKIT)] })}
-        rooms={ROOMS}
+        areas={AREAS}
         categories={CATEGORIES}
         onClose={vi.fn()}
         onSaved={vi.fn()}
@@ -307,7 +307,7 @@ describe('Edit: pairing codes', () => {
     render(
       <EditDeviceModal
         device={device}
-        rooms={ROOMS}
+        areas={AREAS}
         categories={CATEGORIES}
         onClose={vi.fn()}
         onSaved={onSaved}
@@ -426,11 +426,11 @@ describe('Re-pair with several codes', () => {
     expect(screen.getByRole('button', { name: /Edit Details/ })).toBeTruthy();
   });
 
-  it('shows room and category as badges, and only manufacturer and model as the subtitle', () => {
+  it('shows area and category as badges, and only manufacturer and model as the subtitle', () => {
     render(
       <RepairModal
         device={makeDevice({ codes: [matterCode(MATTER)], manufacturer: 'IKEA of Sweden', model: 'ALPSTUGA' })}
-        room={ROOMS[1]}
+        area={AREAS[1]}
         category={CATEGORIES[0]}
         onClose={vi.fn()}
         onEdit={vi.fn()}
@@ -501,7 +501,7 @@ describe("A new device's second code over plain HTTP", () => {
     Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true });
     render(
       <AddScanModal
-        rooms={ROOMS}
+        areas={AREAS}
         categories={CATEGORIES}
         httpsPort={8443}
         onClose={vi.fn()}

@@ -6,7 +6,7 @@ import {
   type Category,
   type ExportBundle,
   type ParsedPairingCode,
-  type Room,
+  type Area,
   type Tag,
 } from '@mattervault/shared';
 import type Database from 'better-sqlite3';
@@ -14,9 +14,9 @@ import { newId } from '../utils/id.js';
 import { assertDistinct, findBlockingOwner, insertCodes, matterIdentity, type CodeIdentity } from './codes.js';
 
 export function buildExportBundle(sqlite: Database.Database, appVersion: string): ExportBundle {
-  const roomRows = sqlite
-    .prepare('SELECT id, name, floor, icon, sort_order AS sortOrder FROM rooms ORDER BY sort_order ASC, name ASC')
-    .all() as Room[];
+  const areaRows = sqlite
+    .prepare('SELECT id, name, floor, icon, sort_order AS sortOrder FROM areas ORDER BY sort_order ASC, name ASC')
+    .all() as Area[];
 
   const categoryRows = sqlite
     .prepare('SELECT id, name, icon, color FROM categories ORDER BY name ASC')
@@ -50,7 +50,7 @@ export function buildExportBundle(sqlite: Database.Database, appVersion: string)
         vendor_id AS vendorId,
         product_id AS productId,
         category_id AS categoryId,
-        room_id AS roomId,
+        area_id AS areaId,
         location_detail AS locationDetail,
         manufacturer,
         model,
@@ -71,7 +71,7 @@ export function buildExportBundle(sqlite: Database.Database, appVersion: string)
     vendorId: number | null;
     productId: number | null;
     categoryId: string | null;
-    roomId: string | null;
+    areaId: string | null;
     locationDetail: string | null;
     manufacturer: string | null;
     model: string | null;
@@ -102,7 +102,7 @@ export function buildExportBundle(sqlite: Database.Database, appVersion: string)
     schemaVersion: 2,
     exportedAt: new Date().toISOString(),
     appVersion,
-    rooms: roomRows,
+    areas: areaRows,
     categories: categoryRows,
     tags: tagRows,
     devices: deviceRows.map((d) => ({
@@ -112,7 +112,7 @@ export function buildExportBundle(sqlite: Database.Database, appVersion: string)
       vendorId: d.vendorId,
       productId: d.productId,
       categoryId: d.categoryId,
-      roomId: d.roomId,
+      areaId: d.areaId,
       locationDetail: d.locationDetail,
       manufacturer: d.manufacturer,
       model: d.model,
@@ -138,7 +138,7 @@ export interface ImportSummary {
   /** Devices that were in Trash and came back because the file contains them. */
   restored: number;
   invalid: number;
-  roomsCreated: number;
+  areasCreated: number;
   categoriesCreated: number;
 }
 
@@ -159,12 +159,12 @@ export function importVaultBundle(
     skipped: 0,
     restored: 0,
     invalid: 0,
-    roomsCreated: 0,
+    areasCreated: 0,
     categoriesCreated: 0,
   };
 
-  const existingRooms = new Map(
-    (sqlite.prepare('SELECT id, name FROM rooms').all() as { id: string; name: string }[]).map((r) => [
+  const existingAreas = new Map(
+    (sqlite.prepare('SELECT id, name FROM areas').all() as { id: string; name: string }[]).map((r) => [
       r.id,
       r.name,
     ])
@@ -199,36 +199,36 @@ export function importVaultBundle(
   };
 
   const runImport = () => {
-    const insertRoom = sqlite.prepare(
-      'INSERT OR IGNORE INTO rooms (id, name, floor, icon, sort_order) VALUES (?, ?, ?, ?, ?)'
+    const insertArea = sqlite.prepare(
+      'INSERT OR IGNORE INTO areas (id, name, floor, icon, sort_order) VALUES (?, ?, ?, ?, ?)'
     );
     const insertCat = sqlite.prepare(
       'INSERT OR IGNORE INTO categories (id, name, icon, color) VALUES (?, ?, ?, ?)'
     );
 
     // MV-05: a file from another MatterVault instance has its own ids for "Kitchen" or
-    // "Lighting". Match by id first, then by name (case-insensitive, like the room and
-    // category APIs), and only create what is genuinely new. `roomIdMap` translates the
+    // "Lighting". Match by id first, then by name (case-insensitive, like the area and
+    // category APIs), and only create what is genuinely new. `areaIdMap` translates the
     // file's ids into this vault's ids for the devices below.
-    const roomIdMap = new Map<string, string>();
-    const roomIdByName = new Map([...existingRooms].map(([id, n]) => [n.trim().toLowerCase(), id]));
-    for (const r of bundle.rooms) {
-      if (existingRooms.has(r.id)) {
-        roomIdMap.set(r.id, r.id);
+    const areaIdMap = new Map<string, string>();
+    const areaIdByName = new Map([...existingAreas].map(([id, n]) => [n.trim().toLowerCase(), id]));
+    for (const r of bundle.areas) {
+      if (existingAreas.has(r.id)) {
+        areaIdMap.set(r.id, r.id);
         continue;
       }
-      const sameName = roomIdByName.get(r.name.trim().toLowerCase());
+      const sameName = areaIdByName.get(r.name.trim().toLowerCase());
       if (sameName) {
-        roomIdMap.set(r.id, sameName);
+        areaIdMap.set(r.id, sameName);
         continue;
       }
-      summary.roomsCreated++;
+      summary.areasCreated++;
       if (!options.dryRun) {
-        insertRoom.run(r.id, r.name, r.floor ?? null, r.icon ?? null, r.sortOrder ?? 0);
+        insertArea.run(r.id, r.name, r.floor ?? null, r.icon ?? null, r.sortOrder ?? 0);
       }
-      existingRooms.set(r.id, r.name);
-      roomIdByName.set(r.name.trim().toLowerCase(), r.id);
-      roomIdMap.set(r.id, r.id);
+      existingAreas.set(r.id, r.name);
+      areaIdByName.set(r.name.trim().toLowerCase(), r.id);
+      areaIdMap.set(r.id, r.id);
     }
 
     const categoryIdMap = new Map<string, string>();
@@ -257,7 +257,7 @@ export function importVaultBundle(
     const insertDevice = sqlite.prepare(
       `INSERT INTO devices (
         id, name, vendor_id, product_id,
-        category_id, room_id, location_detail, manufacturer, model, serial_number,
+        category_id, area_id, location_detail, manufacturer, model, serial_number,
         status, is_favorite, notes, purchase_date, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
@@ -267,7 +267,7 @@ export function importVaultBundle(
     const updateDevice = sqlite.prepare(
       `UPDATE devices SET
         name = ?, vendor_id = ?, product_id = ?,
-        category_id = ?, room_id = ?, location_detail = ?, manufacturer = ?, model = ?,
+        category_id = ?, area_id = ?, location_detail = ?, manufacturer = ?, model = ?,
         serial_number = ?, status = ?, is_favorite = ?, notes = ?, purchase_date = ?, updated_at = ?,
         deleted_at = NULL
       WHERE id = ?`
@@ -301,8 +301,8 @@ export function importVaultBundle(
       const serialNumber = item.serialNumber ?? identity.serialNumber;
 
       const existing = findExisting(item.id, codes);
-      const roomId = item.roomId
-        ? (roomIdMap.get(item.roomId) ?? (existingRooms.has(item.roomId) ? item.roomId : null))
+      const areaId = item.areaId
+        ? (areaIdMap.get(item.areaId) ?? (existingAreas.has(item.areaId) ? item.areaId : null))
         : null;
       const categoryId = item.categoryId
         ? (categoryIdMap.get(item.categoryId) ??
@@ -337,7 +337,7 @@ export function importVaultBundle(
             vendorId,
             productId,
             categoryId,
-            roomId,
+            areaId,
             item.locationDetail ?? null,
             item.manufacturer ?? null,
             item.model ?? null,
@@ -372,7 +372,7 @@ export function importVaultBundle(
             vendorId,
             productId,
             categoryId,
-            roomId,
+            areaId,
             item.locationDetail ?? null,
             item.manufacturer ?? null,
             item.model ?? null,

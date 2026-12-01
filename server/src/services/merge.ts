@@ -12,7 +12,7 @@ export type MergeResult =
 /** Fields copied from another device only when the kept device has none. */
 const FILL_COLUMNS = [
   'name',
-  'room_id',
+  'area_id',
   'category_id',
   'location_detail',
   'manufacturer',
@@ -73,9 +73,9 @@ export function mergeDevices(
       }
     }
   }
-  // A filled room or category must still exist (it would, but a merge must never trip a FK).
+  // A filled area or category must still exist (it would, but a merge must never trip a FK).
   for (const [col, table] of [
-    ['room_id', 'rooms'],
+    ['area_id', 'areas'],
     ['category_id', 'categories'],
   ] as const) {
     if (fills[col] && !sqlite.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).get(fills[col])) delete fills[col];
