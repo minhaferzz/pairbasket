@@ -1,6 +1,6 @@
 import { getMissingFields, type Device } from '@mattervault/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronDown, Ellipsis, EllipsisVertical, Pencil } from 'lucide-react-native';
+import { ChevronDown, Ellipsis, EllipsisVertical, IdCard, Pencil, QrCode, Trash2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -159,9 +159,15 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
         title={title}
         selected={null}
         options={[
-          { value: 'label', label: `${exportVerb} label card` },
-          ...(shown?.qrPayload ? [{ value: 'qr', label: `${exportVerb} QR code` }] : []),
-          { value: 'delete', label: 'Delete', destructive: true },
+          {
+            value: 'label',
+            label: `${exportVerb} label card`,
+            icon: <IdCard size={20} color={colors.textMuted} />,
+          },
+          ...(shown?.qrPayload
+            ? [{ value: 'qr', label: `${exportVerb} QR code`, icon: <QrCode size={20} color={colors.textMuted} /> }]
+            : []),
+          { value: 'delete', label: 'Delete', destructive: true, icon: <Trash2 size={20} color={colors.red} /> },
         ]}
         onSelect={(v) => {
           // Let the sheet close before the share sheet or confirmation appears.

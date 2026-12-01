@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +11,8 @@ export interface PickerOption {
   count?: number;
   /** Shown in red, for an action like Delete. */
   destructive?: boolean;
+  /** Drawn before the label, for a menu of actions. */
+  icon?: ReactNode;
 }
 
 /**
@@ -104,17 +106,20 @@ export function PickerSheet({
                     o.destructive && styles.destructive,
                     pressed && { backgroundColor: colors.menuPressed },
                   ]}>
-                  <Text
-                    style={[
-                      styles.optionText,
-                      o.destructive && { color: colors.red, fontWeight: '600' },
-                      isSelected && {
-                        color: colors.blueText,
-                        fontWeight: '600',
-                      },
-                    ]}>
-                    {o.label}
-                  </Text>
+                  <View style={styles.optionStart}>
+                    {o.icon}
+                    <Text
+                      style={[
+                        styles.optionText,
+                        o.destructive && { color: colors.red, fontWeight: '600' },
+                        isSelected && {
+                          color: colors.blueText,
+                          fontWeight: '600',
+                        },
+                      ]}>
+                      {o.label}
+                    </Text>
+                  </View>
                   <View style={styles.optionEnd}>
                     {o.count !== undefined ? <Text style={styles.count}>{o.count}</Text> : null}
                     {isSelected ? <Text style={styles.check}>✓</Text> : multiple ? <View style={styles.box} /> : null}
@@ -185,6 +190,7 @@ const makeStyles = (colors: Colors) =>
     },
     /** Set apart from the actions above it. */
     destructive: { marginTop: 8, borderTopWidth: 1 },
+    optionStart: { flexDirection: 'row', alignItems: 'center', gap: 14, flexShrink: 1 },
     optionText: { fontSize: 16, color: colors.text },
     check: { fontSize: 16, color: colors.blueText },
     createRow: {
