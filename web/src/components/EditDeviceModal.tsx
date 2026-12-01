@@ -207,9 +207,6 @@ export function EditDeviceModal({
             <Plus className="w-4 h-4" aria-hidden="true" />
             Add another code
           </button>
-          {newCodes.length > 0 && (
-            <p className="text-orange-700 dark:text-orange-300">New codes are saved when you press Save.</p>
-          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -365,7 +362,7 @@ export function EditDeviceModal({
           targetFrom="edit"
           reviewBeforeAdding={false}
           httpsPort={httpsPort}
-          switchNote="Switching reloads the page, so changes here that you haven't saved are lost. Save first if you've edited anything."
+          switchNote="The page reloads: save other changes first, or they're lost."
           onAddCode={handleNewCode}
           onClose={() => setAddingCode(false)}
         />

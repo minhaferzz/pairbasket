@@ -79,8 +79,8 @@ export function PrintSheet({ devices, rooms, categories, onBack }: PrintSheetPro
                       <QrDisplay value={qrCode.qrPayload} size={68} />
                     ) : (
                       <div className="w-[68px] h-[68px] flex flex-col items-center justify-center bg-slate-100 text-slate-600 rounded text-[11px] font-mono font-bold">
-                        <span>MANUAL</span>
-                        <span>ONLY</span>
+                        <span>{PROTOCOL_LABELS[d.codes[0]?.protocol ?? 'matter'].toUpperCase()}</span>
+                        <span>CODE ONLY</span>
                       </div>
                     )}
                   </div>

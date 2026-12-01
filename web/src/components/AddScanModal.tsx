@@ -546,7 +546,7 @@ export function AddScanModal({
               httpsPort={httpsPort}
               onSwitch={saveAndSwitchToHttps}
               switchLabel="Save and use live camera"
-              switchNote="Saves this device with what you've entered so far, then opens it over HTTPS with the camera ready for its next code."
+              switchNote="Saves the device first, then opens it with the camera ready."
               onCode={(res) => handleExtraCode(res)}
               onStatus={setStatusMessage}
               onError={setError}

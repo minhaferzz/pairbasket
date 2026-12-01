@@ -1,7 +1,24 @@
 import type { Category, Device, Room } from '@mattervault/shared';
 import { Check, Star } from 'lucide-react';
-import { PROTOCOL_BADGE, PROTOCOL_LABELS, deviceProtocols, typedCode } from '../lib/codes.js';
+import { PROTOCOL_BADGE, PROTOCOL_LABELS, PROTOCOL_MONOGRAM, deviceProtocols, typedCode } from '../lib/codes.js';
 import { QrDisplay } from './QrDisplay.js';
+
+/**
+ * Stands in for the QR thumbnail when no code has a QR: the primary code's protocol mark
+ * (MT, HK, ZW), since the code itself is a typed one.
+ */
+function CodeOnlyMark({ device, className }: { device: Pick<Device, 'codes'>; className: string }) {
+  const protocol = device.codes[0]?.protocol ?? 'matter';
+  return (
+    <div
+      role="img"
+      aria-label={`${PROTOCOL_LABELS[protocol]} code, no QR`}
+      className={`${className} flex items-center justify-center font-bold rounded ${PROTOCOL_BADGE[protocol]}`}
+    >
+      {PROTOCOL_MONOGRAM[protocol]}
+    </div>
+  );
+}
 
 /** One badge per protocol the device has a code for. */
 export function ProtocolBadges({ device }: { device: Pick<Device, 'codes'> }) {
@@ -119,9 +136,7 @@ export function DeviceCard({
             {qrPayload ? (
               <QrDisplay value={qrPayload} size={36} />
             ) : (
-              <div className="w-9 h-9 flex items-center justify-center text-[11px] font-mono font-bold text-slate-500 bg-slate-100 rounded">
-                PIN
-              </div>
+              <CodeOnlyMark device={device} className="w-9 h-9 text-[11px]" />
             )}
           </div>
           <div className="min-w-0">
@@ -207,9 +222,7 @@ export function DeviceCard({
           {qrPayload ? (
             <QrDisplay value={qrPayload} size={46} />
           ) : (
-            <div className="w-11 h-11 flex items-center justify-center text-xs font-mono font-bold text-slate-500 bg-slate-100 rounded">
-              PIN
-            </div>
+            <CodeOnlyMark device={device} className="w-11 h-11 text-xs" />
           )}
         </div>
       </div>

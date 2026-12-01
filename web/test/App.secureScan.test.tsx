@@ -133,7 +133,7 @@ describe('App · live camera when adding a code to a saved device', () => {
     expect(within(dialog).getByRole('link', { name: /Use live camera/ }).getAttribute('href')).toBe(
       'https://localhost:8443/?scan=camera&device=lamp&from=edit'
     );
-    expect(within(dialog).getByText(/changes here that you haven't saved are lost/)).toBeTruthy();
+    expect(within(dialog).getByText(/save other changes first, or they're lost/)).toBeTruthy();
   });
 
   it('arriving from Re-pair reopens the device with Add a code showing', async () => {

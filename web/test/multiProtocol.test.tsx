@@ -357,7 +357,6 @@ describe('Edit: pairing codes', () => {
     expect(screen.queryByRole('dialog', { name: 'Add another code' })).toBeNull();
     expect(await screen.findByText('NEW')).toBeTruthy();
     expect(screen.getByText('2 codes · 1 unsaved')).toBeTruthy();
-    expect(screen.getByText('New codes are saved when you press Save.')).toBeTruthy();
     expect(api.updateDevice).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
@@ -499,6 +498,8 @@ describe('Device card', () => {
     );
     expect(screen.getByText('PIN 18234')).toBeTruthy();
     expect(screen.getByText('Z-Wave')).toBeTruthy();
+    // No QR: the thumbnail is the protocol's mark, not a generic "PIN" box.
+    expect(screen.getByRole('img', { name: 'Z-Wave code, no QR' }).textContent).toBe('ZW');
   });
 });
 
@@ -529,7 +530,7 @@ describe("A new device's second code over plain HTTP", () => {
     const user = await toSecondCodeScreen();
 
     expect(screen.queryByRole('link', { name: /Use live camera/ })).toBeNull();
-    expect(screen.getByText(/Saves this device with what you've entered so far/)).toBeTruthy();
+    expect(screen.getByText('Saves the device first, then opens it with the camera ready.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save and use live camera' }));
 
     expect(api.createDevice).toHaveBeenCalledWith(

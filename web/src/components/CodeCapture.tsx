@@ -503,12 +503,9 @@ export function CodeCapture({
                 {cameraError
                   ? 'Take a photo of the sticker instead. It is read on this device.'
                   : switchPort
-                    ? "Take a photo of the sticker, which works right here, or switch to live scanning. The first time, your browser will warn about the vault's own certificate. Accept it once and you will go straight to the scanner."
+                    ? "Take a photo here, or switch to the live camera. The first time, accept the vault's own certificate when your browser warns about it."
                     : 'Take a photo of the sticker, which works right here. For live scanning, open MatterVault over HTTPS (for example through Tailscale Serve or your reverse proxy).'}
               </p>
-              {switchPort && switchNote && (
-                <p className="font-semibold text-amber-700 dark:text-amber-400">{switchNote}</p>
-              )}
               <div className={`grid gap-2 ${switchPort ? 'sm:grid-cols-2' : ''}`}>
                 <label className="h-11 w-full px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold inline-flex items-center justify-center gap-2 cursor-pointer focus-within:ring-2 focus-within:ring-blue-400">
                   <Camera className="w-4 h-4 shrink-0" />
@@ -549,12 +546,15 @@ export function CodeCapture({
                     </a>
                   ))}
               </div>
+              {switchPort && switchNote && (
+                // What the switch does here (saves first, or loses unsaved edits), next to its button.
+                <p className="-mt-1 text-[11px] text-amber-700 dark:text-amber-400">{switchNote}</p>
+              )}
               {switchPort && (
                 // Opening the vault over HTTPS from the start makes every switch unnecessary.
-                <p data-testid="https-bookmark-tip" className="text-slate-500 dark:text-slate-400">
-                  Tip: once this phone trusts the certificate, bookmark{' '}
-                  <span className="font-mono break-all">{httpsHome(switchPort)}</span> and open MatterVault
-                  from there. Every scanner then has the live camera, with no switching.
+                <p data-testid="https-bookmark-tip" className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Tip: bookmark <span className="font-mono break-all">{httpsHome(switchPort)}</span> once this
+                  phone trusts it, and you won't see this step again.
                 </p>
               )}
             </div>
