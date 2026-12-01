@@ -143,7 +143,8 @@ export function RepairModal({
   }, [downloadMenuOpen]);
 
   const displayTitle = device.name || device.model || device.manufacturer || 'Unnamed device';
-  const subtitle = [device.manufacturer, device.model, room?.name, category?.name]
+  // The room is already the badge above the name, so it isn't repeated here.
+  const subtitle = [device.manufacturer, device.model, category?.name]
     .filter(Boolean)
     .join(' · ');
 
@@ -196,6 +197,7 @@ export function RepairModal({
       <div
         className="bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
+        <div>
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
@@ -225,19 +227,20 @@ export function RepairModal({
               ))}
             </div>
             <h3 className="text-base font-semibold leading-snug">{displayTitle}</h3>
-            {subtitle && (
-              <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
-            )}
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={onClose}
+              aria-label="Close"
               className="p-1.5 rounded-lg bg-slate-100 dark:bg-[#1a2234] text-slate-500 hover:opacity-80 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
+        </div>
+        {/* Outside the row with the close button, so it uses the full width before wrapping. */}
+        {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
         </div>
 
         {/* Several codes: pick the one your controller wants. */}
