@@ -15,15 +15,24 @@ import {
 import { BADGE_LABELS, type Colors, fonts, useStyles, useTheme } from '@/theme';
 
 /** Area chip (blue) or category chip (outlined), as on the web app's cards. */
-export function Chip({ label, tone = 'outline' }: { label: string; tone?: 'area' | 'outline' | 'warning' }) {
+export function Chip({ label, tone = 'outline' }: { label: string; tone?: 'area' | 'outline' | 'warning' | 'tag' }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const style =
-    tone === 'area' ? styles.chipArea : tone === 'warning' ? styles.chipWarning : styles.chipOutline;
+    tone === 'area'
+      ? styles.chipArea
+      : tone === 'warning'
+        ? styles.chipWarning
+        : tone === 'tag'
+          ? styles.chipTag
+          : styles.chipOutline;
   const text = tone === 'area' ? colors.blueText : tone === 'warning' ? colors.amber : colors.textSoft;
   return (
     <View style={[styles.chip, style]}>
-      <Text style={[styles.chipText, { color: text }, tone !== 'outline' && { fontWeight: '600' }]}>{label}</Text>
+      <Text
+        style={[styles.chipText, { color: text }, (tone === 'area' || tone === 'warning') && { fontWeight: '600' }]}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -47,13 +56,27 @@ export function Button({
   busy,
   style,
   ...rest
-}: PressableProps & { title: string; tone?: ButtonTone; icon?: ReactNode; busy?: boolean; style?: StyleProp<ViewStyle> }) {
+}: PressableProps & {
+  title: string;
+  tone?: ButtonTone;
+  icon?: ReactNode;
+  busy?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const tones: Record<ButtonTone, { bg: string; border: string; text: string }> = {
     primary: { bg: colors.blue, border: colors.blue, text: '#ffffff' },
-    secondary: { bg: colors.surfaceRaised, border: colors.borderStrong, text: colors.text },
-    destructive: { bg: colors.redTint, border: 'transparent', text: colors.red },
+    secondary: {
+      bg: colors.surfaceRaised,
+      border: colors.borderStrong,
+      text: colors.text,
+    },
+    destructive: {
+      bg: colors.redTint,
+      border: 'transparent',
+      text: colors.red,
+    },
     plain: { bg: 'transparent', border: 'transparent', text: colors.blueText },
   };
   const t = tones[tone];
@@ -107,12 +130,20 @@ export function Row({
   const content = (
     <>
       <Text style={[styles.rowLabel, destructive && { color: colors.red }]}>{label}</Text>
-      {children ?? (value ? <Text style={styles.rowValue} numberOfLines={1}>{value}</Text> : null)}
+      {children ??
+        (value ? (
+          <Text style={styles.rowValue} numberOfLines={1}>
+            {value}
+          </Text>
+        ) : null)}
     </>
   );
   const style = [styles.row, !last && styles.rowDivider];
   return onPress ? (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [style, pressed && { backgroundColor: colors.menuPressed }]}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [style, pressed && { backgroundColor: colors.menuPressed }]}>
       {content}
     </Pressable>
   ) : (
@@ -122,50 +153,70 @@ export function Row({
 
 export const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-  chip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
-  chipArea: { backgroundColor: colors.blueTint },
-  chipOutline: { borderWidth: 1, borderColor: colors.borderStrong },
-  chipWarning: { backgroundColor: colors.amberTint },
-  chipText: { fontSize: 12 },
-  protocol: { paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5 },
-  protocolText: { fontFamily: fonts.mono, fontSize: 10.5, fontWeight: '700', letterSpacing: 0.6 },
-  button: {
-    minHeight: 46,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    overflow: 'hidden',
-  },
-  buttonText: { fontSize: 16, fontWeight: '600' },
-  sectionTitle: {
-    marginHorizontal: 12,
-    fontSize: 13,
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  section: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 14,
-    overflow: 'hidden',
-  },
-  sectionFooter: { marginHorizontal: 12, fontSize: 13, lineHeight: 18, color: colors.textMuted },
-  row: {
-    minHeight: 46,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  rowLabel: { fontSize: 16, color: colors.text },
-  rowValue: { fontSize: 16, color: colors.textMuted, flexShrink: 1, textAlign: 'right' },
-});
+    chip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
+    chipArea: { backgroundColor: colors.blueTint },
+    chipOutline: { borderWidth: 1, borderColor: colors.borderStrong },
+    chipWarning: { backgroundColor: colors.amberTint },
+    // Tags: a quiet filled chip, as on the web app's device screen.
+    chipTag: { backgroundColor: colors.surfaceRaised },
+    chipText: { fontSize: 12 },
+    protocol: { paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5 },
+    protocolText: {
+      fontFamily: fonts.mono,
+      fontSize: 10.5,
+      fontWeight: '700',
+      letterSpacing: 0.6,
+    },
+    button: {
+      minHeight: 46,
+      paddingHorizontal: 16,
+      borderRadius: 12,
+      borderWidth: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      overflow: 'hidden',
+    },
+    buttonText: { fontSize: 16, fontWeight: '600' },
+    sectionTitle: {
+      marginHorizontal: 12,
+      fontSize: 13,
+      color: colors.textMuted,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    section: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      overflow: 'hidden',
+    },
+    sectionFooter: {
+      marginHorizontal: 12,
+      fontSize: 13,
+      lineHeight: 18,
+      color: colors.textMuted,
+    },
+    row: {
+      minHeight: 46,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    rowDivider: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    rowLabel: { fontSize: 16, color: colors.text },
+    rowValue: {
+      fontSize: 16,
+      color: colors.textMuted,
+      flexShrink: 1,
+      textAlign: 'right',
+    },
+  });

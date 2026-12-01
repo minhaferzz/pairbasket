@@ -1,14 +1,14 @@
+import { getMissingFields, type Device } from '@mattervault/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { CodeTray } from '@/components/CodeTray';
-import { Button, Chip, Row, Section } from '@/components/ui';
+import { Button, Chip } from '@/components/ui';
 import type { PendingDevice } from '@/lib/sync';
-import { type Colors, useStyles, useTheme } from '@/theme';
+import { technicalDetails } from '@/lib/technical';
+import { type Colors, fonts, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
-
-const STATUS_LABELS = { active: 'Active', storage: 'In storage', retired: 'Retired' } as const;
 
 export default function DeviceScreen() {
   const styles = useStyles(makeStyles);
@@ -39,6 +39,7 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
   const category = snapshot.categories.find((c) => c.id === device.categoryId);
   const title = device.name?.trim() || device.model || device.manufacturer || 'Unnamed device';
   const maker = [device.manufacturer, device.model].filter(Boolean).join(' · ');
+  const missing = device.status === 'retired' ? [] : getMissingFields(device);
   const offline = online === false;
 
   const edit = () => {
@@ -86,6 +87,10 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
           <View style={styles.chips}>
             {area ? <Chip label={area.name} tone="area" /> : null}
             {category ? <Chip label={category.name} /> : null}
+            {missing.length ? <Chip label={`Missing ${missing.join(' · ')}`} tone="warning" /> : null}
+            {device.tags.map((t) => (
+              <Chip key={t.id} label={t.name} tone="tag" />
+            ))}
           </View>
           <Text style={styles.title} accessibilityRole="header">
             {title}
@@ -93,24 +98,52 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
           {maker ? <Text style={styles.muted}>{maker}</Text> : null}
         </View>
 
-        <CodeTray codes={device.codes} />
+        <CodeTray codes={device.codes} below={(code) => <TechnicalDetails code={code} device={device} />} />
 
-        <Section title="Details">
-          <Row label="Location" value={device.locationDetail || '—'} />
-          <Row label="Status" value={STATUS_LABELS[device.status]} />
-          <Row label="Serial number" value={device.serialNumber || '—'} />
-          <Row label="Tags" value={device.tags.map((t) => t.name).join(', ') || '—'} last />
-        </Section>
-
-        {device.notes ? (
-          <Section title="Notes">
-            <Text style={styles.notes}>{device.notes}</Text>
-          </Section>
+        {device.locationDetail || device.notes ? (
+          <View style={styles.notesCard}>
+            <Text style={styles.notesTitle}>Location & reset notes</Text>
+            {device.locationDetail ? <Text style={styles.notesText}>{device.locationDetail}</Text> : null}
+            {device.notes ? <Text style={[styles.notesText, styles.notesMuted]}>{device.notes}</Text> : null}
+          </View>
         ) : null}
 
         <Button title="Move to Trash" tone="destructive" busy={deleting} disabled={offline} onPress={confirmDelete} />
       </ScrollView>
     </>
+  );
+}
+
+/** Collapsed by default, as on the web: pairing never needs these. */
+function TechnicalDetails({ code, device }: { code: Device['codes'][number]; device: Device }) {
+  const styles = useStyles(makeStyles);
+  const [open, setOpen] = useState(false);
+  const rows = technicalDetails(code, device);
+  if (!rows.length) return null;
+  return (
+    <View style={styles.techCard}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((v) => !v)}
+        style={styles.techHeader}>
+        <Text style={styles.techTitle}>Technical details</Text>
+        <Text style={styles.techChevron}>{open ? '▴' : '▾'}</Text>
+      </Pressable>
+      {open
+        ? rows.map((row) => (
+            <View key={row.label} style={styles.techRow}>
+              <View style={styles.techLine}>
+                <Text style={styles.techLabel}>{row.label}</Text>
+                <Text style={styles.techValue} selectable>
+                  {row.value}
+                </Text>
+              </View>
+              <Text style={styles.techHelp}>{row.help}</Text>
+            </View>
+          ))
+        : null}
+    </View>
   );
 }
 
@@ -147,7 +180,11 @@ function PendingDeviceView({ item }: { item: PendingDevice }) {
     setBusy(true);
     try {
       const device = await addQueuedToExisting(item.localId);
-      if (device) router.replace({ pathname: '/devices/[id]', params: { id: device.id } });
+      if (device)
+        router.replace({
+          pathname: '/devices/[id]',
+          params: { id: device.id },
+        });
       else router.back();
     } catch (err) {
       Alert.alert('Couldn’t add the codes', err instanceof Error ? err.message : 'Try again when you’re online.');
@@ -163,7 +200,13 @@ function PendingDeviceView({ item }: { item: PendingDevice }) {
         <View style={{ gap: 6 }}>
           <View style={styles.chips}>
             <Chip
-              label={item.state === 'waiting' ? 'Waiting to sync' : item.state === 'duplicate' ? 'Already saved' : 'Not saved'}
+              label={
+                item.state === 'waiting'
+                  ? 'Waiting to sync'
+                  : item.state === 'duplicate'
+                    ? 'Already saved'
+                    : 'Not saved'
+              }
               tone="warning"
             />
           </View>
@@ -177,7 +220,12 @@ function PendingDeviceView({ item }: { item: PendingDevice }) {
           <View style={{ gap: 8 }}>
             <Button
               title={`Open ${existingName}`}
-              onPress={() => router.replace({ pathname: '/devices/[id]', params: { id: existing.id } })}
+              onPress={() =>
+                router.replace({
+                  pathname: '/devices/[id]',
+                  params: { id: existing.id },
+                })
+              }
             />
             {item.codes.length > 1 ? (
               <Button
@@ -197,11 +245,57 @@ function PendingDeviceView({ item }: { item: PendingDevice }) {
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-  content: { padding: 16, gap: 18, paddingBottom: 40 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  title: { fontSize: 28, fontWeight: '700', color: colors.text },
-  muted: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
-  notes: { color: colors.text, fontSize: 15, lineHeight: 21, padding: 14 },
-  headerAction: { color: colors.blueText, fontSize: 17 },
-  missing: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-});
+    content: { padding: 16, gap: 18, paddingBottom: 40 },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    title: { fontSize: 28, fontWeight: '700', color: colors.text },
+    muted: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
+    notesCard: {
+      backgroundColor: colors.surfaceRaised,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      padding: 14,
+      gap: 4,
+    },
+    notesTitle: { color: colors.text, fontSize: 15, fontWeight: '600' },
+    notesText: { color: colors.textSoft, fontSize: 15, lineHeight: 21 },
+    notesMuted: { color: colors.textMuted },
+    techCard: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      overflow: 'hidden',
+    },
+    techHeader: {
+      minHeight: 46,
+      paddingHorizontal: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    techTitle: { color: colors.text, fontSize: 15, fontWeight: '600' },
+    techChevron: { color: colors.textMuted, fontSize: 14 },
+    techRow: { paddingHorizontal: 14, paddingBottom: 12, gap: 2 },
+    techLine: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    techLabel: { color: colors.text, fontSize: 14, fontWeight: '500' },
+    techValue: {
+      color: colors.text,
+      fontSize: 14,
+      fontFamily: fonts.mono,
+      flexShrink: 1,
+      textAlign: 'right',
+    },
+    techHelp: { color: colors.textMuted, fontSize: 12, lineHeight: 16 },
+    notes: { color: colors.text, fontSize: 15, lineHeight: 21, padding: 14 },
+    headerAction: { color: colors.blueText, fontSize: 17 },
+    missing: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 24,
+    },
+  });
