@@ -483,7 +483,7 @@ export function AddScanModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-device-title"
-        className="bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto"
+        className="bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
