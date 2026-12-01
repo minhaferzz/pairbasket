@@ -11,8 +11,10 @@ import {
   createApi,
   normalizeServerUrl,
   type Api,
+  type BulkUpdateInput,
   type Connection,
   type CreateDeviceInput,
+  type RestoreResult,
   type TrashedDevice,
   type UpdateDeviceInput,
 } from './lib/api';
@@ -112,6 +114,14 @@ interface VaultContextValue {
   restoreDevice: (id: string) => Promise<Device>;
   purgeDevice: (id: string) => Promise<void>;
   emptyTrash: () => Promise<number>;
+  /** Area, category, status or added tags for several devices. Needs the server. Resolves to how many changed. */
+  bulkUpdate: (ids: string[], changes: BulkUpdateInput) => Promise<number>;
+  /** Moves several devices to Trash. Needs the server. Resolves to how many moved. */
+  bulkDelete: (ids: string[]) => Promise<number>;
+  /** Puts several devices back from Trash (Undo after a bulk delete). */
+  restoreDevices: (ids: string[]) => Promise<RestoreResult>;
+  /** One device with every selected device's codes; the others go to Trash. */
+  mergeDevices: (targetId: string, sourceIds: string[]) => Promise<Device>;
   createArea: (name: string) => Promise<string>;
   createCategory: (name: string) => Promise<string>;
   removeQueued: (localId: string) => Promise<void>;
@@ -456,6 +466,61 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     return purged;
   }, [ensureApi, reach]);
 
+  /**
+   * Re-reads what changed on the server into the offline copy, after a change that touches
+   * several devices. If that fails the change is still saved; the next sync catches up.
+   */
+  const refreshCopy = useCallback(async () => {
+    try {
+      const api = await ensureApi();
+      await commitSnapshot(await reach(() => pull(api, snapshotRef.current)));
+    } catch {
+      // see above
+    }
+  }, [ensureApi, reach, commitSnapshot]);
+
+  const bulkUpdate = useCallback(
+    async (ids: string[], changes: BulkUpdateInput) => {
+      const { updated } = await reach(async () => (await ensureApi()).bulkUpdateDevices(ids, changes));
+      await refreshCopy();
+      return updated;
+    },
+    [ensureApi, reach, refreshCopy],
+  );
+
+  const bulkDelete = useCallback(
+    async (ids: string[]) => {
+      const { deleted } = await reach(async () => (await ensureApi()).bulkDeleteDevices(ids));
+      const gone = new Set(ids);
+      await commitSnapshot({
+        ...snapshotRef.current,
+        devices: snapshotRef.current.devices.filter((d) => !gone.has(d.id)),
+      });
+      return deleted;
+    },
+    [ensureApi, reach, commitSnapshot],
+  );
+
+  const restoreDevices = useCallback(
+    async (ids: string[]) => {
+      const result = await reach(async () => (await ensureApi()).restoreDevices(ids));
+      if (result.restored.length) await refreshCopy();
+      return result;
+    },
+    [ensureApi, reach, refreshCopy],
+  );
+
+  const mergeDevices = useCallback(
+    async (targetId: string, sourceIds: string[]) => {
+      const merged = await reach(async () => (await ensureApi()).mergeDevices(targetId, sourceIds));
+      const gone = new Set(sourceIds);
+      const others = snapshotRef.current.devices.filter((d) => !gone.has(d.id) && d.id !== merged.id);
+      await commitSnapshot({ ...snapshotRef.current, devices: [merged, ...others] });
+      return merged;
+    },
+    [ensureApi, reach, commitSnapshot],
+  );
+
   const createArea = useCallback(
     async (name: string) => {
       const area = await reach(async () => (await ensureApi()).createArea(name));
@@ -516,6 +581,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       restoreDevice,
       purgeDevice,
       emptyTrash,
+      bulkUpdate,
+      bulkDelete,
+      restoreDevices,
+      mergeDevices,
       createArea,
       createCategory,
       removeQueued,
@@ -543,6 +612,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       restoreDevice,
       purgeDevice,
       emptyTrash,
+      bulkUpdate,
+      bulkDelete,
+      restoreDevices,
+      mergeDevices,
       createArea,
       createCategory,
       removeQueued,

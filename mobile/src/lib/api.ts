@@ -60,6 +60,20 @@ export type TrashedDevice = Device & { deletedAt: string; purgeAt: string };
 export type CreateDeviceInput = DeviceFields & { codes: PairingCodeInput[] };
 export type UpdateDeviceInput = DeviceFields & { codes?: PairingCodeUpdate[] };
 
+/** Changes for several devices at once. Fields left out stay as they are; tags are added, never removed. */
+export interface BulkUpdateInput {
+  areaId?: string | null;
+  categoryId?: string | null;
+  status?: Device['status'];
+  addTags?: string[];
+}
+
+/** Devices put back from Trash, and those refused because a live device now has their code. */
+export interface RestoreResult {
+  restored: string[];
+  conflicts: { id: string; existingDeviceId: string }[];
+}
+
 const TIMEOUT_MS = 8000;
 
 /**
@@ -194,6 +208,13 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
     restoreDevice: (id: string) => request<Device>(`/api/v1/trash/${id}/restore`, { method: 'POST' }),
     purgeDevice: (id: string) => request<{ ok: true }>(`/api/v1/trash/${id}`, { method: 'DELETE' }),
     emptyTrash: () => request<{ purged: number }>('/api/v1/trash', { method: 'DELETE' }),
+    bulkUpdateDevices: (ids: string[], changes: BulkUpdateInput) =>
+      request<{ updated: number }>('/api/v1/devices/bulk', json('POST', { ids, ...changes })),
+    bulkDeleteDevices: (ids: string[]) =>
+      request<{ deleted: number }>('/api/v1/devices/bulk-delete', json('POST', { ids })),
+    restoreDevices: (ids: string[]) => request<RestoreResult>('/api/v1/trash/restore', json('POST', { ids })),
+    mergeDevices: (targetId: string, sourceIds: string[]) =>
+      request<Device>('/api/v1/devices/merge', json('POST', { targetId, sourceIds })),
     createArea: (name: string) => request<Area>('/api/v1/areas', json('POST', { name })),
     createCategory: (name: string) => request<Category>('/api/v1/categories', json('POST', { name })),
   };

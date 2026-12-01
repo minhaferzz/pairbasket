@@ -75,3 +75,36 @@ describe('createApi', () => {
     await expect(createApi(connection, fetchImpl as never).getMeta()).rejects.toBeInstanceOf(NetworkError);
   });
 });
+
+describe('bulk requests', () => {
+  const connection = { serverUrl: 'http://192.168.1.20:8484', apiKey: 'secret' };
+  const call = async (run: (api: ReturnType<typeof createApi>) => Promise<unknown>, response: unknown) => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify(response), { status: 200 }));
+    const result = await run(createApi(connection, fetchImpl as never));
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    return { result, path: url.replace(connection.serverUrl, ''), method: init.method, body: JSON.parse(String(init.body)) };
+  };
+
+  it('sends only the fields being changed, with the ids', async () => {
+    const sent = await call((api) => api.bulkUpdateDevices(['a', 'b'], { areaId: null, addTags: ['Thread'] }), {
+      updated: 2,
+    });
+    expect(sent).toMatchObject({ path: '/api/v1/devices/bulk', method: 'POST', result: { updated: 2 } });
+    expect(sent.body).toEqual({ ids: ['a', 'b'], areaId: null, addTags: ['Thread'] });
+  });
+
+  it('moves devices to Trash, restores them, and merges', async () => {
+    expect(await call((api) => api.bulkDeleteDevices(['a']), { deleted: 1 })).toMatchObject({
+      path: '/api/v1/devices/bulk-delete',
+      body: { ids: ['a'] },
+    });
+    expect(await call((api) => api.restoreDevices(['a']), { restored: ['a'], conflicts: [] })).toMatchObject({
+      path: '/api/v1/trash/restore',
+      body: { ids: ['a'] },
+    });
+    expect(await call((api) => api.mergeDevices('a', ['b', 'c']), { id: 'a' })).toMatchObject({
+      path: '/api/v1/devices/merge',
+      body: { targetId: 'a', sourceIds: ['b', 'c'] },
+    });
+  });
+});

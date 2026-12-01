@@ -1,4 +1,5 @@
 import { getMissingFields, type Device, type Protocol } from '@mattervault/shared';
+import { Check } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { type Colors, fixed, fonts, useStyles , useTheme } from '@/theme';
@@ -36,8 +37,24 @@ export function cardFromDevice(d: Device, areaName: string | null, categoryName:
   };
 }
 
-/** The web app's device card: chips, name, maker, a QR thumbnail and the primary code. */
-export function DeviceCard({ data, onPress }: { data: CardData; onPress: () => void }) {
+/**
+ * The web app's device card: chips, name, maker, a QR thumbnail and the primary code. While
+ * devices are being selected (`selected` is set), it shows a check and a tap toggles it.
+ */
+export function DeviceCard({
+  data,
+  onPress,
+  onLongPress,
+  selected,
+}: {
+  data: CardData;
+  onPress: () => void;
+  /** Press and hold: starts selecting with this device. */
+  onLongPress?: () => void;
+  /** Set only while selecting. */
+  selected?: boolean;
+}) {
+  const selecting = selected !== undefined;
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const primary = data.codes[0];
@@ -48,12 +65,21 @@ export function DeviceCard({ data, onPress }: { data: CardData; onPress: () => v
 
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={selecting ? 'checkbox' : 'button'}
+      accessibilityState={selecting ? { checked: selected } : undefined}
       accessibilityLabel={`${data.title}${data.areaName ? `, ${data.areaName}` : ''}`}
+      accessibilityHint={onLongPress && !selecting ? 'Press and hold to select several devices' : undefined}
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={400}
       android_ripple={{ color: colors.ripple }}
-      style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
+      style={({ pressed }) => [styles.card, selected && styles.cardSelected, pressed && { opacity: 0.85 }]}>
       <View style={styles.top}>
+        {selecting ? (
+          <View style={[styles.check, selected && styles.checkOn]}>
+            {selected ? <Check size={15} color="#ffffff" strokeWidth={3} /> : null}
+          </View>
+        ) : null}
         <View style={styles.info}>
           <View style={styles.chips}>
             {data.pendingNote ? <Chip label={data.pendingNote} tone="warning" /> : null}
@@ -107,6 +133,18 @@ const makeStyles = (colors: Colors) =>
     gap: 12,
     overflow: 'hidden',
   },
+  cardSelected: { borderColor: colors.blueBorder, backgroundColor: colors.blueTint },
+  check: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  checkOn: { backgroundColor: colors.blue, borderColor: colors.blue },
   top: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   info: { flex: 1, gap: 5, minWidth: 0 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
