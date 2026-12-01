@@ -59,9 +59,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
       overrides.tlsKeyPath ??
       (process.env.TLS_KEY_PATH?.trim() || path.join(dataDir, 'certs', 'key.pem')),
     dataDir,
-    // Still named after MatterVault, PairBasket's old name: renaming it would leave
-    // existing vaults behind.
-    dbPath: overrides.dbPath ?? path.join(dataDir, 'mattervault.db'),
+    dbPath: overrides.dbPath ?? path.join(dataDir, 'pairbasket.db'),
     mirrorPath: overrides.mirrorPath ?? path.join(dataDir, 'vault.json'),
     uploadsDir: overrides.uploadsDir ?? path.join(dataDir, 'uploads'),
     backupsDir: overrides.backupsDir ?? path.join(dataDir, 'backups'),

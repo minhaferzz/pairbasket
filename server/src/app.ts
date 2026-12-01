@@ -383,7 +383,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       security: [],
       summary: 'Prove this server holds the API key (HMAC of a client nonce)',
       description:
-        'Returns HMAC-SHA256(apiKey, "mattervault-server-proof:v1:" + nonce) as hex. Clients compare it with their own computation before sending the key.',
+        'Returns HMAC-SHA256(apiKey, "pairbasket-server-proof:v1:" + nonce) as hex. Clients compare it with their own computation before sending the key.',
       request: {
         body: {
           content: {

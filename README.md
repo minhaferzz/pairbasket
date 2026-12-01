@@ -99,7 +99,7 @@ Everything lives in `/data`:
 
 | Path | Contents |
 | --- | --- |
-| `mattervault.db` | The database (SQLite) |
+| `pairbasket.db` | The database (SQLite) |
 | `vault.json` | A readable copy of your vault, updated after every change, for tools that back up this folder. Turn it off with `AUTO_JSON_MIRROR=false` |
 | `backups/` | Scheduled snapshots (`.db` and `.json`), and a safety copy taken before each upgrade |
 | `uploads/` | Sticker and device photos |
@@ -107,9 +107,7 @@ Everything lives in `/data`:
 
 **Settings → Backups** says when automatic backups run and how many are kept, lets you back up now and download any backup that's still kept, download a copy, and restore from one. Copies come as JSON (restores back), ZIP with photos (restore the `vault.json` inside it; photos aren't restored) and **CSV (codes)**: every code as a spreadsheet, one row per code (device, area, category, protocol, code, Z-Wave PIN, QR text and details), for Excel, Numbers, a password manager or scripts. CSV is export-only: use JSON or ZIP to back up. Imports show a preview first, and exports from earlier versions of PairBasket still import. Areas and categories are matched by name, so importing from another PairBasket doesn't create a second "Kitchen". Devices in Trash are left out of exports and `vault.json`, but are included in `.db` snapshots.
 
-**Upgrades** are applied automatically when a new version starts. Before changing your database, PairBasket saves a copy to `backups/pre-migration-…db`. These copies aren't deleted automatically. To roll back: stop the container, replace `mattervault.db` with the copy (and delete `mattervault.db-wal` and `mattervault.db-shm`), then run the previous version. PairBasket won't start on a database from a newer version.
-
-**Coming from MatterVault?** PairBasket is the same app under a new name. Change the image to `ghcr.io/minhaferzz/pairbasket:latest` and keep your existing `/data` folder (for example `/mnt/user/appdata/mattervault`): the database is still called `mattervault.db`, so nothing needs to move. Older `mattervault-…` backups are counted and pruned along with new ones. The mobile app installs as a new app, so connect it again from **Settings → Mobile app & API**.
+**Upgrades** are applied automatically when a new version starts. Before changing your database, PairBasket saves a copy to `backups/pre-migration-…db`. These copies aren't deleted automatically. To roll back: stop the container, replace `pairbasket.db` with the copy (and delete `pairbasket.db-wal` and `pairbasket.db-shm`), then run the previous version. PairBasket won't start on a database from a newer version.
 
 ## Configuration
 

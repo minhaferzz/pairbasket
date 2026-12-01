@@ -459,11 +459,11 @@ describe('App · Settings page', () => {
     expect(screen.queryByTitle(/Cycle theme/)).toBeNull();
     await user.click(dark);
     expect(document.documentElement.classList.contains('dark')).toBe(true);
-    expect(localStorage.getItem('mattervault-theme')).toBe('dark');
+    expect(localStorage.getItem('pairbasket-theme')).toBe('dark');
 
     await user.click(screen.getByRole('radio', { name: 'Light' }));
     expect(document.documentElement.classList.contains('dark')).toBe(false);
-    expect(localStorage.getItem('mattervault-theme')).toBe('light');
+    expect(localStorage.getItem('pairbasket-theme')).toBe('light');
   });
 
   it('a link to #settings/trash opens Trash; Vault goes back to the devices', async () => {
