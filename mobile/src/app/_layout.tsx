@@ -31,6 +31,7 @@ function RootStack() {
   const ready = status === 'ready';
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+      <Stack.Screen name="index" />
       <Stack.Protected guard={ready}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="flip" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
