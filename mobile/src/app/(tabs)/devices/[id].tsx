@@ -1,10 +1,13 @@
 import { getMissingFields, type Device } from '@mattervault/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Pencil, Trash2 } from 'lucide-react-native';
-import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Download, Pencil, Share, Trash2 } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { CodeTray } from '@/components/CodeTray';
+import { LabelExport, type LabelExportHandle } from '@/components/LabelExport';
+import { PickerSheet } from '@/components/PickerSheet';
+import { deliverPng, sanitizeFilename } from '@/lib/exportLabel';
 import { Button, Chip } from '@/components/ui';
 import type { PendingDevice } from '@/lib/sync';
 import { technicalDetails } from '@/lib/technical';
@@ -35,6 +38,9 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
   const router = useRouter();
   const { snapshot, online, deleteDevice } = useVault();
   const [deleting, setDeleting] = useState(false);
+  const [shown, setShown] = useState<Device['codes'][number] | null>(null);
+  const [exportMenu, setExportMenu] = useState(false);
+  const exporter = useRef<LabelExportHandle>(null);
   const device = snapshot.devices.find((d) => d.id === deviceId)!;
   const area = snapshot.areas.find((a) => a.id === device.areaId);
   const category = snapshot.categories.find((c) => c.id === device.categoryId);
@@ -49,6 +55,22 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
       return;
     }
     router.push({ pathname: '/edit/[id]', params: { id: device.id } });
+  };
+
+  // Download on Android, Share on iPhone: each platform's own way to keep a file.
+  const exportVerb = Platform.OS === 'android' ? 'Download' : 'Share';
+  const exportCode = async (what: 'label' | 'qr') => {
+    try {
+      const tmp = what === 'label' ? await exporter.current?.captureLabel() : await exporter.current?.captureQr();
+      if (!tmp) return;
+      const name = `${sanitizeFilename(title)}-${what === 'label' ? 'label' : 'qr'}.png`;
+      const done = await deliverPng(tmp, name);
+      if (done) Alert.alert('Downloaded', done);
+    } catch (err) {
+      // Closing the folder picker or the share sheet isn't an error worth reporting.
+      const message = err instanceof Error ? err.message : '';
+      if (!/cancel/i.test(message)) Alert.alert(`Couldn’t ${exportVerb.toLowerCase()}`, message || 'Try again.');
+    }
   };
 
   const confirmDelete = () => {
@@ -77,10 +99,24 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable accessibilityRole="button" onPress={edit} hitSlop={8} style={styles.headerButton}>
-              <Pencil size={17} color={offline ? colors.textFaint : colors.blueText} />
-              <Text style={[styles.headerAction, offline && { color: colors.textFaint }]}>Edit</Text>
-            </Pressable>
+            <View style={styles.headerButtons}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={exportVerb}
+                onPress={() => setExportMenu(true)}
+                hitSlop={8}
+                style={styles.headerButton}>
+                {Platform.OS === 'android' ? (
+                  <Download size={20} color={colors.blueText} />
+                ) : (
+                  <Share size={20} color={colors.blueText} />
+                )}
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={edit} hitSlop={8} style={styles.headerButton}>
+                <Pencil size={17} color={offline ? colors.textFaint : colors.blueText} />
+                <Text style={[styles.headerAction, offline && { color: colors.textFaint }]}>Edit</Text>
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -100,7 +136,11 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
           {maker ? <Text style={styles.muted}>{maker}</Text> : null}
         </View>
 
-        <CodeTray codes={device.codes} below={(code) => <TechnicalDetails code={code} device={device} />} />
+        <CodeTray
+          codes={device.codes}
+          onShow={setShown}
+          below={(code) => <TechnicalDetails code={code} device={device} />}
+        />
 
         {device.locationDetail || device.notes ? (
           <View style={styles.notesCard}>
@@ -119,6 +159,20 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
           onPress={confirmDelete}
         />
       </ScrollView>
+      {shown ? <LabelExport ref={exporter} code={shown} title={title} /> : null}
+      <PickerSheet
+        visible={exportMenu}
+        title={exportVerb}
+        selected={null}
+        options={[
+          { value: 'label', label: 'Label card (PNG)' },
+          ...(shown?.qrPayload ? [{ value: 'qr', label: 'QR code only (PNG)' }] : []),
+        ]}
+        onSelect={(v) => {
+          if (v) setTimeout(() => void exportCode(v as 'label' | 'qr'), 350);
+        }}
+        onClose={() => setExportMenu(false)}
+      />
     </>
   );
 }
@@ -300,6 +354,7 @@ const makeStyles = (colors: Colors) =>
     },
     techHelp: { color: colors.textMuted, fontSize: 12, lineHeight: 16 },
     notes: { color: colors.text, fontSize: 15, lineHeight: 21, padding: 14 },
+    headerButtons: { flexDirection: 'row', alignItems: 'center', gap: 20 },
     headerButton: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     headerAction: { color: colors.blueText, fontSize: 17 },
     missing: {

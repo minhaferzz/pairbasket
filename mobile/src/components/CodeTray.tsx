@@ -22,10 +22,13 @@ const USAGE: Record<LabelCode['protocol'], string> = {
 export function CodeTray<T extends LabelCode & { id?: string }>({
   codes,
   below,
+  onShow,
 }: {
   codes: T[];
   /** Shown under the usage line for the code currently selected, such as its technical details. */
   below?: (code: T) => ReactNode;
+  /** Told which code is shown, so the screen can export that one. */
+  onShow?: (code: T) => void;
 }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
@@ -38,6 +41,10 @@ export function CodeTray<T extends LabelCode & { id?: string }>({
     const t = setTimeout(() => setCopied(null), 1500);
     return () => clearTimeout(t);
   }, [copied]);
+
+  useEffect(() => {
+    if (code) onShow?.(code);
+  }, [code, onShow]);
 
   if (!code) return null;
   const isZWave = code.protocol === 'zwave';
@@ -77,7 +84,9 @@ export function CodeTray<T extends LabelCode & { id?: string }>({
           {code.qrPayload ? (
             <Button
               style={{ flex: 1 }}
-              icon={copied === 'qr' ? <Check size={17} color={colors.text} /> : <QrCode size={17} color={colors.text} />}
+              icon={
+                copied === 'qr' ? <Check size={17} color={colors.text} /> : <QrCode size={17} color={colors.text} />
+              }
               title={copied === 'qr' ? 'Copied' : 'Copy QR text'}
               onPress={() => void copy('qr')}
             />
