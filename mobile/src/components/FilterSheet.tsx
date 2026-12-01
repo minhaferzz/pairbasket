@@ -184,6 +184,7 @@ function Pill({
       accessibilityRole={radio ? 'radio' : 'checkbox'}
       accessibilityState={radio ? { selected } : { checked: selected }}
       onPress={onPress}
+      hitSlop={{ top: 4, bottom: 4 }}
       style={({ pressed }) => [
         styles.pill,
         selected && (warning ? styles.pillWarning : styles.pillSelected),
@@ -215,13 +216,13 @@ const makeStyles = (colors: Colors) =>
       paddingVertical: 10,
     },
     title: { fontSize: 19, fontWeight: '700', color: colors.text },
-    body: { paddingHorizontal: 18, paddingBottom: 8, gap: 18 },
-    group: { gap: 10 },
+    body: { paddingHorizontal: 18, paddingBottom: 8, gap: 16 },
+    group: { gap: 8 },
     groupTitle: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
     pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     pill: {
-      minHeight: 38,
-      paddingHorizontal: 14,
+      minHeight: 32,
+      paddingHorizontal: 12,
       borderRadius: 999,
       borderWidth: 1,
       borderColor: colors.borderStrong,
@@ -231,10 +232,10 @@ const makeStyles = (colors: Colors) =>
     },
     pillSelected: { borderColor: colors.blueBorder, backgroundColor: colors.blueTint },
     pillWarning: { borderColor: colors.amber, backgroundColor: colors.amberTint },
-    pillText: { fontSize: 15 },
-    more: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 6 },
-    moreText: { fontSize: 15, fontWeight: '600', color: colors.blueText },
-    pillCount: { fontSize: 13, color: colors.textFaint, fontVariant: ['tabular-nums'] },
+    pillText: { fontSize: 14 },
+    more: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 6 },
+    moreText: { fontSize: 14, fontWeight: '600', color: colors.blueText },
+    pillCount: { fontSize: 12, color: colors.textFaint, fontVariant: ['tabular-nums'] },
     footer: {
       flexDirection: 'row',
       gap: 12,
