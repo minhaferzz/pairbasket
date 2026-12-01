@@ -4,9 +4,9 @@ import { QrDisplay } from './QrDisplay.js';
 /**
  * A code drawn the way its sticker prints it, so it's easy to match against the real label:
  * - Matter: the QR, with the manual code along the bottom.
- * - HomeKit: a house mark beside the 8 digits in two rows of four, with the QR below.
+ * - HomeKit: the 8 digits in two rows of four, with the QR below.
  * - Z-Wave: the QR, then the S2 PIN, with the full DSK under it (PIN underlined).
- * Plain marks only: the official Matter, Apple Home and Z-Wave logos have usage rules.
+ * No logos: the official Matter, Apple Home and Z-Wave marks have usage rules.
  */
 interface CodeLabelProps {
   code: PairingCode;
@@ -15,20 +15,9 @@ interface CodeLabelProps {
 }
 
 const SIZES = {
-  md: { width: 206, qr: 174, code: 'text-[19px]', digits: 'text-[23px]', house: 42, pin: 'text-[30px]', pad: 'p-4' },
-  sm: { width: 150, qr: 120, code: 'text-[13px]', digits: 'text-base', house: 28, pin: 'text-xl', pad: 'p-2.5' },
+  md: { width: 206, qr: 174, code: 'text-[19px]', digits: 'text-[26px]', pin: 'text-[30px]', pad: 'p-4' },
+  sm: { width: 150, qr: 120, code: 'text-[13px]', digits: 'text-lg', pin: 'text-xl', pad: 'p-2.5' },
 } as const;
-
-/** A generic house outline, standing in for the HomeKit mark. */
-function HouseMark({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-      <path d="M2.5 11 12 3l9.5 8" />
-      <path d="M4.5 9.5V21h15V9.5" />
-      <path d="M8.5 21v-6.5L12 11.5l3.5 3V21" />
-    </svg>
-  );
-}
 
 export function CodeLabel({ code, size = 'md' }: CodeLabelProps) {
   const s = SIZES[size];
@@ -47,13 +36,13 @@ export function CodeLabel({ code, size = 'md' }: CodeLabelProps) {
     const digits = code.manualCode.replace(/\D/g, '');
     body = (
       <>
-        <div className="flex items-center gap-2.5" aria-label={`HomeKit setup code ${code.manualCode}`}>
-          <HouseMark size={s.house} />
-          <span className={`font-mono font-semibold leading-[0.95] tracking-wide flex flex-col ${s.digits}`}>
-            <span>{digits.slice(0, 4)}</span>
-            <span>{digits.slice(4, 8)}</span>
-          </span>
-        </div>
+        <span
+          aria-label={`HomeKit setup code ${code.manualCode}`}
+          className={`font-mono font-semibold leading-[0.95] tracking-wider flex flex-col items-center ${s.digits}`}
+        >
+          <span>{digits.slice(0, 4)}</span>
+          <span>{digits.slice(4, 8)}</span>
+        </span>
         {qr}
       </>
     );

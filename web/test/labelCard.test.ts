@@ -17,7 +17,7 @@ describe('label card', () => {
     expect(svg).not.toContain('MATTER');
   });
 
-  it('HomeKit: the digits in two rows of four beside a house mark, then the QR', async () => {
+  it('HomeKit: the digits in two rows of four, then the QR', async () => {
     const { svg } = await buildLabelCardSvg({
       title: 'Garage',
       protocol: 'homekit',
@@ -25,7 +25,7 @@ describe('label card', () => {
       manualCode: '482-91-357',
     });
     expect(text(svg).slice(0, 2)).toEqual(['4829', '1357']);
-    expect(svg).toContain('M2.5 11 12 3l9.5 8');
+    expect(svg).not.toContain('M2.5 11 12 3l9.5 8'); // no house mark
     expect(svg.indexOf('4829')).toBeLessThan(svg.indexOf('<svg x='));
   });
 

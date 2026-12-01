@@ -78,7 +78,7 @@ async function qrFragment(payload: string, x: number, y: number, size: number): 
 /**
  * A printable replacement label, drawn the way each ecosystem's sticker looks (the same
  * layouts as the device screen): Matter is the QR with the manual code under it; HomeKit is
- * a house mark beside the 8 digits in two rows of four, with the QR below; Z-Wave is the QR,
+ * the 8 digits in two rows of four, with the QR below; Z-Wave is the QR,
  * then the S2 PIN and the full DSK. The device's name goes underneath, to tell labels apart.
  */
 export async function buildLabelCardSvg(
@@ -93,15 +93,10 @@ export async function buildLabelCardSvg(
 
   if (protocol === 'homekit') {
     const digits = (opts.manualCode ?? '').replace(/\D/g, '');
-    // House mark (a generic outline) beside the digits in two rows of four.
-    const houseX = cx - 78;
+    // The digits in two rows of four, as HomeKit labels print them.
     parts.push(
-      `<g transform="translate(${houseX} ${y}) scale(2.4)" fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round">` +
-        '<path d="M2.5 11 12 3l9.5 8"/><path d="M4.5 9.5V21h15V9.5"/><path d="M8.5 21v-6.5L12 11.5l3.5 3V21"/></g>'
-    );
-    parts.push(
-      `<text x="${cx - 10}" y="${y + 26}" font-family="${MONO}" font-size="30" font-weight="600" letter-spacing="2" fill="#000">${escapeXml(digits.slice(0, 4))}</text>`,
-      `<text x="${cx - 10}" y="${y + 56}" font-family="${MONO}" font-size="30" font-weight="600" letter-spacing="2" fill="#000">${escapeXml(digits.slice(4, 8))}</text>`
+      `<text x="${cx}" y="${y + 28}" text-anchor="middle" font-family="${MONO}" font-size="32" font-weight="600" letter-spacing="3" fill="#000">${escapeXml(digits.slice(0, 4))}</text>`,
+      `<text x="${cx}" y="${y + 60}" text-anchor="middle" font-family="${MONO}" font-size="32" font-weight="600" letter-spacing="3" fill="#000">${escapeXml(digits.slice(4, 8))}</text>`
     );
     y += 76;
     if (opts.qrPayload) {
