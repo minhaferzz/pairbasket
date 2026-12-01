@@ -3,8 +3,13 @@ import QRCode from 'qrcode';
 export interface LabelCardOptions {
   title: string;
   subtitle?: string;
+  /** Which sticker to draw. Defaults to Matter. */
+  protocol?: 'matter' | 'homekit' | 'zwave';
   qrPayload?: string | null;
+  /** Matter manual code, HomeKit setup code, or the Z-Wave DSK, formatted. */
   manualCode?: string | null;
+  /** Z-Wave only: the S2 PIN (the DSK's first group). */
+  pin?: string | null;
 }
 
 function escapeXml(str: string): string {
@@ -30,7 +35,7 @@ export function sanitizeFilename(name: string): string {
     .trim()
     .replace(/[^a-z0-9-_]+/gi, '_')
     .replace(/^_+|_+$/g, '');
-  return cleaned || 'matter-device';
+  return cleaned || 'device';
 }
 
 /**
@@ -51,77 +56,109 @@ export function triggerDownload(url: string, filename: string): void {
   }
 }
 
+const SANS = 'system-ui, -apple-system, sans-serif';
+const MONO = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+
+/** The QR as an SVG fragment placed at (x, y) and `size` square. */
+async function qrFragment(payload: string, x: number, y: number, size: number): Promise<string> {
+  const rawQrSvg = await QRCode.toString(payload, {
+    type: 'svg',
+    margin: 0,
+    errorCorrectionLevel: 'M',
+    color: { dark: '#000000', light: '#ffffff' },
+  });
+  const viewBoxMatch = rawQrSvg.match(/viewBox="([^"]+)"/i);
+  const innerMatch = rawQrSvg.match(/<svg[^>]*>([\s\S]*?)<\/svg>/i);
+  if (!viewBoxMatch || !innerMatch) {
+    throw new Error('Unexpected SVG format from QRCode.toString');
+  }
+  return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="${escapeXml(viewBoxMatch[1])}">${innerMatch[1]}</svg>`;
+}
+
+/**
+ * A printable replacement label, drawn the way each ecosystem's sticker looks (the same
+ * layouts as the device screen): Matter is the QR with the manual code under it; HomeKit is
+ * a house mark beside the 8 digits in two rows of four, with the QR below; Z-Wave is the QR,
+ * then the S2 PIN and the full DSK. The device's name goes underneath, to tell labels apart.
+ */
 export async function buildLabelCardSvg(
   opts: LabelCardOptions
 ): Promise<{ svg: string; width: number; height: number }> {
-  const width = 360;
-  const hasQr = Boolean(opts.qrPayload);
-  const height = hasQr ? 450 : 200;
+  const width = 300;
+  const cx = width / 2;
+  const qrSize = 200;
+  const protocol = opts.protocol ?? 'matter';
+  const parts: string[] = [];
+  let y = 28;
 
-  const titleText = escapeXml(truncate(opts.title || 'Matter Device', 32));
-  const subtitleText = opts.subtitle ? escapeXml(truncate(opts.subtitle, 36)) : '';
-  const manualText = opts.manualCode ? escapeXml(opts.manualCode) : '';
-
-  let qrSection = '';
-  if (opts.qrPayload) {
-    const rawQrSvg = await QRCode.toString(opts.qrPayload, {
-      type: 'svg',
-      margin: 0,
-      errorCorrectionLevel: 'M',
-      color: { dark: '#000000', light: '#ffffff' },
-    });
-    const viewBoxMatch = rawQrSvg.match(/viewBox="([^"]+)"/i);
-    const innerMatch = rawQrSvg.match(/<svg[^>]*>([\s\S]*?)<\/svg>/i);
-    if (!viewBoxMatch || !innerMatch) {
-      throw new Error('Unexpected SVG format from QRCode.toString');
+  if (protocol === 'homekit') {
+    const digits = (opts.manualCode ?? '').replace(/\D/g, '');
+    // House mark (a generic outline) beside the digits in two rows of four.
+    const houseX = cx - 78;
+    parts.push(
+      `<g transform="translate(${houseX} ${y}) scale(2.4)" fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round">` +
+        '<path d="M2.5 11 12 3l9.5 8"/><path d="M4.5 9.5V21h15V9.5"/><path d="M8.5 21v-6.5L12 11.5l3.5 3V21"/></g>'
+    );
+    parts.push(
+      `<text x="${cx - 10}" y="${y + 26}" font-family="${MONO}" font-size="30" font-weight="600" letter-spacing="2" fill="#000">${escapeXml(digits.slice(0, 4))}</text>`,
+      `<text x="${cx - 10}" y="${y + 56}" font-family="${MONO}" font-size="30" font-weight="600" letter-spacing="2" fill="#000">${escapeXml(digits.slice(4, 8))}</text>`
+    );
+    y += 76;
+    if (opts.qrPayload) {
+      parts.push(await qrFragment(opts.qrPayload, cx - qrSize / 2, y, qrSize));
+      y += qrSize + 18;
     }
-    qrSection = `<svg x="60" y="64" width="240" height="240" viewBox="${escapeXml(viewBoxMatch[1])}">${innerMatch[1]}</svg>`;
-  }
-
-  const topSub = subtitleText
-    ? `<text x="336" y="37" text-anchor="end" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#475569">${escapeXml(truncate(opts.subtitle ?? '', 24))}</text>`
-    : '';
-
-  let bodyAndFooter = '';
-  if (hasQr) {
-    const manualMarkup = manualText
-      ? `<text x="180" y="344" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="24" font-weight="700" letter-spacing="1.5" fill="#0f172a">${manualText}</text>`
-      : '';
-    const subMarkup = subtitleText
-      ? `<text x="180" y="422" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#475569">${subtitleText}</text>`
-      : '';
-
-    bodyAndFooter = `
-      ${qrSection}
-      ${manualMarkup}
-      <line x1="24" y1="366" x2="336" y2="366" stroke="#cbd5e1" stroke-width="1.5" />
-      <text x="180" y="398" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" fill="#0f172a">${titleText}</text>
-      ${subMarkup}
-    `;
+  } else if (protocol === 'zwave') {
+    if (opts.qrPayload) {
+      parts.push(await qrFragment(opts.qrPayload, cx - qrSize / 2, y, qrSize));
+      y += qrSize + 24;
+    }
+    const groups = (opts.manualCode ?? '').split('-');
+    parts.push(
+      `<text x="${cx}" y="${y}" text-anchor="middle" font-family="${SANS}" font-size="11" font-weight="700" letter-spacing="2" fill="#334155">S2 PIN</text>`,
+      `<text x="${cx}" y="${y + 34}" text-anchor="middle" font-family="${MONO}" font-size="34" font-weight="700" letter-spacing="4" fill="#000">${escapeXml(opts.pin ?? groups[0] ?? '')}</text>`
+    );
+    y += 54;
+    if (groups.length === 8) {
+      parts.push(
+        `<text x="${cx}" y="${y}" text-anchor="middle" font-family="${MONO}" font-size="11.5" fill="#000">${escapeXml(groups.slice(0, 4).join('-'))}</text>`,
+        `<text x="${cx}" y="${y + 16}" text-anchor="middle" font-family="${MONO}" font-size="11.5" fill="#000">${escapeXml(groups.slice(4).join('-'))}</text>`
+      );
+      y += 30;
+    }
   } else {
-    const manualMarkup = manualText
-      ? `<text x="180" y="102" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="28" font-weight="700" letter-spacing="1.5" fill="#0f172a">${manualText}</text>`
-      : '';
-    const subMarkup = subtitleText
-      ? `<text x="180" y="178" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#475569">${subtitleText}</text>`
-      : '';
-
-    bodyAndFooter = `
-      ${manualMarkup}
-      <line x1="24" y1="128" x2="336" y2="128" stroke="#cbd5e1" stroke-width="1.5" />
-      <text x="180" y="156" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" fill="#0f172a">${titleText}</text>
-      ${subMarkup}
-    `;
+    if (opts.qrPayload) {
+      parts.push(await qrFragment(opts.qrPayload, cx - qrSize / 2, y, qrSize));
+      y += qrSize + 34;
+    } else {
+      y += 20;
+    }
+    parts.push(
+      `<text x="${cx}" y="${y}" text-anchor="middle" font-family="${MONO}" font-size="24" font-weight="700" letter-spacing="1.5" fill="#000">${escapeXml(opts.manualCode ?? '')}</text>`
+    );
+    y += 22;
   }
+
+  // The device's name, so a printed label says which device it belongs to.
+  y += 8;
+  parts.push(`<line x1="24" y1="${y}" x2="${width - 24}" y2="${y}" stroke="#cbd5e1" stroke-width="1.5" />`);
+  y += 28;
+  parts.push(
+    `<text x="${cx}" y="${y}" text-anchor="middle" font-family="${SANS}" font-size="15" font-weight="700" fill="#0f172a">${escapeXml(truncate(opts.title || 'Device', 28))}</text>`
+  );
+  if (opts.subtitle) {
+    y += 20;
+    parts.push(
+      `<text x="${cx}" y="${y}" text-anchor="middle" font-family="${SANS}" font-size="12" fill="#475569">${escapeXml(truncate(opts.subtitle, 34))}</text>`
+    );
+  }
+  const height = y + 24;
 
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
   <rect x="0" y="0" width="${width}" height="${height}" fill="#ffffff" />
-  <rect x="6" y="6" width="${width - 12}" height="${height - 12}" rx="18" ry="18" fill="#ffffff" stroke="#0f172a" stroke-width="3" />
-  <text x="24" y="38" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="800" letter-spacing="2" fill="#0f172a">MATTER</text>
-  ${topSub}
-  <line x1="24" y1="50" x2="336" y2="50" stroke="#e2e8f0" stroke-width="1.5" />
-  ${bodyAndFooter}
+  <rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="16" ry="16" fill="#ffffff" stroke="#0f172a" stroke-width="2" />
+  ${parts.join('\n  ')}
 </svg>`;
 
   return { svg, width, height };

@@ -315,7 +315,7 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
     expect(within(dialog).getByText('For Eve Energy')).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Add another code' })).toBeNull();
-    expect(screen.getByText('Manual code only')).toBeTruthy();
+    expect(screen.getByTestId('code-label')).toBeTruthy();
   });
 });
 
@@ -409,13 +409,16 @@ describe('Re-pair with several codes', () => {
     const { user } = renderRepair(makeDevice({ codes: [matterCode(MATTER), homekitCode(HOMEKIT)] }));
     const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
     expect(tabs).toEqual(['Matter', 'HomeKit']);
-    // A code without a QR is shown once, with its own Copy, not again in a copy row.
-    expect(screen.getByText('Manual code only')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(1);
+    // A code without a QR: its label, and only Copy code (there's no QR text to copy).
+    expect(within(screen.getByTestId('code-label')).getByText(MATTER)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy code' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Copy QR text' })).toBeNull();
 
     await user.click(screen.getByRole('tab', { name: 'HomeKit' }));
-    expect(screen.getByText('Setup code only')).toBeTruthy();
-    expect(screen.getByText(/In the Home app, choose Add Accessory/)).toBeTruthy();
+    // HomeKit's label: the digits in two rows of four, as the sticker prints them.
+    const label = screen.getByLabelText('HomeKit setup code 482-91-357');
+    expect(label.textContent).toBe('48291357');
+    expect(screen.getByText(/No QR code saved\. In the Home app/)).toBeTruthy();
   });
 
   it('keeps decoded fields under a collapsed "Technical details", spelled out and explained', async () => {
@@ -452,7 +455,8 @@ describe('Re-pair with several codes', () => {
   it('Z-Wave leads with the S2 PIN and shows the full DSK', () => {
     renderRepair(makeDevice({ codes: [zwave as unknown as Device['codes'][number]] }));
     expect(screen.getByTestId('zwave-pin').textContent).toBe('18234');
-    expect(screen.getByText('Full DSK')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy PIN' })).toBeTruthy();
+    expect(within(screen.getByTestId('code-label')).getByText('18234', { selector: '.underline' })).toBeTruthy();
   });
 
   it('Add another code reviews the code, then saves it to the device', async () => {
@@ -579,5 +583,40 @@ describe("A new device's second code over plain HTTP", () => {
   it('suggests bookmarking the HTTPS address', async () => {
     await toSecondCodeScreen();
     expect(screen.getByTestId('https-bookmark-tip').textContent).toContain('https://localhost:8443/');
+  });
+});
+
+describe('Copying from the label', () => {
+  const withQr = {
+    ...matterCode(MATTER),
+    qrPayload: 'MT:Y.K9042C00KA0648G00',
+  } as Device['codes'][number];
+
+  function renderWith(codes: Device['codes']) {
+    render(
+      <RepairModal device={makeDevice({ codes })} onClose={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onToggleFavorite={vi.fn()} />
+    );
+    return userEvent.setup();
+  }
+
+  it('Copy code copies the code and Copy QR text copies the QR text', async () => {
+    const user = renderWith([withQr]);
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    await user.click(screen.getByRole('button', { name: 'Copy code' }));
+    expect(writeText).toHaveBeenLastCalledWith(MATTER);
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Copy QR text' }));
+    expect(writeText).toHaveBeenLastCalledWith('MT:Y.K9042C00KA0648G00');
+  });
+
+  it('when the browser blocks copying, says so and shows the text to select', async () => {
+    const user = renderWith([withQr]);
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('blocked'));
+    document.execCommand = vi.fn(() => false);
+    await user.click(screen.getByRole('button', { name: 'Copy QR text' }));
+    expect(await screen.findByRole('button', { name: "Couldn't copy" })).toBeTruthy();
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('MT:Y.K9042C00KA0648G00');
   });
 });

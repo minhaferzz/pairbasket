@@ -1,7 +1,6 @@
 import type { Category, Device, Room } from '@mattervault/shared';
 import { ArrowLeft, Printer } from 'lucide-react';
-import { PROTOCOL_LABELS } from '../lib/codes.js';
-import { QrDisplay } from './QrDisplay.js';
+import { CodeLabel } from './CodeLabel.js';
 
 interface PrintSheetProps {
   devices: Device[];
@@ -67,47 +66,26 @@ export function PrintSheet({ devices, rooms, categories, onBack }: PrintSheetPro
               const room = d.roomId ? roomMap.get(d.roomId) : undefined;
               const cat = d.categoryId ? catMap.get(d.categoryId) : undefined;
               const title = d.name || d.model || d.manufacturer || 'Unnamed Device';
-              // The QR shown is the first code that has one; every code is listed as text.
-              const qrCode = d.codes.find((c) => c.qrPayload);
               return (
                 <div
                   key={d.id}
-                  className="border border-slate-300 rounded-lg p-3 flex items-center gap-3 break-inside-avoid"
+                  className="border border-slate-300 rounded-lg p-3 space-y-2 break-inside-avoid"
                 >
-                  <div className="shrink-0 border border-slate-200 rounded p-1 bg-white">
-                    {qrCode?.qrPayload ? (
-                      <QrDisplay value={qrCode.qrPayload} size={68} />
-                    ) : (
-                      <div className="w-[68px] h-[68px] flex flex-col items-center justify-center bg-slate-100 text-slate-600 rounded text-[11px] font-mono font-bold">
-                        <span>{PROTOCOL_LABELS[d.codes[0]?.protocol ?? 'matter'].toUpperCase()}</span>
-                        <span>CODE ONLY</span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="min-w-0 space-y-0.5">
+                  <div className="min-w-0">
                     <div className="font-semibold text-xs text-slate-900 truncate">{title}</div>
                     <div className="text-[11px] text-slate-500 truncate">
                       {room?.name ?? 'Unassigned'}
                       {cat ? ` · ${cat.name}` : ''}
+                      {d.locationDetail ? ` · ${d.locationDetail}` : ''}
                     </div>
-                    <div className="pt-1 space-y-0.5">
-                      {d.codes.map((c) => (
-                        <div key={c.id} className="text-xs text-slate-900">
-                          {d.codes.length > 1 || c.protocol !== 'matter' ? (
-                            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mr-1">
-                              {PROTOCOL_LABELS[c.protocol]}
-                              {qrCode && c.id === qrCode.id && d.codes.length > 1 ? ' (QR)' : ''}
-                            </span>
-                          ) : null}
-                          <span className="font-mono font-bold">
-                            {c.protocol === 'zwave' && c.decoded ? `PIN ${c.decoded.pin}` : c.manualCode}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                    {d.locationDetail && (
-                      <div className="text-[11px] text-slate-500 truncate">{d.locationDetail}</div>
-                    )}
+                  </div>
+                  {/* Every code, drawn the way its sticker prints it. */}
+                  <div className="flex flex-wrap gap-2">
+                    {d.codes.map((c) => (
+                      <div key={c.id} className="border border-slate-300 rounded-2xl">
+                        <CodeLabel code={c} size="sm" />
+                      </div>
+                    ))}
                   </div>
                 </div>
               );

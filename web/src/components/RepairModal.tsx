@@ -1,11 +1,12 @@
 import type { Category, Device, ParseResponse, Room } from '@mattervault/shared';
-import { Check, ChevronDown, Copy, Download, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Download, Pencil, Plus, QrCode, Star, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ApiClientError, api } from '../lib/api.js';
 import { PROTOCOL_LABELS, manualCodeName } from '../lib/codes.js';
 import { downloadLabelPng, downloadLabelSvg, downloadQrPng } from '../lib/labelCard.js';
 import { AddScanModal } from './AddScanModal.js';
-import { QrDisplay } from './QrDisplay.js';
+import { copyText } from '../lib/clipboard.js';
+import { CodeLabel } from './CodeLabel.js';
 
 const hex4 = (n: number) => `0x${n.toString(16).toUpperCase().padStart(4, '0')}`;
 
@@ -128,8 +129,8 @@ export function RepairModal({
   const qrPayload = code?.qrPayload ?? null;
   // "Add a code" opens the Add dialog for this device (targetDevice), which saves through addCode.
   const [adding, setAdding] = useState(startAddingCode);
-  const [copied, setCopied] = useState(false);
-  const [copiedQr, setCopiedQr] = useState(false);
+  // Copy feedback: 'code' or 'qr' while "Copied" shows, or 'failed' if the browser refused.
+  const [copyState, setCopyState] = useState<{ what: 'code' | 'qr'; ok: boolean } | null>(null);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const downloadMenuRef = useRef<HTMLDivElement>(null);
@@ -165,27 +166,24 @@ export function RepairModal({
     title: displayTitle,
     subtitle:
       room?.name || [device.manufacturer, device.model].filter(Boolean).join(' · ') || undefined,
+    protocol: code?.protocol,
     qrPayload,
-    manualCode: code?.protocol === 'zwave' && code.decoded ? `PIN ${code.decoded.pin}` : code?.manualCode,
+    manualCode: code?.manualCode,
+    pin: code?.protocol === 'zwave' ? (code.decoded?.pin ?? null) : null,
   };
 
   // The code people type: Z-Wave's PIN, otherwise the manual or setup code.
   const typed = code?.protocol === 'zwave' && code.decoded ? code.decoded.pin : (code?.manualCode ?? '');
 
-  const handleCopy = async () => {
-    const text = typed || qrPayload || '';
+  const copy = async (what: 'code' | 'qr') => {
+    const text = what === 'qr' ? qrPayload : typed;
     if (!text) return;
-    await navigator.clipboard?.writeText(text).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    const ok = await copyText(text);
+    setCopyState({ what, ok });
+    setTimeout(() => setCopyState(null), ok ? 1500 : 4000);
   };
-
-  const handleCopyQr = async () => {
-    if (!qrPayload) return;
-    await navigator.clipboard?.writeText(qrPayload).catch(() => {});
-    setCopiedQr(true);
-    setTimeout(() => setCopiedQr(false), 1500);
-  };
+  const copyLabel = (what: 'code' | 'qr', idle: string) =>
+    copyState?.what === what ? (copyState.ok ? 'Copied' : "Couldn't copy") : idle;
 
   const addCode = async (res: ParseResponse) => {
     try {
@@ -317,119 +315,50 @@ export function RepairModal({
           </div>
         )}
 
-        {code?.protocol === 'zwave' && code.decoded ? (
-          /* Z-Wave: the PIN is what a controller asks for, so it gets the big type. */
-          <div className="space-y-3">
-            <div className="bg-white rounded-2xl p-5 flex flex-col items-center border border-slate-200 shadow-inner text-slate-900">
-              <span className="text-[11px] font-bold uppercase tracking-widest text-slate-500">S2 PIN</span>
-              <span data-testid="zwave-pin" className="font-mono text-4xl font-bold tracking-widest">
-                {code.decoded.pin}
-              </span>
-              <span className="text-xs text-slate-500 text-center mt-1">
-                Type this when your controller asks for the device's PIN while adding it securely.
-              </span>
-            </div>
-            <div className="space-y-1">
-              <div className="text-xs font-semibold">Full DSK</div>
-              <div className="font-mono text-xs leading-relaxed p-3 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] break-words">
-                <span className="font-bold underline underline-offset-2">{code.decoded.pin}</span>
-                {code.decoded.dsk.slice(5)}
-              </div>
-            </div>
-            {qrPayload && (
-              <div className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-[#263148]">
-                <div className="bg-white p-1 rounded-lg shrink-0">
-                  <QrDisplay value={qrPayload} size={88} />
-                </div>
-                <div className="text-xs space-y-0.5">
-                  <div className="font-semibold">
-                    {code.decoded.version === 'smartstart' ? 'SmartStart QR code' : 'S2 QR code'}
-                  </div>
-                  <div className="text-slate-500 dark:text-slate-400">
-                    {code.decoded.version === 'smartstart'
-                      ? 'Scan it into Z-Wave JS UI or Home Assistant, and the device joins by itself when powered on.'
-                      : 'Scan it with your controller while adding the device.'}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : qrPayload ? (
-          <div className="bg-white rounded-2xl p-5 flex flex-col items-center justify-center border border-slate-200 shadow-inner">
-            <QrDisplay value={qrPayload} size={196} />
-            <div className="mt-3 w-full flex items-center justify-center gap-2">
-              <span className="text-xs font-mono text-slate-600 break-all text-center">{qrPayload}</span>
+        {/* The code as its sticker shows it, in a tray with its copy buttons. Copy QR text is
+            for tools that take the QR's text instead of a scan (matter.js, chip-tool, Z-Wave JS). */}
+        {code && (
+          <div className="rounded-2xl border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#0b0f18] p-4 flex flex-col gap-3.5">
+            <CodeLabel code={code} />
+            <div className={`grid gap-2 text-xs ${qrPayload ? 'grid-cols-2' : 'grid-cols-1'}`}>
               <button
                 type="button"
-                onClick={handleCopyQr}
-                className="shrink-0 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 inline-flex items-center gap-1 cursor-pointer"
+                onClick={() => void copy('code')}
+                className="h-9 rounded-lg font-semibold text-white bg-blue-600 hover:bg-blue-700 inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                {copiedQr ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                <span>{copiedQr ? 'Copied' : 'Copy'}</span>
+                {copyState?.what === 'code' && copyState.ok ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copyLabel('code', code.protocol === 'zwave' ? 'Copy PIN' : 'Copy code')}</span>
               </button>
-            </div>
-          </div>
-        ) : code ? (
-          <div className="bg-slate-100 dark:bg-[#1a2234] rounded-2xl p-5 text-center border border-slate-200 dark:border-[#263148] space-y-2">
-            <div className="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-600 dark:text-blue-400">
-              {code.protocol === 'homekit' ? 'Setup code only' : 'Manual code only'}
-            </div>
-            <div className="flex items-center justify-center gap-3 py-1">
-              <span className="font-mono text-2xl font-bold tracking-widest">{code.manualCode}</span>
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copied ? 'Copied' : 'Copy'}</span>
-              </button>
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              {code.protocol === 'homekit' ? (
-                <>
-                  Saved without its QR code. A HomeKit QR code also needs the accessory's setup ID, so
-                  none is generated. In the Home app, choose Add Accessory, then More options, and type
-                  the code.
-                </>
-              ) : (
-                <>
-                  Stored without an <code className="font-mono">MT:</code> QR payload. Manual codes carry
-                  only a 4-bit short discriminator, so no synthetic QR is generated.
-                </>
+              {qrPayload && (
+                <button
+                  type="button"
+                  onClick={() => void copy('qr')}
+                  title={qrPayload}
+                  className="h-9 rounded-lg font-semibold border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#1a2234] hover:opacity-90 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {copyState?.what === 'qr' && copyState.ok ? <Check className="w-3.5 h-3.5" /> : <QrCode className="w-3.5 h-3.5" />}
+                  <span>{copyLabel('qr', 'Copy QR text')}</span>
+                </button>
               )}
             </div>
-          </div>
-        ) : null}
-
-        {/* The typed code under a QR code. Z-Wave shows its PIN above, and a code without a QR
-            is already shown, with Copy, in the box above. */}
-        {code && code.protocol !== 'zwave' && qrPayload && (
-          <div className="bg-slate-100 dark:bg-[#1a2234] rounded-xl p-3 flex items-center justify-between gap-2 border border-slate-200 dark:border-[#263148]">
-            <div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                {code.protocol === 'matter' ? 'Manual pairing code' : manualCodeName(code.protocol)}
-              </div>
-              <div className="font-mono text-base font-bold tracking-wider">{code.manualCode}</div>
-            </div>
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 flex items-center gap-1.5 cursor-pointer"
-            >
-              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
-            </button>
+            {copyState && !copyState.ok && (
+              <p role="alert" className="text-[11px] text-amber-700 dark:text-amber-400">
+                This browser blocked copying. Select it here instead:{' '}
+                <span className="font-mono select-all break-all">{copyState.what === 'qr' ? qrPayload : typed}</span>
+              </p>
+            )}
           </div>
         )}
 
         {/* One quiet line on when the code works. The common surprise is using it to add an
-            already-paired device to a second app; Z-Wave's PIN box already says when to use it. */}
-        {code && code.protocol !== 'zwave' && (
-          <p data-testid="code-usage-note" className="-mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            already-paired device to a second app. */}
+        {code && (
+          <p data-testid="code-usage-note" className="-mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
             {code.protocol === 'homekit'
               ? 'For a new or reset accessory. Already in Apple Home? Invite people to your home instead.'
-              : 'For a new or reset device. Already set up? Share it from your current app instead.'}
+              : code.protocol === 'zwave'
+                ? 'Type the PIN when your controller asks for it while adding the device securely.'
+                : 'For a new or reset device. Already set up? Share it from your current app instead.'}
           </p>
         )}
 
