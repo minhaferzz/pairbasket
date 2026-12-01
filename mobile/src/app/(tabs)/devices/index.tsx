@@ -448,8 +448,8 @@ export default function DevicesScreen() {
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
     content: { paddingHorizontal: 16, paddingBottom: 32, gap: 0 },
-    // The same room above the toolbar (below the search bar) as below it.
-    header: { gap: 10, paddingTop: 12, paddingBottom: 12 },
+    // A little less above the toolbar than below: the search bar brings its own padding.
+    header: { gap: 10, paddingTop: 8, paddingBottom: 12 },
     toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     filtersButton: {
       minHeight: 38,
