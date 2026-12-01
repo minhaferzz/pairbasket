@@ -236,7 +236,7 @@ describe('Settings · Backups', () => {
     ]);
   });
 
-  it('offers three downloads, honest about what restores', async () => {
+  it('offers three downloads, each saying what’s in it', async () => {
     await openBackups();
     const json = screen.getByRole('link', { name: /^Vault\s*\.json/ });
     const zip = screen.getByRole('link', { name: /^With photos\s*\.zip/ });
@@ -246,8 +246,10 @@ describe('Settings · Backups', () => {
       '/api/v1/export?format=zip',
       '/api/v1/export?format=csv',
     ]);
-    expect(zip.textContent).toContain('Photos aren’t restored');
-    expect(csv.textContent).toContain('Can’t be restored');
+    expect(zip.textContent).toContain('plus sticker and device photos');
+    expect(csv.textContent).toContain('One row per code');
+    // Whether a file can be brought back is said where it's brought back.
+    expect(screen.getByText(/A Spreadsheet \.csv can’t be used here/)).toBeTruthy();
   });
 
   it('previews a restore in words, rechecks when the choice changes, then restores', async () => {

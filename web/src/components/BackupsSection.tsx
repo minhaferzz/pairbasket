@@ -35,21 +35,21 @@ const DOWNLOADS = [
     icon: <FileJson className="w-4 h-4" />,
     title: 'Vault',
     type: '.json',
-    detail: 'Restores here. No photos.',
+    detail: 'Your devices, areas, categories and tags.',
   },
   {
     href: '/api/v1/export?format=zip',
     icon: <FileArchive className="w-4 h-4" />,
     title: 'With photos',
     type: '.zip',
-    detail: 'Restore its vault.json. Photos aren’t restored.',
+    detail: 'The same, plus sticker and device photos.',
   },
   {
     href: '/api/v1/export?format=csv',
     icon: <FileSpreadsheet className="w-4 h-4" />,
     title: 'Spreadsheet',
     type: '.csv',
-    detail: 'One row per code. Can’t be restored.',
+    detail: 'One row per code, for a spreadsheet or password manager.',
   },
 ];
 
@@ -239,7 +239,8 @@ export function BackupsSection({
         {!importFile ? (
           <>
             <p className="text-slate-600 dark:text-slate-300">
-              Choose a vault backup (.json). You’ll see what it would change before anything is saved.
+              Choose a Vault .json, or the vault.json inside a With photos .zip (photos aren’t brought back). You’ll
+              see what it would change before anything is saved. A Spreadsheet .csv can’t be used here.
             </p>
             <label className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
               <Upload className="w-3.5 h-3.5" />
