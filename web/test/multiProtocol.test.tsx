@@ -418,6 +418,24 @@ describe('Re-pair with several codes', () => {
     expect(screen.getByText(/In the Home app, choose Add Accessory/)).toBeTruthy();
   });
 
+  it('keeps decoded fields under a collapsed "Technical details", spelled out and explained', async () => {
+    const matter = {
+      ...matterCode(MATTER),
+      decoded: { kind: 'qr', vendorId: 65521, productId: 32768, discriminator: 3840, shortDiscriminator: 15, passcode: 20202021, payloadCount: 1 },
+    } as Device['codes'][number];
+    const { user } = renderRepair(makeDevice({ codes: [matter], serialNumber: 'SN123' }));
+    const details = screen.getByText('Technical details').closest('details')!;
+    expect(details.open).toBe(false);
+    expect(screen.queryByText(/^VID:/)).toBeNull();
+
+    await user.click(screen.getByText('Technical details'));
+    expect(details.open).toBe(true);
+    const terms = within(details).getAllByRole('term').map((t) => t.textContent);
+    expect(terms).toEqual(['Vendor ID', 'Product ID', 'Discriminator', 'Serial number']);
+    expect(within(details).getByText('65521 (0xFFF1)')).toBeTruthy();
+    expect(within(details).getByText(/find this device among others waiting to pair/)).toBeTruthy();
+  });
+
   it('a single code shows no switch', () => {
     renderRepair(makeDevice({ codes: [matterCode(MATTER)] }));
     expect(screen.queryByRole('tablist', { name: 'Which code' })).toBeNull();
