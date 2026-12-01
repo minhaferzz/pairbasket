@@ -97,7 +97,7 @@ export function BulkEditModal({
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-base font-semibold">
-              Bulk Edit ({selectedIds.length} device{selectedIds.length === 1 ? '' : 's'})
+              Bulk edit ({selectedIds.length} device{selectedIds.length === 1 ? '' : 's'})
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Only fields you change will be updated.
@@ -145,7 +145,7 @@ export function BulkEditModal({
             <Select value={statusValue} onChange={(e) => setStatusValue(e.target.value)} aria-label="Status">
               <option value={UNCHANGED}>Keep unchanged</option>
               <option value="active">Active</option>
-              <option value="storage">In Storage</option>
+              <option value="storage">In storage</option>
               <option value="retired">Retired</option>
             </Select>
           </div>
@@ -176,7 +176,7 @@ export function BulkEditModal({
             disabled={saving}
             className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
           >
-            {saving ? 'Applying...' : 'Apply Changes'}
+            {saving ? 'Applying...' : 'Apply changes'}
           </button>
         </div>
       </form>

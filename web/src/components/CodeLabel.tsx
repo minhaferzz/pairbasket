@@ -10,11 +10,12 @@ import { QrDisplay } from './QrDisplay.js';
  */
 interface CodeLabelProps {
   code: PairingCode;
-  /** md: the device screen. sm: the Print Sheet. */
-  size?: 'md' | 'sm';
+  /** lg: Flip through. md: the device screen. sm: the Print sheet. */
+  size?: 'lg' | 'md' | 'sm';
 }
 
 const SIZES = {
+  lg: { width: 300, qr: 252, code: 'text-[27px]', digits: 'text-[38px]', pin: 'text-[44px]', pad: 'p-6' },
   md: { width: 206, qr: 174, code: 'text-[19px]', digits: 'text-[26px]', pin: 'text-[30px]', pad: 'p-4' },
   sm: { width: 150, qr: 120, code: 'text-[13px]', digits: 'text-lg', pin: 'text-xl', pad: 'p-2.5' },
 } as const;
@@ -23,7 +24,7 @@ export function CodeLabel({ code, size = 'md' }: CodeLabelProps) {
   const s = SIZES[size];
   const qr = code.qrPayload ? <QrDisplay value={code.qrPayload} size={s.qr} className="rounded-none" /> : null;
   const noQrHint =
-    size === 'md' && !code.qrPayload ? (
+    size !== 'sm' && !code.qrPayload ? (
       <p className="text-[10.5px] leading-snug text-slate-500 text-center">
         {code.protocol === 'homekit'
           ? 'No QR code saved. In the Home app: Add Accessory › More options, then type the code.'
@@ -57,8 +58,8 @@ export function CodeLabel({ code, size = 'md' }: CodeLabelProps) {
           <span data-testid="zwave-pin" className={`font-mono font-bold tracking-widest leading-none ${s.pin}`}>
             {pin}
           </span>
-          {size === 'md' && (
-            <span className="font-mono text-[9.5px] leading-snug text-slate-700 text-center">
+          {size !== 'sm' && (
+            <span className={`font-mono leading-snug ${size === 'lg' ? 'text-[13px]' : 'text-[9.5px]'} text-slate-700 text-center`}>
               <span className="font-bold underline">{groups[0]}</span>-{groups.slice(1, 4).join('-')}
               <br />
               {groups.slice(4).join('-')}

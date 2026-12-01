@@ -134,7 +134,7 @@ export function EditDeviceModal({
         className="bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold">Edit Device</h3>
+          <h3 className="text-base font-semibold">Edit device</h3>
           <button
             type="button"
             onClick={onClose}
@@ -211,7 +211,7 @@ export function EditDeviceModal({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div className="sm:col-span-2">
-            <label className="block font-medium mb-1">Device Name</label>
+            <label className="block font-medium mb-1">Device name</label>
             <input
               type="text"
               value={name}
@@ -246,7 +246,7 @@ export function EditDeviceModal({
           />
 
           <div className="sm:col-span-2">
-            <label className="block font-medium mb-1">Location Detail</label>
+            <label className="block font-medium mb-1">Location detail</label>
             <input
               type="text"
               value={locationDetail}
@@ -277,7 +277,7 @@ export function EditDeviceModal({
           </div>
 
           <div>
-            <label className="block font-medium mb-1">Serial Number</label>
+            <label className="block font-medium mb-1">Serial number</label>
             <input
               type="text"
               value={serialNumber}
@@ -294,7 +294,7 @@ export function EditDeviceModal({
               aria-label="Status"
             >
               <option value="active">Active</option>
-              <option value="storage">In Storage</option>
+              <option value="storage">In storage</option>
               <option value="retired">Retired</option>
             </Select>
           </div>
@@ -311,7 +311,7 @@ export function EditDeviceModal({
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block font-medium mb-1">Notes / Factory Reset Instructions</label>
+            <label className="block font-medium mb-1">Notes / factory reset instructions</label>
             <textarea
               rows={3}
               value={notes}
@@ -322,7 +322,7 @@ export function EditDeviceModal({
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block font-medium mb-1">Attach / Replace Sticker Photo</label>
+            <label className="block font-medium mb-1">Attach / replace sticker photo</label>
             <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-slate-300 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] cursor-pointer">
               <Upload className="w-4 h-4 text-slate-500" />
               <span className="text-slate-600 dark:text-slate-300">
@@ -351,7 +351,7 @@ export function EditDeviceModal({
             disabled={saving}
             className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
           >
-            {saving ? 'Saving...' : 'Save Changes'}
+            {saving ? 'Saving...' : 'Save changes'}
           </button>
         </div>
       </form>
