@@ -24,6 +24,9 @@ the vault on the phone so codes open offline, and queues devices added while off
   Tap a device for its codes, Copy code / Copy PIN, Copy QR text, Technical details and
   Edit. The ⋯ menu downloads the label card or QR (Photos › MatterVault album on Android,
   the share sheet on iPhone) and deletes.
+- **Select several:** Select in the toolbar, or press and hold a device. Then Edit (area,
+  category, status, add tags), Merge (one device saved twice) or Delete (to Trash, with
+  Undo), as in the web app. Needs the server; devices waiting to sync can't be selected.
 - **Trash:** Settings › Trash lists deleted devices with Restore, Delete permanently and
   Empty, as in the web app. It needs the server; nothing in Trash is kept on the phone.
 - **Scan:** the native camera with torch and, on iPhone, the close-up (ultra-wide) lens.

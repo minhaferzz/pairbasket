@@ -1,8 +1,9 @@
 import { PROTOCOL_LABELS, type Device } from '@mattervault/shared';
 import { Stack, useRouter } from 'expo-router';
-import { ArrowUpDown, ChevronDown, GalleryHorizontalEnd, SlidersHorizontal } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
+import { ArrowUpDown, ChevronDown, GalleryHorizontalEnd, Merge, Pencil, SlidersHorizontal, Trash2 } from 'lucide-react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, BackHandler, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DeviceCard, cardFromDevice, type CardData } from '@/components/DeviceCard';
 import { FilterSheet } from '@/components/FilterSheet';
@@ -19,11 +20,14 @@ import {
   type Criteria,
   type SortBy,
 } from '@/lib/filters';
+import { idsParam, onSelectionEnded } from '@/lib/selection';
 import type { PendingDevice } from '@/lib/sync';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
 
-type Item = { key: string; data: CardData; open: () => void };
+type Item = { key: string; data: CardData; open: () => void; longPress?: () => void; selected?: boolean };
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function timeLabel(iso: string | null): string {
   if (!iso) return 'never';
@@ -34,11 +38,14 @@ export default function DevicesScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const router = useRouter();
-  const { snapshot, queue, online, syncing, sync, lastSyncError } = useVault();
+  const { snapshot, queue, online, syncing, sync, lastSyncError, bulkDelete, restoreDevices } = useVault();
   const [criteria, setCriteria] = useState<Criteria>(NO_CRITERIA);
   const [sortBy, setSortBy] = useState<SortBy>('updated');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
+  // Selecting several devices: Select in the toolbar, or press and hold a device.
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const set = <K extends keyof Criteria>(key: K, value: Criteria[K]) => setCriteria((c) => ({ ...c, [key]: value }));
 
   const areaName = useMemo(() => new Map(snapshot.areas.map((a) => [a.id, a.name])), [snapshot.areas]);
@@ -62,6 +69,45 @@ export default function DevicesScreen() {
     [snapshot.devices, criteria, sortBy, names],
   );
 
+  const stopSelecting = useCallback(() => {
+    setSelecting(false);
+    setSelectedIds(new Set());
+  }, []);
+
+  const toggle = (id: string) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  // A selection never outlives its visibility (as on the web, MV-16): a device that a filter
+  // or the search hides drops out, and doesn't come back selected when it reappears.
+  useEffect(() => {
+    // Pruning follows the list; it can't be computed during render without losing that rule.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelectedIds((prev) => {
+      if (!prev.size) return prev;
+      const shown = new Set(visible.map((d) => d.id));
+      const next = new Set([...prev].filter((id) => shown.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [visible]);
+
+  const selected = useMemo(() => visible.filter((d) => selectedIds.has(d.id)), [visible, selectedIds]);
+
+  // Bulk Edit and Merge end the selection when they save; Android's back button ends it too.
+  useEffect(() => onSelectionEnded(stopSelecting), [stopSelecting]);
+  useEffect(() => {
+    if (!selecting) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      stopSelecting();
+      return true;
+    });
+    return () => sub.remove();
+  }, [selecting, stopSelecting]);
+
   const toItem = (d: Device): Item => ({
     key: d.id,
     data: cardFromDevice(
@@ -69,7 +115,12 @@ export default function DevicesScreen() {
       d.areaId ? (areaName.get(d.areaId) ?? null) : null,
       d.categoryId ? (categoryName.get(d.categoryId) ?? null) : null,
     ),
-    open: () => router.push({ pathname: '/devices/[id]', params: { id: d.id } }),
+    open: selecting ? () => toggle(d.id) : () => router.push({ pathname: '/devices/[id]', params: { id: d.id } }),
+    longPress: () => {
+      setSelecting(true);
+      setSelectedIds((prev) => new Set(prev).add(d.id));
+    },
+    selected: selecting ? selectedIds.has(d.id) : undefined,
   });
 
   const pendingItem = (q: PendingDevice): Item => ({
@@ -88,7 +139,8 @@ export default function DevicesScreen() {
 
   const sections = useMemo(() => {
     const out: { title: string | null; data: Item[] }[] = [];
-    if (queue.length) out.push({ title: 'Waiting to sync', data: queue.map(pendingItem) });
+    // Devices waiting to sync aren't on the server yet, so they can't be edited or deleted in bulk.
+    if (queue.length && !selecting) out.push({ title: 'Waiting to sync', data: queue.map(pendingItem) });
     if (sortBy === 'area') {
       // Already sorted by area, then name: cut into one section per area.
       let current: { title: string; data: Item[] } | null = null;
@@ -101,11 +153,11 @@ export default function DevicesScreen() {
         current.data.push(toItem(d));
       }
     } else {
-      out.push({ title: queue.length ? 'In your vault' : null, data: visible.map(toItem) });
+      out.push({ title: queue.length && !selecting ? 'In your vault' : null, data: visible.map(toItem) });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, queue, sortBy, areaName, categoryName]);
+  }, [visible, queue, sortBy, areaName, categoryName, selecting, selectedIds]);
 
   const flipThrough = () => {
     const ids = visible.map((d) => d.id);
@@ -127,6 +179,67 @@ export default function DevicesScreen() {
   };
 
   const offline = online === false;
+
+  /** Bulk changes need the server, as single edits do. Says so and returns true when offline. */
+  const blockedOffline = () => {
+    if (!offline) return false;
+    Alert.alert('You’re offline', 'Connect to your server to change several devices at once.');
+    return true;
+  };
+
+  const describe = (d: Device) => d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
+
+  const undoDelete = async (ids: string[]) => {
+    try {
+      const { restored, conflicts } = await restoreDevices(ids);
+      if (conflicts.length) {
+        Alert.alert(
+          `Restored ${restored.length} of ${plural(ids.length, 'device')}`,
+          `${plural(conflicts.length, 'device')} stayed in Trash: another device in your vault now uses ${conflicts.length === 1 ? 'its pairing code' : 'their pairing codes'}. You can restore ${conflicts.length === 1 ? 'it' : 'them'} from Settings › Trash after editing that device.`,
+        );
+      }
+    } catch (err) {
+      Alert.alert(
+        'Couldn’t undo',
+        `${err instanceof Error ? err.message : 'Try again.'} The devices are in Settings › Trash.`,
+      );
+    }
+  };
+
+  const confirmDelete = () => {
+    if (!selected.length || blockedOffline()) return;
+    const ids = selected.map((d) => d.id);
+    const names = selected.slice(0, 5).map((d) => `• ${describe(d)}`);
+    const more = selected.length > names.length ? `\n…and ${selected.length - names.length} more` : '';
+    Alert.alert(
+      `Move ${plural(selected.length, 'device')} to Trash?`,
+      `${names.join('\n')}${more}\n\nYou can restore them from Settings › Trash.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const moved = await bulkDelete(ids);
+              stopSelecting();
+              Alert.alert(`Moved ${plural(moved, 'device')} to Trash`, undefined, [
+                { text: 'Undo', onPress: () => void undoDelete(ids) },
+                { text: 'OK', style: 'cancel' },
+              ]);
+            } catch (err) {
+              Alert.alert('Couldn’t delete', `${err instanceof Error ? err.message : 'Try again.'} Nothing was moved.`);
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const openBulk = (pathname: '/bulk-edit' | '/merge') => {
+    if (blockedOffline()) return;
+    router.push({ pathname, params: { ids: idsParam(selected.map((d) => d.id)) } });
+  };
   const filtering = hasActiveFilters(criteria);
   const activeCount =
     criteria.areaIds.length +
@@ -164,6 +277,23 @@ export default function DevicesScreen() {
           <Text style={styles.filtersText}>{SORT_LABELS[sortBy]}</Text>
           <ChevronDown size={15} color={colors.textMuted} />
         </Pressable>
+        <View style={{ flex: 1 }} />
+        {visible.length ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={selecting ? undefined : 'Select several devices to edit, merge or delete'}
+            onPress={selecting ? stopSelecting : () => setSelecting(true)}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.filtersButton,
+              selecting && styles.filtersButtonActive,
+              pressed && { opacity: 0.75 },
+            ]}>
+            <Text style={[styles.filtersText, selecting && { color: colors.blueText }]}>
+              {selecting ? 'Cancel' : 'Select'}
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
       {filtering ? (
         <View style={styles.summary}>
@@ -219,7 +349,14 @@ export default function DevicesScreen() {
         renderSectionHeader={({ section }) =>
           section.title ? <Text style={styles.sectionTitle}>{section.title}</Text> : null
         }
-        renderItem={({ item }) => <DeviceCard data={item.data} onPress={item.open} />}
+        renderItem={({ item }) => (
+          <DeviceCard
+            data={item.data}
+            onPress={item.open}
+            onLongPress={item.longPress}
+            selected={item.selected}
+          />
+        )}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         stickySectionHeadersEnabled={false}
         contentContainerStyle={styles.content}
@@ -235,6 +372,55 @@ export default function DevicesScreen() {
           </View>
         }
       />
+      {selecting ? (
+        // In the layout below the list rather than floating over it, so it can't hide the last
+        // device; the safe-area edge keeps it above the tab bar and the home indicator.
+        <SafeAreaView edges={['bottom']} style={styles.bar}>
+          <View style={styles.barTop}>
+            <Text style={styles.barCount} accessibilityLiveRegion="polite">
+              {selected.length ? `${selected.length} selected` : 'Tap devices to select them'}
+            </Text>
+            {selected.length < visible.length ? (
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={8}
+                onPress={() => setSelectedIds(new Set(visible.map((d) => d.id)))}>
+                <Text style={styles.barLink}>Select all ({visible.length})</Text>
+              </Pressable>
+            ) : null}
+            {selected.length ? (
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setSelectedIds(new Set())}>
+                <Text style={styles.barMuted}>Clear</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <View style={styles.barActions}>
+            <Button
+              title="Edit"
+              tone="primary"
+              icon={<Pencil size={16} color="#ffffff" />}
+              disabled={!selected.length}
+              onPress={() => openBulk('/bulk-edit')}
+              style={styles.barButton}
+            />
+            <Button
+              title="Merge"
+              icon={<Merge size={16} color={colors.text} />}
+              disabled={selected.length < 2}
+              onPress={() => openBulk('/merge')}
+              style={styles.barButton}
+            />
+            <Button
+              title="Delete"
+              tone="destructive"
+              icon={<Trash2 size={16} color={colors.red} />}
+              disabled={!selected.length}
+              onPress={confirmDelete}
+              style={styles.barButton}
+            />
+          </View>
+        </SafeAreaView>
+      ) : null}
       {sheetOpen ? (
         <FilterSheet
           visible
@@ -293,4 +479,19 @@ const makeStyles = (colors: Colors) =>
     headerAction: { color: colors.blueText, fontSize: 16 },
     empty: { alignItems: 'center', gap: 16, paddingTop: 48 },
     emptyTitle: { color: colors.textMuted, fontSize: 16 },
+    // Lighter than the cards, with a blue top edge: the same lift as the web app's bar.
+    bar: {
+      backgroundColor: colors.surfaceRaised,
+      borderTopWidth: 1,
+      borderTopColor: colors.blueBorder,
+      paddingHorizontal: 16,
+      paddingTop: 12,
+      gap: 12,
+    },
+    barTop: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 24 },
+    barCount: { color: colors.text, fontSize: 16, fontWeight: '600', flexShrink: 1 },
+    barLink: { color: colors.blueText, fontSize: 15, fontWeight: '600' },
+    barMuted: { color: colors.textMuted, fontSize: 15 },
+    barActions: { flexDirection: 'row', gap: 10, paddingBottom: 12 },
+    barButton: { flex: 1 },
   });

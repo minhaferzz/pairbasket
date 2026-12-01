@@ -51,6 +51,8 @@ function RootStack() {
         <Stack.Screen name="flip" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
         <Stack.Screen name="new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="edit/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="bulk-edit" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="merge" options={{ presentation: 'modal' }} />
         <Stack.Screen name="add-code/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="trash" options={{ headerShown: true, title: 'Trash' }} />
       </Stack.Protected>
