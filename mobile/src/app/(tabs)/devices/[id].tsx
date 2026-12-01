@@ -1,6 +1,6 @@
 import { getMissingFields, type Device } from '@mattervault/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Download, Pencil, Share, Trash2 } from 'lucide-react-native';
+import { ChevronDown, Download, Pencil, Share, Trash2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -179,6 +179,7 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
 
 /** Collapsed by default, as on the web: pairing never needs these. */
 function TechnicalDetails({ code, device }: { code: Device['codes'][number]; device: Device }) {
+  const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const [open, setOpen] = useState(false);
   const rows = technicalDetails(code, device);
@@ -191,7 +192,12 @@ function TechnicalDetails({ code, device }: { code: Device['codes'][number]; dev
         onPress={() => setOpen((v) => !v)}
         style={styles.techHeader}>
         <Text style={styles.techTitle}>Technical details</Text>
-        <Text style={styles.techChevron}>{open ? '▴' : '▾'}</Text>
+        <ChevronDown
+          size={22}
+          color={colors.textMuted}
+          style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}
+          aria-hidden
+        />
       </Pressable>
       {open
         ? rows.map((row) => (
@@ -337,7 +343,6 @@ const makeStyles = (colors: Colors) =>
       justifyContent: 'space-between',
     },
     techTitle: { color: colors.text, fontSize: 15, fontWeight: '600' },
-    techChevron: { color: colors.textMuted, fontSize: 14 },
     techRow: { paddingHorizontal: 14, paddingBottom: 12, gap: 2 },
     techLine: {
       flexDirection: 'row',
