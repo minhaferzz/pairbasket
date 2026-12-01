@@ -4,8 +4,11 @@ import { useState } from 'react';
 import { api } from '../lib/api.js';
 import { Select } from './Select.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
+import { TagInput, type TagSuggestion } from './TagInput.js';
 
 interface BulkEditModalProps {
+  /** The vault's tags with how many devices have each, suggested while typing tags. */
+  tagSuggestions?: TagSuggestion[];
   selectedIds: string[];
   areas: Area[];
   categories: Category[];
@@ -24,11 +27,12 @@ export function BulkEditModal({
   onClose,
   onSaved,
   onTaxonomyChanged,
+  tagSuggestions = [],
 }: BulkEditModalProps) {
   const [areaValue, setAreaValue] = useState<string>(UNCHANGED);
   const [categoryValue, setCategoryValue] = useState<string>(UNCHANGED);
   const [statusValue, setStatusValue] = useState<string>(UNCHANGED);
-  const [addTagsText, setAddTagsText] = useState('');
+  const [addTags, setAddTags] = useState<string[]>([]);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,11 +52,6 @@ export function BulkEditModal({
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
-    const addTags = addTagsText
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
-
     if (
       areaValue === UNCHANGED &&
       categoryValue === UNCHANGED &&
@@ -152,13 +151,15 @@ export function BulkEditModal({
 
           {/* Append Tags */}
           <div>
-            <label className="block font-medium mb-1">Add Tags (appends to existing)</label>
-            <input
-              type="text"
-              value={addTagsText}
-              onChange={(e) => setAddTagsText(e.target.value)}
-              placeholder="e.g., Thread, Home Assistant"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234]"
+            <label htmlFor="bulk-add-tags" className="block font-medium mb-1">
+              Add tags <span className="font-normal text-slate-500 dark:text-slate-400">(kept alongside existing ones)</span>
+            </label>
+            <TagInput
+              id="bulk-add-tags"
+              value={addTags}
+              onChange={setAddTags}
+              suggestions={tagSuggestions}
+              placeholder="Thread, Home Assistant"
             />
           </div>
         </div>

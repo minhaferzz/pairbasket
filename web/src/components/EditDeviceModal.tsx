@@ -8,8 +8,11 @@ import { duplicateNote } from './CodeCapture.js';
 import { CodeTile } from './CodeTile.js';
 import { Select } from './Select.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
+import { TagInput, type TagSuggestion } from './TagInput.js';
 
 interface EditDeviceModalProps {
+  /** The vault's tags with how many devices have each, suggested while typing tags. */
+  tagSuggestions?: TagSuggestion[];
   device: Device;
   areas: Area[];
   categories: Category[];
@@ -31,6 +34,7 @@ export function EditDeviceModal({
   onTaxonomyChanged,
   httpsPort,
   startAddingCode = false,
+  tagSuggestions = [],
 }: EditDeviceModalProps) {
   const [name, setName] = useState(device.name ?? '');
   const [areaId, setAreaId] = useState(device.areaId ?? '');
@@ -40,7 +44,7 @@ export function EditDeviceModal({
   const [model, setModel] = useState(device.model ?? '');
   const [serialNumber, setSerialNumber] = useState(device.serialNumber ?? '');
   const [status, setStatus] = useState<'active' | 'storage' | 'retired'>(device.status);
-  const [tagsText, setTagsText] = useState(device.tags.map((t) => t.name).join(', '));
+  const [tags, setTags] = useState<string[]>(device.tags.map((t) => t.name));
   const [notes, setNotes] = useState(device.notes ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,10 +78,7 @@ export function EditDeviceModal({
     setSaving(true);
     setError(null);
     try {
-      const tagNames = tagsText
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean);
+      const tagNames = tags;
 
       await api.updateDevice(device.id, {
         name: name.trim() || null,
@@ -300,13 +301,15 @@ export function EditDeviceModal({
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block font-medium mb-1">Tags (comma-separated)</label>
-            <input
-              type="text"
-              value={tagsText}
-              onChange={(e) => setTagsText(e.target.value)}
+            <label htmlFor="edit-device-tags" className="block font-medium mb-1">
+              Tags
+            </label>
+            <TagInput
+              id="edit-device-tags"
+              value={tags}
+              onChange={setTags}
+              suggestions={tagSuggestions}
               placeholder="Thread, Home Assistant, Apple Home"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234]"
             />
           </div>
 

@@ -14,6 +14,11 @@ export interface BackupLogEntry {
   sizeBytes: number | null;
   createdAt: string;
   errorMessage: string | null;
+  /**
+   * Whether the snapshot's files are still on disk. Only the newest `retention` are kept,
+   * so older log rows stay as history but can no longer be downloaded.
+   */
+  available: boolean;
 }
 
 /**
@@ -81,6 +86,7 @@ export class BackupService {
         sizeBytes: stat.size,
         createdAt,
         errorMessage: null,
+        available: true,
       };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -99,6 +105,7 @@ export class BackupService {
         sizeBytes: null,
         createdAt,
         errorMessage: msg,
+        available: false,
       };
     }
   }
@@ -120,7 +127,7 @@ export class BackupService {
   }
 
   listLogs(limit = 30): BackupLogEntry[] {
-    return this.sqlite
+    const rows = this.sqlite
       .prepare(
         `SELECT id, kind, status, file_path AS filePath, size_bytes AS sizeBytes,
                 created_at AS createdAt, error_message AS errorMessage
@@ -128,7 +135,14 @@ export class BackupService {
          ORDER BY created_at DESC
          LIMIT ?`
       )
-      .all(limit) as BackupLogEntry[];
+      .all(limit) as Omit<BackupLogEntry, 'available'>[];
+    return rows.map((row) => ({
+      ...row,
+      available:
+        row.status === 'success' &&
+        !!row.filePath &&
+        fs.existsSync(path.join(this.backupsDir, path.basename(row.filePath))),
+    }));
   }
 
   resolveSnapshotFile(

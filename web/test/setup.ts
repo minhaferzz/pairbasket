@@ -34,6 +34,22 @@ if (!window.PointerEvent) {
   Object.defineProperty(window, 'PointerEvent', { configurable: true, value: PointerEventPolyfill });
 }
 
+// jsdom's Blob has no text() (every current browser does); restoring a backup reads the
+// chosen file with it.
+if (!Blob.prototype.text) {
+  Object.defineProperty(Blob.prototype, 'text', {
+    configurable: true,
+    value(this: Blob) {
+      return new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(this);
+      });
+    },
+  });
+}
+
 // Testing Library advances fake timers only when it sees Jest. Under Vitest's fake timers
 // its internal setTimeout(0) would never fire and every interaction would hang, so it is
 // pointed at Vitest's clock instead.

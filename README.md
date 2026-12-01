@@ -100,12 +100,12 @@ Everything lives in `/data`:
 | Path | Contents |
 | --- | --- |
 | `mattervault.db` | The database (SQLite) |
-| `vault.json` | A readable copy of your vault, updated after every change |
+| `vault.json` | A readable copy of your vault, updated after every change, for tools that back up this folder. Turn it off with `AUTO_JSON_MIRROR=false` |
 | `backups/` | Scheduled snapshots (`.db` and `.json`), and a safety copy taken before each upgrade |
 | `uploads/` | Sticker and device photos |
 | `certs/` | The built-in HTTPS certificate |
 
-**Settings → Backups** lets you take a snapshot now, download any snapshot, export, and import an export. The **Export** menu offers JSON, ZIP with photos (both are backups that import back) and **CSV (codes)**: every code as a spreadsheet, one row per code (device, area, category, protocol, code, Z-Wave PIN, QR text and details), for Excel, Numbers, a password manager or scripts. CSV is export-only: use JSON or ZIP to back up. Imports show a preview first, and exports from earlier versions of MatterVault still import. Areas and categories are matched by name, so importing from another MatterVault doesn't create a second "Kitchen". Devices in Trash are left out of exports and `vault.json`, but are included in `.db` snapshots.
+**Settings → Backups** says when automatic backups run and how many are kept, lets you back up now and download any backup that's still kept, download a copy, and restore from one. Copies come as JSON (restores back), ZIP with photos (restore the `vault.json` inside it; photos aren't restored) and **CSV (codes)**: every code as a spreadsheet, one row per code (device, area, category, protocol, code, Z-Wave PIN, QR text and details), for Excel, Numbers, a password manager or scripts. CSV is export-only: use JSON or ZIP to back up. Imports show a preview first, and exports from earlier versions of MatterVault still import. Areas and categories are matched by name, so importing from another MatterVault doesn't create a second "Kitchen". Devices in Trash are left out of exports and `vault.json`, but are included in `.db` snapshots.
 
 **Upgrades** are applied automatically when a new version starts. Before changing your database, MatterVault saves a copy to `backups/pre-migration-…db`. These copies aren't deleted automatically. To roll back: stop the container, replace `mattervault.db` with the copy (and delete `mattervault.db-wal` and `mattervault.db-shm`), then run the previous version. MatterVault won't start on a database from a newer version.
 
@@ -125,7 +125,7 @@ All settings are environment variables. The defaults suit most installs.
 | `TLS_SANS` | | Extra names for the generated certificate, e.g. `IP:192.168.1.50,DNS:tower.local` |
 | `TLS_CERT_PATH` / `TLS_KEY_PATH` | `/data/certs/cert.pem` / `key.pem` | Use your own certificate |
 | `DCL_LOOKUP_ENABLED` | `true` | Look up manufacturer and model names in the public CSA DCL. Only the vendor and product IDs are sent |
-| `AUTO_JSON_MIRROR` | `true` | Keep `/data/vault.json` up to date |
+| `AUTO_JSON_MIRROR` | `true` | Keep `/data/vault.json` up to date (set here only; Settings has no switch for it) |
 | `AUTO_BACKUP_CRON` | `0 3 * * *` | When to take scheduled snapshots |
 | `AUTO_BACKUP_RETENTION` | `14` | How many scheduled snapshots to keep |
 | `TRASH_RETENTION_DAYS` | `30` | How long deleted devices stay in Trash |

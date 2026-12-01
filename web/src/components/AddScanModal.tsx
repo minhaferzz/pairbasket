@@ -6,9 +6,12 @@ import { resizeImageForUpload } from '../lib/qrScanner.js';
 import { httpsScanUrl, navigateTo } from '../lib/secureScan.js';
 import { CodeCapture, NEXT_PROMPT, duplicateNote, type TabMode } from './CodeCapture.js';
 import { CodeTile } from './CodeTile.js';
+import { TagInput, type TagSuggestion } from './TagInput.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
 
 interface AddScanModalProps {
+  /** The vault's tags with how many devices have each, suggested while typing tags. */
+  tagSuggestions?: TagSuggestion[];
   areas?: Area[];
   categories?: Category[];
   httpsPort?: number | null;
@@ -68,6 +71,7 @@ export function AddScanModal({
   onAddCode,
   targetNote,
   switchNote,
+  tagSuggestions = [],
 }: AddScanModalProps) {
   const [step, setStep] = useState<Step>('code');
   const [tab, setTab] = useState<TabMode>('camera');
@@ -94,7 +98,7 @@ export function AddScanModal({
   const [manufacturer, setManufacturer] = useState('');
   const [model, setModel] = useState('');
   const [notes, setNotes] = useState('');
-  const [tagsText, setTagsText] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
   const [attachImage, setAttachImage] = useState(true);
   const [uploadedBlob, setUploadedBlob] = useState<Blob | null>(null);
 
@@ -173,10 +177,7 @@ export function AddScanModal({
 
   /** Creates the device from the form (and attaches the sticker photo). */
   const createFromForm = async (): Promise<Device> => {
-    const tagNames = tagsText
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
+    const tagNames = tags;
     const created = await api.createDevice({
       name: name.trim() || null,
       codes: codes.map(toInput),
@@ -246,7 +247,7 @@ export function AddScanModal({
       setManufacturer('');
       setModel('');
       setNotes('');
-      setTagsText('');
+      setTags([]);
       setUploadedBlob(null);
       setPreviewUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev);
@@ -673,13 +674,12 @@ export function AddScanModal({
                 <label htmlFor="device-tags" className="block font-semibold">
                   Tags
                 </label>
-                <input
+                <TagInput
                   id="device-tags"
-                  type="text"
-                  value={tagsText}
-                  onChange={(e) => setTagsText(e.target.value)}
+                  value={tags}
+                  onChange={setTags}
+                  suggestions={tagSuggestions}
                   placeholder="Thread, Home Assistant, Apple Home"
-                  className={field}
                 />
               </div>
 

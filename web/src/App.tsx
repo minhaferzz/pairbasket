@@ -19,8 +19,6 @@ import {
   ChevronDown,
   ChevronRight,
   GalleryHorizontalEnd,
-  Monitor,
-  Moon,
   Merge,
   Pencil,
   Plus,
@@ -29,7 +27,6 @@ import {
   Search,
   Settings,
   SlidersHorizontal,
-  Sun,
   Trash2,
   X,
 } from 'lucide-react';
@@ -44,10 +41,11 @@ import { FilterSheet } from './components/FilterSheet.js';
 import { FlipThrough } from './components/FlipThrough.js';
 import { PrintSheet } from './components/PrintSheet.js';
 import { RepairModal } from './components/RepairModal.js';
-import { SettingsModal } from './components/SettingsModal.js';
+import { SettingsPage } from './components/SettingsPage.js';
 import { useTheme } from './hooks/useTheme.js';
 import { UnlockScreen } from './components/UnlockScreen.js';
 import { ApiClientError, api } from './lib/api.js';
+import { useSettingsRoute } from './lib/settingsRoute.js';
 import {
   canSwitchToHttps,
   consumeScanParam,
@@ -74,7 +72,7 @@ type Notice = {
 };
 
 export function App() {
-  const { preference, cycleTheme } = useTheme();
+  const { preference, setPreference } = useTheme();
   const [meta, setMeta] = useState<MetaResponse | null>(null);
   const [devices, setDevices] = useState<Device[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
@@ -98,7 +96,8 @@ export function App() {
   const [showFilterSheet, setShowFilterSheet] = useState(false);
 
   const [showAddModal, setShowAddModal] = useState(false);
-  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  // Settings is a page with its own address (#settings, #settings/trash), not a dialog.
+  const [settingsView, navigateSettings] = useSettingsRoute();
   const [activeDevice, setActiveDevice] = useState<Device | null>(null);
   const [editingDevice, setEditingDevice] = useState<Device | null>(null);
   const [selectMode, setSelectMode] = useState(false);
@@ -287,6 +286,9 @@ export function App() {
     }),
     [areaMap, catMap]
   );
+
+  // Tags with how many devices have each, suggested while typing a device's tags.
+  const tagSuggestions = useMemo(() => tagOptions.map((o) => ({ name: o.label, count: o.count })), [tagOptions]);
 
   const filteredDevices = useMemo(
     () => sortDevices(filterDevices(devices, criteria, names), sortBy, names),
@@ -480,7 +482,6 @@ export function App() {
   // Escape leaves selecting, unless a dialog is open: then Escape belongs to the dialog.
   const overlayOpen =
     showAddModal ||
-    showSettingsModal ||
     Boolean(activeDevice) ||
     Boolean(editingDevice) ||
     showBulkEditModal ||
@@ -556,7 +557,6 @@ export function App() {
     await refreshAll();
   };
 
-  const ThemeIcon = preference === 'dark' ? Moon : preference === 'light' ? Sun : Monitor;
 
   if (locked) {
     return <UnlockScreen onUnlocked={() => void refreshAll()} />;
@@ -611,7 +611,11 @@ export function App() {
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                // Searching is for devices: from Settings it goes back to them.
+                if (settingsView) navigateSettings(null);
+              }}
               placeholder="Search devices, areas, manual codes, notes..."
               className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] focus:outline-none focus:ring-2 focus:ring-blue-500/40"
             />
@@ -631,29 +635,36 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setPrintMode((p) => !p)}
+              onClick={() => {
+                navigateSettings(null);
+                setPrintMode((p) => !p);
+              }}
               className="px-2.5 sm:px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
               title="Printable reference sheet"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{printMode ? 'Vault' : 'Print sheet'}</span>
+              <span className="hidden sm:inline">{printMode && !settingsView ? 'Vault' : 'Print sheet'}</span>
             </button>
 
             <button
               type="button"
-              onClick={cycleTheme}
-              className="px-2.5 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] hover:opacity-90 flex items-center gap-1.5 cursor-pointer capitalize"
-              title="Cycle theme (Dark / Light / System)"
-            >
-              <ThemeIcon className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{preference}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowSettingsModal(true)}
-              className="p-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] hover:opacity-90 cursor-pointer"
-              title="Settings, export and API docs"
+              onClick={() => {
+                if (settingsView) {
+                  navigateSettings(null);
+                  return;
+                }
+                exitSelect();
+                setPrintMode(false);
+                navigateSettings({ section: null });
+              }}
+              aria-pressed={Boolean(settingsView)}
+              className={`p-2 rounded-lg border hover:opacity-90 cursor-pointer ${
+                settingsView
+                  ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
+                  : 'border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234]'
+              }`}
+              title="Settings: areas, backups, Trash, the mobile app, appearance"
+              aria-label="Settings"
             >
               <Settings className="w-4 h-4" />
             </button>
@@ -670,7 +681,21 @@ export function App() {
         </div>
       </header>
 
-      {printMode ? (
+      {settingsView ? (
+        <SettingsPage
+          areas={areas}
+          categories={categories}
+          tags={tags}
+          devices={devices}
+          trashRetentionDays={meta?.trashRetentionDays ?? 30}
+          theme={preference}
+          onThemeChange={setPreference}
+          section={settingsView.section}
+          onNavigate={(section) => navigateSettings({ section })}
+          onClose={() => navigateSettings(null)}
+          onChanged={() => void refreshAll()}
+        />
+      ) : printMode ? (
         <PrintSheet
           devices={filteredDevices}
           areas={areas}
@@ -1013,14 +1038,14 @@ export function App() {
         </main>
       )}
 
-      {selectMode && !printMode && (
+      {selectMode && !printMode && !settingsView && (
         // Fades the cards out behind the bar, so it reads as above the page, not part of it.
         <div
           aria-hidden="true"
           className="no-print pointer-events-none fixed inset-x-0 bottom-0 h-32 z-20 bg-linear-to-t from-slate-50 via-slate-50/80 to-transparent dark:from-[#0b0f17] dark:via-[#0b0f17]/80"
         />
       )}
-      {selectMode && !printMode && (
+      {selectMode && !printMode && !settingsView && (
         <div className="no-print fixed bottom-[max(1rem,env(safe-area-inset-bottom))] inset-x-4 max-w-2xl mx-auto z-30">
           {/* A raised panel (lighter than the cards, blue-edged like a selected card). */}
           <div className="bg-white dark:bg-[#1c2538] border border-blue-500/60 dark:border-blue-400/50 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/60 ring-1 ring-black/5 dark:ring-black/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs">
@@ -1116,6 +1141,7 @@ export function App() {
 
       {showBulkEditModal && (
         <BulkEditModal
+          tagSuggestions={tagSuggestions}
           selectedIds={selectedDevices.map((d) => d.id)}
           areas={areas}
           categories={categories}
@@ -1131,6 +1157,7 @@ export function App() {
 
       {showAddModal && (
         <AddScanModal
+          tagSuggestions={tagSuggestions}
           areas={areas}
           categories={categories}
           httpsPort={httpsPort}
@@ -1162,6 +1189,7 @@ export function App() {
 
       {editingDevice && (
         <EditDeviceModal
+          tagSuggestions={tagSuggestions}
           device={editingDevice}
           areas={areas}
           categories={categories}
@@ -1192,18 +1220,6 @@ export function App() {
             });
             void refreshAll();
           }}
-        />
-      )}
-
-      {showSettingsModal && (
-        <SettingsModal
-          areas={areas}
-          categories={categories}
-          tags={tags}
-          devices={devices}
-          trashRetentionDays={meta?.trashRetentionDays ?? 30}
-          onClose={() => setShowSettingsModal(false)}
-          onChanged={() => void refreshAll()}
         />
       )}
 

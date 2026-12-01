@@ -95,6 +95,8 @@ const BackupLogSchema = z.object({
   sizeBytes: z.number().int().nullable(),
   createdAt: z.string(),
   errorMessage: z.string().nullable(),
+  /** False once the snapshot's files have been removed (only the newest AUTO_BACKUP_RETENTION are kept). */
+  available: z.boolean(),
 });
 
 const SettingsResponseSchema = z.object({
@@ -126,7 +128,11 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
     return row.value === 'true';
   };
 
-  const mirrorEnabled = getSettingBool('auto_json_mirror', config.autoJsonMirror);
+  // The vault.json mirror is set only by AUTO_JSON_MIRROR now. Settings once had a switch that
+  // saved an override here, which would otherwise win over the variable with no way left to
+  // change it, so any saved override is dropped.
+  sqlite.prepare("DELETE FROM settings WHERE key = 'auto_json_mirror'").run();
+  const mirrorEnabled = config.autoJsonMirror;
   const dclEnabled = getSettingBool('dcl_lookup_enabled', config.dclLookupEnabled);
 
   const mirror = new VaultMirrorService(sqlite, config.mirrorPath, config.appVersion, mirrorEnabled);
@@ -1944,6 +1950,62 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
 
   app.openapi(
     createRoute({
+      method: 'patch',
+      path: '/api/v1/tags/{id}',
+      tags: ['Tags'],
+      summary: 'Rename a tag, merging it into another tag of that name',
+      description:
+        'Renames the tag. When another tag already has the new name (ignoring case), the two are merged: ' +
+        'devices with this tag get that one instead, and this tag is removed. The response is the tag the ' +
+        'devices now carry, with `merged` saying which happened.',
+      request: {
+        params: z.object({ id: z.string() }),
+        body: { content: { 'application/json': { schema: CreateTagSchema } } },
+      },
+      responses: {
+        200: {
+          description: 'The renamed tag, or the tag it was merged into',
+          content: { 'application/json': { schema: TagSchema.extend({ merged: z.boolean() }) } },
+        },
+        404: { description: 'Not found', content: { 'application/json': { schema: ApiErrorSchema } } },
+      },
+    }),
+    (c) => {
+      const { id } = c.req.valid('param');
+      const { name } = c.req.valid('json');
+      const existing = sqlite.prepare('SELECT id, name FROM tags WHERE id = ?').get(id) as
+        | { id: string; name: string }
+        | undefined;
+      if (!existing) return c.json(jsonError('NOT_FOUND', 'Tag not found'), 404);
+      const target = sqlite
+        .prepare('SELECT id, name FROM tags WHERE LOWER(name) = LOWER(?) AND id != ? LIMIT 1')
+        .get(name, id) as { id: string; name: string } | undefined;
+
+      sqlite.transaction(() => {
+        // The devices' tag list changes either way, so delta sync must hand them out again.
+        sqlite
+          .prepare('UPDATE devices SET updated_at = ? WHERE id IN (SELECT device_id FROM device_tags WHERE tag_id = ?)')
+          .run(new Date().toISOString(), id);
+        if (target) {
+          sqlite
+            .prepare(
+              'INSERT OR IGNORE INTO device_tags (device_id, tag_id) SELECT device_id, ? FROM device_tags WHERE tag_id = ?'
+            )
+            .run(target.id, id);
+          sqlite.prepare('DELETE FROM device_tags WHERE tag_id = ?').run(id);
+          sqlite.prepare('DELETE FROM tags WHERE id = ?').run(id);
+        } else {
+          sqlite.prepare('UPDATE tags SET name = ? WHERE id = ?').run(name, id);
+        }
+        touchVault();
+      })();
+      mirror.schedule();
+      return c.json(target ? { ...target, merged: true } : { id, name, merged: false }, 200);
+    }
+  );
+
+  app.openapi(
+    createRoute({
       method: 'delete',
       path: '/api/v1/tags/{id}',
       tags: ['Tags'],
@@ -2210,13 +2272,12 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
       method: 'patch',
       path: '/api/v1/settings',
       tags: ['System'],
-      summary: 'Update runtime toggles or rotate Mobile API key',
+      summary: 'Turn the maker/model lookup on or off, or rotate the Mobile API key',
       request: {
         body: {
           content: {
             'application/json': {
               schema: z.object({
-                autoJsonMirror: z.boolean().optional(),
                 dclLookupEnabled: z.boolean().optional(),
                 rotateApiKey: z.boolean().optional(),
                 clearApiKey: z.boolean().optional(),
@@ -2232,16 +2293,6 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
     async (c) => {
       const body = c.req.valid('json');
       let revealedKey: string | null | undefined;
-
-      if (body.autoJsonMirror !== undefined) {
-        sqlite
-          .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('auto_json_mirror', ?)")
-          .run(String(body.autoJsonMirror));
-        mirror.setEnabled(body.autoJsonMirror);
-        if (body.autoJsonMirror) {
-          await mirror.flushNow();
-        }
-      }
 
       if (body.dclLookupEnabled !== undefined) {
         sqlite

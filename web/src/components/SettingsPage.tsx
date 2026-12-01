@@ -1,42 +1,99 @@
-import type { Category, Device, ExportBundle, Area, Tag } from '@mattervault/shared';
+import type { Category, Device, Area, Tag } from '@mattervault/shared';
 import {
+  ArrowLeft,
   BookOpen,
   Check,
+  ChevronRight,
   Download,
   HardDrive,
   KeyRound,
+  MapPin,
   Pencil,
   Plus,
   RotateCcw,
+  Shapes,
+  SlidersHorizontal,
   Smartphone,
+  Tag as TagIcon,
   Trash2,
-  Upload,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   api,
   type BackupLogItem,
-  type ImportSummary,
   type SettingsState,
   type TrashedDevice,
 } from '../lib/api.js';
-import { ActionMenu } from './ActionMenu.js';
-import { Select } from './Select.js';
+import type { ThemePreference } from '../hooks/useTheme.js';
+import type { SettingsSection } from '../lib/settingsRoute.js';
+import { BackupsSection } from './BackupsSection.js';
+import { Switch } from './Switch.js';
 import { QrDisplay } from './QrDisplay.js';
 
-interface SettingsModalProps {
+interface SettingsPageProps {
   areas: Area[];
   categories: Category[];
   tags: Tag[];
   /** Live devices, used to show how many an area/category/tag delete will affect. */
   devices: Device[];
   trashRetentionDays: number;
+  /** Light, dark, or following the device: kept in this browser. */
+  theme: ThemePreference;
+  onThemeChange: (theme: ThemePreference) => void;
+  /** The section on show; null lists the sections on a phone and shows General on wider screens. */
+  section: SettingsSection | null;
+  /** Moves to a section, or back to the list (null). */
+  onNavigate: (section: SettingsSection | null) => void;
+  /** Back to the vault. */
   onClose: () => void;
   onChanged: () => void;
 }
 
-type SettingsTab = 'organize' | 'backup' | 'trash' | 'mobile';
+const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: string }[] = [
+  {
+    key: 'general',
+    label: 'General',
+    icon: <SlidersHorizontal className="w-4 h-4" />,
+  },
+  {
+    key: 'areas',
+    label: 'Areas',
+    icon: <MapPin className="w-4 h-4" />,
+    intro: 'Where devices are: rooms and spaces. Deleting an area keeps its devices; they become unassigned.',
+  },
+  {
+    key: 'categories',
+    label: 'Categories',
+    icon: <Shapes className="w-4 h-4" />,
+    intro: 'What kind of device each is, such as Lights or Sensors.',
+  },
+  {
+    key: 'tags',
+    label: 'Tags',
+    icon: <TagIcon className="w-4 h-4" />,
+    intro: 'Tags are added on a device as you type. Rename one to fix it everywhere; renaming onto another tag merges the two.',
+  },
+  {
+    key: 'backups',
+    label: 'Backups',
+    icon: <HardDrive className="w-4 h-4" />,
+    intro: 'The server backs up your vault on its own. You can also download a copy, or restore from one.',
+  },
+  { key: 'trash', label: 'Trash', icon: <Trash2 className="w-4 h-4" /> },
+  {
+    key: 'mobile',
+    label: 'Mobile app & API',
+    icon: <Smartphone className="w-4 h-4" />,
+    intro: 'Connect the iPhone or Android app, and the API it uses.',
+  },
+];
+
+const THEMES: { value: ThemePreference; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -46,37 +103,42 @@ function describeDevice(d: Device): string {
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-type OrganizeSubTab = 'areas' | 'categories' | 'tags';
 
-export function SettingsModal({
+/**
+ * Settings as a page of its own: a list of sections beside (or, on a phone, before) the one
+ * on show. Each section keeps the controls it had when Settings was a dialog.
+ */
+export function SettingsPage({
   areas,
   categories,
   tags,
   devices,
   trashRetentionDays,
+  theme,
+  onThemeChange,
+  section,
+  onNavigate,
   onClose,
   onChanged,
-}: SettingsModalProps) {
-  const [tab, setTab] = useState<SettingsTab>('organize');
-  const [organizeSubTab, setOrganizeSubTab] = useState<OrganizeSubTab>('areas');
+}: SettingsPageProps) {
+  // Wider screens always show a section; a phone shows the list until one is chosen.
+  const shown: SettingsSection = section ?? 'general';
   const [newArea, setNewArea] = useState('');
   const [newCategory, setNewCategory] = useState('');
   const [editingArea, setEditingArea] = useState<{ id: string; name: string } | null>(null);
   const [editingCategory, setEditingCategory] = useState<{ id: string; name: string } | null>(null);
+  const [editingTag, setEditingTag] = useState<{ id: string; name: string } | null>(null);
 
   const [settings, setSettings] = useState<SettingsState | null>(null);
   const [backups, setBackups] = useState<BackupLogItem[]>([]);
-  const [importBundle, setImportBundle] = useState<ExportBundle | null>(null);
-  const [importStrategy, setImportStrategy] = useState<'skip' | 'overwrite'>('skip');
-  const [importPreview, setImportPreview] = useState<ImportSummary | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
   const [trashItems, setTrashItems] = useState<TrashedDevice[] | null>(null);
 
   /**
-   * Every action in this modal goes through here, so a failed request always surfaces
-   * in the modal's error banner instead of becoming an unhandled rejection.
+   * Every action on this page goes through here, so a failed request always surfaces
+   * in the page's error banner instead of becoming an unhandled rejection.
    */
   const runAction = async (fallback: string, fn: () => Promise<void>) => {
     setError(null);
@@ -94,9 +156,23 @@ export function SettingsModal({
     });
 
   useEffect(() => {
-    if (tab === 'trash') void loadTrash();
+    if (shown === 'trash') void loadTrash();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
+  }, [shown]);
+
+  /** A banner belongs to the section it came from. */
+  const go = (next: SettingsSection | null) => {
+    setMessage(null);
+    setError(null);
+    onNavigate(next);
+  };
+
+  const counts: Partial<Record<SettingsSection, number>> = {
+    areas: areas.length,
+    categories: categories.length,
+    tags: tags.length,
+  };
+  const current = SECTIONS.find((s) => s.key === shown)!;
 
   const handleDeleteArea = (area: Area) => {
     const affected = devices.filter((d) => d.areaId === area.id).length;
@@ -120,6 +196,33 @@ export function SettingsModal({
     if (!window.confirm(`Delete the category "${category.name}"?${detail}`)) return;
     void runAction('Failed to delete category', async () => {
       await api.deleteCategory(category.id);
+      onChanged();
+    });
+  };
+
+  const tagCount = (tag: Tag) => devices.filter((d) => d.tags.some((t) => t.id === tag.id)).length;
+
+  /** Renames a tag. Onto another tag's name it merges the two, which asks first. */
+  const handleRenameTag = (tag: Tag, raw: string) => {
+    const name = raw.trim();
+    if (!name || name === tag.name) {
+      setEditingTag(null);
+      return;
+    }
+    const target = tags.find((t) => t.id !== tag.id && t.name.toLowerCase() === name.toLowerCase());
+    if (
+      target &&
+      !window.confirm(
+        `Merge “${tag.name}” into “${target.name}”?\n\n` +
+          `${plural(tagCount(tag), 'device')} tagged “${tag.name}” will be tagged “${target.name}” instead, and “${tag.name}” goes away.`
+      )
+    ) {
+      return;
+    }
+    void runAction('Failed to rename tag', async () => {
+      const res = await api.renameTag(tag.id, name);
+      setEditingTag(null);
+      setMessage(res.merged ? `Merged “${tag.name}” into “${res.name}”.` : `Renamed “${tag.name}” to “${res.name}”.`);
       onChanged();
     });
   };
@@ -222,129 +325,86 @@ export function SettingsModal({
     }
   };
 
-  const handleSelectImportFile = async (file: File) => {
-    setError(null);
-    setMessage(null);
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as ExportBundle;
-      setImportBundle(parsed);
-      const preview = await api.importBundle(parsed, { dryRun: true, strategy: importStrategy });
-      setImportPreview(preview);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Invalid MatterVault JSON export file');
-      setImportBundle(null);
-      setImportPreview(null);
-    }
-  };
-
-  const handleRunImport = async () => {
-    if (!importBundle) return;
-    setError(null);
-    try {
-      const res = await api.importBundle(importBundle, {
-        dryRun: false,
-        strategy: importStrategy,
-      });
-      setMessage(
-        `Imported: ${res.added} added, ${res.updated} updated, ` +
-          (res.restored > 0 ? `${res.restored} restored from Trash, ` : '') +
-          `${res.skipped} skipped.`
-      );
-      setImportBundle(null);
-      setImportPreview(null);
-      onChanged();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Import failed');
-    }
-  };
-
   const mobileQrPayload = revealedKey
     ? JSON.stringify({ serverUrl: window.location.origin, apiKey: revealedKey })
     : null;
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl max-w-2xl w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold">Vault settings &amp; administration</h3>
+    <main className="no-print flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5">
+      <div className="flex items-center gap-3 mb-5">
+        <button
+          type="button"
+          onClick={onClose}
+          className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Vault</span>
+        </button>
+        <h2 className="text-lg font-semibold">Settings</h2>
+      </div>
+
+      <div className="md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8 md:items-start">
+        {/* A phone shows this list until a section is chosen; wider screens keep it beside the section. */}
+        <nav aria-label="Settings sections" className={`${section ? 'hidden md:block' : 'block'} md:sticky md:top-20`}>
+          <ul className="rounded-2xl border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] divide-y divide-slate-200 dark:divide-[#263148] overflow-hidden md:rounded-none md:border-0 md:bg-transparent md:dark:bg-transparent md:divide-y-0 md:space-y-0.5">
+            {SECTIONS.map((s) => {
+              const active = shown === s.key;
+              return (
+                <li key={s.key}>
+                  <button
+                    type="button"
+                    onClick={() => go(s.key)}
+                    aria-current={section === s.key ? 'page' : undefined}
+                    className={`w-full flex items-center gap-3 px-4 py-3 md:px-3 md:py-2 md:rounded-lg text-sm text-left cursor-pointer ${
+                      active
+                        ? // On a phone's list nothing is chosen yet, so only wider screens mark it.
+                          `${section ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400' : ''} md:bg-blue-500/10 md:text-blue-600 md:dark:text-blue-400 font-medium`
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1a2234]'
+                    }`}
+                  >
+                    <span className={active ? '' : 'text-slate-400'}>{s.icon}</span>
+                    <span className="flex-1">{s.label}</span>
+                    {counts[s.key] !== undefined && (
+                      <span className="text-xs text-slate-400 tabular-nums">{counts[s.key]}</span>
+                    )}
+                    <ChevronRight className="w-4 h-4 text-slate-400 md:hidden" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        <section
+          aria-labelledby="settings-section-title"
+          className={`${section ? 'block' : 'hidden md:block'} min-w-0 space-y-4 text-xs`}
+        >
           <button
             type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-100 dark:bg-[#1a2234] text-slate-500 cursor-pointer"
+            onClick={() => go(null)}
+            className="md:hidden -ml-1 px-1 py-1 text-sm font-medium text-blue-600 dark:text-blue-400 inline-flex items-center gap-1 cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4" />
+            <span>All settings</span>
           </button>
-        </div>
-
-        {/* Tabs */}
-        <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] text-xs font-medium">
-          {(
-            [
-              ['organize', 'Organize'],
-              ['backup', 'Backups'],
-              ['trash', 'Trash'],
-              ['mobile', 'API'],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={`py-1.5 rounded-lg cursor-pointer ${
-                tab === key
-                  ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-500 dark:text-slate-400'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {message && (
-          <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-600 dark:text-emerald-400">
-            {message}
+          <div className="space-y-1">
+            <h3 id="settings-section-title" className="text-base font-semibold">
+              {current.label}
+            </h3>
+            {current.intro && <p className="text-slate-500 dark:text-slate-400">{current.intro}</p>}
           </div>
-        )}
-        {error && (
-          <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
-            {error}
-          </div>
-        )}
 
-        {/* Tab 1: Organize (Areas / Categories / Tags sub-tabs) */}
-        {tab === 'organize' && (
-          <div className="space-y-4 text-xs">
-            <div className="flex items-center gap-1.5">
-              {(
-                [
-                  ['areas', `Areas (${areas.length})`],
-                  ['categories', `Categories (${categories.length})`],
-                  ['tags', `Tags (${tags.length})`],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setOrganizeSubTab(key)}
-                  className={`px-3 py-1.5 rounded-full font-medium border cursor-pointer transition-colors ${
-                    organizeSubTab === key
-                      ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
-                      : 'bg-slate-50 dark:bg-[#1a2234] border-slate-200 dark:border-[#263148] text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+          {message && (
+            <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
+              {message}
             </div>
-
-            {organizeSubTab === 'areas' && (
+          )}
+          {error && (
+            <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400">
+              {error}
+            </div>
+          )}
+            {shown === 'areas' && (
               <div className="space-y-2.5">
                 <form onSubmit={handleAddArea} className="flex flex-wrap gap-2">
                 <input
@@ -448,7 +508,7 @@ export function SettingsModal({
               </div>
             )}
 
-            {organizeSubTab === 'categories' && (
+            {shown === 'categories' && (
               <div className="space-y-2.5">
                 <form onSubmit={handleAddCategory} className="flex gap-2">
                 <input
@@ -560,224 +620,108 @@ export function SettingsModal({
               </div>
             )}
 
-            {organizeSubTab === 'tags' && (
+            {shown === 'tags' && (
               <div className="space-y-2.5">
                 {tags.length === 0 ? (
                   <div className="py-6 text-center rounded-xl border border-dashed border-slate-200 dark:border-[#263148] text-slate-500 dark:text-slate-400">
-                    No tags yet. Add tags when creating or editing any device.
+                    No tags yet. Add them while adding or editing a device.
                   </div>
                 ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {tags.map((t) => (
-                      <span
-                        key={t.id}
-                        className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148]"
-                      >
-                        <span>{t.name}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteTag(t)}
-                          className="p-1.5 rounded-full text-slate-400 hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
-                          title="Delete tag"
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {tags.map((t) => {
+                      const count = tagCount(t);
+                      const editing = editingTag?.id === t.id;
+                      return (
+                        <li
+                          key={t.id}
+                          className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border ${
+                            editing ? 'border-blue-500' : 'border-slate-200 dark:border-[#263148]'
+                          }`}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
+                          {editing ? (
+                            <input
+                              type="text"
+                              value={editingTag.name}
+                              onChange={(e) => setEditingTag({ id: t.id, name: e.target.value })}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') setEditingTag(null);
+                                if (e.key === 'Enter') handleRenameTag(t, editingTag.name);
+                              }}
+                              aria-label={`New name for ${t.name}`}
+                              autoFocus
+                              className="flex-1 min-w-0 bg-transparent text-xs focus:outline-none"
+                            />
+                          ) : (
+                            <span className="min-w-0 flex items-baseline gap-2">
+                              <span className="truncate font-medium">{t.name}</span>
+                              <span className={`shrink-0 ${count ? 'text-slate-500 dark:text-slate-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                                {count ? plural(count, 'device') : 'Unused'}
+                              </span>
+                            </span>
+                          )}
+                          <div className="flex items-center gap-1 shrink-0">
+                            {editing ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRenameTag(t, editingTag.name)}
+                                  className="p-2 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
+                                  title="Save"
+                                >
+                                  <Check className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingTag(null)}
+                                  className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 dark:hover:bg-slate-700/40 cursor-pointer"
+                                  title="Cancel"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingTag({ id: t.id, name: t.name })}
+                                  className="p-2 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-500/10 cursor-pointer"
+                                  title="Rename tag"
+                                  aria-label={`Rename tag ${t.name}`}
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteTag(t)}
+                                  className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
+                                  title="Delete tag"
+                                  aria-label={`Delete tag ${t.name}`}
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 )}
               </div>
             )}
-          </div>
+
+        {shown === 'backups' && (
+          <BackupsSection
+            settings={settings}
+            backups={backups}
+            onBackupsChanged={loadData}
+            runAction={runAction}
+            setMessage={setMessage}
+            onChanged={onChanged}
+          />
         )}
 
-        {/* Tab 2: Export, Import, Auto-Mirror & Snapshots */}
-        {tab === 'backup' && (
-          <div className="space-y-4 text-xs">
-            {settings && (
-              <div className="p-3 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] space-y-2">
-                <label className="flex items-center justify-between cursor-pointer">
-                  <span>
-                    <strong>Auto JSON mirror (/data/vault.json)</strong>
-                    <span className="block text-slate-500 dark:text-slate-400">
-                      Keeps a human-readable JSON copy synced alongside SQLite on every edit.
-                    </span>
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={settings.autoJsonMirror}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      void runAction('Could not save setting', async () => {
-                        setSettings(await api.updateSettings({ autoJsonMirror: checked }));
-                      });
-                    }}
-                    className="accent-blue-600"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between cursor-pointer pt-2 border-t border-slate-200 dark:border-[#263148]">
-                  <span>
-                    <strong>CSA DCL vendor/product lookup</strong>
-                    <span className="block text-slate-500 dark:text-slate-400">
-                      Queries public VID/PID metadata only (never transmits PINs).
-                    </span>
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={settings.dclLookupEnabled}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      void runAction('Could not save setting', async () => {
-                        setSettings(await api.updateSettings({ dclLookupEnabled: checked }));
-                      });
-                    }}
-                    className="accent-blue-600"
-                  />
-                </label>
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-2">
-              <ActionMenu
-                label="Export"
-                icon={<Download className="w-3.5 h-3.5" />}
-                buttonClassName="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold"
-                items={[
-                  {
-                    key: 'json',
-                    label: 'JSON',
-                    description: 'Backup. Imports back into MatterVault.',
-                    href: '/api/v1/export?format=json',
-                  },
-                  {
-                    key: 'zip',
-                    label: 'ZIP with photos',
-                    description: 'Backup including sticker and device photos. Imports back.',
-                    href: '/api/v1/export?format=zip',
-                  },
-                  {
-                    key: 'csv',
-                    label: 'CSV (codes)',
-                    description: 'One row per code, for a spreadsheet or password manager. Export only.',
-                    href: '/api/v1/export?format=csv',
-                    separated: true,
-                  },
-                ]}
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  void runAction('Snapshot failed', async () => {
-                    const res = await api.runBackupNow();
-                    if (res.status !== 'success') {
-                      throw new Error(`Snapshot failed: ${res.errorMessage ?? 'unknown error'}`);
-                    }
-                    setMessage(`Snapshot created: ${res.filePath}`);
-                    await loadData();
-                  })
-                }
-                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <HardDrive className="w-3.5 h-3.5" /> Snapshot now
-              </button>
-            </div>
-
-            {/* Import JSON */}
-            <div className="p-3 rounded-xl border border-slate-200 dark:border-[#263148] space-y-2">
-              <div className="font-semibold">Import MatterVault JSON</div>
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] inline-flex items-center gap-1.5 cursor-pointer">
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Choose .json file</span>
-                  <input
-                    type="file"
-                    accept="application/json,.json"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) void handleSelectImportFile(f);
-                    }}
-                  />
-                </label>
-                <Select
-                  size="sm"
-                  wrapperClassName="w-auto"
-                  value={importStrategy}
-                  onChange={(e) => setImportStrategy(e.target.value as 'skip' | 'overwrite')}
-                  aria-label="When a device already exists"
-                >
-                  <option value="skip">Skip duplicates</option>
-                  <option value="overwrite">Overwrite matching</option>
-                </Select>
-              </div>
-              {importPreview && (
-                <div className="p-2.5 rounded-lg bg-blue-500/10 border border-blue-500/30 flex items-center justify-between gap-2">
-                  <span>
-                    Preview: {importPreview.added} to add, {importPreview.updated} to update,{' '}
-                    {importPreview.restored > 0 ? `${importPreview.restored} to restore from Trash, ` : ''}
-                    {importPreview.skipped} skipped.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleRunImport}
-                    className="px-3 py-1 rounded-md bg-blue-600 text-white font-semibold cursor-pointer"
-                  >
-                    Confirm import
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Recent snapshots */}
-            <div className="space-y-1.5">
-              <div className="font-semibold">Recent SQLite + JSON Snapshots</div>
-              {backups.length === 0 ? (
-                <div className="text-slate-500 dark:text-slate-400">No snapshots recorded yet.</div>
-              ) : (
-                <div className="max-h-44 overflow-y-auto divide-y divide-slate-200 dark:divide-[#263148] border border-slate-200 dark:border-[#263148] rounded-xl">
-                  {backups.map((b) => (
-                    <div key={b.id} className="px-3 py-2 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-mono truncate">{b.filePath ?? b.errorMessage}</div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {b.kind} · {b.status}
-                          {b.sizeBytes ? ` · ${Math.max(1, Math.round(b.sizeBytes / 1024))} KB` : ''}
-                        </div>
-                      </div>
-                      {b.status === 'success' && b.filePath ? (
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <a
-                            href={`/api/v1/backups/${b.id}/download?format=json`}
-                            className="px-2 py-1 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center gap-1 font-medium shrink-0"
-                            title="Download JSON snapshot"
-                          >
-                            <Download className="w-3 h-3" />
-                            <span>JSON</span>
-                          </a>
-                          <a
-                            href={`/api/v1/backups/${b.id}/download?format=db`}
-                            className="px-2 py-1 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center gap-1 font-medium shrink-0"
-                            title="Download SQLite snapshot"
-                          >
-                            <Download className="w-3 h-3" />
-                            <span>DB</span>
-                          </a>
-                        </div>
-                      ) : (
-                        <span className="text-red-500 text-[11px] shrink-0">{b.status}</span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Tab 3: OpenAPI Docs & Phase 2 Mobile Pairing */}
-        {/* Tab 3: Trash (soft-deleted devices) */}
-        {tab === 'trash' && (
+        {shown === 'trash' && (
           <div className="space-y-3 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-slate-500 dark:text-slate-400 max-w-md">
@@ -838,39 +782,8 @@ export function SettingsModal({
           </div>
         )}
 
-        {tab === 'mobile' && (
+        {shown === 'mobile' && (
           <div className="space-y-4 text-xs">
-            <div className="p-3.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="font-semibold text-sm flex items-center gap-1.5">
-                  <BookOpen className="w-4 h-4 text-blue-500" />
-                  OpenAPI 3.1 Documentation
-                </div>
-                <div className="text-slate-500 dark:text-slate-400">
-                  Interactive Scalar reference &amp; machine-readable spec for native mobile SDK
-                  generation.
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <a
-                  href="/api/docs"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold"
-                >
-                  Open /api/docs
-                </a>
-                <a
-                  href="/api/v1/openapi.json"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] font-mono"
-                >
-                  openapi.json
-                </a>
-              </div>
-            </div>
-
             <div className="p-4 rounded-xl border border-slate-200 dark:border-[#263148] space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -943,9 +856,94 @@ export function SettingsModal({
                 </div>
               )}
             </div>
+            <div className="p-3.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="font-semibold text-sm flex items-center gap-1.5">
+                  <BookOpen className="w-4 h-4 text-blue-500" />
+                  OpenAPI 3.1 Documentation
+                </div>
+                <div className="text-slate-500 dark:text-slate-400">
+                  Interactive Scalar reference &amp; machine-readable spec for native mobile SDK
+                  generation.
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <a
+                  href="/api/docs"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold"
+                >
+                  Open /api/docs
+                </a>
+                <a
+                  href="/api/v1/openapi.json"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] font-mono"
+                >
+                  openapi.json
+                </a>
+              </div>
+            </div>
+
           </div>
         )}
+        {shown === 'general' && (
+          // One list of settings, each a label on the left and its control on the right.
+          <div className="rounded-2xl border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] divide-y divide-slate-200 dark:divide-[#263148]">
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4">
+              <div className="min-w-0">
+                <div className="text-sm font-medium">Theme</div>
+                <div className="text-slate-500 dark:text-slate-400">System follows your device’s light or dark setting.</div>
+              </div>
+              <div
+                role="radiogroup"
+                aria-label="Theme"
+                className="inline-grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] text-xs font-medium"
+              >
+                {THEMES.map((t) => (
+                  <button
+                    key={t.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={theme === t.value}
+                    onClick={() => onThemeChange(t.value)}
+                    className={`px-3.5 py-1.5 rounded-lg cursor-pointer ${
+                      theme === t.value
+                        ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {settings && (
+              <div className="flex items-center justify-between gap-6 p-4">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium">Look up maker and model</div>
+                  <div className="text-slate-500 dark:text-slate-400">
+                    For new Matter devices, from the CSA’s public product list. Only the product IDs are sent.
+                  </div>
+                </div>
+                <Switch
+                  label="Look up maker and model"
+                  checked={settings.dclLookupEnabled}
+                  onChange={(checked) =>
+                    void runAction('That setting couldn’t be saved', async () => {
+                      setSettings(await api.updateSettings({ dclLookupEnabled: checked }));
+                    })
+                  }
+                />
+              </div>
+            )}
+          </div>
+        )}
+        </section>
       </div>
-    </div>
+    </main>
   );
 }
