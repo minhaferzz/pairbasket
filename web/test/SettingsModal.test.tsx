@@ -166,3 +166,26 @@ describe('Settings · deleting an area (MV-22)', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
 });
+
+describe('Settings · Backups · Export', () => {
+  it('is one menu: JSON and ZIP as backups, CSV marked export-only', async () => {
+    const { user } = renderSettings();
+    await user.click(screen.getByRole('button', { name: 'Backups' }));
+    const exportButton = screen.getByRole('button', { name: 'Export' });
+    expect(exportButton.getAttribute('aria-expanded')).toBe('false');
+
+    await user.click(exportButton);
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map((i) => i.getAttribute('href'))).toEqual([
+      '/api/v1/export?format=json',
+      '/api/v1/export?format=zip',
+      '/api/v1/export?format=csv',
+    ]);
+    expect(items[2]!.textContent).toContain('Export only');
+    expect(items[0]!.textContent).toContain('Imports back');
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(exportButton);
+  });
+});

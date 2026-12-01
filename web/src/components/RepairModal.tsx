@@ -1,9 +1,10 @@
 import type { Category, Device, Area } from '@mattervault/shared';
 import { Check, ChevronDown, Copy, Download, Pencil, QrCode, Trash2, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { PROTOCOL_LABELS, manualCodeName } from '../lib/codes.js';
 import { downloadLabelPng, downloadLabelSvg, downloadQrPng } from '../lib/labelCard.js';
 import { copyText } from '../lib/clipboard.js';
+import { ActionMenu } from './ActionMenu.js';
 import { CodeLabel } from './CodeLabel.js';
 
 const hex4 = (n: number) => `0x${n.toString(16).toUpperCase().padStart(4, '0')}`;
@@ -116,31 +117,7 @@ export function RepairModal({
   const qrPayload = code?.qrPayload ?? null;
   // Copy feedback: 'code' or 'qr' while "Copied" shows, or 'failed' if the browser refused.
   const [copyState, setCopyState] = useState<{ what: 'code' | 'qr'; ok: boolean } | null>(null);
-  const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
-  const downloadMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!downloadMenuOpen) return;
-    const onMouseDown = (e: MouseEvent) => {
-      if (downloadMenuRef.current && !downloadMenuRef.current.contains(e.target as Node)) {
-        setDownloadMenuOpen(false);
-      }
-    };
-    // Escape closes the menu (and only the menu) and hands focus back to its button.
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.stopPropagation();
-      setDownloadMenuOpen(false);
-      downloadMenuRef.current?.querySelector<HTMLButtonElement>('button[aria-haspopup]')?.focus();
-    };
-    document.addEventListener('mousedown', onMouseDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onMouseDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [downloadMenuOpen]);
 
   const displayTitle = device.name || device.model || device.manufacturer || 'Unnamed device';
   // What the device is. Area and category are badges above the name.
@@ -176,7 +153,6 @@ export function RepairModal({
    * Without this the menu just closes and the user is left guessing.
    */
   const runDownload = async (what: string, run: () => Promise<void>) => {
-    setDownloadMenuOpen(false);
     setDownloadError(null);
     try {
       await run();
@@ -397,79 +373,37 @@ export function RepairModal({
 
           <div className="flex items-center gap-2">
             {code && (
-              <div ref={downloadMenuRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setDownloadMenuOpen((prev) => !prev)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
-                  aria-expanded={downloadMenuOpen}
-                  aria-haspopup="menu"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                </button>
-                {downloadMenuOpen && (
-                  <div
-                    role="menu"
-                    className="absolute right-0 bottom-full mb-1.5 w-48 rounded-xl border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] shadow-xl py-1 z-20"
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        void runDownload('label PNG', () =>
-                          downloadLabelPng(labelOpts, displayTitle)
-                        );
-                      }}
-                      className="w-full px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-[#1a2234] cursor-pointer"
-                    >
-                      <div className="text-xs font-medium text-slate-900 dark:text-slate-100">
-                        Label Card (PNG)
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Printable sticker image
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        void runDownload('label SVG', () =>
-                          downloadLabelSvg(labelOpts, displayTitle)
-                        );
-                      }}
-                      className="w-full px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-[#1a2234] cursor-pointer"
-                    >
-                      <div className="text-xs font-medium text-slate-900 dark:text-slate-100">
-                        Label Card (SVG)
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Vector sticker
-                      </div>
-                    </button>
-                    {qrPayload && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          void runDownload('QR PNG', () =>
-                            downloadQrPng(qrPayload, displayTitle)
-                          );
-                        }}
-                        className="w-full px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-[#1a2234] cursor-pointer border-t border-slate-100 dark:border-[#263148]"
-                      >
-                        <div className="text-xs font-medium text-slate-900 dark:text-slate-100">
-                          QR Code Only (PNG)
-                        </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                          Bare QR square
-                        </div>
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
+              <ActionMenu
+                label="Download"
+                icon={<Download className="w-3.5 h-3.5" />}
+                direction="up"
+                align="right"
+                items={[
+                  {
+                    key: 'png',
+                    label: 'Label Card (PNG)',
+                    description: 'Printable sticker image',
+                    onSelect: () => void runDownload('label PNG', () => downloadLabelPng(labelOpts, displayTitle)),
+                  },
+                  {
+                    key: 'svg',
+                    label: 'Label Card (SVG)',
+                    description: 'Vector sticker',
+                    onSelect: () => void runDownload('label SVG', () => downloadLabelSvg(labelOpts, displayTitle)),
+                  },
+                  ...(qrPayload
+                    ? [
+                        {
+                          key: 'qr',
+                          label: 'QR Code Only (PNG)',
+                          description: 'Bare QR square',
+                          separated: true,
+                          onSelect: () => void runDownload('QR PNG', () => downloadQrPng(qrPayload, displayTitle)),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
             )}
             <button
               type="button"

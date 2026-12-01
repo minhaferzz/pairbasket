@@ -21,6 +21,7 @@ import {
   type SettingsState,
   type TrashedDevice,
 } from '../lib/api.js';
+import { ActionMenu } from './ActionMenu.js';
 import { Select } from './Select.js';
 import { QrDisplay } from './QrDisplay.js';
 
@@ -638,25 +639,32 @@ export function SettingsModal({
             )}
 
             <div className="flex flex-wrap gap-2">
-              <a
-                href="/api/v1/export?format=json"
-                className="px-3.5 py-2 rounded-lg bg-blue-600 text-white font-semibold inline-flex items-center gap-1.5"
-              >
-                <Download className="w-3.5 h-3.5" /> Export JSON
-              </a>
-              <a
-                href="/api/v1/export?format=zip"
-                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] font-semibold inline-flex items-center gap-1.5"
-              >
-                <Download className="w-3.5 h-3.5" /> Export ZIP (with Photos)
-              </a>
-              <a
-                href="/api/v1/export?format=csv"
-                title="One row per code, for a spreadsheet or password manager. Export only: use JSON or ZIP to back up."
-                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] font-semibold inline-flex items-center gap-1.5"
-              >
-                <Download className="w-3.5 h-3.5" /> Export CSV (codes)
-              </a>
+              <ActionMenu
+                label="Export"
+                icon={<Download className="w-3.5 h-3.5" />}
+                buttonClassName="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold"
+                items={[
+                  {
+                    key: 'json',
+                    label: 'JSON',
+                    description: 'Backup. Imports back into MatterVault.',
+                    href: '/api/v1/export?format=json',
+                  },
+                  {
+                    key: 'zip',
+                    label: 'ZIP with photos',
+                    description: 'Backup including sticker and device photos. Imports back.',
+                    href: '/api/v1/export?format=zip',
+                  },
+                  {
+                    key: 'csv',
+                    label: 'CSV (codes)',
+                    description: 'One row per code, for a spreadsheet or password manager. Export only.',
+                    href: '/api/v1/export?format=csv',
+                    separated: true,
+                  },
+                ]}
+              />
               <button
                 type="button"
                 onClick={() =>
