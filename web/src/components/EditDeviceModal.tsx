@@ -16,6 +16,10 @@ interface EditDeviceModalProps {
   onClose: () => void;
   onSaved: () => void;
   onTaxonomyChanged: () => void;
+  /** The built-in HTTPS port, for the live camera when adding a code over plain HTTP. */
+  httpsPort?: number | null;
+  /** Open with "Add a code" showing (after switching to HTTPS from here). */
+  startAddingCode?: boolean;
 }
 
 export function EditDeviceModal({
@@ -25,6 +29,8 @@ export function EditDeviceModal({
   onClose,
   onSaved,
   onTaxonomyChanged,
+  httpsPort,
+  startAddingCode = false,
 }: EditDeviceModalProps) {
   const [name, setName] = useState(device.name ?? '');
   const [roomId, setRoomId] = useState(device.roomId ?? '');
@@ -43,7 +49,7 @@ export function EditDeviceModal({
   const [keptCodes, setKeptCodes] = useState<PairingCode[]>(device.codes);
   const [newCodes, setNewCodes] = useState<ParseResponse[]>([]);
   // "Add another code" opens the Add dialog for this device; the code waits here for Save.
-  const [addingCode, setAddingCode] = useState(false);
+  const [addingCode, setAddingCode] = useState(startAddingCode);
   const codeCount = keptCodes.length + newCodes.length;
   const codesChanged = newCodes.length > 0 || keptCodes.length !== device.codes.length;
 
@@ -356,6 +362,9 @@ export function EditDeviceModal({
         <AddScanModal
           targetDevice={device}
           targetNote="saved when you press Save"
+          targetFrom="edit"
+          httpsPort={httpsPort}
+          switchNote="Switching reloads the page, so changes here that you haven't saved are lost. Save first if you've edited anything."
           onAddCode={handleNewCode}
           onClose={() => setAddingCode(false)}
         />

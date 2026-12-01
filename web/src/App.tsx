@@ -49,6 +49,7 @@ import {
   isTouchDevice,
   navigateTo,
   probeHttpsTrusted,
+  type ScanTarget,
 } from './lib/secureScan.js';
 
 function describeDevice(d: Device): string {
@@ -157,10 +158,34 @@ export function App() {
     };
   }, [shouldProbeHttps, httpsPort]);
 
-  // Arrived from that switch (?scan=camera): open the scanner straight away.
+  // Arrived from that switch (?scan=camera): open the scanner straight away. A switch made
+  // while adding a code to a saved device reopens that device's Edit or Re-pair dialog with
+  // "Add a code" showing, once the devices have loaded.
+  const [scanTarget, setScanTarget] = useState<ScanTarget | null>(null);
+  const [addCodeOnOpen, setAddCodeOnOpen] = useState(false);
   useEffect(() => {
-    if (consumeScanParam()) setShowAddModal(true);
+    const request = consumeScanParam();
+    if (!request) return;
+    if (request.target) setScanTarget(request.target);
+    else setShowAddModal(true);
   }, []);
+  useEffect(() => {
+    if (!scanTarget || !meta) return;
+    if (devices.length === 0 && meta.deviceCount > 0) return; // still loading
+    setScanTarget(null);
+    const device = devices.find((d) => d.id === scanTarget.deviceId);
+    if (!device) {
+      setNotice({ kind: 'error', message: 'That device is no longer in your vault.' });
+      return;
+    }
+    setAddCodeOnOpen(true);
+    if (scanTarget.from === 'edit') setEditingDevice(device);
+    else setActiveDevice(device);
+  }, [scanTarget, devices, meta]);
+  // The dialog reads the flag when it opens; clear it so the next one opens normally.
+  useEffect(() => {
+    if (addCodeOnOpen && (activeDevice || editingDevice)) setAddCodeOnOpen(false);
+  }, [addCodeOnOpen, activeDevice, editingDevice]);
 
   const openAddModal = () => {
     if (httpsTrusted && canSwitchToHttps(httpsPort)) {
@@ -1026,6 +1051,8 @@ export function App() {
           }}
           onDelete={(dev) => void handleDeleteDevice(dev)}
           onToggleFavorite={(dev) => void handleToggleFavorite(dev)}
+          httpsPort={httpsPort}
+          startAddingCode={addCodeOnOpen}
           onDeviceUpdated={(dev) => {
             setActiveDevice(dev);
             void refreshAll();
@@ -1044,6 +1071,8 @@ export function App() {
             void refreshAll();
           }}
           onTaxonomyChanged={() => void refreshAll()}
+          httpsPort={httpsPort}
+          startAddingCode={addCodeOnOpen}
         />
       )}
 

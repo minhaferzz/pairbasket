@@ -23,6 +23,10 @@ interface AddScanModalProps {
   onAddCode?: (res: ParseResponse) => Promise<void> | void;
   /** A line under the title when adding to a device, such as when the code is saved. */
   targetNote?: string;
+  /** Which dialog opened this for a device, so the HTTPS switch can reopen it there. */
+  targetFrom?: 'edit' | 'repair';
+  /** Shown with the HTTPS switch when adding to a device. */
+  switchNote?: string;
   /** Close the scanner and show the Incomplete filter, to finish devices saved while scanning several. */
   onReviewIncomplete?: () => void;
 }
@@ -63,6 +67,8 @@ export function AddScanModal({
   targetDevice,
   onAddCode,
   targetNote,
+  targetFrom = 'repair',
+  switchNote,
 }: AddScanModalProps) {
   const [step, setStep] = useState<Step>('code');
   const [tab, setTab] = useState<TabMode>('camera');
@@ -329,7 +335,9 @@ export function AddScanModal({
           ) : (
             <CodeCapture
               active={!reviewing}
-              httpsPort={null}
+              httpsPort={httpsPort}
+              switchTarget={{ deviceId: targetDevice.id, from: targetFrom }}
+              switchNote={switchNote}
               initialTab={tab}
               onTabChange={setTab}
               ownDeviceId={targetDevice.id}

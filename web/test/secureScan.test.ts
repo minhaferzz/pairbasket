@@ -36,15 +36,28 @@ describe('secureScan', () => {
 
   it('reads ?scan=camera once and removes it from the address, keeping everything else', () => {
     window.history.replaceState(null, '', '/?scan=camera&room=kitchen#top');
-    expect(consumeScanParam()).toBe(true);
+    expect(consumeScanParam()).toEqual({ target: null });
     expect(window.location.search).toBe('?room=kitchen');
     expect(window.location.hash).toBe('#top');
-    expect(consumeScanParam()).toBe(false);
+    expect(consumeScanParam()).toBeNull();
+  });
+
+  it('carries a device and its dialog across the switch, for adding a code', () => {
+    const url = httpsScanUrl(8443, { hostname: 'tower.local', pathname: '/' }, null, { deviceId: 'dev 1', from: 'edit' });
+    expect(url).toBe('https://tower.local:8443/?scan=camera&device=dev%201&from=edit');
+
+    window.history.replaceState(null, '', '/?scan=camera&device=dev%201&from=edit&theme=dark');
+    expect(consumeScanParam()).toEqual({ target: { deviceId: 'dev 1', from: 'edit' } });
+    expect(window.location.search).toBe('?theme=dark');
+
+    // An unknown dialog name opens the plain scanner rather than guessing.
+    window.history.replaceState(null, '', '/?scan=camera&device=d1&from=settings');
+    expect(consumeScanParam()).toEqual({ target: null });
   });
 
   it('ignores other values of the flag', () => {
     window.history.replaceState(null, '', '/?scan=nope');
-    expect(consumeScanParam()).toBe(false);
+    expect(consumeScanParam()).toBeNull();
     expect(window.location.search).toBe('?scan=nope');
   });
 

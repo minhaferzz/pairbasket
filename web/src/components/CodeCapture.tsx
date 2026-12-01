@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from '../lib/api.js';
 import { PROTOCOL_LABELS, manualCodeName } from '../lib/codes.js';
 import { decodeQrFromFile, decodeQrFromImageData } from '../lib/qrScanner.js';
-import { canSwitchToHttps, httpsScanUrl } from '../lib/secureScan.js';
+import { canSwitchToHttps, httpsScanUrl, type ScanTarget } from '../lib/secureScan.js';
 
 export type TabMode = 'camera' | 'photo' | 'type';
 
@@ -41,6 +41,10 @@ interface CodeCaptureProps {
   active: boolean;
   /** The built-in HTTPS port, to offer the live camera from plain HTTP. */
   httpsPort?: number | null;
+  /** Adding to a saved device: the switch reopens this device's dialog on the camera. */
+  switchTarget?: ScanTarget | null;
+  /** Shown with the switch, e.g. that unsaved changes are lost when the page reloads. */
+  switchNote?: string;
   initialTab?: TabMode;
   onTabChange?: (tab: TabMode) => void;
   /** Each code read and checked by the server. `blob` is the photo it came from, if any. */
@@ -75,6 +79,8 @@ export function duplicateNote(res: ParseResponse, ownDeviceId?: string): string 
 export function CodeCapture({
   active,
   httpsPort,
+  switchTarget = null,
+  switchNote,
   initialTab = 'camera',
   onTabChange,
   onCode,
@@ -446,6 +452,9 @@ export function CodeCapture({
                     ? "Take a photo of the sticker, which works right here, or switch to live scanning. The first time, your browser will warn about the vault's own certificate. Accept it once and you will go straight to the scanner."
                     : 'Take a photo of the sticker, which works right here. For live scanning, open MatterVault over HTTPS (for example through Tailscale Serve or your reverse proxy).'}
               </p>
+              {switchPort && switchNote && (
+                <p className="font-semibold text-amber-700 dark:text-amber-400">{switchNote}</p>
+              )}
               <div className={`grid gap-2 ${switchPort ? 'sm:grid-cols-2' : ''}`}>
                 <label className="h-11 w-full px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold inline-flex items-center justify-center gap-2 cursor-pointer focus-within:ring-2 focus-within:ring-blue-400">
                   <Camera className="w-4 h-4 shrink-0" />
@@ -464,7 +473,7 @@ export function CodeCapture({
                 </label>
                 {switchPort && (
                   <a
-                    href={httpsScanUrl(switchPort)}
+                    href={httpsScanUrl(switchPort, undefined, undefined, switchTarget)}
                     className="h-11 w-full px-4 rounded-lg border border-emerald-600/60 bg-white/70 dark:bg-[#121826]/70 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold inline-flex items-center justify-center gap-2"
                   >
                     <Lock className="w-4 h-4 shrink-0" />

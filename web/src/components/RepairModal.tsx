@@ -26,6 +26,10 @@ interface RepairModalProps {
   onToggleFavorite: (device: Device) => void;
   /** A code was added here; the parent swaps in the updated device and refreshes. */
   onDeviceUpdated?: (device: Device) => void;
+  /** The built-in HTTPS port, for the live camera when adding a code over plain HTTP. */
+  httpsPort?: number | null;
+  /** Open with "Add a code" showing (after switching to HTTPS from here). */
+  startAddingCode?: boolean;
 }
 
 export function RepairModal({
@@ -37,13 +41,15 @@ export function RepairModal({
   onDelete,
   onToggleFavorite,
   onDeviceUpdated,
+  httpsPort,
+  startAddingCode = false,
 }: RepairModalProps) {
   // Which of the device's codes is shown. Only offered as a switch when there are several.
   const [codeIndex, setCodeIndex] = useState(0);
   const code = device.codes[Math.min(codeIndex, device.codes.length - 1)];
   const qrPayload = code?.qrPayload ?? null;
   // "Add a code" opens the Add dialog for this device (targetDevice), which saves through addCode.
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(startAddingCode);
   const [copied, setCopied] = useState(false);
   const [copiedQr, setCopiedQr] = useState(false);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
@@ -521,7 +527,13 @@ export function RepairModal({
         </div>
       </div>
       {adding && (
-        <AddScanModal targetDevice={device} onAddCode={addCode} onClose={() => setAdding(false)} />
+        <AddScanModal
+          targetDevice={device}
+          targetFrom="repair"
+          httpsPort={httpsPort}
+          onAddCode={addCode}
+          onClose={() => setAdding(false)}
+        />
       )}
     </div>
   );

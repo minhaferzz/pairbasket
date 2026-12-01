@@ -65,7 +65,7 @@ Add a proxy host such as `vault.example.com` → `http://<server>:8484` with a L
 
 ### 3. The built-in HTTPS port
 
-With `AUTO_TLS=true` (the default in the compose file and Unraid template), MatterVault also serves HTTPS on port `8443` with its own certificate. On a phone, the scanner offers **Use live camera (HTTPS)**. The first time, your browser warns about the certificate; accept it once and you land in the scanner with the camera running. After that, **Add** takes you straight there. Desktops are never redirected.
+With `AUTO_TLS=true` (the default in the compose file and Unraid template), MatterVault also serves HTTPS on port `8443` with its own certificate. On a phone, the scanner offers **Use live camera (HTTPS)**. The first time, your browser warns about the certificate; accept it once and you land in the scanner with the camera running. After that, **Add** takes you straight there. Adding a second code to a saved device offers the same switch and reopens that device afterwards (from Edit, save your other changes first, since the page reloads). Desktops are never redirected.
 
 To include your server's address in the generated certificate, set `TLS_SANS`, for example `IP:192.168.1.50,DNS:tower.local`.
 
