@@ -342,7 +342,7 @@ export function RepairModal({
         {/* Attached Sticker Photo */}
         {device.stickerImagePath && (
           <div className="space-y-1.5">
-            <div className="text-xs font-semibold">Saved Sticker Photo</div>
+            <div className="text-xs font-semibold">Saved sticker photo</div>
             <img
               src={`/api/v1/devices/${device.id}/images/sticker`}
               alt="Device sticker"
@@ -381,13 +381,13 @@ export function RepairModal({
                 items={[
                   {
                     key: 'png',
-                    label: 'Label Card (PNG)',
+                    label: 'Label card (PNG)',
                     description: 'Printable sticker image',
                     onSelect: () => void runDownload('label PNG', () => downloadLabelPng(labelOpts, displayTitle)),
                   },
                   {
                     key: 'svg',
-                    label: 'Label Card (SVG)',
+                    label: 'Label card (SVG)',
                     description: 'Vector sticker',
                     onSelect: () => void runDownload('label SVG', () => downloadLabelSvg(labelOpts, displayTitle)),
                   },
@@ -395,7 +395,7 @@ export function RepairModal({
                     ? [
                         {
                           key: 'qr',
-                          label: 'QR Code Only (PNG)',
+                          label: 'QR code only (PNG)',
                           description: 'Bare QR square',
                           separated: true,
                           onSelect: () => void runDownload('QR PNG', () => downloadQrPng(qrPayload, displayTitle)),
@@ -411,7 +411,7 @@ export function RepairModal({
               className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 flex items-center gap-1.5 cursor-pointer"
             >
               <Pencil className="w-3.5 h-3.5" />
-              <span>Edit Details</span>
+              <span>Edit details</span>
             </button>
           </div>
         </div>

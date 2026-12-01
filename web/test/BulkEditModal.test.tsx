@@ -46,7 +46,7 @@ describe('BulkEditModal', () => {
     expect(picker('Area')).toHaveProperty('value', '__unchanged__');
     expect(picker('Category')).toHaveProperty('value', '__unchanged__');
 
-    await user.click(screen.getByRole('button', { name: 'Apply Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
 
     expect(screen.getByText('Choose at least one field to update.')).toBeTruthy();
     expect(api.bulkUpdateDevices).not.toHaveBeenCalled();
@@ -55,7 +55,7 @@ describe('BulkEditModal', () => {
   it('sends only the fields that were changed', async () => {
     const { user, props } = setup();
     await user.selectOptions(picker('Category'), 'c1');
-    await user.click(screen.getByRole('button', { name: 'Apply Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
 
     expect(api.bulkUpdateDevices).toHaveBeenCalledWith({ ids: ['d1', 'd2'], categoryId: 'c1' });
     expect(props.onSaved).toHaveBeenCalled();
@@ -64,7 +64,7 @@ describe('BulkEditModal', () => {
   it('"Clear area" sends areaId null, distinct from leaving it unchanged', async () => {
     const { user } = setup();
     await user.selectOptions(picker('Area'), 'Clear area (Unassigned)');
-    await user.click(screen.getByRole('button', { name: 'Apply Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
 
     expect(api.bulkUpdateDevices).toHaveBeenCalledWith({ ids: ['d1', 'd2'], areaId: null });
   });
@@ -80,7 +80,7 @@ describe('BulkEditModal', () => {
     expect(api.createArea).toHaveBeenCalledWith({ name: 'Garage' });
     expect(props.onTaxonomyChanged).toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: 'Apply Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     expect(api.bulkUpdateDevices).toHaveBeenCalledWith({ ids: ['d1', 'd2'], areaId: 'r9' });
   });
 
@@ -88,7 +88,7 @@ describe('BulkEditModal', () => {
     vi.mocked(api.bulkUpdateDevices).mockRejectedValue(new Error('Vault is read-only'));
     const { user, props } = setup();
     await user.selectOptions(picker('Area'), 'Kitchen');
-    await user.click(screen.getByRole('button', { name: 'Apply Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Apply changes' }));
 
     expect(await screen.findByText('Vault is read-only')).toBeTruthy();
     expect(props.onSaved).not.toHaveBeenCalled();

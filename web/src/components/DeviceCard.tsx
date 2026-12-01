@@ -62,7 +62,7 @@ export function DeviceCard({
   const missingLabel = missing.length > 0 ? `Missing ${missing.join(' · ')}` : null;
 
   const statusLabel =
-    device.status === 'storage' ? 'In Storage' : device.status === 'retired' ? 'Retired' : null;
+    device.status === 'storage' ? 'In storage' : device.status === 'retired' ? 'Retired' : null;
 
   const displayTitle = device.name || device.model || device.manufacturer || 'Unnamed device';
   const primary = device.codes[0];
@@ -134,7 +134,7 @@ export function DeviceCard({
               )}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-              {area ? area.name : 'No Area'} {category ? `· ${category.name}` : ''}{' '}
+              {area ? area.name : 'No area'} {category ? `· ${category.name}` : ''}{' '}
               {subtitle ? `· ${subtitle}` : ''}
             </div>
           </div>

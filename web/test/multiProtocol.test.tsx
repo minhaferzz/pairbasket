@@ -341,7 +341,7 @@ describe('Edit: pairing codes', () => {
     expect(screen.getByText('2 codes · 1 unsaved')).toBeTruthy();
     expect(api.updateDevice).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(api.updateDevice).toHaveBeenCalledWith(
       'eve',
       expect.objectContaining({ codes: [{ id: 'c-matter' }, { payload: HOMEKIT, protocol: 'homekit' }] })
@@ -353,12 +353,12 @@ describe('Edit: pairing codes', () => {
     vi.mocked(api.updateDevice).mockResolvedValue(makeDevice());
     const device = makeDevice({ id: 'eve', codes: [matterCode(MATTER, 'c-matter'), homekitCode(HOMEKIT, null, 'c-hk')] });
     const { user } = renderEdit(device);
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(vi.mocked(api.updateDevice).mock.calls[0]![1]).not.toHaveProperty('codes');
 
     const homekitTile = screen.getByText('HomeKit · setup code').closest<HTMLElement>('.rounded-xl')!;
     await user.click(within(homekitTile).getByRole('button', { name: 'Remove' }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(vi.mocked(api.updateDevice).mock.calls[1]![1]).toMatchObject({ codes: [{ id: 'c-matter' }] });
   });
 });
@@ -423,7 +423,7 @@ describe('Re-pair with several codes', () => {
   it('is for reading and copying: adding codes happens in Edit', () => {
     renderRepair(makeDevice({ codes: [matterCode(MATTER)] }));
     expect(screen.queryByRole('button', { name: 'Add another code' })).toBeNull();
-    expect(screen.getByRole('button', { name: /Edit Details/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Edit details/ })).toBeTruthy();
   });
 
   it('shows area and category as badges, and only manufacturer and model as the subtitle', () => {

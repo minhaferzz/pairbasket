@@ -15,7 +15,7 @@ import {
   CheckSquare,
   ChevronDown,
   ChevronRight,
-  Layers,
+  GalleryHorizontalEnd,
   LayoutGrid,
   List,
   Monitor,
@@ -38,6 +38,7 @@ import { DeviceCard } from './components/DeviceCard.js';
 import { EditDeviceModal } from './components/EditDeviceModal.js';
 import { MergeModal } from './components/MergeModal.js';
 import { MultiSelectDropdown } from './components/MultiSelectDropdown.js';
+import { FlipThrough } from './components/FlipThrough.js';
 import { PrintSheet } from './components/PrintSheet.js';
 import { RepairModal } from './components/RepairModal.js';
 import { SettingsModal } from './components/SettingsModal.js';
@@ -88,9 +89,10 @@ export function App() {
   const [selectedTagNames, setSelectedTagNames] = useState<string[]>([]);
   const [selectedProtocols, setSelectedProtocols] = useState<string[]>([]);
   const [search, setSearch] = useState('');
-  const [viewMode, setViewMode] = useState<'grid' | 'list' | 'area'>('grid');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [collapsedAreas, setCollapsedAreas] = useState<Set<string>>(() => new Set());
   const [printMode, setPrintMode] = useState(false);
+  const [flippingThrough, setFlippingThrough] = useState(false);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -330,7 +332,7 @@ export function App() {
     const groups = new Map<string, { key: string; name: string; devices: Device[] }>();
     for (const d of filteredDevices) {
       const key = d.areaId ?? '__unassigned__';
-      const name = d.areaId ? (areaMap.get(d.areaId)?.name ?? 'Unknown Area') : 'Unassigned';
+      const name = d.areaId ? (areaMap.get(d.areaId)?.name ?? 'Unknown area') : 'Unassigned';
       const existing = groups.get(key);
       if (existing) {
         existing.devices.push(d);
@@ -362,6 +364,34 @@ export function App() {
     () => filteredDevices.filter((d) => selectedIds.has(d.id)),
     [filteredDevices, selectedIds]
   );
+
+  // Flip through walks through the selection when there is one, otherwise what's on screen.
+  const flipDevices = selectMode && selectedDevices.length > 0 ? selectedDevices : filteredDevices;
+  const flipScope = useMemo(() => {
+    if (selectMode && selectedDevices.length > 0) return `${selectedDevices.length} selected`;
+    const parts = [
+      ...selectedAreaIds.map((id) =>
+        id === '__unassigned__' ? 'Unassigned' : (areaMap.get(id)?.name ?? id)
+      ),
+      ...selectedCategoryIds.map((id) => catMap.get(id)?.name ?? id),
+      ...selectedTagNames,
+      ...selectedProtocols.map((p) => PROTOCOL_LABELS[p as Protocol] ?? p),
+      ...(incompleteOnly ? ['Incomplete'] : []),
+      ...(search.trim() ? [`“${search.trim()}”`] : []),
+    ];
+    return parts.length ? parts.join(' · ') : 'All devices';
+  }, [
+    selectMode,
+    selectedDevices.length,
+    selectedAreaIds,
+    selectedCategoryIds,
+    selectedTagNames,
+    selectedProtocols,
+    incompleteOnly,
+    search,
+    areaMap,
+    catMap,
+  ]);
 
   const toggleAreaCollapse = (areaKey: string) => {
     setCollapsedAreas((prev) => {
@@ -507,14 +537,14 @@ export function App() {
     <div className="min-h-screen flex flex-col">
       {/* Top Navbar */}
       <header className="no-print sticky top-0 z-20 border-b border-slate-200 dark:border-[#263148] bg-white/85 dark:bg-[#121826]/85 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-xs bg-gradient-to-br from-blue-600 to-cyan-500">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-white shadow-xs bg-gradient-to-br from-blue-600 to-cyan-500">
               <QrCode className="w-5 h-5" />
             </div>
-            <div>
-              <div className="font-semibold text-sm leading-tight tracking-tight">MatterVault</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 leading-tight">
+            <div className="min-w-0">
+              <div className="font-semibold text-sm leading-tight tracking-tight truncate">MatterVault</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 leading-tight truncate">
                 {meta ? `v${meta.appVersion} · ${meta.deviceCount} devices` : 'Loading...'}
               </div>
             </div>
@@ -532,15 +562,26 @@ export function App() {
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setFlippingThrough(true)}
+              disabled={filteredDevices.length === 0}
+              className="px-2.5 sm:px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] hover:opacity-90 disabled:opacity-40 flex items-center gap-1.5 cursor-pointer disabled:cursor-default"
+              title="Walk through the codes on screen one at a time, to pair them in a row"
+            >
+              <GalleryHorizontalEnd className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Flip through</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setPrintMode((p) => !p)}
-              className="px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
-              title="Toggle Printable Reference Sheet"
+              className="px-2.5 sm:px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
+              title="Printable reference sheet"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{printMode ? 'Vault' : 'Print Sheet'}</span>
+              <span className="hidden sm:inline">{printMode ? 'Vault' : 'Print sheet'}</span>
             </button>
 
             <button
@@ -557,7 +598,7 @@ export function App() {
               type="button"
               onClick={() => setShowSettingsModal(true)}
               className="p-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] hover:opacity-90 cursor-pointer"
-              title="Settings, Export & API Docs"
+              title="Settings, export and API docs"
             >
               <Settings className="w-4 h-4" />
             </button>
@@ -678,8 +719,8 @@ export function App() {
                   >
                     <option value="updated">Sort: Updated</option>
                     <option value="name">Sort: Name</option>
-                    <option value="area">Sort: Area</option>
                     <option value="newest">Sort: Newest</option>
+                    <option value="area">Group by area</option>
                   </select>
                   <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
                 </div>
@@ -727,19 +768,6 @@ export function App() {
                     title="List view"
                   >
                     <List className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('area')}
-                    className={`p-1.5 rounded-md cursor-pointer ${
-                      viewMode === 'area'
-                        ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white'
-                        : 'text-slate-500'
-                    }`}
-                    title="Group by area"
-                    aria-label="Group by area"
-                  >
-                    <Layers className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
@@ -848,11 +876,11 @@ export function App() {
                   onClick={openAddModal}
                   className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 cursor-pointer"
                 >
-                  Scan First Matter Code
+                  Scan your first code
                 </button>
               )}
             </div>
-          ) : viewMode === 'area' ? (
+          ) : sortBy === 'area' ? (
             <div className="space-y-5">
               {groupedByArea.map((group) => {
                 const isCollapsed = collapsedAreas.has(group.key);
@@ -891,14 +919,20 @@ export function App() {
                       )}
                     </div>
                     {!isCollapsed && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      <div
+                        className={
+                          viewMode === 'grid'
+                            ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'
+                            : 'flex flex-col gap-2'
+                        }
+                      >
                         {group.devices.map((d) => (
                           <DeviceCard
                             key={d.id}
                             device={d}
                             area={d.areaId ? areaMap.get(d.areaId) : undefined}
                             category={d.categoryId ? catMap.get(d.categoryId) : undefined}
-                            viewMode="grid"
+                            viewMode={viewMode}
                             selectMode={selectMode}
                             selected={selectedIds.has(d.id)}
                             onSelect={selectMode ? toggleSelected : setActiveDevice}
@@ -1000,6 +1034,16 @@ export function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {flippingThrough && (
+        <FlipThrough
+          devices={flipDevices}
+          areas={areas}
+          protocols={selectedProtocols}
+          scope={flipScope}
+          onClose={() => setFlippingThrough(false)}
+        />
       )}
 
       {showBulkEditModal && (

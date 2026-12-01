@@ -117,7 +117,7 @@ describe('App · live camera when adding a code to a saved device', () => {
   it('Edit offers the switch too, and warns that unsaved changes are lost', async () => {
     const user = await renderApp();
     await openLamp(user);
-    await user.click(screen.getByRole('button', { name: /Edit Details/ }));
+    await user.click(screen.getByRole('button', { name: /Edit details/ }));
     await user.click(screen.getByRole('button', { name: 'Add another code' }));
 
     const dialog = addCodeDialog()!;
@@ -133,7 +133,7 @@ describe('App · live camera when adding a code to a saved device', () => {
     await renderApp();
 
     expect(await screen.findByText('For Desk Lamp · saved when you press Save')).toBeTruthy();
-    expect(screen.getByText('Edit Device')).toBeTruthy();
+    expect(screen.getByText('Edit device')).toBeTruthy();
     expect(window.location.search).toBe('');
   });
 
@@ -143,7 +143,7 @@ describe('App · live camera when adding a code to a saved device', () => {
     await renderApp();
 
     expect(await screen.findByText('For Desk Lamp · saved when you press Save')).toBeTruthy();
-    expect(screen.getByText('Edit Device')).toBeTruthy();
+    expect(screen.getByText('Edit device')).toBeTruthy();
   });
 
   it('a device that is gone gets a message instead of an empty dialog', async () => {

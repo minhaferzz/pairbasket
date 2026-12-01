@@ -12,7 +12,7 @@ It runs as one Docker container (Unraid template included), stores everything in
 - **Re-pair in seconds.** Open any device to see each code the way its sticker prints it: Matter's QR with the manual code under it, HomeKit's 8 digits in two rows of four above its QR, Z-Wave's QR with the S2 PIN and DSK. A device with several codes has a switch to pick the one your controller wants. **Copy code** and **Copy QR text** (for tools such as matter.js or chip-tool that take the QR's text) sit right under it. You can also download the QR code or a printable replacement label in the same style.
 - **Organize.** Areas (rooms, or any part of your home), categories, tags and search (by name or any code). Once your vault holds more than one kind of code, a **Protocols** filter appears. The **Incomplete** filter shows devices still missing a name, area or category, and bulk edit changes many devices at once.
 - **Nothing lost to one click.** Deletes go to a Trash with **Undo**, kept for 30 days. Deleting an area or category tells you how many devices it affects.
-- **Print a paper backup** of every code with the **Print Sheet** view.
+- **Print a paper backup** of every code with the **Print sheet** view, or **Flip through** them on screen one at a time to re-pair a batch of devices in a row (for example after moving to a new hub).
 - **Backups built in.** Scheduled database snapshots, a live JSON mirror, and full export and import (JSON, or ZIP with photos).
 
 ## Quick start

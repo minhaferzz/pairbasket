@@ -272,7 +272,7 @@ export function SettingsModal({
     >
       <div className="bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl max-w-2xl w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold">Vault Settings &amp; Administration</h3>
+          <h3 className="text-base font-semibold">Vault settings &amp; administration</h3>
           <button
             type="button"
             onClick={onClose}
@@ -598,7 +598,7 @@ export function SettingsModal({
               <div className="p-3 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] space-y-2">
                 <label className="flex items-center justify-between cursor-pointer">
                   <span>
-                    <strong>Auto JSON Mirror (/data/vault.json)</strong>
+                    <strong>Auto JSON mirror (/data/vault.json)</strong>
                     <span className="block text-slate-500 dark:text-slate-400">
                       Keeps a human-readable JSON copy synced alongside SQLite on every edit.
                     </span>
@@ -618,7 +618,7 @@ export function SettingsModal({
 
                 <label className="flex items-center justify-between cursor-pointer pt-2 border-t border-slate-200 dark:border-[#263148]">
                   <span>
-                    <strong>CSA DCL Vendor/Product Lookup</strong>
+                    <strong>CSA DCL vendor/product lookup</strong>
                     <span className="block text-slate-500 dark:text-slate-400">
                       Queries public VID/PID metadata only (never transmits PINs).
                     </span>
@@ -679,7 +679,7 @@ export function SettingsModal({
                 }
                 className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <HardDrive className="w-3.5 h-3.5" /> Snapshot Now
+                <HardDrive className="w-3.5 h-3.5" /> Snapshot now
               </button>
             </div>
 
@@ -723,13 +723,13 @@ export function SettingsModal({
                     onClick={handleRunImport}
                     className="px-3 py-1 rounded-md bg-blue-600 text-white font-semibold cursor-pointer"
                   >
-                    Confirm Import
+                    Confirm import
                   </button>
                 </div>
               )}
             </div>
 
-            {/* Recent Snapshots */}
+            {/* Recent snapshots */}
             <div className="space-y-1.5">
               <div className="font-semibold">Recent SQLite + JSON Snapshots</div>
               {backups.length === 0 ? (
@@ -876,7 +876,7 @@ export function SettingsModal({
                 <div>
                   <div className="font-semibold text-sm flex items-center gap-1.5">
                     <Smartphone className="w-4 h-4 text-blue-500" />
-                    Connect Mobile App (Bearer API Key)
+                    Connect a mobile app (bearer API key)
                   </div>
                   <div className="text-slate-500 dark:text-slate-400">
                     Generates a Bearer token for <code className="font-mono">/api/v1/*</code> so
@@ -895,7 +895,7 @@ export function SettingsModal({
                   className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <KeyRound className="w-3.5 h-3.5" />
-                  <span>{settings?.hasApiKey ? 'Rotate Key' : 'Generate Key'}</span>
+                  <span>{settings?.hasApiKey ? 'Rotate key' : 'Generate key'}</span>
                 </button>
               </div>
 
@@ -912,7 +912,7 @@ export function SettingsModal({
 
               {settings?.hasApiKey && !mobileQrPayload && (
                 <div className="text-slate-500 dark:text-slate-400">
-                  A key is set. Click <strong>Rotate Key</strong> to replace it and reveal a new QR
+                  A key is set. Click <strong>Rotate key</strong> to replace it and reveal a new QR
                   pairing code — rotating also signs out every browser session.
                 </div>
               )}
