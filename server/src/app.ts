@@ -17,8 +17,11 @@ import {
   CreateTagSchema,
   DeviceSchema,
   ExportBundleSchema,
-  MatterParseError,
+  ImportBundleSchema,
+  MAX_CODES_PER_DEVICE,
   MetaResponseSchema,
+  PairingCodeError,
+  PairingCodeInputSchema,
   ParseRequestSchema,
   ParseResponseSchema,
   RoomSchema,
@@ -26,8 +29,11 @@ import {
   UpdateCategorySchema,
   UpdateDeviceSchema,
   UpdateRoomSchema,
+  hasProtocol,
   matchesSearch,
-  parseMatterInput,
+  parsePairingInput,
+  ProtocolSchema,
+  type ParsedPairingCode,
 } from '@mattervault/shared';
 import { zipSync } from 'fflate';
 import type { AppConfig } from './config.js';
@@ -45,6 +51,14 @@ import {
 } from './middleware/auth.js';
 import { BackupService } from './services/backup.js';
 import { DclService } from './services/dcl.js';
+import {
+  findBlockingOwner,
+  findCodeOwner,
+  insertCodes,
+  isDuplicateCodeError,
+  matterIdentity,
+  parseCodeInputs,
+} from './services/codes.js';
 import { DEVICE_SELECT_COLUMNS, hydrateDevices } from './services/devices.js';
 import { buildExportBundle, importVaultBundle } from './services/exportImport.js';
 import { VaultMirrorService } from './services/mirror.js';
@@ -410,13 +424,16 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
     }
   );
 
-  // Stateless Matter parse + DCL enrichment + duplicate check
+  // Stateless parse of any pairing code + DCL enrichment (Matter) + duplicate check
   app.openapi(
     createRoute({
       method: 'post',
       path: '/api/v1/parse',
-      tags: ['Matter'],
-      summary: 'Parse a Matter QR payload or manual code',
+      tags: ['Codes'],
+      summary: 'Parse a Matter, HomeKit or Z-Wave pairing code',
+      description:
+        'Accepts a scanned QR payload (MT:, X-HM://, or a Z-Wave code starting 90) or typed digits. ' +
+        'Typed digits are read by length (8 HomeKit, 11/21 Matter, 40 Z-Wave DSK) unless `protocol` says otherwise.',
       request: {
         body: {
           content: { 'application/json': { schema: ParseRequestSchema } },
@@ -424,78 +441,56 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
       },
       responses: {
         200: {
-          description: 'Parsed Matter payload',
+          description: 'Parsed pairing code',
           content: { 'application/json': { schema: ParseResponseSchema } },
         },
         422: {
-          description: 'Invalid Matter payload or Verhoeff checksum',
+          description: 'Not a valid pairing code (INVALID_PAIRING_CODE)',
           content: { 'application/json': { schema: ApiErrorSchema } },
         },
       },
     }),
     async (c) => {
-      const { payload } = c.req.valid('json');
+      const { payload, protocol } = c.req.valid('json');
+      let parsed: ParsedPairingCode;
       try {
-        const parsed = parseMatterInput(payload);
-        const primary = parsed.primary;
-        const vid = primary.vendorId ?? null;
-        const pid = primary.productId ?? null;
-        const dclResult = await dcl.lookup(vid, pid);
-
-        const qrString = primary.kind === 'qr' ? payload.trim() : null;
-        const manualCode = primary.manualCode;
-
-        const duplicateDeviceId = findLiveDuplicate(qrString, manualCode);
-
-        const decoded =
-          primary.kind === 'qr'
-            ? {
-                kind: 'qr' as const,
-                version: primary.version,
-                vendorId: primary.vendorId,
-                productId: primary.productId,
-                commissioningFlow: primary.commissioningFlow,
-                discoveryCapabilities: primary.discoveryCapabilities,
-                discriminator: primary.discriminator,
-                shortDiscriminator: primary.shortDiscriminator,
-                passcode: primary.passcode,
-                serialNumber: primary.serialNumber,
-                payloadCount: parsed.all.length,
-              }
-            : {
-                kind: 'manual' as const,
-                shortDiscriminator: primary.shortDiscriminator,
-                passcode: primary.passcode,
-                ...(primary.vendorId !== undefined ? { vendorId: primary.vendorId } : {}),
-                ...(primary.productId !== undefined ? { productId: primary.productId } : {}),
-                payloadCount: 1,
-              };
-
-        return c.json(
-          {
-            inputType: parsed.inputType,
-            qrPayload: qrString,
-            manualCode,
-            decoded,
-            allPayloads: parsed.all.map((item) => ({
-              qrPayload: item.kind === 'qr' ? item.qrPayload : null,
-              manualCode: item.manualCode,
-              vendorId: item.vendorId ?? null,
-              productId: item.productId ?? null,
-              discriminator: item.kind === 'qr' ? item.discriminator : null,
-              shortDiscriminator: item.shortDiscriminator,
-              passcode: item.passcode,
-              serialNumber: item.kind === 'qr' ? (item.serialNumber ?? null) : null,
-            })),
-            dcl: vid != null && pid != null ? dclResult : null,
-            duplicateDeviceId,
-          },
-          200
-        );
+        parsed = parsePairingInput(payload, protocol);
       } catch (err) {
-        const msg = err instanceof MatterParseError ? err.message : 'Invalid Matter payload';
-        return c.json(jsonError('INVALID_MATTER_PAYLOAD', msg), 422);
+        if (err instanceof PairingCodeError) return c.json(invalidCodeError(err), 422);
+        throw err;
       }
+
+      const owner = findCodeOwner(sqlite, parsed);
+      let dclResult = null;
+      let allPayloads: z.infer<typeof ParseResponseSchema>['allPayloads'] = [];
+      if (parsed.protocol === 'matter') {
+        const vid = parsed.decoded.vendorId ?? null;
+        const pid = parsed.decoded.productId ?? null;
+        dclResult = vid != null && pid != null ? await dcl.lookup(vid, pid) : null;
+        allPayloads = parsed.matterPayloads.map((item) => ({
+          qrPayload: item.kind === 'qr' ? item.qrPayload : null,
+          manualCode: item.manualCode,
+          vendorId: item.vendorId ?? null,
+          productId: item.productId ?? null,
+          discriminator: item.kind === 'qr' ? item.discriminator : null,
+          shortDiscriminator: item.shortDiscriminator,
+          passcode: item.passcode,
+          serialNumber: item.kind === 'qr' ? (item.serialNumber ?? null) : null,
+        }));
+      }
+
+      const { inputType, protocol: p, qrPayload, manualCode, decoded } = parsed;
+      return c.json(
+        {
+          inputType,
+          code: { protocol: p, qrPayload, manualCode, decoded } as z.infer<typeof ParseResponseSchema>['code'],
+          allPayloads,
+          dcl: dclResult,
+          duplicateDeviceId: owner?.deviceId ?? null,
+          duplicateBlocking: owner?.blocking ?? false,
+        },
+        200
+      );
     }
   );
 
@@ -553,33 +548,14 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
     err !== null &&
     (err as { code?: string }).code === 'SQLITE_CONSTRAINT_FOREIGNKEY';
 
-  /** The live device (if any) already holding this QR payload or manual code. */
-  const findLiveDuplicate = (
-    qrPayload: string | null,
-    manualCode: string | null,
-    excludeId?: string
-  ): string | null => {
-    const row = sqlite
-      .prepare(
-        `SELECT id FROM devices
-         WHERE deleted_at IS NULL AND id <> ?
-           AND ((qr_payload IS NOT NULL AND qr_payload = ?)
-             OR (manual_code IS NOT NULL AND manual_code = ?))
-         LIMIT 1`
-      )
-      .get(excludeId ?? '', qrPayload, manualCode) as { id: string } | undefined;
-    return row?.id ?? null;
-  };
+  const invalidCodeError = (err: PairingCodeError) =>
+    jsonError('INVALID_PAIRING_CODE', err.message, err.protocol ? { protocol: err.protocol } : undefined);
 
   const duplicateError = (existingDeviceId: string | null) =>
     jsonError('DUPLICATE_PAYLOAD', 'A device with this pairing code already exists in your vault.', {
       ...(existingDeviceId ? { existingDeviceId } : {}),
     });
 
-  /**
-   * Backstop for the unique pairing-code indexes (MV-15): two concurrent writes can both
-   * pass the duplicate check, and the loser must get a 409, not a generic 500.
-   */
   /**
    * MV-06: rooms, categories and tags have no updated_at of their own, so their edits
    * are recorded here and folded into meta.lastModified. Without it a sync client
@@ -593,12 +569,6 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
       )
       .run(new Date().toISOString());
   };
-
-  const isDuplicateCodeError = (err: unknown): boolean =>
-    typeof err === 'object' &&
-    err !== null &&
-    (err as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE' &&
-    /devices\.(qr_payload|manual_code)/.test(String((err as { message?: string }).message));
 
   /** Live devices only, unless includeDeleted — a trashed device is "not found" to every write path. */
   const getDeviceById = (id: string, opts: { includeDeleted?: boolean } = {}) => {
@@ -626,6 +596,8 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
           categoryId: z.string().optional(),
           tag: z.string().optional(),
           status: z.enum(['active', 'storage', 'retired']).optional(),
+          /** Devices with at least one code for this protocol. */
+          protocol: ProtocolSchema.optional(),
           q: z.string().optional(),
         }),
       },
@@ -680,8 +652,7 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
       const rows = sqlite
         .prepare(
           `SELECT
-            d.id, d.name, d.protocol, d.qr_payload AS qrPayload, d.manual_code AS manualCode,
-            d.vendor_id AS vendorId, d.product_id AS productId, d.category_id AS categoryId,
+            d.id, d.name, d.vendor_id AS vendorId, d.product_id AS productId, d.category_id AS categoryId,
             d.room_id AS roomId, d.location_detail AS locationDetail, d.manufacturer, d.model,
             d.serial_number AS serialNumber, d.status, d.is_favorite AS isFavorite, d.notes,
             d.sticker_image_path AS stickerImagePath, d.device_image_path AS deviceImagePath,
@@ -694,6 +665,9 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
         .all(...params) as any[];
 
       let devices = hydrateDevices(sqlite, rows);
+      if (query.protocol) {
+        devices = devices.filter((d) => hasProtocol(d, query.protocol!));
+      }
       if (query.q?.trim()) {
         const roomNames = new Map(
           (sqlite.prepare('SELECT id, name FROM rooms').all() as { id: string; name: string }[]).map((r) => [r.id, r.name])
@@ -721,7 +695,7 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
       method: 'post',
       path: '/api/v1/devices',
       tags: ['Devices'],
-      summary: 'Create a new Matter device entry',
+      summary: 'Create a device with one or more pairing codes',
       request: {
         body: { content: { 'application/json': { schema: CreateDeviceSchema } } },
       },
@@ -735,41 +709,22 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
           content: { 'application/json': { schema: ApiErrorSchema } },
         },
         422: {
-          description: 'Invalid Matter payload',
+          description: 'A code is not valid (INVALID_PAIRING_CODE), or a room/category no longer exists',
           content: { 'application/json': { schema: ApiErrorSchema } },
         },
       },
     }),
     async (c) => {
       const body = c.req.valid('json');
-      let qrPayload: string | null = body.qrPayload?.trim() || null;
-      let manualCode: string | null = body.manualCode?.trim() || null;
-      let vendorId: number | null = null;
-      let productId: number | null = null;
-      let serialNumber: string | null = body.serialNumber?.trim() || null;
-
+      let codes: ParsedPairingCode[];
       try {
-        if (qrPayload) {
-          const parsed = parseMatterInput(qrPayload);
-          if (parsed.primary.kind !== 'qr') {
-            return c.json(jsonError('INVALID_MATTER_PAYLOAD', 'qrPayload must be an MT: QR string'), 422);
-          }
-          manualCode = manualCode ? parseMatterInput(manualCode).primary.manualCode : parsed.primary.manualCode;
-          vendorId = parsed.primary.vendorId;
-          productId = parsed.primary.productId;
-          serialNumber = serialNumber ?? parsed.primary.serialNumber ?? null;
-        } else if (manualCode) {
-          const parsed = parseMatterInput(manualCode);
-          manualCode = parsed.primary.manualCode;
-          vendorId = parsed.primary.vendorId ?? null;
-          productId = parsed.primary.productId ?? null;
-        }
+        codes = parseCodeInputs(body.codes);
       } catch (err) {
-        const msg = err instanceof MatterParseError ? err.message : 'Invalid Matter payload';
-        return c.json(jsonError('INVALID_MATTER_PAYLOAD', msg), 422);
+        if (err instanceof PairingCodeError) return c.json(invalidCodeError(err), 422);
+        throw err;
       }
 
-      const dupId = findLiveDuplicate(qrPayload, manualCode);
+      const dupId = findBlockingOwner(sqlite, codes);
       if (dupId) {
         return c.json(duplicateError(dupId), 409);
       }
@@ -779,6 +734,8 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
         return c.json(invalidReferenceError(missingRef), 422);
       }
 
+      const { vendorId, productId, serialNumber: codeSerial } = matterIdentity(codes);
+      const serialNumber = body.serialNumber?.trim() || codeSerial;
       let manufacturer = body.manufacturer?.trim() || null;
       let model = body.model?.trim() || null;
       if ((!manufacturer || !model) && vendorId != null && productId != null) {
@@ -795,17 +752,14 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
           sqlite
             .prepare(
               `INSERT INTO devices (
-                id, name, protocol, qr_payload, manual_code, vendor_id, product_id,
+                id, name, vendor_id, product_id,
                 category_id, room_id, location_detail, manufacturer, model, serial_number,
                 status, is_favorite, notes, purchase_date, created_at, updated_at
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             )
             .run(
               id,
               body.name?.trim() || null,
-              body.protocol ?? 'matter',
-              qrPayload,
-              manualCode,
               vendorId,
               productId,
               body.categoryId ?? null,
@@ -821,11 +775,12 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
               now,
               now
             );
+          insertCodes(sqlite, id, codes, { now });
           syncDeviceTags(id, body.tagNames ?? []);
         })();
       } catch (err) {
         if (isDuplicateCodeError(err)) {
-          return c.json(duplicateError(findLiveDuplicate(qrPayload, manualCode)), 409);
+          return c.json(duplicateError(findBlockingOwner(sqlite, codes)), 409);
         }
         throw err;
       }
@@ -883,41 +838,34 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
       if (!existing) return c.json(jsonError('NOT_FOUND', 'Device not found'), 404);
 
       const body = c.req.valid('json');
-      let qrPayload = body.qrPayload !== undefined ? body.qrPayload?.trim() || null : existing.qrPayload;
-      let manualCode = body.manualCode !== undefined ? body.manualCode?.trim() || null : existing.manualCode;
-      let vendorId = existing.vendorId;
-      let productId = existing.productId;
-      let serialNumber =
-        body.serialNumber !== undefined ? body.serialNumber?.trim() || null : existing.serialNumber;
 
-      if (body.qrPayload !== undefined || body.manualCode !== undefined) {
+      // `codes` is the device's full new set: kept codes by id, new ones by payload.
+      let newCodes: ParsedPairingCode[] = [];
+      let keptIds: string[] | null = null;
+      if (body.codes !== undefined) {
+        const existingIds = new Set(existing.codes.map((code) => code.id));
+        keptIds = [];
         try {
-          if (qrPayload) {
-            const parsed = parseMatterInput(qrPayload);
-            if (parsed.primary.kind !== 'qr') {
-              return c.json(jsonError('INVALID_MATTER_PAYLOAD', 'qrPayload must start with MT:'), 422);
+          for (const entry of body.codes) {
+            if ('id' in entry) {
+              if (!existingIds.has(entry.id)) {
+                return c.json(jsonError('NOT_FOUND', 'That code is not on this device', { codeId: entry.id }), 404);
+              }
+              keptIds.push(entry.id);
+            } else {
+              newCodes.push(parsePairingInput(entry.payload, entry.protocol));
             }
-            vendorId = parsed.primary.vendorId;
-            productId = parsed.primary.productId;
-            if (!manualCode) manualCode = parsed.primary.manualCode;
-            serialNumber = serialNumber ?? parsed.primary.serialNumber ?? null;
-          } else if (manualCode) {
-            const parsed = parseMatterInput(manualCode);
-            manualCode = parsed.primary.manualCode;
-            vendorId = parsed.primary.vendorId ?? null;
-            productId = parsed.primary.productId ?? null;
           }
+          // The same code twice, among new codes or a new copy of a kept one.
+          const kept = existing.codes.filter((code) => keptIds!.includes(code.id));
+          parseCodeInputs([
+            ...kept.map((code) => ({ payload: code.qrPayload ?? code.manualCode, protocol: code.protocol })),
+            ...newCodes.map((code) => ({ payload: code.qrPayload ?? code.manualCode, protocol: code.protocol })),
+          ]);
         } catch (err) {
-          const msg = err instanceof MatterParseError ? err.message : 'Invalid Matter payload';
-          return c.json(jsonError('INVALID_MATTER_PAYLOAD', msg), 422);
+          if (err instanceof PairingCodeError) return c.json(invalidCodeError(err), 422);
+          throw err;
         }
-      }
-
-      if (!qrPayload && !manualCode) {
-        return c.json(
-          jsonError('INVALID_MATTER_PAYLOAD', 'Device must retain either qrPayload or manualCode'),
-          422
-        );
       }
 
       const missingRef = findMissingReference(
@@ -928,11 +876,21 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
         return c.json(invalidReferenceError(missingRef), 422);
       }
 
-      // Editing a code onto one another device already holds was never checked before
-      // MV-15; the unique index would now reject it, so answer with the same 409 as create.
-      const dupId = findLiveDuplicate(qrPayload, manualCode, id);
+      const dupId = findBlockingOwner(sqlite, newCodes, id);
       if (dupId) {
         return c.json(duplicateError(dupId), 409);
+      }
+
+      // The Matter vendor/product id follow the codes when they change.
+      let { vendorId, productId } = existing;
+      if (keptIds) {
+        const finalCodes = [
+          ...existing.codes
+            .filter((code) => keptIds!.includes(code.id))
+            .map((code) => parsePairingInput(code.qrPayload ?? code.manualCode, code.protocol)),
+          ...newCodes,
+        ];
+        ({ vendorId, productId } = matterIdentity(finalCodes));
       }
 
       const now = new Date().toISOString();
@@ -941,15 +899,13 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
           sqlite
             .prepare(
               `UPDATE devices SET
-                name = ?, qr_payload = ?, manual_code = ?, vendor_id = ?, product_id = ?,
+                name = ?, vendor_id = ?, product_id = ?,
                 category_id = ?, room_id = ?, location_detail = ?, manufacturer = ?, model = ?,
                 serial_number = ?, status = ?, is_favorite = ?, notes = ?, purchase_date = ?, updated_at = ?
               WHERE id = ?`
             )
             .run(
               body.name !== undefined ? body.name?.trim() || null : existing.name,
-              qrPayload,
-              manualCode,
               vendorId,
               productId,
               body.categoryId !== undefined ? body.categoryId : existing.categoryId,
@@ -959,7 +915,7 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
                 : existing.locationDetail,
               body.manufacturer !== undefined ? body.manufacturer?.trim() || null : existing.manufacturer,
               body.model !== undefined ? body.model?.trim() || null : existing.model,
-              serialNumber,
+              body.serialNumber !== undefined ? body.serialNumber?.trim() || null : existing.serialNumber,
               body.status ?? existing.status,
               body.isFavorite !== undefined ? (body.isFavorite ? 1 : 0) : existing.isFavorite ? 1 : 0,
               body.notes !== undefined ? body.notes : existing.notes,
@@ -968,17 +924,126 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
               id
             );
 
+          if (keptIds) {
+            const removed = existing.codes.filter((code) => !keptIds!.includes(code.id));
+            const del = sqlite.prepare('DELETE FROM pairing_codes WHERE id = ? AND device_id = ?');
+            for (const code of removed) del.run(code.id, id);
+            // Kept codes take the order the client sent; new ones follow.
+            const reorder = sqlite.prepare('UPDATE pairing_codes SET sort_order = ? WHERE id = ?');
+            keptIds.forEach((codeId, i) => reorder.run(i, codeId));
+            insertCodes(sqlite, id, newCodes, { startOrder: keptIds.length, now });
+          }
+
           if (body.tagNames !== undefined) {
             syncDeviceTags(id, body.tagNames);
           }
         })();
       } catch (err) {
         if (isDuplicateCodeError(err)) {
-          return c.json(duplicateError(findLiveDuplicate(qrPayload, manualCode, id)), 409);
+          return c.json(duplicateError(findBlockingOwner(sqlite, newCodes, id)), 409);
         }
         throw err;
       }
 
+      mirror.schedule();
+      return c.json(getDeviceById(id)!, 200);
+    }
+  );
+
+  // Add one code to a device (the Re-pair view's "Add a code")
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/devices/{id}/codes',
+      tags: ['Codes'],
+      summary: 'Add a pairing code to a device',
+      request: {
+        params: z.object({ id: z.string() }),
+        body: { content: { 'application/json': { schema: PairingCodeInputSchema } } },
+      },
+      responses: {
+        201: { description: 'The device, with the new code last', content: { 'application/json': { schema: DeviceSchema } } },
+        404: { description: 'Not found', content: { 'application/json': { schema: ApiErrorSchema } } },
+        409: { description: 'Another device (or this one) already has this code', content: { 'application/json': { schema: ApiErrorSchema } } },
+        422: { description: 'Not a valid pairing code, or the device already has the maximum number of codes', content: { 'application/json': { schema: ApiErrorSchema } } },
+      },
+    }),
+    (c) => {
+      const { id } = c.req.valid('param');
+      const existing = getDeviceById(id);
+      if (!existing) return c.json(jsonError('NOT_FOUND', 'Device not found'), 404);
+      if (existing.codes.length >= MAX_CODES_PER_DEVICE) {
+        return c.json(jsonError('TOO_MANY_CODES', `A device can hold up to ${MAX_CODES_PER_DEVICE} codes.`), 422);
+      }
+      const input = c.req.valid('json');
+      let code: ParsedPairingCode;
+      try {
+        code = parsePairingInput(input.payload, input.protocol);
+      } catch (err) {
+        if (err instanceof PairingCodeError) return c.json(invalidCodeError(err), 422);
+        throw err;
+      }
+      // Here the device itself counts too: the same code twice on one device is a mistake.
+      const owner = findCodeOwner(sqlite, code);
+      if (owner?.blocking || (owner && owner.deviceId === id)) {
+        return c.json(duplicateError(owner.deviceId), 409);
+      }
+
+      const now = new Date().toISOString();
+      try {
+        sqlite.transaction(() => {
+          insertCodes(sqlite, id, [code], { startOrder: existing.codes.length, now });
+          if (existing.vendorId == null && code.protocol === 'matter') {
+            const { vendorId, productId } = matterIdentity([code]);
+            sqlite.prepare('UPDATE devices SET vendor_id = ?, product_id = ? WHERE id = ?').run(vendorId, productId, id);
+          }
+          sqlite.prepare('UPDATE devices SET updated_at = ? WHERE id = ?').run(now, id);
+        })();
+      } catch (err) {
+        if (isDuplicateCodeError(err)) return c.json(duplicateError(findBlockingOwner(sqlite, [code])), 409);
+        throw err;
+      }
+      mirror.schedule();
+      return c.json(getDeviceById(id)!, 201);
+    }
+  );
+
+  // Remove one code from a device
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/api/v1/devices/{id}/codes/{codeId}',
+      tags: ['Codes'],
+      summary: 'Remove a pairing code from a device',
+      description: "A device keeps at least one code: removing the last one is refused (LAST_CODE). Delete the device instead.",
+      request: { params: z.object({ id: z.string(), codeId: z.string() }) },
+      responses: {
+        200: { description: 'The device without that code', content: { 'application/json': { schema: DeviceSchema } } },
+        404: { description: 'Device or code not found', content: { 'application/json': { schema: ApiErrorSchema } } },
+        422: { description: 'That is the device\'s only code', content: { 'application/json': { schema: ApiErrorSchema } } },
+      },
+    }),
+    (c) => {
+      const { id, codeId } = c.req.valid('param');
+      const existing = getDeviceById(id);
+      if (!existing) return c.json(jsonError('NOT_FOUND', 'Device not found'), 404);
+      if (!existing.codes.some((code) => code.id === codeId)) {
+        return c.json(jsonError('NOT_FOUND', 'That code is not on this device'), 404);
+      }
+      if (existing.codes.length === 1) {
+        return c.json(jsonError('LAST_CODE', 'A device needs at least one code. Delete the device instead.'), 422);
+      }
+      const now = new Date().toISOString();
+      sqlite.transaction(() => {
+        sqlite.prepare('DELETE FROM pairing_codes WHERE id = ? AND device_id = ?').run(codeId, id);
+        const remaining = existing.codes
+          .filter((code) => code.id !== codeId)
+          .map((code) => parsePairingInput(code.qrPayload ?? code.manualCode, code.protocol));
+        const { vendorId, productId } = matterIdentity(remaining);
+        sqlite
+          .prepare('UPDATE devices SET vendor_id = ?, product_id = ?, updated_at = ? WHERE id = ?')
+          .run(vendorId, productId, now, id);
+      })();
       mirror.schedule();
       return c.json(getDeviceById(id)!, 200);
     }
@@ -1889,12 +1954,13 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
       path: '/api/v1/import',
       tags: ['Backup & Export'],
       summary: 'Import a MatterVault JSON export bundle',
+      description: 'Accepts current exports (schemaVersion 2) and older ones (schemaVersion 1, one Matter code per device).',
       request: {
         query: z.object({
           dryRun: z.enum(['true', 'false']).optional().default('false'),
           strategy: z.enum(['skip', 'overwrite']).optional().default('skip'),
         }),
-        body: { content: { 'application/json': { schema: ExportBundleSchema } } },
+        body: { content: { 'application/json': { schema: ImportBundleSchema } } },
       },
       responses: {
         200: {

@@ -1,17 +1,10 @@
-import {
-  type DecodedMatterFields,
-  type Device,
-  type Tag,
-  parseMatterInput,
-} from '@mattervault/shared';
+import type { Device, Tag } from '@mattervault/shared';
 import type Database from 'better-sqlite3';
+import { loadCodesByDevice } from './codes.js';
 
 interface DeviceRow {
   id: string;
   name: string | null;
-  protocol: 'matter';
-  qrPayload: string | null;
-  manualCode: string | null;
   vendorId: number | null;
   productId: number | null;
   categoryId: string | null;
@@ -29,39 +22,6 @@ interface DeviceRow {
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;
-}
-
-export function decodeOnRead(qrPayload: string | null, manualCode: string | null): DecodedMatterFields | null {
-  const source = qrPayload || manualCode;
-  if (!source) return null;
-  try {
-    const parsed = parseMatterInput(source);
-    if (parsed.primary.kind === 'qr') {
-      return {
-        kind: 'qr',
-        version: parsed.primary.version,
-        vendorId: parsed.primary.vendorId,
-        productId: parsed.primary.productId,
-        commissioningFlow: parsed.primary.commissioningFlow,
-        discoveryCapabilities: parsed.primary.discoveryCapabilities,
-        discriminator: parsed.primary.discriminator,
-        shortDiscriminator: parsed.primary.shortDiscriminator,
-        passcode: parsed.primary.passcode,
-        serialNumber: parsed.primary.serialNumber,
-        payloadCount: parsed.all.length,
-      };
-    }
-    return {
-      kind: 'manual',
-      shortDiscriminator: parsed.primary.shortDiscriminator,
-      passcode: parsed.primary.passcode,
-      ...(parsed.primary.vendorId !== undefined ? { vendorId: parsed.primary.vendorId } : {}),
-      ...(parsed.primary.productId !== undefined ? { productId: parsed.primary.productId } : {}),
-      payloadCount: 1,
-    };
-  } catch {
-    return null;
-  }
 }
 
 export function hydrateDevices(sqlite: Database.Database, rows: DeviceRow[]): Device[] {
@@ -91,12 +51,15 @@ export function hydrateDevices(sqlite: Database.Database, rows: DeviceRow[]): De
     tagsByDevice.set(row.deviceId, arr);
   }
 
+  const codesByDevice = loadCodesByDevice(
+    sqlite,
+    rows.map((r) => r.id)
+  );
+
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
-    protocol: row.protocol,
-    qrPayload: row.qrPayload,
-    manualCode: row.manualCode,
+    codes: codesByDevice.get(row.id) ?? [],
     vendorId: row.vendorId,
     productId: row.productId,
     categoryId: row.categoryId,
@@ -112,7 +75,6 @@ export function hydrateDevices(sqlite: Database.Database, rows: DeviceRow[]): De
     deviceImagePath: row.deviceImagePath,
     purchaseDate: row.purchaseDate,
     tags: tagsByDevice.get(row.id) ?? [],
-    decoded: decodeOnRead(row.qrPayload, row.manualCode),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     deletedAt: row.deletedAt ?? null,
@@ -122,9 +84,6 @@ export function hydrateDevices(sqlite: Database.Database, rows: DeviceRow[]): De
 export const DEVICE_SELECT_COLUMNS = `
   id,
   name,
-  protocol,
-  qr_payload AS qrPayload,
-  manual_code AS manualCode,
   vendor_id AS vendorId,
   product_id AS productId,
   category_id AS categoryId,

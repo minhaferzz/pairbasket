@@ -96,10 +96,12 @@ describe('MatterVault Server API', () => {
     });
     expect(okRes.status).toBe(200);
     const parsed = (await okRes.json()) as any;
-    expect(parsed.manualCode).toBe(CHIP_MANUAL);
-    expect(parsed.decoded.vendorId).toBe(65521);
-    expect(parsed.decoded.productId).toBe(32768);
-    expect(parsed.decoded.passcode).toBe(20202021);
+    expect(parsed.code.protocol).toBe('matter');
+    expect(parsed.code.manualCode).toBe(CHIP_MANUAL);
+    expect(parsed.code.decoded.vendorId).toBe(65521);
+    expect(parsed.code.decoded.productId).toBe(32768);
+    expect(parsed.code.decoded.passcode).toBe(20202021);
+    expect(parsed.duplicateDeviceId).toBeNull();
 
     const badRes = await ctx.app.request('/api/v1/parse', {
       method: 'POST',
@@ -108,7 +110,7 @@ describe('MatterVault Server API', () => {
     });
     expect(badRes.status).toBe(422);
     const errBody = (await badRes.json()) as any;
-    expect(errBody.error.code).toBe('INVALID_MATTER_PAYLOAD');
+    expect(errBody.error.code).toBe('INVALID_PAIRING_CODE');
   });
 
   it('supports device CRUD, Unsorted inbox, duplicate 409, delta sync, and atomic vault.json mirror', async () => {
@@ -119,7 +121,7 @@ describe('MatterVault Server API', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        qrPayload: CHIP_QR,
+        codes: [{ payload: CHIP_QR }],
         tagNames: ['Thread', 'Home Assistant'],
         notes: 'Hold button 5s to reset.',
       }),
@@ -127,15 +129,16 @@ describe('MatterVault Server API', () => {
     expect(createRes.status).toBe(201);
     const created = (await createRes.json()) as any;
     expect(created.name).toBeNull();
-    expect(created.manualCode).toBe(CHIP_MANUAL);
-    expect(created.decoded.discriminator).toBe(3840);
+    expect(created.codes).toHaveLength(1);
+    expect(created.codes[0].manualCode).toBe(CHIP_MANUAL);
+    expect(created.codes[0].decoded.discriminator).toBe(3840);
     expect(created.tags.map((t: any) => t.name)).toEqual(['Home Assistant', 'Thread']);
 
     // Duplicate payload returns 409
     const dupRes = await ctx.app.request('/api/v1/devices', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ manualCode: CHIP_MANUAL }),
+      body: JSON.stringify({ codes: [{ payload: CHIP_MANUAL }] }),
     });
     expect(dupRes.status).toBe(409);
 
@@ -147,7 +150,8 @@ describe('MatterVault Server API', () => {
     await ctx.mirror.flushNow();
     expect(fs.existsSync(ctx.config.mirrorPath)).toBe(true);
     const mirrorJson = JSON.parse(fs.readFileSync(ctx.config.mirrorPath, 'utf8'));
-    expect(mirrorJson.schemaVersion).toBe(1);
+    expect(mirrorJson.schemaVersion).toBe(2);
+    expect(mirrorJson.devices[0].codes[0]).toMatchObject({ protocol: 'matter', manualCode: CHIP_MANUAL });
     expect(mirrorJson.devices).toHaveLength(1);
     expect(mirrorJson.devices[0].vendorId).toBe(65521);
 
@@ -162,7 +166,7 @@ describe('MatterVault Server API', () => {
     await ctx1.app.request('/api/v1/devices', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: 'Hallway Plug', manualCode: CHIP_MANUAL }),
+      body: JSON.stringify({ name: 'Hallway Plug', codes: [{ payload: CHIP_MANUAL }] }),
     });
 
     const exportRes = await ctx1.app.request('/api/v1/export?format=json');
@@ -266,7 +270,7 @@ describe('MatterVault Server API', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: 'Plug 1',
-        manualCode: CHIP_MANUAL,
+        codes: [{ payload: CHIP_MANUAL }],
         tagNames: ['ExistingTag'],
       }),
     });
@@ -278,7 +282,7 @@ describe('MatterVault Server API', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: 'Plug 2',
-        manualCode: d2Manual,
+        codes: [{ payload: d2Manual }],
       }),
     });
     expect(d2Res.status).toBe(201);
@@ -323,9 +327,9 @@ describe('MatterVault Server API', () => {
       });
 
     // Create is rejected before the insert, so the payload stays free for the next create.
-    expect((await postJson('/api/v1/devices', { qrPayload: CHIP_QR, roomId: 'ghost' })).status).toBe(422);
+    expect((await postJson('/api/v1/devices', { codes: [{ payload: CHIP_QR }], roomId: 'ghost' })).status).toBe(422);
 
-    const createRes = await postJson('/api/v1/devices', { qrPayload: CHIP_QR });
+    const createRes = await postJson('/api/v1/devices', { codes: [{ payload: CHIP_QR }] });
     expect(createRes.status).toBe(201);
     const created = (await createRes.json()) as any;
 

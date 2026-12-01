@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const DeviceStatusSchema = z.enum(['active', 'storage', 'retired']);
 export type DeviceStatus = z.infer<typeof DeviceStatusSchema>;
 
-export const ProtocolSchema = z.enum(['matter']);
+export const ProtocolSchema = z.enum(['matter', 'homekit', 'zwave']);
 export type Protocol = z.infer<typeof ProtocolSchema>;
 
 export const DecodedMatterFieldsSchema = z.object({
@@ -20,6 +20,105 @@ export const DecodedMatterFieldsSchema = z.object({
   payloadCount: z.number().int().default(1),
 });
 export type DecodedMatterFields = z.infer<typeof DecodedMatterFieldsSchema>;
+
+export const DecodedHomeKitFieldsSchema = z.object({
+  kind: z.enum(['qr', 'manual']),
+  /** Formatted `XXX-XX-XXX`. */
+  setupCode: z.string(),
+  setupId: z.string().optional(),
+  category: z.number().int().optional(),
+  categoryName: z.string().nullable().optional(),
+  flags: z.number().int().optional(),
+  transports: z.array(z.enum(['ip', 'ble'])).optional(),
+});
+export type DecodedHomeKitFields = z.infer<typeof DecodedHomeKitFieldsSchema>;
+
+export const ZWaveSecurityClassSchema = z.enum([
+  's2Unauthenticated',
+  's2Authenticated',
+  's2AccessControl',
+  's0Legacy',
+]);
+
+export const DecodedZWaveFieldsSchema = z.object({
+  kind: z.enum(['qr', 'manual']),
+  /** 8 dash-separated groups of 5 digits. */
+  dsk: z.string(),
+  /** The first DSK group: what a controller asks for during S2 inclusion. */
+  pin: z.string(),
+  version: z.enum(['s2', 'smartstart']).optional(),
+  securityClasses: z.array(ZWaveSecurityClassSchema).optional(),
+  genericDeviceClass: z.number().int().optional(),
+  specificDeviceClass: z.number().int().optional(),
+  installerIconType: z.number().int().optional(),
+  manufacturerId: z.number().int().optional(),
+  productType: z.number().int().optional(),
+  productId: z.number().int().optional(),
+  applicationVersion: z.string().optional(),
+});
+export type DecodedZWaveFields = z.infer<typeof DecodedZWaveFieldsSchema>;
+
+const codeFields = {
+  /** The QR payload exactly as scanned, or null for a typed code. */
+  qrPayload: z.string().nullable(),
+  /**
+   * The code as typed on a controller, formatted the way its ecosystem prints it:
+   * Matter `3497-011-2332`, HomeKit `482-91-357`, Z-Wave DSK `18234-50219-…`.
+   */
+  manualCode: z.string(),
+};
+
+/** A parsed code before it is saved: what /parse returns. */
+export const PairingCodeDraftSchema = z.discriminatedUnion('protocol', [
+  z.object({ protocol: z.literal('matter'), ...codeFields, decoded: DecodedMatterFieldsSchema.nullable() }),
+  z.object({ protocol: z.literal('homekit'), ...codeFields, decoded: DecodedHomeKitFieldsSchema.nullable() }),
+  z.object({ protocol: z.literal('zwave'), ...codeFields, decoded: DecodedZWaveFieldsSchema.nullable() }),
+]);
+export type PairingCodeDraft = z.infer<typeof PairingCodeDraftSchema>;
+
+const savedCodeFields = { id: z.string(), createdAt: z.string() };
+
+/** A code saved on a device. A device has one or more; the first is its primary code. */
+export const PairingCodeSchema = z.discriminatedUnion('protocol', [
+  z.object({
+    protocol: z.literal('matter'),
+    ...codeFields,
+    ...savedCodeFields,
+    decoded: DecodedMatterFieldsSchema.nullable(),
+  }),
+  z.object({
+    protocol: z.literal('homekit'),
+    ...codeFields,
+    ...savedCodeFields,
+    decoded: DecodedHomeKitFieldsSchema.nullable(),
+  }),
+  z.object({
+    protocol: z.literal('zwave'),
+    ...codeFields,
+    ...savedCodeFields,
+    decoded: DecodedZWaveFieldsSchema.nullable(),
+  }),
+]);
+export type PairingCode = z.infer<typeof PairingCodeSchema>;
+
+/**
+ * A code to add: a scanned QR payload or a typed code. `protocol` only matters for typed
+ * digits; a QR payload names its own protocol.
+ */
+export const PairingCodeInputSchema = z.object({
+  payload: z.string().trim().min(1).max(4096),
+  protocol: ProtocolSchema.optional(),
+});
+export type PairingCodeInput = z.infer<typeof PairingCodeInputSchema>;
+
+/** In an update, the device's full set of codes: existing ones by id, new ones by payload. */
+export const PairingCodeUpdateSchema = z.union([
+  z.object({ id: z.string().min(1) }),
+  PairingCodeInputSchema,
+]);
+export type PairingCodeUpdate = z.infer<typeof PairingCodeUpdateSchema>;
+
+export const MAX_CODES_PER_DEVICE = 10;
 
 export const RoomSchema = z.object({
   id: z.string(),
@@ -68,9 +167,9 @@ export const CreateTagSchema = z.object({
 export const DeviceSchema = z.object({
   id: z.string(),
   name: z.string().nullable(),
-  protocol: ProtocolSchema,
-  qrPayload: z.string().nullable(),
-  manualCode: z.string().nullable(),
+  /** Every pairing code for this device, primary first. Never empty. */
+  codes: z.array(PairingCodeSchema),
+  /** Matter vendor and product id, from the first Matter code that carries them. */
   vendorId: z.number().int().nullable(),
   productId: z.number().int().nullable(),
   categoryId: z.string().nullable(),
@@ -86,7 +185,6 @@ export const DeviceSchema = z.object({
   deviceImagePath: z.string().nullable(),
   purchaseDate: z.string().nullable(),
   tags: z.array(TagSchema),
-  decoded: DecodedMatterFieldsSchema.nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
   /**
@@ -97,12 +195,9 @@ export const DeviceSchema = z.object({
 });
 export type Device = z.infer<typeof DeviceSchema>;
 
-export const CreateDeviceSchema = z
-  .object({
+export const CreateDeviceSchema = z.object({
     name: z.string().trim().max(150).nullable().optional(),
-    protocol: ProtocolSchema.optional().default('matter'),
-    qrPayload: z.string().trim().nullable().optional(),
-    manualCode: z.string().trim().nullable().optional(),
+    codes: z.array(PairingCodeInputSchema).min(1).max(MAX_CODES_PER_DEVICE),
     categoryId: z.string().nullable().optional(),
     roomId: z.string().nullable().optional(),
     locationDetail: z.string().trim().max(250).nullable().optional(),
@@ -114,15 +209,12 @@ export const CreateDeviceSchema = z
     notes: z.string().max(4000).nullable().optional(),
     purchaseDate: z.string().max(32).nullable().optional(),
     tagNames: z.array(z.string().trim().min(1).max(60)).optional().default([]),
-  })
-  .refine((d) => Boolean(d.qrPayload || d.manualCode), {
-    message: 'Either qrPayload or manualCode must be provided',
   });
 
 export const UpdateDeviceSchema = z.object({
   name: z.string().trim().max(150).nullable().optional(),
-  qrPayload: z.string().trim().nullable().optional(),
-  manualCode: z.string().trim().nullable().optional(),
+  /** Replaces the device's codes: keep existing ones by id, add new ones by payload. */
+  codes: z.array(PairingCodeUpdateSchema).min(1).max(MAX_CODES_PER_DEVICE).optional(),
   categoryId: z.string().nullable().optional(),
   roomId: z.string().nullable().optional(),
   locationDetail: z.string().trim().max(250).nullable().optional(),
@@ -137,14 +229,15 @@ export const UpdateDeviceSchema = z.object({
 });
 
 export const ParseRequestSchema = z.object({
-  payload: z.string().trim().min(1),
+  payload: z.string().trim().min(1).max(4096),
+  /** For typed digits only: which ecosystem the code is for. Guessed from the length if left out. */
+  protocol: ProtocolSchema.optional(),
 });
 
 export const ParseResponseSchema = z.object({
   inputType: z.enum(['qr', 'manual']),
-  qrPayload: z.string().nullable(),
-  manualCode: z.string(),
-  decoded: DecodedMatterFieldsSchema,
+  code: PairingCodeDraftSchema,
+  /** Matter only: every payload in a concatenated QR code. Empty for other protocols. */
   allPayloads: z.array(
     z.object({
       qrPayload: z.string().nullable(),
@@ -165,7 +258,13 @@ export const ParseResponseSchema = z.object({
       source: z.enum(['cache', 'live', 'none']),
     })
     .nullable(),
+  /** A live device that already holds this code, if any. */
   duplicateDeviceId: z.string().nullable(),
+  /**
+   * Whether that duplicate blocks saving. It does, except for a typed HomeKit setup code:
+   * some devices ship with the same default code, so a match is only a warning.
+   */
+  duplicateBlocking: z.boolean(),
 });
 export type ParseResponse = z.infer<typeof ParseResponseSchema>;
 
@@ -196,12 +295,16 @@ export const MetaResponseSchema = z.object({
 });
 export type MetaResponse = z.infer<typeof MetaResponseSchema>;
 
+export const ExportCodeSchema = z.object({
+  protocol: ProtocolSchema,
+  qrPayload: z.string().nullable(),
+  manualCode: z.string(),
+});
+
 export const ExportDeviceSchema = z.object({
   id: z.string(),
   name: z.string().nullable(),
-  protocol: ProtocolSchema,
-  qrPayload: z.string().nullable(),
-  manualCode: z.string().nullable(),
+  codes: z.array(ExportCodeSchema).min(1),
   vendorId: z.number().int().nullable(),
   productId: z.number().int().nullable(),
   categoryId: z.string().nullable(),
@@ -220,7 +323,7 @@ export const ExportDeviceSchema = z.object({
 });
 
 export const ExportBundleSchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(2),
   exportedAt: z.string(),
   appVersion: z.string(),
   rooms: z.array(RoomSchema),
@@ -229,3 +332,43 @@ export const ExportBundleSchema = z.object({
   devices: z.array(ExportDeviceSchema),
 });
 export type ExportBundle = z.infer<typeof ExportBundleSchema>;
+
+/** Exports from MatterVault before multi-protocol codes: one Matter code per device. */
+export const ExportBundleV1Schema = z.object({
+  schemaVersion: z.literal(1),
+  exportedAt: z.string(),
+  appVersion: z.string(),
+  rooms: z.array(RoomSchema),
+  categories: z.array(CategorySchema),
+  tags: z.array(TagSchema),
+  devices: z.array(
+    ExportDeviceSchema.omit({ codes: true }).extend({
+      protocol: z.literal('matter').optional(),
+      qrPayload: z.string().nullable(),
+      manualCode: z.string().nullable(),
+    })
+  ),
+});
+export type ExportBundleV1 = z.infer<typeof ExportBundleV1Schema>;
+
+/** Converts a version 1 export to the current shape. A device with no code is kept codeless, and import reports it as invalid. */
+export function upgradeExportBundle(bundle: ExportBundle | ExportBundleV1): ExportBundle {
+  if (bundle.schemaVersion === 2) return bundle;
+  return {
+    ...bundle,
+    schemaVersion: 2,
+    devices: bundle.devices.map(({ protocol: _protocol, qrPayload, manualCode, ...rest }) => {
+      const payload = qrPayload ?? manualCode;
+      return {
+        ...rest,
+        codes: payload ? [{ protocol: 'matter' as const, qrPayload, manualCode: manualCode ?? payload }] : [],
+      };
+    }),
+  };
+}
+
+/** Accepts both export versions. */
+export const ImportBundleSchema = z.discriminatedUnion('schemaVersion', [
+  ExportBundleSchema.extend({ devices: z.array(ExportDeviceSchema.extend({ codes: z.array(ExportCodeSchema) })) }),
+  ExportBundleV1Schema,
+]);

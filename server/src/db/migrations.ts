@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseMatterInput } from '@mattervault/shared';
 import type Database from 'better-sqlite3';
+import { newId } from '../utils/id.js';
 
 /**
  * Numbered, forward-only schema migrations tracked in SQLite's `PRAGMA user_version`.
@@ -167,6 +169,86 @@ export const MIGRATIONS: Migration[] = [
           ON devices(qr_payload) WHERE deleted_at IS NULL AND qr_payload IS NOT NULL;
         CREATE UNIQUE INDEX idx_devices_live_manual_code
           ON devices(manual_code) WHERE deleted_at IS NULL AND manual_code IS NOT NULL;
+      `);
+    },
+  },
+  {
+    // Multi-protocol codes: a device can hold several pairing codes (Matter, HomeKit,
+    // Z-Wave), so codes move out of `devices` into their own table. Every existing
+    // device's Matter code becomes its first row there.
+    //
+    // "One live device per code" (MV-15) carries over. A partial index can only see its
+    // own table, so each code keeps a copy of its device's `deleted_at`, kept current by
+    // a trigger. HomeKit setup codes are only unique per QR payload, since some devices
+    // ship with the same default code.
+    version: 4,
+    name: 'pairing_codes',
+    up: (sqlite) => {
+      sqlite.exec(`
+        CREATE TABLE pairing_codes (
+          id TEXT PRIMARY KEY,
+          device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+          protocol TEXT NOT NULL,
+          qr_payload TEXT,
+          manual_code TEXT NOT NULL,
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          device_deleted_at TEXT
+        );
+        CREATE INDEX idx_pairing_codes_device ON pairing_codes(device_id, sort_order);
+      `);
+
+      const rows = sqlite
+        .prepare(
+          `SELECT id, qr_payload AS qrPayload, manual_code AS manualCode, created_at AS createdAt,
+                  deleted_at AS deletedAt
+           FROM devices WHERE qr_payload IS NOT NULL OR manual_code IS NOT NULL`
+        )
+        .all() as {
+        id: string;
+        qrPayload: string | null;
+        manualCode: string | null;
+        createdAt: string;
+        deletedAt: string | null;
+      }[];
+      const insert = sqlite.prepare(
+        `INSERT INTO pairing_codes (id, device_id, protocol, qr_payload, manual_code, sort_order, created_at, device_deleted_at)
+         VALUES (?, ?, 'matter', ?, ?, 0, ?, ?)`
+      );
+      for (const row of rows) {
+        let manualCode = row.manualCode;
+        if (!manualCode && row.qrPayload) {
+          try {
+            manualCode = parseMatterInput(row.qrPayload).primary.manualCode;
+          } catch {
+            // Unreadable, but kept rather than lost: it still shows, and still exports.
+            manualCode = row.qrPayload;
+          }
+        }
+        insert.run(newId(), row.id, row.qrPayload, manualCode, row.createdAt, row.deletedAt);
+      }
+
+      sqlite.exec(`
+        CREATE UNIQUE INDEX idx_pairing_codes_live_qr
+          ON pairing_codes(protocol, qr_payload)
+          WHERE device_deleted_at IS NULL AND qr_payload IS NOT NULL;
+        CREATE UNIQUE INDEX idx_pairing_codes_live_manual
+          ON pairing_codes(protocol, manual_code)
+          WHERE device_deleted_at IS NULL AND protocol <> 'homekit';
+
+        CREATE TRIGGER trg_pairing_codes_follow_device_delete
+          AFTER UPDATE OF deleted_at ON devices
+          BEGIN
+            UPDATE pairing_codes SET device_deleted_at = NEW.deleted_at WHERE device_id = NEW.id;
+          END;
+
+        DROP INDEX IF EXISTS idx_devices_qr_payload;
+        DROP INDEX IF EXISTS idx_devices_manual_code;
+        DROP INDEX IF EXISTS idx_devices_live_qr_payload;
+        DROP INDEX IF EXISTS idx_devices_live_manual_code;
+        ALTER TABLE devices DROP COLUMN qr_payload;
+        ALTER TABLE devices DROP COLUMN manual_code;
+        ALTER TABLE devices DROP COLUMN protocol;
       `);
     },
   },

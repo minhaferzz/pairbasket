@@ -23,9 +23,6 @@ export const tags = sqliteTable('tags', {
 export const devices = sqliteTable('devices', {
   id: text('id').primaryKey(),
   name: text('name'),
-  protocol: text('protocol').notNull().default('matter'),
-  qrPayload: text('qr_payload'),
-  manualCode: text('manual_code'),
   vendorId: integer('vendor_id'),
   productId: integer('product_id'),
   categoryId: text('category_id').references(() => categories.id, { onDelete: 'set null' }),
@@ -43,6 +40,20 @@ export const devices = sqliteTable('devices', {
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
   deletedAt: text('deleted_at'),
+});
+
+export const pairingCodes = sqliteTable('pairing_codes', {
+  id: text('id').primaryKey(),
+  deviceId: text('device_id')
+    .notNull()
+    .references(() => devices.id, { onDelete: 'cascade' }),
+  protocol: text('protocol').notNull(),
+  qrPayload: text('qr_payload'),
+  manualCode: text('manual_code').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+  /** Copy of the device's deleted_at (kept by a trigger), for the live-code unique indexes. */
+  deviceDeletedAt: text('device_deleted_at'),
 });
 
 export const deviceTags = sqliteTable(

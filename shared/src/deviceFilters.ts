@@ -1,4 +1,4 @@
-import type { Device } from './schemas.js';
+import type { Device, Protocol } from './schemas.js';
 
 /**
  * The single definition of how devices are filtered, shared by the web client (which
@@ -18,7 +18,7 @@ type FilterableDevice = Pick<
   | 'manufacturer'
   | 'model'
   | 'locationDetail'
-  | 'manualCode'
+  | 'codes'
   | 'serialNumber'
   | 'notes'
   | 'tags'
@@ -58,7 +58,8 @@ export function matchesSearch(d: FilterableDevice, query: string, ctx: SearchCon
     d.manufacturer,
     d.model,
     d.locationDetail,
-    d.manualCode,
+    // Each code as printed and as bare digits, so 3497-011-2332 and 34970112332 both match.
+    ...d.codes.flatMap((c) => [c.manualCode, c.manualCode.replace(/[\s-]+/g, '')]),
     d.serialNumber,
     d.notes,
     ctx.roomName,
@@ -71,4 +72,9 @@ export function matchesSearch(d: FilterableDevice, query: string, ctx: SearchCon
     .join(' ')
     .toLowerCase();
   return haystack.includes(q);
+}
+
+/** Devices holding at least one code for the protocol (the Protocol filter). */
+export function hasProtocol(d: Pick<Device, 'codes'>, protocol: Protocol): boolean {
+  return d.codes.some((c) => c.protocol === protocol);
 }

@@ -45,7 +45,7 @@ async function post<T = any>(ctx: ServerContext, url: string, body: unknown): Pr
 const get = async <T = any>(ctx: ServerContext, url: string): Promise<T> => (await (await ctx.app.request(url)).json()) as T;
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
-/** A complete export-format device row; tests override only what they care about. */
+/** A complete version 1 export device row (the import path for older files); tests override only what they care about. */
 const exportDevice = (over: Record<string, unknown>) => ({
   protocol: 'matter',
   name: null,
@@ -210,10 +210,10 @@ describe('Sync signals cover taxonomy changes (MV-06)', () => {
   it('reports devices changed by a room, category or tag delete to delta sync', async () => {
     const ctx = createTestServer();
     const room = await post(ctx, '/api/v1/rooms', { name: 'Attic' });
-    const inRoom = await post(ctx, '/api/v1/devices', { manualCode: nextCode(), roomId: room.id });
-    const inCat = await post(ctx, '/api/v1/devices', { manualCode: nextCode(), categoryId: 'cat_locks' });
-    const tagged = await post(ctx, '/api/v1/devices', { manualCode: nextCode(), tagNames: ['Zigbee'] });
-    const untouched = await post(ctx, '/api/v1/devices', { manualCode: nextCode() });
+    const inRoom = await post(ctx, '/api/v1/devices', { codes: [{ payload: nextCode() }], roomId: room.id });
+    const inCat = await post(ctx, '/api/v1/devices', { codes: [{ payload: nextCode() }], categoryId: 'cat_locks' });
+    const tagged = await post(ctx, '/api/v1/devices', { codes: [{ payload: nextCode() }], tagNames: ['Zigbee'] });
+    const untouched = await post(ctx, '/api/v1/devices', { codes: [{ payload: nextCode() }] });
     const tags = await get<any[]>(ctx, '/api/v1/tags');
 
     await tick();
@@ -265,12 +265,12 @@ describe('Tag hydration (MV-09)', () => {
     const now = new Date().toISOString();
     sqlite.prepare("INSERT INTO tags (id, name) VALUES ('t-even', 'Even'), ('t-odd', 'Odd'), ('t-all', 'All')").run();
     const insertDevice = sqlite.prepare(
-      'INSERT INTO devices (id, name, manual_code, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
+      'INSERT INTO devices (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)'
     );
     const link = sqlite.prepare('INSERT INTO device_tags (device_id, tag_id) VALUES (?, ?)');
     sqlite.transaction(() => {
       for (let i = 0; i < 620; i++) {
-        insertDevice.run(`d${i}`, `Device ${i}`, `code-${i}`, now, now);
+        insertDevice.run(`d${i}`, `Device ${i}`, now, now);
         link.run(`d${i}`, i % 2 === 0 ? 't-even' : 't-odd');
         link.run(`d${i}`, 't-all');
       }
@@ -303,7 +303,7 @@ describe('Server filters agree with the web client (MV-14)', () => {
       { name: 'Door Lock', roomId: kitchen.id, categoryId: 'cat_locks', manufacturer: 'Acme', status: 'storage' },
       { name: '   ', model: 'X-100' },
     ];
-    for (const spec of specs) await post(ctx, '/api/v1/devices', { manualCode: nextCode(), ...spec });
+    for (const spec of specs) await post(ctx, '/api/v1/devices', { codes: [{ payload: nextCode() }], ...spec });
 
     const all = await get<Device[]>(ctx, '/api/v1/devices');
     const rooms = new Map((await get<any[]>(ctx, '/api/v1/rooms')).map((r) => [r.id, r.name]));
