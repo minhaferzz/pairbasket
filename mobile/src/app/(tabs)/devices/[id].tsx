@@ -1,6 +1,6 @@
 import { getMissingFields, type Device } from '@mattervault/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronDown, Ellipsis, EllipsisVertical, IdCard, Pencil, QrCode, Trash2 } from 'lucide-react-native';
+import { ChevronDown, Ellipsis, EllipsisVertical, Pencil, QrCode, SquareText, Trash2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -162,7 +162,7 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
           {
             value: 'label',
             label: `${exportVerb} label card`,
-            icon: <IdCard size={20} color={colors.textMuted} />,
+            icon: <SquareText size={20} color={colors.textMuted} />,
           },
           ...(shown?.qrPayload
             ? [{ value: 'qr', label: `${exportVerb} QR code`, icon: <QrCode size={20} color={colors.textMuted} /> }]
