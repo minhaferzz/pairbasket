@@ -164,3 +164,7 @@ npm run build
 ```
 
 The project has three workspaces: `shared` (code parsing and shared types), `server` (the Hono API and SQLite) and `web` (the React app). The mobile app in `mobile/` is deliberately not a workspace: it has its own lockfile, uses `shared` directly, and is left out of the Docker image and its CI build (see [mobile/README.md](mobile/README.md)). CI runs the typecheck and tests on every push before building the Docker image.
+
+## License
+
+MatterVault is open source under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for the copyright notice.
