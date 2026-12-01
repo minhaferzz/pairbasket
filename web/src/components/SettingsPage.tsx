@@ -1,4 +1,4 @@
-import type { Category, Device, ExportBundle, Area, Tag } from '@mattervault/shared';
+import type { Category, Device, Area, Tag } from '@mattervault/shared';
 import {
   ArrowLeft,
   BookOpen,
@@ -16,21 +16,18 @@ import {
   SunMoon,
   Tag as TagIcon,
   Trash2,
-  Upload,
   X,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   api,
   type BackupLogItem,
-  type ImportSummary,
   type SettingsState,
   type TrashedDevice,
 } from '../lib/api.js';
 import type { ThemePreference } from '../hooks/useTheme.js';
 import type { SettingsSection } from '../lib/settingsRoute.js';
-import { ActionMenu } from './ActionMenu.js';
-import { Select } from './Select.js';
+import { BackupsSection } from './BackupsSection.js';
 import { QrDisplay } from './QrDisplay.js';
 
 interface SettingsPageProps {
@@ -75,7 +72,7 @@ const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: 
     key: 'backups',
     label: 'Backups',
     icon: <HardDrive className="w-4 h-4" />,
-    intro: 'Export and import your vault, and the snapshots the server takes.',
+    intro: 'The server backs up your vault on its own. You can also download a copy, or restore from one.',
   },
   { key: 'trash', label: 'Trash', icon: <Trash2 className="w-4 h-4" /> },
   {
@@ -85,10 +82,9 @@ const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: 
     intro: 'Connect the iPhone or Android app, and the API it uses.',
   },
   {
-    key: 'appearance',
-    label: 'Appearance',
+    key: 'general',
+    label: 'General',
     icon: <SunMoon className="w-4 h-4" />,
-    intro: 'How MatterVault looks in this browser. System follows your device’s light or dark setting.',
   },
 ];
 
@@ -133,9 +129,6 @@ export function SettingsPage({
 
   const [settings, setSettings] = useState<SettingsState | null>(null);
   const [backups, setBackups] = useState<BackupLogItem[]>([]);
-  const [importBundle, setImportBundle] = useState<ExportBundle | null>(null);
-  const [importStrategy, setImportStrategy] = useState<'skip' | 'overwrite'>('skip');
-  const [importPreview, setImportPreview] = useState<ImportSummary | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
@@ -300,43 +293,6 @@ export function SettingsPage({
       onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create category');
-    }
-  };
-
-  const handleSelectImportFile = async (file: File) => {
-    setError(null);
-    setMessage(null);
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as ExportBundle;
-      setImportBundle(parsed);
-      const preview = await api.importBundle(parsed, { dryRun: true, strategy: importStrategy });
-      setImportPreview(preview);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Invalid MatterVault JSON export file');
-      setImportBundle(null);
-      setImportPreview(null);
-    }
-  };
-
-  const handleRunImport = async () => {
-    if (!importBundle) return;
-    setError(null);
-    try {
-      const res = await api.importBundle(importBundle, {
-        dryRun: false,
-        strategy: importStrategy,
-      });
-      setMessage(
-        `Imported: ${res.added} added, ${res.updated} updated, ` +
-          (res.restored > 0 ? `${res.restored} restored from Trash, ` : '') +
-          `${res.skipped} skipped.`
-      );
-      setImportBundle(null);
-      setImportPreview(null);
-      onChanged();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Import failed');
     }
   };
 
@@ -667,186 +623,15 @@ export function SettingsPage({
             )}
 
         {shown === 'backups' && (
-          <div className="space-y-4 text-xs">
-            {settings && (
-              <div className="p-3 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] space-y-2">
-                <label className="flex items-center justify-between cursor-pointer">
-                  <span>
-                    <strong>Auto JSON mirror (/data/vault.json)</strong>
-                    <span className="block text-slate-500 dark:text-slate-400">
-                      Keeps a human-readable JSON copy synced alongside SQLite on every edit.
-                    </span>
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={settings.autoJsonMirror}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      void runAction('Could not save setting', async () => {
-                        setSettings(await api.updateSettings({ autoJsonMirror: checked }));
-                      });
-                    }}
-                    className="accent-blue-600"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between cursor-pointer pt-2 border-t border-slate-200 dark:border-[#263148]">
-                  <span>
-                    <strong>CSA DCL vendor/product lookup</strong>
-                    <span className="block text-slate-500 dark:text-slate-400">
-                      Queries public VID/PID metadata only (never transmits PINs).
-                    </span>
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={settings.dclLookupEnabled}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      void runAction('Could not save setting', async () => {
-                        setSettings(await api.updateSettings({ dclLookupEnabled: checked }));
-                      });
-                    }}
-                    className="accent-blue-600"
-                  />
-                </label>
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-2">
-              <ActionMenu
-                label="Export"
-                icon={<Download className="w-3.5 h-3.5" />}
-                buttonClassName="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold"
-                items={[
-                  {
-                    key: 'json',
-                    label: 'JSON',
-                    description: 'Backup. Imports back into MatterVault.',
-                    href: '/api/v1/export?format=json',
-                  },
-                  {
-                    key: 'zip',
-                    label: 'ZIP with photos',
-                    description: 'Backup including sticker and device photos. Imports back.',
-                    href: '/api/v1/export?format=zip',
-                  },
-                  {
-                    key: 'csv',
-                    label: 'CSV (codes)',
-                    description: 'One row per code, for a spreadsheet or password manager. Export only.',
-                    href: '/api/v1/export?format=csv',
-                    separated: true,
-                  },
-                ]}
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  void runAction('Snapshot failed', async () => {
-                    const res = await api.runBackupNow();
-                    if (res.status !== 'success') {
-                      throw new Error(`Snapshot failed: ${res.errorMessage ?? 'unknown error'}`);
-                    }
-                    setMessage(`Snapshot created: ${res.filePath}`);
-                    await loadData();
-                  })
-                }
-                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <HardDrive className="w-3.5 h-3.5" /> Snapshot now
-              </button>
-            </div>
-
-            {/* Import JSON */}
-            <div className="p-3 rounded-xl border border-slate-200 dark:border-[#263148] space-y-2">
-              <div className="font-semibold">Import MatterVault JSON</div>
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] inline-flex items-center gap-1.5 cursor-pointer">
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Choose .json file</span>
-                  <input
-                    type="file"
-                    accept="application/json,.json"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) void handleSelectImportFile(f);
-                    }}
-                  />
-                </label>
-                <Select
-                  size="sm"
-                  wrapperClassName="w-auto"
-                  value={importStrategy}
-                  onChange={(e) => setImportStrategy(e.target.value as 'skip' | 'overwrite')}
-                  aria-label="When a device already exists"
-                >
-                  <option value="skip">Skip duplicates</option>
-                  <option value="overwrite">Overwrite matching</option>
-                </Select>
-              </div>
-              {importPreview && (
-                <div className="p-2.5 rounded-lg bg-blue-500/10 border border-blue-500/30 flex items-center justify-between gap-2">
-                  <span>
-                    Preview: {importPreview.added} to add, {importPreview.updated} to update,{' '}
-                    {importPreview.restored > 0 ? `${importPreview.restored} to restore from Trash, ` : ''}
-                    {importPreview.skipped} skipped.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleRunImport}
-                    className="px-3 py-1 rounded-md bg-blue-600 text-white font-semibold cursor-pointer"
-                  >
-                    Confirm import
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Recent snapshots */}
-            <div className="space-y-1.5">
-              <div className="font-semibold">Recent SQLite + JSON Snapshots</div>
-              {backups.length === 0 ? (
-                <div className="text-slate-500 dark:text-slate-400">No snapshots recorded yet.</div>
-              ) : (
-                <div className="divide-y divide-slate-200 dark:divide-[#263148] border border-slate-200 dark:border-[#263148] rounded-xl">
-                  {backups.map((b) => (
-                    <div key={b.id} className="px-3 py-2 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-mono truncate">{b.filePath ?? b.errorMessage}</div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {b.kind} · {b.status}
-                          {b.sizeBytes ? ` · ${Math.max(1, Math.round(b.sizeBytes / 1024))} KB` : ''}
-                        </div>
-                      </div>
-                      {b.status === 'success' && b.filePath ? (
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <a
-                            href={`/api/v1/backups/${b.id}/download?format=json`}
-                            className="px-2 py-1 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center gap-1 font-medium shrink-0"
-                            title="Download JSON snapshot"
-                          >
-                            <Download className="w-3 h-3" />
-                            <span>JSON</span>
-                          </a>
-                          <a
-                            href={`/api/v1/backups/${b.id}/download?format=db`}
-                            className="px-2 py-1 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center gap-1 font-medium shrink-0"
-                            title="Download SQLite snapshot"
-                          >
-                            <Download className="w-3 h-3" />
-                            <span>DB</span>
-                          </a>
-                        </div>
-                      ) : (
-                        <span className="text-red-500 text-[11px] shrink-0">{b.status}</span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
+          <BackupsSection
+            settings={settings}
+            onSettingsChange={setSettings}
+            backups={backups}
+            onBackupsChanged={loadData}
+            runAction={runAction}
+            setMessage={setMessage}
+            onChanged={onChanged}
+          />
         )}
 
         {shown === 'trash' && (
@@ -1017,28 +802,62 @@ export function SettingsPage({
 
           </div>
         )}
-        {shown === 'appearance' && (
-          <div
-            role="radiogroup"
-            aria-label="Theme"
-            className="inline-grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] text-sm font-medium"
-          >
-            {THEMES.map((t) => (
-              <button
-                key={t.value}
-                type="button"
-                role="radio"
-                aria-checked={theme === t.value}
-                onClick={() => onThemeChange(t.value)}
-                className={`px-5 py-1.5 rounded-lg cursor-pointer ${
-                  theme === t.value
-                    ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
+        {shown === 'general' && (
+          <div className="space-y-4">
+            <section className="rounded-2xl border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] p-4 space-y-3">
+              <h4 className="text-sm font-semibold">Appearance</h4>
+              <p className="text-slate-600 dark:text-slate-300">
+                How MatterVault looks in this browser. System follows your device’s light or dark setting.
+              </p>
+              <div
+                role="radiogroup"
+                aria-label="Theme"
+                className="inline-grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] text-sm font-medium"
               >
-                {t.label}
-              </button>
-            ))}
+                {THEMES.map((t) => (
+                  <button
+                    key={t.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={theme === t.value}
+                    onClick={() => onThemeChange(t.value)}
+                    className={`px-5 py-1.5 rounded-lg cursor-pointer ${
+                      theme === t.value
+                        ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {settings && (
+              <section className="rounded-2xl border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] p-4 space-y-3">
+                <h4 className="text-sm font-semibold">Device details</h4>
+                <label className="flex items-start justify-between gap-4 cursor-pointer">
+                  <span className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                    When you add a Matter device, fill in its maker and model from the Connectivity Standards
+                    Alliance’s public product list. Only the vendor and product IDs are looked up, never the setup
+                    code.
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label="Look up makers and models"
+                    checked={settings.dclLookupEnabled}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      void runAction('That setting couldn’t be saved', async () => {
+                        setSettings(await api.updateSettings({ dclLookupEnabled: checked }));
+                      });
+                    }}
+                    className="accent-blue-600 mt-1 shrink-0"
+                  />
+                </label>
+              </section>
+            )}
           </div>
         )}
         </section>

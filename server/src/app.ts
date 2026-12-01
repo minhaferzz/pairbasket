@@ -95,6 +95,8 @@ const BackupLogSchema = z.object({
   sizeBytes: z.number().int().nullable(),
   createdAt: z.string(),
   errorMessage: z.string().nullable(),
+  /** False once the snapshot's files have been removed (only the newest AUTO_BACKUP_RETENTION are kept). */
+  available: z.boolean(),
 });
 
 const SettingsResponseSchema = z.object({

@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import type { BackupLogItem, ImportSummary } from '../src/lib/api.js';
 import { CATEGORIES, AREAS, makeDevice, makeTrashed, matterCode } from './fixtures.js';
 
 vi.mock('../src/lib/api.js', async (importOriginal) => {
@@ -16,6 +17,9 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       purgeTrashedDevice: vi.fn(),
       emptyTrash: vi.fn(),
       deleteArea: vi.fn(),
+      importBundle: vi.fn(),
+      runBackupNow: vi.fn(),
+      updateSettings: vi.fn(),
     },
   };
 });
@@ -187,26 +191,110 @@ describe('Settings · deleting an area (MV-22)', () => {
   });
 });
 
-describe('Settings · Backups · Export', () => {
-  it('is one menu: JSON and ZIP as backups, CSV marked export-only', async () => {
-    const { user } = renderSettings();
-    await user.click(nav().getByRole('button', { name: 'Backups' }));
-    const exportButton = screen.getByRole('button', { name: 'Export' });
-    expect(exportButton.getAttribute('aria-expanded')).toBe('false');
+describe('Settings · Backups', () => {
+  const backup = (over: Partial<BackupLogItem>): BackupLogItem => ({
+    id: 'b',
+    kind: 'scheduled',
+    status: 'success',
+    filePath: 'mattervault-x.db',
+    sizeBytes: 48 * 1024,
+    createdAt: new Date().toISOString(),
+    errorMessage: null,
+    available: true,
+    ...over,
+  });
 
-    await user.click(exportButton);
-    const items = screen.getAllByRole('menuitem');
-    expect(items.map((i) => i.getAttribute('href'))).toEqual([
+  async function openBackups() {
+    const out = renderSettings();
+    await out.user.click(nav().getByRole('button', { name: 'Backups' }));
+    return out;
+  }
+
+  it('says when automatic backups run and how many are kept', async () => {
+    await openBackups();
+    expect(await screen.findByText(/Every day at .*, the server saves a backup of your vault and keeps the newest 7\./)).toBeTruthy();
+  });
+
+  it('lists the backups that can still be downloaded, and failures with their reason', async () => {
+    vi.mocked(api.listBackups).mockResolvedValue([
+      backup({ id: 'new', kind: 'manual' }),
+      backup({ id: 'bad', status: 'failed', filePath: null, sizeBytes: null, errorMessage: 'disk full', available: false }),
+      backup({ id: 'old', available: false }),
+    ]);
+    const { user } = await openBackups();
+    expect(await screen.findByText('Made by hand · 48 KB')).toBeTruthy();
+    expect(screen.getByText('Failed: disk full')).toBeTruthy();
+    // The removed one isn't listed: only one Download, for the backup that still exists.
+    const downloads = screen.getAllByRole('button', { name: 'Download' });
+    expect(downloads).toHaveLength(1);
+
+    await user.click(downloads[0]!);
+    expect(screen.getAllByRole('menuitem').map((i) => i.getAttribute('href'))).toEqual([
+      '/api/v1/backups/new/download?format=json',
+      '/api/v1/backups/new/download?format=db',
+    ]);
+  });
+
+  it('offers three downloads, honest about what restores', async () => {
+    await openBackups();
+    const json = screen.getByRole('link', { name: /Vault backup \(\.json\)/ });
+    const zip = screen.getByRole('link', { name: /Backup with photos \(\.zip\)/ });
+    const csv = screen.getByRole('link', { name: /Spreadsheet \(\.csv\)/ });
+    expect([json, zip, csv].map((a) => a.getAttribute('href'))).toEqual([
       '/api/v1/export?format=json',
       '/api/v1/export?format=zip',
       '/api/v1/export?format=csv',
     ]);
-    expect(items[2]!.textContent).toContain('Export only');
-    expect(items[0]!.textContent).toContain('Imports back');
+    expect(zip.textContent).toContain('photos aren’t restored');
+    expect(csv.textContent).toContain('can’t be restored');
+  });
 
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('menu')).toBeNull();
-    expect(document.activeElement).toBe(exportButton);
+  it('previews a restore in words, rechecks when the choice changes, then restores', async () => {
+    const summary = (over: Partial<ImportSummary>): ImportSummary => ({
+      dryRun: true,
+      strategy: 'skip',
+      totalInFile: 3,
+      added: 2,
+      updated: 0,
+      skipped: 1,
+      restored: 0,
+      invalid: 0,
+      areasCreated: 0,
+      categoriesCreated: 0,
+      ...over,
+    });
+    vi.mocked(api.importBundle)
+      .mockResolvedValueOnce(summary({}))
+      .mockResolvedValueOnce(summary({ strategy: 'overwrite', skipped: 0, updated: 1 }))
+      .mockResolvedValueOnce(summary({ dryRun: false, strategy: 'overwrite', skipped: 0, updated: 1 }));
+    const { user, onChanged } = await openBackups();
+
+    const file = new File([JSON.stringify({ schemaVersion: 2, devices: [] })], 'vault.json', { type: 'application/json' });
+    await user.upload(screen.getByLabelText('Choose a backup file'), file);
+    expect(await screen.findByText('2 new devices will be added.')).toBeTruthy();
+    expect(screen.getByText('1 device already in your vault will be left as it is.')).toBeTruthy();
+    expect(vi.mocked(api.importBundle).mock.calls[0]![1]).toEqual({ dryRun: true, strategy: 'skip' });
+
+    await user.click(screen.getByRole('radio', { name: 'Replace with the backup’s version' }));
+    expect(await screen.findByText('1 device already in your vault will be replaced with the file’s version.')).toBeTruthy();
+    expect(vi.mocked(api.importBundle).mock.calls[1]![1]).toEqual({ dryRun: true, strategy: 'overwrite' });
+
+    await user.click(screen.getByRole('button', { name: 'Restore' }));
+    expect(vi.mocked(api.importBundle).mock.calls[2]![1]).toEqual({ dryRun: false, strategy: 'overwrite' });
+    expect(await screen.findByText('Restored from vault.json: 2 added, 1 updated.')).toBeTruthy();
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('turns the vault.json copy for other backup tools on and off', async () => {
+    vi.mocked(api.updateSettings).mockImplementation(async (patch) => ({
+      ...(await api.getSettings()),
+      ...patch,
+    }) as never);
+    const { user } = await openBackups();
+    const toggle = await screen.findByRole('switch', { name: 'Keep vault.json up to date' });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    await user.click(toggle);
+    expect(api.updateSettings).toHaveBeenCalledWith({ autoJsonMirror: false });
   });
 });
 
@@ -220,7 +308,7 @@ describe('Settings · the page', () => {
       'Backups',
       'Trash',
       'Mobile app & API',
-      'Appearance',
+      'General',
     ]);
     // Nothing chosen yet: wider screens show Areas, but no section is marked as the current page.
     expect(screen.getByRole('heading', { name: 'Areas' })).toBeTruthy();
@@ -252,10 +340,10 @@ describe('Settings · the page', () => {
   });
 });
 
-describe('Settings · Appearance', () => {
+describe('Settings · General', () => {
   it('chooses System, Light or Dark in one step', async () => {
     const { user, onThemeChange } = renderSettings();
-    await user.click(nav().getByRole('button', { name: 'Appearance' }));
+    await user.click(nav().getByRole('button', { name: 'General' }));
     const themes = within(screen.getByRole('radiogroup', { name: 'Theme' }));
     expect(themes.getByRole('radio', { name: 'System' }).getAttribute('aria-checked')).toBe('true');
 
@@ -263,5 +351,17 @@ describe('Settings · Appearance', () => {
     expect(onThemeChange).toHaveBeenCalledWith('dark');
     expect(themes.getByRole('radio', { name: 'Dark' }).getAttribute('aria-checked')).toBe('true');
     expect(themes.getByRole('radio', { name: 'System' }).getAttribute('aria-checked')).toBe('false');
+  });
+});
+
+describe('Settings · General · device details', () => {
+  it('turns the CSA maker and model lookup on', async () => {
+    vi.mocked(api.updateSettings).mockResolvedValue({} as never);
+    const { user } = renderSettings();
+    await user.click(nav().getByRole('button', { name: 'General' }));
+    const toggle = await screen.findByRole('switch', { name: 'Look up makers and models' });
+    expect((toggle as HTMLInputElement).checked).toBe(false);
+    await user.click(toggle);
+    expect(api.updateSettings).toHaveBeenCalledWith({ dclLookupEnabled: true });
   });
 });

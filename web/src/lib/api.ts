@@ -54,6 +54,8 @@ export interface BackupLogItem {
   sizeBytes: number | null;
   createdAt: string;
   errorMessage: string | null;
+  /** False once the server has removed the files: only the newest few are kept. */
+  available: boolean;
 }
 
 export interface SettingsState {

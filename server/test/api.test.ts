@@ -404,6 +404,22 @@ describe('MatterVault Server API', () => {
     logs.mockRestore();
   });
 
+  it('lists snapshots whose files were removed under the retention limit as unavailable', async () => {
+    const ctx = createTestServer({ autoBackupRetention: 1 });
+    const first = (await (await ctx.app.request('/api/v1/backups/now', { method: 'POST' })).json()) as any;
+    // Snapshot file names carry the time to the millisecond; keep the two apart.
+    await new Promise((r) => setTimeout(r, 5));
+    const second = (await (await ctx.app.request('/api/v1/backups/now', { method: 'POST' })).json()) as any;
+    expect(second.available).toBe(true);
+
+    const logs = (await (await ctx.app.request('/api/v1/backups')).json()) as any[];
+    const byId = new Map(logs.map((l) => [l.id, l]));
+    expect(byId.get(second.id)).toMatchObject({ status: 'success', available: true });
+    expect(byId.get(first.id)).toMatchObject({ status: 'success', available: false });
+    const gone = await ctx.app.request(`/api/v1/backups/${first.id}/download?format=json`);
+    expect(gone.status).toBe(404);
+  });
+
   it('exposes the underlying error message only when DEBUG_ERRORS is enabled', async () => {
     const ctx = createTestServer({ debugErrors: true });
     const logs = vi.spyOn(console, 'error').mockImplementation(() => {});

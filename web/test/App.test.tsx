@@ -19,7 +19,14 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       restoreDevices: vi.fn(),
       mergeDevices: vi.fn(),
       // The Settings page
-      getSettings: vi.fn(async () => ({ authMode: 'none', hasApiKey: false, autoJsonMirror: true, dclLookupEnabled: false })),
+      getSettings: vi.fn(async () => ({
+        authMode: 'none',
+        hasApiKey: false,
+        autoJsonMirror: true,
+        dclLookupEnabled: false,
+        autoBackupCron: '0 3 * * *',
+        autoBackupRetention: 14,
+      })),
       listBackups: vi.fn(async () => []),
       listTrash: vi.fn(async () => []),
     },
@@ -444,8 +451,8 @@ describe('App · Settings page', () => {
     expect(await screen.findByText('Desk Lamp')).toBeTruthy();
   });
 
-  it('Appearance applies the theme at once and remembers it; the header has no theme button', async () => {
-    window.history.replaceState(null, '', '/#settings/appearance');
+  it('General › Appearance applies the theme at once and remembers it; the header has no theme button', async () => {
+    window.history.replaceState(null, '', '/#settings/general');
     render(<App />);
     const user = userEvent.setup();
     const dark = await screen.findByRole('radio', { name: 'Dark' });

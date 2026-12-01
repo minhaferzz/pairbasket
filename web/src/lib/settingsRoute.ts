@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /** The Settings page's sections, in the order they're listed. */
-export const SETTINGS_SECTIONS = ['areas', 'categories', 'tags', 'backups', 'trash', 'mobile', 'appearance'] as const;
+export const SETTINGS_SECTIONS = ['areas', 'categories', 'tags', 'backups', 'trash', 'mobile', 'general'] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 /**
