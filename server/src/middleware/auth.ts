@@ -37,6 +37,19 @@ export function issueSessionToken(activeKey: string, now = Date.now()): string {
   return `${expiresAt}.${mac}`;
 }
 
+/**
+ * Proves to the mobile app that this server holds its API key, without the app sending the
+ * key first. The app sends a random nonce; this returns HMAC-SHA256(key, label + nonce) and
+ * the app checks it with its own copy. A device that merely answers at the same address on
+ * another network can't produce it, so the app never hands its key to the wrong machine.
+ * The label keeps these proofs from ever matching a session token's MAC (`session:…`).
+ */
+export const SERVER_PROOF_LABEL = 'mattervault-server-proof:v1:';
+
+export function serverProof(activeKey: string, nonce: string): string {
+  return crypto.createHmac('sha256', activeKey).update(`${SERVER_PROOF_LABEL}${nonce}`).digest('hex');
+}
+
 export function isValidSessionToken(
   token: string | undefined,
   activeKey: string | null,

@@ -12,8 +12,11 @@ import type {
 
 /** Where the vault is and the key that opens it, from the web app's "Connect a mobile app" QR. */
 export interface Connection {
+  /** The home (LAN) address: tried first. */
   serverUrl: string;
   apiKey: string;
+  /** An address that works away from home, such as Tailscale (100.x or *.ts.net). */
+  awayUrl?: string | null;
 }
 
 export class ApiClientError extends Error {
@@ -67,7 +70,8 @@ export function normalizeServerUrl(input: string): string {
   return `${parsed.protocol}//${parsed.host}`;
 }
 
-const PRIVATE_SUFFIXES = ['.local', '.lan', '.home', '.home.arpa', '.internal'];
+// .ts.net is Tailscale MagicDNS: traffic there is already encrypted end to end by WireGuard.
+const PRIVATE_SUFFIXES = ['.local', '.lan', '.home', '.home.arpa', '.internal', '.ts.net'];
 
 /**
  * Whether a host is on the home network (or a Tailscale address): private IPv4 ranges,
@@ -97,13 +101,18 @@ export function isPrivateHost(hostname: string): boolean {
  * Plain http:// only to the home network: anywhere else the key would cross the internet
  * unencrypted. Throws with an explanation.
  */
-export function assertSafeConnection(connection: Connection): void {
-  const url = new URL(connection.serverUrl);
+export function assertSafeUrl(serverUrl: string): void {
+  const url = new URL(serverUrl);
   if (url.protocol === 'http:' && !isPrivateHost(url.hostname)) {
     throw new Error(
-      'That address is outside your home network, so it needs https://. Plain http would send your key unencrypted.'
+      `${url.host} is outside your home network, so it needs https://. Plain http would send your key unencrypted.`
     );
   }
+}
+
+export function assertSafeConnection(connection: Connection): void {
+  assertSafeUrl(connection.serverUrl);
+  if (connection.awayUrl) assertSafeUrl(connection.awayUrl);
 }
 
 /**
@@ -115,7 +124,8 @@ export function parseConnectionQr(data: string): Connection | null {
     const value = JSON.parse(data) as Partial<Connection>;
     if (typeof value.serverUrl !== 'string' || typeof value.apiKey !== 'string') return null;
     if (!value.apiKey.trim()) return null;
-    return { serverUrl: normalizeServerUrl(value.serverUrl), apiKey: value.apiKey.trim() };
+    const away = typeof value.awayUrl === 'string' && value.awayUrl.trim() ? normalizeServerUrl(value.awayUrl) : null;
+    return { serverUrl: normalizeServerUrl(value.serverUrl), apiKey: value.apiKey.trim(), awayUrl: away };
   } catch {
     return null;
   }

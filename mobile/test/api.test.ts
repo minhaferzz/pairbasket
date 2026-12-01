@@ -15,6 +15,7 @@ describe('connection QR', () => {
     expect(parseConnectionQr('{"serverUrl":"http://192.168.1.20:8484/","apiKey":" k1 "}')).toEqual({
       serverUrl: 'http://192.168.1.20:8484',
       apiKey: 'k1',
+      awayUrl: null,
     });
   });
 
@@ -31,7 +32,7 @@ describe('connection QR', () => {
 });
 
 describe('plain HTTP only at home', () => {
-  it.each(['192.168.1.20', '10.0.0.5', '172.20.1.1', '100.101.102.103', 'tower', 'nas.local', 'localhost', 'fd00::1'])(
+  it.each(['192.168.1.20', '10.0.0.5', '172.20.1.1', '100.101.102.103', 'tower', 'nas.local', 'localhost', 'fd00::1', 'tower.tail1234.ts.net'])(
     '%s is local',
     (host) => expect(isPrivateHost(host)).toBe(true)
   );

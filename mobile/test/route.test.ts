@@ -1,0 +1,80 @@
+import crypto from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+
+import { SERVER_PROOF_LABEL, candidates, findServer, hmacSha256Hex } from '../src/lib/route';
+
+const sha256 = async (data: Uint8Array) => new Uint8Array(crypto.createHash('sha256').update(data).digest());
+const randomBytes = (n: number) => new Uint8Array(crypto.randomBytes(n));
+const KEY = 'mv_test-key-long-enough-to-be-real';
+const HOME = 'http://192.168.1.20:8484';
+const AWAY = 'http://tower.tail1234.ts.net:8484';
+
+/** A server at `url` that holds `key` (or none, for a stranger's device), or doesn't answer. */
+function network(servers: Record<string, string | null | 'down'>) {
+  const calls: { url: string; headers: Record<string, string> }[] = [];
+  const fetchImpl = vi.fn(async (url: string, init: RequestInit) => {
+    calls.push({ url, headers: init.headers as Record<string, string> });
+    const base = Object.keys(servers).find((s) => url.startsWith(s));
+    const holder = base ? servers[base] : 'down';
+    if (holder === 'down' || holder === undefined) throw new TypeError('Network request failed');
+    const { nonce } = JSON.parse(String(init.body)) as { nonce: string };
+    const proof = holder
+      ? crypto.createHmac('sha256', holder).update(`${SERVER_PROOF_LABEL}${nonce}`).digest('hex')
+      : 'f'.repeat(64);
+    return new Response(JSON.stringify({ proof }), { status: 200 });
+  });
+  return { fetchImpl: fetchImpl as unknown as typeof fetch, calls };
+}
+
+describe('hmacSha256Hex', () => {
+  it('matches Node’s HMAC-SHA256, short and long keys alike', async () => {
+    for (const key of [KEY, 'k'.repeat(100)]) {
+      const expected = crypto.createHmac('sha256', key).update('hello').digest('hex');
+      expect(await hmacSha256Hex(key, 'hello', sha256)).toBe(expected);
+    }
+  });
+});
+
+describe('findServer', () => {
+  it('uses the home address when the vault answers there', async () => {
+    const { fetchImpl } = network({ [HOME]: KEY, [AWAY]: KEY });
+    const result = await findServer({ serverUrl: HOME, apiKey: KEY, awayUrl: AWAY }, { fetchImpl, sha256, randomBytes });
+    expect(result.route).toEqual({ name: 'home', url: HOME });
+  });
+
+  it('falls back to the away address when home can’t be reached', async () => {
+    const { fetchImpl } = network({ [HOME]: 'down', [AWAY]: KEY });
+    const result = await findServer({ serverUrl: HOME, apiKey: KEY, awayUrl: AWAY }, { fetchImpl, sha256, randomBytes });
+    expect(result.route).toEqual({ name: 'away', url: AWAY });
+  });
+
+  it('skips a stranger’s device at the home address and never sends it the key', async () => {
+    const { fetchImpl, calls } = network({ [HOME]: null, [AWAY]: KEY });
+    const result = await findServer({ serverUrl: HOME, apiKey: KEY, awayUrl: AWAY }, { fetchImpl, sha256, randomBytes });
+    expect(result).toEqual({ route: { name: 'away', url: AWAY }, unrecognized: true });
+    for (const call of calls) {
+      expect(JSON.stringify(call)).not.toContain(KEY);
+      expect(call.headers.Authorization).toBeUndefined();
+    }
+  });
+
+  it('reports a key the vault no longer accepts', async () => {
+    const { fetchImpl } = network({ [HOME]: 'rotated-key' });
+    const result = await findServer({ serverUrl: HOME, apiKey: KEY }, { fetchImpl, sha256, randomBytes });
+    expect(result).toEqual({ route: null, unrecognized: true });
+  });
+
+  it('reports nothing reachable as offline', async () => {
+    const { fetchImpl } = network({});
+    const result = await findServer({ serverUrl: HOME, apiKey: KEY, awayUrl: AWAY }, { fetchImpl, sha256, randomBytes });
+    expect(result).toEqual({ route: null, unrecognized: false });
+  });
+
+  it('tries home quickly and the away address with a normal wait', () => {
+    const list = candidates({ serverUrl: HOME, apiKey: KEY, awayUrl: AWAY });
+    expect(list.map((c) => [c.name, c.timeoutMs])).toEqual([
+      ['home', 1500],
+      ['away', 8000],
+    ]);
+  });
+});

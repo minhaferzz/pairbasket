@@ -1,8 +1,10 @@
 import Constants from 'expo-constants';
 import { useState } from 'react';
 import { Alert, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AddressSheet } from '@/components/AddressSheet';
 import { useLock } from '@/components/AppLock';
 import { Button, Row, Section } from '@/components/ui';
 import { colors } from '@/theme';
@@ -18,7 +20,8 @@ function when(iso: string | null): string {
 }
 
 export default function SettingsScreen() {
-  const { connection, online, snapshot, queue, syncing, sync, disconnect } = useVault();
+  const { connection, route, online, snapshot, queue, syncing, sync, disconnect, setAwayUrl } = useVault();
+  const [editingAway, setEditingAway] = useState(false);
   const { prefs, setRequireBiometrics } = useLock();
   const [lockBusy, setLockBusy] = useState(false);
   const biometricName = Platform.OS === 'ios' ? 'Face ID' : 'fingerprint or face unlock';
@@ -54,15 +57,34 @@ export default function SettingsScreen() {
           <View style={styles.status}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <View style={[styles.dot, { backgroundColor: online === false ? colors.amber : colors.green }]} />
-              <Text style={styles.statusText}>{online === false ? 'Can’t reach your vault' : 'Connected'}</Text>
+              <Text style={styles.statusText}>
+                {online === false || !route
+                  ? 'Can’t reach your vault'
+                  : route.name === 'home'
+                    ? 'Connected at home'
+                    : 'Connected away from home'}
+              </Text>
             </View>
-            <Text style={styles.url} selectable>
-              {connection?.serverUrl}
-            </Text>
+            {route ? (
+              <Text style={styles.url} selectable>
+                {route.url}
+              </Text>
+            ) : null}
           </View>
+          <Row label="Home address" value={connection?.serverUrl.replace(/^https?:\/\//, '')} />
+          <Row
+            label="Away address"
+            value={connection?.awayUrl ? connection.awayUrl.replace(/^https?:\/\//, '') : 'Add'}
+            onPress={() => setEditingAway(true)}
+          />
           <Row label="Devices" value={String(snapshot.devices.length)} />
           <Row label="Waiting to sync" value={String(waiting)} last />
         </Section>
+
+        <Text style={styles.footnote}>
+          The app tries the home address first, then the away address (such as Tailscale). Either one has to prove it
+          holds your key before the key is sent, so it never goes to another device at the same address.
+        </Text>
 
         <Section title="Security" footer="The API key is kept in this phone’s secure storage (Keychain on iPhone, Keystore on Android).">
           <Row label={`Require ${Platform.OS === 'ios' ? 'Face ID' : 'unlock'}`} last>
@@ -85,6 +107,15 @@ export default function SettingsScreen() {
         </Section>
 
         <Button title="Disconnect this phone" tone="destructive" onPress={confirmDisconnect} />
+        <AddressSheet
+          visible={editingAway}
+          initial={connection?.awayUrl ?? ''}
+          onClose={() => setEditingAway(false)}
+          onSave={async (url) => {
+            await setAwayUrl(url);
+            setEditingAway(false);
+          }}
+        />
         <Text style={styles.version}>MatterVault {Constants.expoConfig?.version ?? ''}</Text>
       </ScrollView>
     </SafeAreaView>
@@ -98,5 +129,6 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   statusText: { color: colors.text, fontSize: 16, fontWeight: '600' },
   url: { color: colors.textMuted, fontSize: 14 },
+  footnote: { color: colors.textMuted, fontSize: 13, lineHeight: 18, marginTop: -12, marginHorizontal: 12 },
   version: { color: colors.textFaint, fontSize: 12, textAlign: 'center' },
 });

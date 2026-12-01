@@ -48,6 +48,7 @@ import {
   isAllowedHost,
   isHttpsRequest,
   issueSessionToken,
+  serverProof,
 } from './middleware/auth.js';
 import { BackupService } from './services/backup.js';
 import { DclService } from './services/dcl.js';
@@ -288,7 +289,7 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
     failureLimiter: credentialFailures,
   });
   // The unlock endpoint has to be reachable without credentials — it is how they are obtained.
-  const UNAUTHENTICATED_PATHS = new Set(['/api/v1/openapi.json', '/api/v1/auth/session']);
+  const UNAUTHENTICATED_PATHS = new Set(['/api/v1/openapi.json', '/api/v1/auth/session', '/api/v1/auth/proof']);
   app.use('/api/v1/*', async (c, next) => {
     if (UNAUTHENTICATED_PATHS.has(c.req.path) && c.req.method !== 'DELETE') {
       await next();
@@ -363,6 +364,40 @@ export function createMatterVaultServer(config: AppConfig): ServerContext {
     (c) => {
       deleteCookie(c, SESSION_COOKIE, { path: '/' });
       return c.json({ ok: true as const }, 200);
+    }
+  );
+
+  // Lets an app confirm it reached this vault (not some other device at the same address)
+  // before it sends the key. Unauthenticated by design; it reveals nothing about the key.
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/auth/proof',
+      tags: ['System'],
+      security: [],
+      summary: 'Prove this server holds the API key (HMAC of a client nonce)',
+      description:
+        'Returns HMAC-SHA256(apiKey, "mattervault-server-proof:v1:" + nonce) as hex. Clients compare it with their own computation before sending the key.',
+      request: {
+        body: {
+          content: {
+            'application/json': {
+              schema: z.object({ nonce: z.string().regex(/^[A-Za-z0-9_-]{16,128}$/) }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: { description: 'Proof', content: { 'application/json': { schema: z.object({ proof: z.string() }) } } },
+        409: { description: 'No API key is set', content: { 'application/json': { schema: ApiErrorSchema } } },
+      },
+    }),
+    (c) => {
+      const activeKey = getActiveApiKey(sqlite, config.apiKey);
+      if (!activeKey) {
+        return c.json(jsonError('NO_API_KEY', 'This vault has no API key yet. Generate one in Settings › API.'), 409);
+      }
+      return c.json({ proof: serverProof(activeKey, c.req.valid('json').nonce) }, 200);
     }
   );
 

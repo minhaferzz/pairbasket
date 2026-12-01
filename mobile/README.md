@@ -13,6 +13,11 @@ the vault on the phone so codes open offline, and queues devices added while off
   The QR carries the address the web app was opened with. If that was the self-signed
   HTTPS port, the phone can't trust it yet: open the web app over plain HTTP on your LAN
   (port 8484 by default) before showing the QR, or type the address.
+- **Home and away:** add an away address (Tailscale: a 100.x IP or `*.ts.net` name) in
+  Settings. Each sync tries home first (1.5 s), then away. Before the key is sent anywhere,
+  the server has to prove it holds it: the app sends a random nonce to
+  `POST /api/v1/auth/proof` and checks the HMAC-SHA256 reply with its own key. Another
+  device answering at the same address on someone else's network never gets the key.
 - **Devices:** the same cards, badges and sticker-style labels as the web app, with search,
   area and protocol filters, and Group by area. Tap a device for its codes, Copy code /
   Copy PIN, Copy QR text, details, Edit and Move to Trash.

@@ -1,4 +1,5 @@
 import { parsePairingInput, type Device, type ParseResponse, type Protocol } from '@mattervault/shared';
+import * as Crypto from 'expo-crypto';
 import { addNetworkStateListener } from 'expo-network';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
@@ -8,11 +9,13 @@ import {
   NetworkError,
   assertSafeConnection,
   createApi,
+  normalizeServerUrl,
   type Api,
   type Connection,
   type CreateDeviceInput,
   type UpdateDeviceInput,
 } from './lib/api';
+import { findServer, type Route } from './lib/route';
 import * as store from './lib/storage';
 import {
   EMPTY_SNAPSHOT,
@@ -42,11 +45,28 @@ export interface CheckedCode {
   checkedOnline: boolean;
 }
 
+/** Something answered but couldn't prove it holds the key: not this vault, or a rotated key. */
+export class UnrecognizedServerError extends Error {
+  constructor() {
+    super('Something answered at your vault’s address, but it isn’t your vault, or the key doesn’t match anymore.');
+    this.name = 'UnrecognizedServerError';
+  }
+}
+
+const routeDeps = {
+  fetchImpl: (...args: Parameters<typeof fetch>) => fetch(...args),
+  sha256: async (data: Uint8Array) =>
+    new Uint8Array(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, data as Uint8Array<ArrayBuffer>)),
+  randomBytes: (n: number) => Crypto.getRandomBytes(n),
+};
+
 export type SaveResult = { kind: 'saved'; device: Device } | { kind: 'queued'; item: PendingDevice };
 
 interface VaultContextValue {
   status: Status;
   connection: Connection | null;
+  /** Where the vault was last reached: the home or the away address. Null when unreachable. */
+  route: Route | null;
   snapshot: VaultSnapshot;
   queue: PendingDevice[];
   /** Whether the last request reached the server. Null until the first attempt. */
@@ -55,6 +75,8 @@ interface VaultContextValue {
   lastSyncError: string | null;
   connect: (connection: Connection) => Promise<void>;
   disconnect: () => Promise<void>;
+  /** Sets or clears the away (Tailscale) address. */
+  setAwayUrl: (url: string | null) => Promise<void>;
   sync: () => Promise<void>;
   checkCode: (payload: string, protocol?: Protocol) => Promise<CheckedCode>;
   saveNewDevice: (input: CreateDeviceInput, codes: PendingCode[]) => Promise<SaveResult>;
@@ -83,12 +105,42 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [online, setOnline] = useState<boolean | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [lastSyncError, setLastSyncError] = useState<string | null>(null);
+  const [route, setRoute] = useState<Route | null>(null);
 
   // Refs hold the latest values for async work that outlives a render.
   const snapshotRef = useRef(snapshot);
   const queueRef = useRef(queue);
   const syncingRef = useRef(false);
-  const api = useMemo<Api | null>(() => (connection ? createApi(connection) : null), [connection]);
+  const connectionRef = useRef(connection);
+  const routeRef = useRef<Route | null>(null);
+
+  const applyRoute = useCallback((next: Route | null) => {
+    routeRef.current = next;
+    setRoute(next);
+  }, []);
+
+  /**
+   * The API at the address where the vault proved itself. `fresh` looks again (each sync
+   * does, so moving between home and away is picked up); otherwise the last one is reused.
+   * The key is only ever sent to an address that passed the check.
+   */
+  const ensureApi = useCallback(
+    async (fresh = false): Promise<Api> => {
+      const c = connectionRef.current;
+      if (!c) throw new Error('Not connected to a vault.');
+      if (fresh || !routeRef.current) {
+        const found = await findServer(c, routeDeps);
+        if (!found.route) {
+          applyRoute(null);
+          setOnline(false);
+          throw found.unrecognized ? new UnrecognizedServerError() : new NetworkError();
+        }
+        applyRoute(found.route);
+      }
+      return createApi({ ...c, serverUrl: routeRef.current!.url });
+    },
+    [applyRoute]
+  );
 
   const commitSnapshot = useCallback(async (next: VaultSnapshot) => {
     snapshotRef.current = next;
@@ -109,17 +161,20 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       setOnline(true);
       return result;
     } catch (err) {
-      if (err instanceof NetworkError) setOnline(false);
-      else if (err instanceof ApiClientError) setOnline(true);
+      if (err instanceof NetworkError) {
+        setOnline(false);
+        applyRoute(null); // look for the vault again next time
+      } else if (err instanceof ApiClientError) setOnline(true);
       throw err;
     }
-  }, []);
+  }, [applyRoute]);
 
   const sync = useCallback(async () => {
-    if (!api || syncingRef.current) return;
+    if (!connectionRef.current || syncingRef.current) return;
     syncingRef.current = true;
     setSyncing(true);
     try {
+      const api = await ensureApi(true);
       if (queueRef.current.some((q) => q.state === 'waiting')) {
         const result = await reach(() => push(api, queueRef.current));
         await commitQueue(result.queue);
@@ -133,7 +188,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       syncingRef.current = false;
       setSyncing(false);
     }
-  }, [api, reach, commitQueue, commitSnapshot]);
+  }, [ensureApi, reach, commitQueue, commitSnapshot]);
 
   // Load what's on the phone, then try the server.
   useEffect(() => {
@@ -143,6 +198,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       queueRef.current = q;
       setSnapshot(snap);
       setQueue(q);
+      connectionRef.current = saved;
       setConnection(saved);
       setStatus(saved ? 'ready' : 'disconnected');
     })();
@@ -150,7 +206,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
   // Sync when connected, when the app comes back to the front, and when the network returns.
   useEffect(() => {
-    if (!api) return;
+    if (!connection) return;
     void sync();
     const appSub = AppState.addEventListener('change', (state) => {
       if (state === 'active') void sync();
@@ -162,21 +218,38 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       appSub.remove();
       netSub.remove();
     };
-  }, [api, sync]);
+  }, [connection, sync]);
 
   const connect = useCallback(
     async (next: Connection) => {
       assertSafeConnection(next);
-      const probe = createApi(next);
-      await probe.getMeta(); // throws if unreachable or the key is wrong
+      const found = await findServer(next, routeDeps);
+      if (!found.route) throw found.unrecognized ? new UnrecognizedServerError() : new NetworkError();
+      await createApi({ ...next, serverUrl: found.route.url }).getMeta();
       await store.saveConnection(next);
+      connectionRef.current = next;
+      applyRoute(found.route);
       await commitSnapshot(EMPTY_SNAPSHOT);
       await commitQueue([]);
       setOnline(true);
       setConnection(next);
       setStatus('ready');
     },
-    [commitSnapshot, commitQueue]
+    [commitSnapshot, commitQueue, applyRoute]
+  );
+
+  const setAwayUrl = useCallback(
+    async (url: string | null) => {
+      const c = connectionRef.current;
+      if (!c) return;
+      const next: Connection = { ...c, awayUrl: url?.trim() ? normalizeServerUrl(url) : null };
+      assertSafeConnection(next);
+      await store.saveConnection(next);
+      connectionRef.current = next;
+      setConnection(next);
+      void sync();
+    },
+    [sync]
   );
 
   const disconnect = useCallback(async () => {
@@ -185,15 +258,12 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     queueRef.current = [];
     setSnapshot(EMPTY_SNAPSHOT);
     setQueue([]);
+    connectionRef.current = null;
+    applyRoute(null);
     setConnection(null);
     setOnline(null);
     setStatus('disconnected');
-  }, []);
-
-  const requireApi = useCallback((): Api => {
-    if (!api) throw new Error('Not connected to a vault.');
-    return api;
-  }, [api]);
+  }, [applyRoute]);
 
   /** Folds one changed device into the copy without waiting for the next sync. */
   const upsertDevice = useCallback(
@@ -232,9 +302,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         base.duplicateDeviceId = owner.id;
         base.duplicateBlocking = !(local.protocol === 'homekit' && !local.qrPayload);
       }
-      if (!api) return base;
       try {
-        const res: ParseResponse = await reach(() => api.parse(payload, protocol));
+        const res: ParseResponse = await reach(async () => (await ensureApi()).parse(payload, protocol));
         return {
           ...base,
           suggestedName: res.dcl?.productName ?? null,
@@ -244,18 +313,17 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           checkedOnline: true,
         };
       } catch (err) {
-        if (err instanceof NetworkError) return base;
+        if (err instanceof NetworkError || err instanceof UnrecognizedServerError) return base;
         throw err;
       }
     },
-    [api, reach]
+    [ensureApi, reach]
   );
 
   const saveNewDevice = useCallback(
     async (input: CreateDeviceInput, codes: PendingCode[]): Promise<SaveResult> => {
-      const a = requireApi();
       try {
-        const device = await reach(() => a.createDevice(input));
+        const device = await reach(async () => (await ensureApi()).createDevice(input));
         await upsertDevice(device);
         return { kind: 'saved', device };
       } catch (err) {
@@ -271,57 +339,54 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         return { kind: 'queued', item };
       }
     },
-    [requireApi, reach, upsertDevice, commitQueue]
+    [ensureApi, reach, upsertDevice, commitQueue]
   );
 
   const updateDevice = useCallback(
     async (id: string, input: UpdateDeviceInput) => {
-      const a = requireApi();
-      const device = await reach(() => a.updateDevice(id, input));
+      const device = await reach(async () => (await ensureApi()).updateDevice(id, input));
       await upsertDevice(device);
       return device;
     },
-    [requireApi, reach, upsertDevice]
+    [ensureApi, reach, upsertDevice]
   );
 
   const addCode = useCallback(
     async (id: string, payload: string, protocol?: Protocol) => {
-      const a = requireApi();
-      const device = await reach(() => a.addCode(id, { payload, protocol }));
+      const device = await reach(async () => (await ensureApi()).addCode(id, { payload, protocol }));
       await upsertDevice(device);
       return device;
     },
-    [requireApi, reach, upsertDevice]
+    [ensureApi, reach, upsertDevice]
   );
 
   const deleteDevice = useCallback(
     async (id: string) => {
-      const a = requireApi();
-      await reach(() => a.deleteDevice(id));
+      await reach(async () => (await ensureApi()).deleteDevice(id));
       await commitSnapshot({
         ...snapshotRef.current,
         devices: snapshotRef.current.devices.filter((d) => d.id !== id),
       });
     },
-    [requireApi, reach, commitSnapshot]
+    [ensureApi, reach, commitSnapshot]
   );
 
   const createArea = useCallback(
     async (name: string) => {
-      const area = await reach(() => requireApi().createArea(name));
+      const area = await reach(async () => (await ensureApi()).createArea(name));
       await commitSnapshot({ ...snapshotRef.current, areas: [...snapshotRef.current.areas, area] });
       return area.id;
     },
-    [requireApi, reach, commitSnapshot]
+    [ensureApi, reach, commitSnapshot]
   );
 
   const createCategory = useCallback(
     async (name: string) => {
-      const category = await reach(() => requireApi().createCategory(name));
+      const category = await reach(async () => (await ensureApi()).createCategory(name));
       await commitSnapshot({ ...snapshotRef.current, categories: [...snapshotRef.current.categories, category] });
       return category.id;
     },
-    [requireApi, reach, commitSnapshot]
+    [ensureApi, reach, commitSnapshot]
   );
 
   const removeQueued = useCallback(
@@ -335,18 +400,19 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     async (localId: string) => {
       const item = queueRef.current.find((q) => q.localId === localId);
       if (!item?.existingDeviceId) return null;
-      const device = await reach(() => addToExisting(requireApi(), item, item.existingDeviceId!));
+      const device = await reach(async () => addToExisting(await ensureApi(), item, item.existingDeviceId!));
       if (device) await upsertDevice(device);
       await commitQueue(queueRef.current.filter((q) => q.localId !== localId));
       return device;
     },
-    [requireApi, reach, upsertDevice, commitQueue]
+    [ensureApi, reach, upsertDevice, commitQueue]
   );
 
   const value = useMemo<VaultContextValue>(
     () => ({
       status,
       connection,
+      route,
       snapshot,
       queue,
       online,
@@ -354,6 +420,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       lastSyncError,
       connect,
       disconnect,
+      setAwayUrl,
       sync,
       checkCode,
       saveNewDevice,
@@ -368,6 +435,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     [
       status,
       connection,
+      route,
       snapshot,
       queue,
       online,
@@ -375,6 +443,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       lastSyncError,
       connect,
       disconnect,
+      setAwayUrl,
       sync,
       checkCode,
       saveNewDevice,

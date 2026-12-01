@@ -148,7 +148,7 @@ Interactive documentation is at `/api/docs`, and the OpenAPI 3.1 spec at `/api/v
 
 ## Mobile app
 
-The iPhone and Android app lives in [`mobile/`](mobile/README.md) (Expo, React Native). Link it by scanning the QR under Settings › API › Connect a mobile app. It keeps a copy of your vault on the phone, so codes open and copy without the server; editing needs the server, and devices you add while offline wait on the phone and sync on their own. It only accepts plain `http://` for home-network addresses; anything else needs `https://`.
+The iPhone and Android app lives in [`mobile/`](mobile/README.md) (Expo, React Native). Link it by scanning the QR under Settings › API › Connect a mobile app. It keeps a copy of your vault on the phone, so codes open and copy without the server; editing needs the server, and devices you add while offline wait on the phone and sync on their own. It only accepts plain `http://` for home-network and Tailscale addresses; anything else needs `https://`. You can add an away address (such as Tailscale) in the app's Settings: it tries home first, then away, and only sends the key to a server that first proves it holds it (`POST /api/v1/auth/proof`).
 
 ## Development
 
