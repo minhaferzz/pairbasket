@@ -1,0 +1,384 @@
+import type { Device, ParseResponse } from '@mattervault/shared';
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CATEGORIES, ROOMS, homekitCode, makeDevice, matterCode } from './fixtures.js';
+
+vi.mock('../src/lib/api.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/lib/api.js')>();
+  return {
+    ...actual,
+    api: {
+      parsePayload: vi.fn(),
+      createDevice: vi.fn(),
+      updateDevice: vi.fn(),
+      addCode: vi.fn(),
+      uploadDeviceImage: vi.fn(),
+      createRoom: vi.fn(),
+      createCategory: vi.fn(),
+    },
+  };
+});
+vi.mock('../src/lib/qrScanner.js', () => ({
+  decodeQrFromFile: vi.fn(),
+  decodeQrFromImageData: vi.fn(),
+  resizeImageForUpload: vi.fn(),
+}));
+vi.mock('../src/components/QrDisplay.js', () => ({ QrDisplay: () => null }));
+vi.mock('../src/lib/labelCard.js', () => ({
+  downloadLabelPng: vi.fn(),
+  downloadLabelSvg: vi.fn(),
+  downloadQrPng: vi.fn(),
+}));
+
+import { AddScanModal } from '../src/components/AddScanModal.js';
+import { DeviceCard } from '../src/components/DeviceCard.js';
+import { EditDeviceModal } from '../src/components/EditDeviceModal.js';
+import { RepairModal } from '../src/components/RepairModal.js';
+import { api } from '../src/lib/api.js';
+
+const MATTER = '3497-011-2332';
+const HOMEKIT = '482-91-357';
+const DSK = '18234-50219-33781-04456-29903-61127-08845-52390';
+
+/** A /parse answer for any protocol. */
+function parsed(
+  protocol: 'matter' | 'homekit' | 'zwave',
+  manualCode: string,
+  extra: Partial<ParseResponse> = {}
+): ParseResponse {
+  const decoded =
+    protocol === 'matter'
+      ? { kind: 'manual', shortDiscriminator: 15, passcode: 20202021, payloadCount: 1 }
+      : protocol === 'homekit'
+        ? { kind: 'manual', setupCode: manualCode }
+        : { kind: 'manual', dsk: manualCode, pin: manualCode.slice(0, 5) };
+  return {
+    inputType: 'manual',
+    code: { protocol, qrPayload: null, manualCode, decoded },
+    allPayloads: [],
+    dcl: null,
+    duplicateDeviceId: null,
+    duplicateBlocking: false,
+    ...extra,
+  } as ParseResponse;
+}
+
+/** Answers /parse by guessing the protocol from the digits, as the server does. */
+function parseLikeServer() {
+  vi.mocked(api.parsePayload).mockImplementation(async (payload: string, protocol?: string) => {
+    const digits = payload.replace(/\D/g, '');
+    const p = protocol ?? (digits.length === 8 ? 'homekit' : digits.length === 40 ? 'zwave' : 'matter');
+    if (p === 'homekit') return parsed('homekit', HOMEKIT);
+    if (p === 'zwave') return parsed('zwave', DSK);
+    return parsed('matter', MATTER);
+  });
+}
+
+async function typeCode(user: ReturnType<typeof userEvent.setup>, code: string) {
+  const input = screen.getAllByLabelText('Pairing code').at(-1)!;
+  await user.clear(input);
+  await user.click(input);
+  await user.paste(code);
+}
+
+beforeEach(() => {
+  parseLikeServer();
+});
+
+describe('Typed codes: the protocol choice', () => {
+  function renderAdd() {
+    render(
+      <AddScanModal rooms={ROOMS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
+    );
+    return userEvent.setup();
+  }
+
+  it('picks HomeKit for 8 digits, says so, and asks the server with that protocol', async () => {
+    const user = renderAdd();
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '48291357');
+
+    const group = screen.getByRole('radiogroup', { name: 'This code is for' });
+    expect(within(group).getByRole('radio', { name: 'HomeKit' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText(/Picked from the length/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(api.parsePayload).toHaveBeenCalledWith('48291357', 'homekit');
+    expect(await screen.findByText('HomeKit · setup code')).toBeTruthy();
+  });
+
+  it('switching the protocol re-checks the code against that protocol', async () => {
+    const user = renderAdd();
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '48291357');
+    await user.click(screen.getByRole('radio', { name: 'Z-Wave' }));
+
+    expect(screen.getByText(/A Z-Wave DSK is 40 digits/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Continue' })).toHaveProperty('disabled', true);
+  });
+
+  it('explains a bare Z-Wave PIN', async () => {
+    const user = renderAdd();
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '18234');
+    await user.click(screen.getByRole('radio', { name: 'Z-Wave' }));
+    expect(screen.getByText(/looks like the 5-digit PIN/)).toBeTruthy();
+  });
+
+  it('hides the choice for a QR payload, which names its own protocol', async () => {
+    const user = renderAdd();
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, 'MT:Y.K9042C00KA0648G00');
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+  });
+});
+
+describe('Add: a second code on the same device', () => {
+  it('adds a HomeKit code under the Matter one and saves both', async () => {
+    vi.mocked(api.createDevice).mockResolvedValue(makeDevice());
+    const onClose = vi.fn();
+    render(
+      <AddScanModal rooms={ROOMS} categories={CATEGORIES} onClose={onClose} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '34970112332');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('Matter · manual code')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Add another code' }));
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '48291357');
+    await user.click(screen.getByRole('button', { name: 'Add to this device' }));
+
+    expect(await screen.findByText('HomeKit · setup code')).toBeTruthy();
+    expect(screen.getByText('2 codes')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Save to Vault' }));
+    expect(api.createDevice).toHaveBeenCalledWith(
+      expect.objectContaining({
+        codes: [
+          { payload: MATTER, protocol: 'matter' },
+          { payload: HOMEKIT, protocol: 'homekit' },
+        ],
+      })
+    );
+  });
+
+  it('refuses a second code already in the vault, and the same code twice', async () => {
+    render(
+      <AddScanModal rooms={ROOMS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '34970112332');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByText('Matter · manual code');
+
+    await user.click(screen.getByRole('button', { name: 'Add another code' }));
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '34970112332');
+    await user.click(screen.getByRole('button', { name: 'Add to this device' }));
+    expect(await screen.findByText('That code is already on this device.')).toBeTruthy();
+
+    vi.mocked(api.parsePayload).mockResolvedValue(
+      parsed('homekit', HOMEKIT, { duplicateDeviceId: 'other', duplicateBlocking: true })
+    );
+    await typeCode(user, '48291357');
+    await user.click(screen.getByRole('button', { name: 'Add to this device' }));
+    expect(await screen.findByText(/already in your vault, so it can't be added again/)).toBeTruthy();
+    expect(screen.queryByText('HomeKit · setup code')).toBeNull();
+  });
+
+  it('a repeated HomeKit setup code is only a warning', async () => {
+    vi.mocked(api.parsePayload).mockResolvedValue(
+      parsed('homekit', HOMEKIT, { duplicateDeviceId: 'other', duplicateBlocking: false })
+    );
+    render(
+      <AddScanModal rooms={ROOMS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '48291357');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByText('Another device has the same setup code')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save to Vault' })).toHaveProperty('disabled', false);
+  });
+});
+
+describe('Edit: pairing codes', () => {
+  function renderEdit(device: Device) {
+    const onSaved = vi.fn();
+    render(
+      <EditDeviceModal
+        device={device}
+        rooms={ROOMS}
+        categories={CATEGORIES}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+        onTaxonomyChanged={vi.fn()}
+      />
+    );
+    return { user: userEvent.setup(), onSaved };
+  }
+
+  it("a device's only code can't be removed", () => {
+    renderEdit(makeDevice({ codes: [matterCode(MATTER)] }));
+    expect(screen.getByText("Only code: can't be removed")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+  });
+
+  it('adds a code as NEW and saves it with the rest of the form', async () => {
+    vi.mocked(api.updateDevice).mockResolvedValue(makeDevice());
+    const device = makeDevice({ id: 'eve', codes: [matterCode(MATTER, 'c-matter')] });
+    const { user, onSaved } = renderEdit(device);
+
+    await user.click(screen.getByRole('button', { name: 'Add another code' }));
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '48291357');
+    await user.click(screen.getByRole('button', { name: 'Add to this device' }));
+
+    expect(await screen.findByText('NEW')).toBeTruthy();
+    expect(screen.getByText('2 codes · 1 unsaved')).toBeTruthy();
+    expect(screen.getByText('New codes are saved when you press Save.')).toBeTruthy();
+    expect(api.updateDevice).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(api.updateDevice).toHaveBeenCalledWith(
+      'eve',
+      expect.objectContaining({ codes: [{ id: 'c-matter' }, { payload: HOMEKIT, protocol: 'homekit' }] })
+    );
+    expect(onSaved).toHaveBeenCalled();
+  });
+
+  it('removing a saved code sends the set without it; an untouched set sends no codes', async () => {
+    vi.mocked(api.updateDevice).mockResolvedValue(makeDevice());
+    const device = makeDevice({ id: 'eve', codes: [matterCode(MATTER, 'c-matter'), homekitCode(HOMEKIT, null, 'c-hk')] });
+    const { user } = renderEdit(device);
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(vi.mocked(api.updateDevice).mock.calls[0]![1]).not.toHaveProperty('codes');
+
+    const homekitTile = screen.getByText('HomeKit · setup code').closest<HTMLElement>('.rounded-xl')!;
+    await user.click(within(homekitTile).getByRole('button', { name: 'Remove' }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(vi.mocked(api.updateDevice).mock.calls[1]![1]).toMatchObject({ codes: [{ id: 'c-matter' }] });
+  });
+});
+
+describe('Re-pair with several codes', () => {
+  const zwave = {
+    id: 'c-zw',
+    protocol: 'zwave',
+    qrPayload: null,
+    manualCode: DSK,
+    decoded: { kind: 'manual', dsk: DSK, pin: '18234' },
+    createdAt: '2026-11-01T00:00:00.000Z',
+  } as const;
+
+  function renderRepair(device: Device, onDeviceUpdated = vi.fn()) {
+    render(
+      <RepairModal
+        device={device}
+        onClose={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onToggleFavorite={vi.fn()}
+        onDeviceUpdated={onDeviceUpdated}
+      />
+    );
+    return { user: userEvent.setup(), onDeviceUpdated };
+  }
+
+  it('shows one tab per code and switches between them', async () => {
+    const { user } = renderRepair(makeDevice({ codes: [matterCode(MATTER), homekitCode(HOMEKIT)] }));
+    const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
+    expect(tabs).toEqual(['Matter', 'HomeKit']);
+    expect(screen.getByText('Manual pairing code')).toBeTruthy();
+
+    await user.click(screen.getByRole('tab', { name: 'HomeKit' }));
+    expect(screen.getByText('HomeKit setup code')).toBeTruthy();
+    expect(screen.getByText(/In the Home app, choose Add Accessory/)).toBeTruthy();
+  });
+
+  it('a single code shows no switch', () => {
+    renderRepair(makeDevice({ codes: [matterCode(MATTER)] }));
+    expect(screen.queryByRole('tablist', { name: 'Which code' })).toBeNull();
+  });
+
+  it('Z-Wave leads with the S2 PIN and shows the full DSK', () => {
+    renderRepair(makeDevice({ codes: [zwave as unknown as Device['codes'][number]] }));
+    expect(screen.getByTestId('zwave-pin').textContent).toBe('18234');
+    expect(screen.getByText('Full DSK')).toBeTruthy();
+  });
+
+  it('Add a code reviews the scanned code, then saves it to the device', async () => {
+    const updated = makeDevice({ id: 'eve', codes: [matterCode(MATTER), homekitCode(HOMEKIT)] });
+    vi.mocked(api.addCode).mockResolvedValue(updated);
+    const { user, onDeviceUpdated } = renderRepair(makeDevice({ id: 'eve', codes: [matterCode(MATTER)] }));
+
+    await user.click(screen.getByRole('button', { name: 'Add a code' }));
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '48291357');
+    await user.click(screen.getByRole('button', { name: 'Review code' }));
+    expect(api.addCode).not.toHaveBeenCalled();
+
+    await user.click(await screen.findByRole('button', { name: 'Add to this device' }));
+    expect(api.addCode).toHaveBeenCalledWith('eve', { payload: HOMEKIT, protocol: 'homekit' });
+    expect(onDeviceUpdated).toHaveBeenCalledWith(updated);
+  });
+
+  it("won't add a code that is already on this device", async () => {
+    vi.mocked(api.parsePayload).mockResolvedValue(
+      parsed('matter', MATTER, { duplicateDeviceId: 'eve', duplicateBlocking: true })
+    );
+    const { user } = renderRepair(makeDevice({ id: 'eve', codes: [matterCode(MATTER)] }));
+    await user.click(screen.getByRole('button', { name: 'Add a code' }));
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '34970112332');
+    await act(async () => {
+      await user.click(screen.getByRole('button', { name: 'Review code' }));
+    });
+    expect(await screen.findByText('Already on this device')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add to this device' })).toHaveProperty('disabled', true);
+  });
+});
+
+describe('Device card', () => {
+  it('shows a badge per protocol and the primary code', () => {
+    render(
+      <DeviceCard
+        device={makeDevice({ codes: [matterCode(MATTER), homekitCode(HOMEKIT)] })}
+        viewMode="grid"
+        onSelect={vi.fn()}
+        onToggleFavorite={vi.fn()}
+      />
+    );
+    expect(screen.getByText('Matter')).toBeTruthy();
+    expect(screen.getByText('HomeKit')).toBeTruthy();
+    expect(screen.getByText(MATTER)).toBeTruthy();
+  });
+
+  it('shows the PIN for a Z-Wave device', () => {
+    render(
+      <DeviceCard
+        device={makeDevice({
+          codes: [
+            {
+              id: 'z',
+              protocol: 'zwave',
+              qrPayload: null,
+              manualCode: DSK,
+              decoded: { kind: 'manual', dsk: DSK, pin: '18234' },
+              createdAt: '2026-11-01T00:00:00.000Z',
+            },
+          ],
+        })}
+        viewMode="list"
+        onSelect={vi.fn()}
+        onToggleFavorite={vi.fn()}
+      />
+    );
+    expect(screen.getByText('PIN 18234')).toBeTruthy();
+    expect(screen.getByText('Z-Wave')).toBeTruthy();
+  });
+});

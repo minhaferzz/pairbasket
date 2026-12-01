@@ -1,9 +1,12 @@
 import {
+  PROTOCOL_LABELS,
+  hasProtocol,
   isIncomplete,
   matchesSearch,
   type Category,
   type Device,
   type MetaResponse,
+  type Protocol,
   type Room,
   type Tag,
 } from '@mattervault/shared';
@@ -49,7 +52,7 @@ import {
 } from './lib/secureScan.js';
 
 function describeDevice(d: Device): string {
-  return d.name?.trim() || d.model || d.manufacturer || d.manualCode || 'Unnamed device';
+  return d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
 }
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -80,6 +83,7 @@ export function App() {
   const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [selectedTagNames, setSelectedTagNames] = useState<string[]>([]);
+  const [selectedProtocols, setSelectedProtocols] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list' | 'room'>('grid');
   const [collapsedRooms, setCollapsedRooms] = useState<Set<string>>(() => new Set());
@@ -203,6 +207,17 @@ export function App() {
     return categories.map((c) => ({ value: c.id, label: c.name, count: counts.get(c.id) ?? 0 }));
   }, [devices, categories]);
 
+  // Only offered once the vault holds more than one protocol.
+  const protocolOptions = useMemo(() => {
+    const counts = new Map<Protocol, number>();
+    for (const d of devices) {
+      for (const p of new Set(d.codes.map((c) => c.protocol))) counts.set(p, (counts.get(p) ?? 0) + 1);
+    }
+    return (Object.keys(PROTOCOL_LABELS) as Protocol[])
+      .filter((p) => counts.has(p))
+      .map((p) => ({ value: p, label: PROTOCOL_LABELS[p], count: counts.get(p) ?? 0 }));
+  }, [devices]);
+
   const tagOptions = useMemo(() => {
     const counts = new Map<string, number>();
     for (const d of devices) {
@@ -233,6 +248,12 @@ export function App() {
       if (
         selectedTagNames.length > 0 &&
         !d.tags.some((t) => selectedTagNames.includes(t.name))
+      ) {
+        return false;
+      }
+      if (
+        selectedProtocols.length > 0 &&
+        !selectedProtocols.some((p) => hasProtocol(d, p as Protocol))
       ) {
         return false;
       }
@@ -272,6 +293,7 @@ export function App() {
     selectedRoomIds,
     selectedCategoryIds,
     selectedTagNames,
+    selectedProtocols,
     search,
     sortBy,
     roomMap,
@@ -329,7 +351,8 @@ export function App() {
     showRetired ||
     selectedRoomIds.length > 0 ||
     selectedCategoryIds.length > 0 ||
-    selectedTagNames.length > 0;
+    selectedTagNames.length > 0 ||
+    selectedProtocols.length > 0;
 
   const clearAllFilters = () => {
     setIncompleteOnly(false);
@@ -337,6 +360,7 @@ export function App() {
     setSelectedRoomIds([]);
     setSelectedCategoryIds([]);
     setSelectedTagNames([]);
+    setSelectedProtocols([]);
   };
 
   const handleToggleFavorite = async (device: Device) => {
@@ -607,6 +631,15 @@ export function App() {
                   />
                 )}
 
+                {(protocolOptions.length > 1 || selectedProtocols.length > 0) && (
+                  <MultiSelectDropdown
+                    label="Protocols"
+                    options={protocolOptions}
+                    selected={selectedProtocols}
+                    onChange={setSelectedProtocols}
+                  />
+                )}
+
                 {retiredCount > 0 && (
                   <button
                     type="button"
@@ -748,6 +781,17 @@ export function App() {
                     <X className="w-3 h-3" />
                   </button>
                 ))}
+                {selectedProtocols.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setSelectedProtocols((prev) => prev.filter((x) => x !== p))}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/30 cursor-pointer"
+                  >
+                    <span>Protocol: {PROTOCOL_LABELS[p as Protocol]}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                ))}
                 <button
                   type="button"
                   onClick={clearAllFilters}
@@ -766,7 +810,7 @@ export function App() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search devices, rooms, manual codes..."
+              placeholder="Search devices, rooms, codes..."
               className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826]"
             />
           </div>
@@ -982,6 +1026,10 @@ export function App() {
           }}
           onDelete={(dev) => void handleDeleteDevice(dev)}
           onToggleFavorite={(dev) => void handleToggleFavorite(dev)}
+          onDeviceUpdated={(dev) => {
+            setActiveDevice(dev);
+            void refreshAll();
+          }}
         />
       )}
 

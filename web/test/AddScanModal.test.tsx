@@ -25,16 +25,24 @@ import { decodeQrFromFile, resizeImageForUpload } from '../src/lib/qrScanner.js'
 const MANUAL = '3497-011-2332';
 const QR = 'MT:Y.K9042C00KA0648G00';
 
-function parseResult(overrides: Partial<ParseResponse> = {}): ParseResponse {
+/** A /parse answer for a Matter code; `qrPayload` and `manualCode` describe the code itself. */
+function parseResult(
+  overrides: Partial<ParseResponse> & { qrPayload?: string | null; manualCode?: string } = {}
+): ParseResponse {
+  const { qrPayload = null, manualCode = '34970112332', ...rest } = overrides;
   return {
     inputType: 'manual',
-    qrPayload: null,
-    manualCode: '34970112332',
-    decoded: { vendorId: null, productId: null, discriminator: null, shortDiscriminator: 15, passcode: 20202021, serialNumber: null },
+    code: {
+      protocol: 'matter',
+      qrPayload,
+      manualCode,
+      decoded: { kind: 'manual', shortDiscriminator: 15, passcode: 20202021, payloadCount: 1 },
+    },
     allPayloads: [],
     dcl: null,
     duplicateDeviceId: null,
-    ...overrides,
+    duplicateBlocking: Boolean(rest.duplicateDeviceId),
+    ...rest,
   } as ParseResponse;
 }
 
@@ -119,8 +127,8 @@ describe('AddScanModal · step 1, Type code (MV-10)', () => {
     expect(api.parsePayload).not.toHaveBeenCalled();
     await advance(DEBOUNCE_MS);
     expect(api.parsePayload).toHaveBeenCalledTimes(1);
-    expect(api.parsePayload).toHaveBeenCalledWith(MANUAL);
-    expect(screen.getByText('Valid manual code')).toBeTruthy();
+    expect(api.parsePayload).toHaveBeenCalledWith(MANUAL, 'matter');
+    expect(screen.getByText('Valid Matter manual code')).toBeTruthy();
     // Checking a code never jumps ahead on its own.
     expect(onCodeStep()).toBe(true);
   });
@@ -134,7 +142,7 @@ describe('AddScanModal · step 1, Type code (MV-10)', () => {
     await advance(DEBOUNCE_MS);
 
     expect(api.parsePayload).toHaveBeenCalledTimes(1);
-    expect(api.parsePayload).toHaveBeenCalledWith(QR);
+    expect(api.parsePayload).toHaveBeenCalledWith(QR, undefined);
   });
 
   it('a slow answer for an earlier input is ignored', async () => {
@@ -152,7 +160,7 @@ describe('AddScanModal · step 1, Type code (MV-10)', () => {
     expect(screen.getByText('Valid Matter QR code')).toBeTruthy();
 
     await act(async () => slow.resolve(parseResult()));
-    expect(screen.queryByText('Valid manual code')).toBeNull();
+    expect(screen.queryByText('Valid Matter manual code')).toBeNull();
     expect(screen.getByText('Valid Matter QR code')).toBeTruthy();
   });
 
@@ -161,7 +169,7 @@ describe('AddScanModal · step 1, Type code (MV-10)', () => {
     await typeAndContinue(user);
 
     expect(onDetails()).toBe(true);
-    expect(screen.getByText('Manual code')).toBeTruthy();
+    expect(screen.getByText('Matter · manual code')).toBeTruthy();
     expect(screen.getByTestId('confirmed-code').textContent).toBe('34970112332');
     expect(screen.queryByRole('tab')).toBeNull();
   });
@@ -213,7 +221,7 @@ describe('AddScanModal · step 2, Details', () => {
       parseResult({ inputType: 'qr', qrPayload: QR, dcl: { vendorName: 'Acme', productName: 'Smart Plug', deviceType: null, source: 'live' } })
     );
     await typeAndContinue(user, QR);
-    expect(screen.getByText('Matter QR code')).toBeTruthy();
+    expect(screen.getByText('Matter · QR code')).toBeTruthy();
     expect(screen.getByLabelText('Name')).toHaveProperty('value', 'Desk Lamp');
     expect(screen.getByLabelText('Model')).toHaveProperty('value', 'My own model');
   });
@@ -237,7 +245,7 @@ describe('AddScanModal · step 2, Details', () => {
     await advance(0);
 
     expect(api.createDevice).toHaveBeenCalledWith(
-      expect.objectContaining({ manualCode: '34970112332', name: 'Desk Lamp' })
+      expect.objectContaining({ codes: [{ payload: '34970112332', protocol: 'matter' }], name: 'Desk Lamp' })
     );
     expect(props.onSaved).toHaveBeenCalled();
     expect(props.onClose).toHaveBeenCalled();
@@ -278,7 +286,7 @@ describe('AddScanModal · step 2, Details', () => {
     await user.click(screen.getByRole('button', { name: 'Save to Vault' }));
     await advance(0);
 
-    expect(screen.getByText('This pairing code already exists in your vault.')).toBeTruthy();
+    expect(screen.getByText('One of these codes already exists in your vault.')).toBeTruthy();
     expect(props.onClose).not.toHaveBeenCalled();
     expect(onDetails()).toBe(true);
   });
@@ -321,7 +329,7 @@ describe('AddScanModal · scan several devices', () => {
   beforeEach(() => {
     URL.createObjectURL = vi.fn(() => 'blob:sticker');
     URL.revokeObjectURL = vi.fn();
-    vi.mocked(decodeQrFromFile).mockResolvedValue({ text: QR, isMatter: true } as never);
+    vi.mocked(decodeQrFromFile).mockResolvedValue({ text: QR, isPairingCode: true } as never);
     vi.mocked(resizeImageForUpload).mockResolvedValue(new Blob(['x']));
     vi.mocked(api.parsePayload).mockResolvedValue(
       parseResult({ inputType: 'qr', qrPayload: QR, manualCode: '34970112332' })
@@ -379,7 +387,7 @@ describe('AddScanModal · scan several devices', () => {
 
     await waitFor(() =>
       expect(api.createDevice).toHaveBeenCalledWith(
-        expect.objectContaining({ qrPayload: QR, roomId: 'room-office' })
+        expect.objectContaining({ codes: [{ payload: QR, protocol: 'matter' }], roomId: 'room-office' })
       )
     );
     expect(api.uploadDeviceImage).toHaveBeenCalledWith('new-1', 'sticker', expect.any(Blob), 'sticker.jpg');
@@ -418,7 +426,7 @@ describe('AddScanModal · scan several devices', () => {
     await user.click(screen.getByRole('tab', { name: 'Photo' }));
     await uploadSticker(user);
     expect(await screen.findByText('Step 2 of 2 · Details')).toBeTruthy();
-    expect(screen.getByText('Matter QR code')).toBeTruthy();
+    expect(screen.getByText('Matter · QR code')).toBeTruthy();
     expect(screen.getByAltText('Sticker photo')).toBeTruthy();
     expect(api.createDevice).not.toHaveBeenCalled();
   });

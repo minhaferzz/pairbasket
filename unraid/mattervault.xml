@@ -9,7 +9,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/minhaferzz/mattervault</Support>
   <Project>https://github.com/minhaferzz/mattervault</Project>
-  <Overview>Self-hosted vault for storing, decoding, organizing, and printing Matter pairing QR codes and manual setup codes. Stores data in SQLite with an automatic human-readable /data/vault.json mirror.</Overview>
+  <Overview>Self-hosted vault for storing, decoding, organizing, and printing smart-home pairing codes: Matter, HomeKit and Z-Wave QR codes and setup codes, with several codes per device. Stores data in SQLite with an automatic human-readable /data/vault.json mirror.</Overview>
   <Category>HomeAutomation: Tools:</Category>
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>
   <TemplateURL/>

@@ -1,6 +1,23 @@
 import type { Category, Device, Room } from '@mattervault/shared';
 import { Check, Star } from 'lucide-react';
+import { PROTOCOL_BADGE, PROTOCOL_LABELS, deviceProtocols, typedCode } from '../lib/codes.js';
 import { QrDisplay } from './QrDisplay.js';
+
+/** One badge per protocol the device has a code for. */
+export function ProtocolBadges({ device }: { device: Pick<Device, 'codes'> }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      {deviceProtocols(device).map((p) => (
+        <span
+          key={p}
+          className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${PROTOCOL_BADGE[p]}`}
+        >
+          {PROTOCOL_LABELS[p]}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 interface DeviceCardProps {
   device: Device;
@@ -32,7 +49,15 @@ export function DeviceCard({
   const statusLabel =
     device.status === 'storage' ? 'In Storage' : device.status === 'retired' ? 'Retired' : null;
 
-  const displayTitle = device.name || device.model || device.manufacturer || 'Unnamed Matter Device';
+  const displayTitle = device.name || device.model || device.manufacturer || 'Unnamed device';
+  const primary = device.codes[0];
+  // The thumbnail is the first code with a QR; the text is the primary code as typed.
+  const qrPayload = device.codes.find((c) => c.qrPayload)?.qrPayload ?? null;
+  const codeText = primary
+    ? primary.protocol === 'zwave'
+      ? `PIN ${typedCode(primary)}`
+      : primary.manualCode
+    : null;
   const subtitle = [device.manufacturer, device.name ? device.model : null]
     .filter(Boolean)
     .join(' · ');
@@ -91,8 +116,8 @@ export function DeviceCard({
         <div className="flex items-center gap-3 min-w-0">
           {selectionBox}
           <div className="shrink-0 rounded-lg border border-slate-200 bg-white p-0.5">
-            {device.qrPayload ? (
-              <QrDisplay value={device.qrPayload} size={36} />
+            {qrPayload ? (
+              <QrDisplay value={qrPayload} size={36} />
             ) : (
               <div className="w-9 h-9 flex items-center justify-center text-[11px] font-mono font-bold text-slate-500 bg-slate-100 rounded">
                 PIN
@@ -120,14 +145,12 @@ export function DeviceCard({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {device.manualCode && (
+          {codeText && (
             <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148]">
-              {device.manualCode}
+              {codeText}
             </span>
           )}
-          <span className="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">
-            {device.qrPayload ? 'QR + PIN' : 'Manual Only'}
-          </span>
+          <ProtocolBadges device={device} />
           {starButton}
         </div>
       </div>
@@ -177,12 +200,12 @@ export function DeviceCard({
             {starButton}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-            {subtitle || 'Matter Device'}
+            {subtitle || (primary ? `${PROTOCOL_LABELS[primary.protocol]} device` : 'Device')}
           </div>
         </div>
         <div className="shrink-0 rounded-lg border border-slate-200 bg-white p-1">
-          {device.qrPayload ? (
-            <QrDisplay value={device.qrPayload} size={46} />
+          {qrPayload ? (
+            <QrDisplay value={qrPayload} size={46} />
           ) : (
             <div className="w-11 h-11 flex items-center justify-center text-xs font-mono font-bold text-slate-500 bg-slate-100 rounded">
               PIN
@@ -193,10 +216,8 @@ export function DeviceCard({
 
       <div className="space-y-2">
         <div className="font-mono text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] flex items-center justify-between">
-          <span>{device.manualCode ?? 'QR Only'}</span>
-          <span className="text-slate-500 dark:text-slate-400">
-            {device.qrPayload ? 'QR + PIN' : 'Manual Only'}
-          </span>
+          <span>{codeText}</span>
+          <ProtocolBadges device={device} />
         </div>
         {device.tags.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">

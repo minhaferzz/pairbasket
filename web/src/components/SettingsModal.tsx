@@ -40,7 +40,7 @@ type SettingsTab = 'organize' | 'backup' | 'trash' | 'mobile';
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function describeDevice(d: Device): string {
-  return d.name?.trim() || d.model || d.manufacturer || d.manualCode || 'Unnamed device';
+  return d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
 }
 
 const formatDate = (iso: string) =>
@@ -793,7 +793,7 @@ export function SettingsModal({
                     <div className="min-w-0">
                       <div className="font-medium truncate">{describeDevice(item)}</div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {item.manualCode && <span className="font-mono">{item.manualCode} · </span>}
+                        {item.codes[0] && <span className="font-mono">{item.codes[0].manualCode} · </span>}
                         Deleted {formatDate(item.deletedAt)} · removed for good{' '}
                         {formatDate(item.purgeAt)}
                       </div>

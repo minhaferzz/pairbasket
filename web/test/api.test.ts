@@ -48,7 +48,7 @@ describe('api client', () => {
         },
       })
     );
-    const err = await caught(api.createDevice({ manualCode: '3497-011-2332' }));
+    const err = await caught(api.createDevice({ codes: [{ payload: '3497-011-2332' }] }));
     expect(err.status).toBe(409);
     expect(err.code).toBe('DUPLICATE_PAYLOAD');
     expect(err.message).toBe('A device with this pairing code already exists');

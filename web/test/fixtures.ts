@@ -1,16 +1,24 @@
-import type { Category, Device, MetaResponse, Room } from '@mattervault/shared';
+import type { Category, Device, MetaResponse, PairingCode, Room } from '@mattervault/shared';
 import type { TrashedDevice } from '../src/lib/api.js';
 
 let seq = 0;
+
+/** A saved Matter code with a typed (manual) code only. */
+export function matterCode(manualCode: string, id = `code-${manualCode}`): PairingCode {
+  return { id, protocol: 'matter', qrPayload: null, manualCode, decoded: null, createdAt: '2026-11-01T00:00:00.000Z' };
+}
+
+/** A saved HomeKit setup code. */
+export function homekitCode(manualCode: string, qrPayload: string | null = null, id = `code-${manualCode}`): PairingCode {
+  return { id, protocol: 'homekit', qrPayload, manualCode, decoded: null, createdAt: '2026-11-01T00:00:00.000Z' };
+}
 
 export function makeDevice(overrides: Partial<Device> = {}): Device {
   seq += 1;
   return {
     id: `dev-${seq}`,
     name: `Device ${seq}`,
-    protocol: 'matter',
-    qrPayload: null,
-    manualCode: `3497-011-${String(1000 + seq)}`,
+    codes: [matterCode(`3497-011-${String(1000 + seq)}`, `code-${seq}`)],
     vendorId: null,
     productId: null,
     categoryId: 'cat-light',
@@ -26,7 +34,6 @@ export function makeDevice(overrides: Partial<Device> = {}): Device {
     deviceImagePath: null,
     purchaseDate: null,
     tags: [],
-    decoded: null,
     createdAt: '2026-11-01T00:00:00.000Z',
     updatedAt: '2026-11-01T00:00:00.000Z',
     deletedAt: null,

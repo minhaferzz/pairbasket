@@ -1,8 +1,10 @@
-import type { Category, Device, Room } from '@mattervault/shared';
-import { Upload, X } from 'lucide-react';
+import type { Category, Device, PairingCode, ParseResponse, Room } from '@mattervault/shared';
+import { Plus, Upload, X } from 'lucide-react';
 import { useState } from 'react';
-import { api } from '../lib/api.js';
+import { ApiClientError, api } from '../lib/api.js';
 import { resizeImageForUpload } from '../lib/qrScanner.js';
+import { CodeCapture, duplicateNote } from './CodeCapture.js';
+import { CodeTile } from './CodeTile.js';
 import { Select } from './Select.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
 
@@ -36,6 +38,32 @@ export function EditDeviceModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stickerFile, setStickerFile] = useState<Blob | null>(null);
+  // Codes: the saved ones still kept, plus new ones. Both apply only when Save is pressed.
+  const [keptCodes, setKeptCodes] = useState<PairingCode[]>(device.codes);
+  const [newCodes, setNewCodes] = useState<ParseResponse[]>([]);
+  const [addingCode, setAddingCode] = useState(false);
+  const codeCount = keptCodes.length + newCodes.length;
+  const codesChanged = newCodes.length > 0 || keptCodes.length !== device.codes.length;
+
+  const handleNewCode = (res: ParseResponse) => {
+    const key = (protocol: string, payload: string) => `${protocol}:${payload}`;
+    const incoming = key(res.code.protocol, res.code.qrPayload ?? res.code.manualCode);
+    const listed = [
+      ...keptCodes.map((c) => key(c.protocol, c.qrPayload ?? c.manualCode)),
+      ...newCodes.map((c) => key(c.code.protocol, c.code.qrPayload ?? c.code.manualCode)),
+    ];
+    if (listed.includes(incoming) || (res.duplicateDeviceId === device.id && res.duplicateBlocking)) {
+      setError('That code is already on this device.');
+      return;
+    }
+    if (res.duplicateDeviceId && res.duplicateBlocking) {
+      setError("That code is already in your vault, so it can't be added again.");
+      return;
+    }
+    setError(null);
+    setNewCodes((prev) => [...prev, res]);
+    setAddingCode(false);
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,6 +86,17 @@ export function EditDeviceModal({
         status,
         tagNames,
         notes: notes || null,
+        ...(codesChanged
+          ? {
+              codes: [
+                ...keptCodes.map((c) => ({ id: c.id })),
+                ...newCodes.map((c) => ({
+                  payload: c.code.qrPayload ?? c.code.manualCode,
+                  protocol: c.code.protocol,
+                })),
+              ],
+            }
+          : {}),
       });
 
       if (stickerFile) {
@@ -67,7 +106,13 @@ export function EditDeviceModal({
 
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save changes');
+      setError(
+        err instanceof ApiClientError && err.status === 409
+          ? 'One of the new codes is already in your vault.'
+          : err instanceof Error
+            ? err.message
+            : 'Failed to save changes'
+      );
     } finally {
       setSaving(false);
     }
@@ -100,6 +145,91 @@ export function EditDeviceModal({
             {error}
           </div>
         )}
+
+        <div className="space-y-2 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold">Pairing codes</span>
+            <span className="text-slate-500 dark:text-slate-400">
+              {codeCount} {codeCount === 1 ? 'code' : 'codes'}
+              {newCodes.length > 0 ? ` · ${newCodes.length} unsaved` : ''}
+            </span>
+          </div>
+          {keptCodes.map((c) => (
+            <CodeTile
+              key={c.id}
+              code={c}
+              action={
+                codeCount > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setKeptCodes((prev) => prev.filter((k) => k.id !== c.id))}
+                    className="px-2 py-2 font-semibold text-slate-500 dark:text-slate-400 hover:underline cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 max-w-[5.5rem] text-right">
+                    Only code: can't be removed
+                  </span>
+                )
+              }
+            />
+          ))}
+          {newCodes.map((c, i) => (
+            <CodeTile
+              key={`new-${c.code.protocol}-${c.code.qrPayload ?? c.code.manualCode}`}
+              code={c.code}
+              isNew
+              warning={duplicateNote(c, device.id)}
+              action={
+                <button
+                  type="button"
+                  onClick={() => setNewCodes((prev) => prev.filter((_, j) => j !== i))}
+                  className="px-2 py-2 font-semibold text-slate-500 dark:text-slate-400 hover:underline cursor-pointer"
+                >
+                  Remove
+                </button>
+              }
+            />
+          ))}
+          {addingCode ? (
+            <div className="rounded-xl border border-blue-500/60 p-3 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-sm">Add another code</span>
+                <button
+                  type="button"
+                  onClick={() => setAddingCode(false)}
+                  className="font-semibold text-slate-500 dark:text-slate-400 hover:underline cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+              <CodeCapture
+                active={addingCode}
+                ownDeviceId={device.id}
+                onCode={handleNewCode}
+                onStatus={() => {}}
+                onError={setError}
+                continueLabel="Add to this device"
+              />
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setAddingCode(true);
+              }}
+              className="h-11 w-full rounded-xl border border-dashed border-slate-300 dark:border-[#334155] text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-blue-500"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Add another code
+            </button>
+          )}
+          {newCodes.length > 0 && (
+            <p className="text-orange-700 dark:text-orange-300">New codes are saved when you press Save.</p>
+          )}
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div className="sm:col-span-2">

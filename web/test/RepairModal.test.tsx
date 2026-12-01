@@ -18,8 +18,16 @@ const device = {
   name: 'Desk Lamp',
   manufacturer: 'Acme',
   model: 'L1',
-  qrPayload: 'MT:Y.K9042C00KA0648G00',
-  manualCode: '3497-011-2332',
+  codes: [
+    {
+      id: 'c1',
+      protocol: 'matter',
+      qrPayload: 'MT:Y.K9042C00KA0648G00',
+      manualCode: '3497-011-2332',
+      decoded: null,
+      createdAt: '2026-11-01T00:00:00.000Z',
+    },
+  ],
   tags: [],
   isFavorite: false,
   status: 'active',

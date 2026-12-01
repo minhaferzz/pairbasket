@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { CATEGORIES, ROOMS, makeDevice, makeTrashed } from './fixtures.js';
+import { CATEGORIES, ROOMS, makeDevice, makeTrashed, matterCode } from './fixtures.js';
 
 vi.mock('../src/lib/api.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/api.js')>();
@@ -23,7 +23,7 @@ vi.mock('../src/components/QrDisplay.js', () => ({ QrDisplay: () => null }));
 import { SettingsModal } from '../src/components/SettingsModal.js';
 import { api } from '../src/lib/api.js';
 
-const lamp = makeTrashed({ id: 'lamp', name: 'Desk Lamp', manualCode: '3497-011-2332' });
+const lamp = makeTrashed({ id: 'lamp', name: 'Desk Lamp', codes: [matterCode('3497-011-2332')] });
 const plug = makeTrashed({ id: 'plug', name: 'Kettle Plug' });
 
 let confirmSpy: MockInstance<(message?: string) => boolean>;

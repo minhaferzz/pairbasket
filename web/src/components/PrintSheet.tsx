@@ -1,5 +1,6 @@
 import type { Category, Device, Room } from '@mattervault/shared';
 import { ArrowLeft, Printer } from 'lucide-react';
+import { PROTOCOL_LABELS } from '../lib/codes.js';
 import { QrDisplay } from './QrDisplay.js';
 
 interface PrintSheetProps {
@@ -66,14 +67,16 @@ export function PrintSheet({ devices, rooms, categories, onBack }: PrintSheetPro
               const room = d.roomId ? roomMap.get(d.roomId) : undefined;
               const cat = d.categoryId ? catMap.get(d.categoryId) : undefined;
               const title = d.name || d.model || d.manufacturer || 'Unnamed Device';
+              // The QR shown is the first code that has one; every code is listed as text.
+              const qrCode = d.codes.find((c) => c.qrPayload);
               return (
                 <div
                   key={d.id}
                   className="border border-slate-300 rounded-lg p-3 flex items-center gap-3 break-inside-avoid"
                 >
                   <div className="shrink-0 border border-slate-200 rounded p-1 bg-white">
-                    {d.qrPayload ? (
-                      <QrDisplay value={d.qrPayload} size={68} />
+                    {qrCode?.qrPayload ? (
+                      <QrDisplay value={qrCode.qrPayload} size={68} />
                     ) : (
                       <div className="w-[68px] h-[68px] flex flex-col items-center justify-center bg-slate-100 text-slate-600 rounded text-[11px] font-mono font-bold">
                         <span>MANUAL</span>
@@ -87,11 +90,21 @@ export function PrintSheet({ devices, rooms, categories, onBack }: PrintSheetPro
                       {room?.name ?? 'Unassigned'}
                       {cat ? ` · ${cat.name}` : ''}
                     </div>
-                    {d.manualCode && (
-                      <div className="font-mono text-xs font-bold text-slate-900 pt-1">
-                        {d.manualCode}
-                      </div>
-                    )}
+                    <div className="pt-1 space-y-0.5">
+                      {d.codes.map((c) => (
+                        <div key={c.id} className="text-xs text-slate-900">
+                          {d.codes.length > 1 || c.protocol !== 'matter' ? (
+                            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mr-1">
+                              {PROTOCOL_LABELS[c.protocol]}
+                              {qrCode && c.id === qrCode.id && d.codes.length > 1 ? ' (QR)' : ''}
+                            </span>
+                          ) : null}
+                          <span className="font-mono font-bold">
+                            {c.protocol === 'zwave' && c.decoded ? `PIN ${c.decoded.pin}` : c.manualCode}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                     {d.locationDetail && (
                       <div className="text-[11px] text-slate-500 truncate">{d.locationDetail}</div>
                     )}

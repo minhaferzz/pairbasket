@@ -3,7 +3,10 @@ import type {
   Device,
   ExportBundle,
   MetaResponse,
+  PairingCodeInput,
+  PairingCodeUpdate,
   ParseResponse,
+  Protocol,
   Room,
   Tag,
 } from '@mattervault/shared';
@@ -91,11 +94,12 @@ export const api = {
     }),
 
   lock: () => request<{ ok: true }>('/api/v1/auth/session', { method: 'DELETE' }),
-  parsePayload: (payload: string) =>
+  /** `protocol` is only a hint for typed digits; scanned QR codes name their own protocol. */
+  parsePayload: (payload: string, protocol?: Protocol) =>
     request<ParseResponse>('/api/v1/parse', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ payload }),
+      body: JSON.stringify(protocol ? { payload, protocol } : { payload }),
     }),
 
   listDevices: (params?: {
@@ -119,8 +123,7 @@ export const api = {
 
   createDevice: (data: {
     name?: string | null;
-    qrPayload?: string | null;
-    manualCode?: string | null;
+    codes: PairingCodeInput[];
     categoryId?: string | null;
     roomId?: string | null;
     locationDetail?: string | null;
@@ -138,12 +141,22 @@ export const api = {
       body: JSON.stringify(data),
     }),
 
-  updateDevice: (id: string, data: Record<string, unknown>) =>
+  updateDevice: (id: string, data: Record<string, unknown> & { codes?: PairingCodeUpdate[] }) =>
     request<Device>(`/api/v1/devices/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     }),
+
+  addCode: (deviceId: string, code: PairingCodeInput) =>
+    request<Device>(`/api/v1/devices/${deviceId}/codes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(code),
+    }),
+
+  removeCode: (deviceId: string, codeId: string) =>
+    request<Device>(`/api/v1/devices/${deviceId}/codes/${codeId}`, { method: 'DELETE' }),
 
   deleteDevice: (id: string) =>
     request<{ ok: true }>(`/api/v1/devices/${id}`, { method: 'DELETE' }),

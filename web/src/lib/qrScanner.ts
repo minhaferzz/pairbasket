@@ -1,4 +1,5 @@
 import { prepareZXingModule, readBarcodes, type ReaderOptions } from 'zxing-wasm/reader';
+import { isSelfDescribingCode } from '@mattervault/shared';
 import zxingWasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
 
 let modulePrepared = false;
@@ -18,13 +19,13 @@ function ensureZXing(): void {
 
 export interface DecodeFileResult {
   text: string;
-  isMatter: boolean;
+  /** A Matter, HomeKit or Z-Wave pairing QR code, rather than some other QR code. */
+  isPairingCode: boolean;
   allFound: string[];
 }
 
-function isMatterQrText(text: string): boolean {
-  return text.trim().toUpperCase().startsWith('MT:');
-}
+/** Matter (MT:), HomeKit (X-HM://) or Z-Wave (90…) pairing QR codes. */
+const isPairingQrText = (text: string): boolean => isSelfDescribingCode(text);
 
 async function readImageDataCodes(
   imageData: ImageData,
@@ -53,8 +54,8 @@ export async function decodeQrFromImageData(
 ): Promise<string | null> {
   const texts = await readImageDataCodes(imageData, extraOptions);
   if (texts.length === 0) return null;
-  const matterMatch = texts.find(isMatterQrText);
-  return matterMatch ?? texts[0];
+  const pairingMatch = texts.find(isPairingQrText);
+  return pairingMatch ?? texts[0];
 }
 
 async function loadImageElement(file: Blob): Promise<HTMLImageElement> {
@@ -90,8 +91,8 @@ function renderCropToImageData(
 
 /**
  * Multi-scale, multi-crop QR decoding on an uploaded or camera-captured photo.
- * Stops immediately if an `MT:` Matter QR is found; otherwise remembers any
- * non-Matter QR found so the UI can report what was actually scanned.
+ * Stops immediately if a pairing QR (Matter, HomeKit or Z-Wave) is found; otherwise
+ * remembers any other QR found so the UI can report what was actually scanned.
  */
 export async function decodeQrFromFile(file: Blob): Promise<DecodeFileResult | null> {
   ensureZXing();
@@ -141,11 +142,11 @@ export async function decodeQrFromFile(file: Blob): Promise<DecodeFileResult | n
     for (const text of hits) {
       allFound.add(text);
     }
-    const matter = hits.find(isMatterQrText);
-    if (matter) {
+    const pairing = hits.find(isPairingQrText);
+    if (pairing) {
       return {
-        text: matter,
-        isMatter: true,
+        text: pairing,
+        isPairingCode: true,
         allFound: [...allFound],
       };
     }
@@ -155,7 +156,7 @@ export async function decodeQrFromFile(file: Blob): Promise<DecodeFileResult | n
     const list = [...allFound];
     return {
       text: list[0],
-      isMatter: false,
+      isPairingCode: false,
       allFound: list,
     };
   }

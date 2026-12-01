@@ -1,15 +1,16 @@
 # MatterVault
 
-A self-hosted vault for your Matter pairing codes. Scan the QR sticker or type the 11- or 21-digit code once, and you'll have it when a device needs re-pairing after a factory reset, long after the sticker or box is gone.
+A self-hosted vault for your smart-home pairing codes: Matter, HomeKit and Z-Wave. Scan the QR sticker or type the code once, and you'll have it when a device needs re-pairing after a factory reset, long after the sticker or box is gone.
 
 It runs as one Docker container (Unraid template included), stores everything in SQLite with a readable `vault.json` copy beside it, and has a documented REST API for a future mobile app.
 
 ## Features
 
-- **Add devices quickly.** Scan the QR sticker with your phone's camera, upload a photo, or type the code. MatterVault decodes it, checks it, and fills in the manufacturer and model from the public [CSA DCL](https://on.dcl.csa-iot.org) when known. Your pairing codes are never sent anywhere.
+- **Add devices quickly.** Scan the QR sticker with your phone's camera, upload a photo, or type the code. MatterVault recognizes Matter (`MT:` QR codes and 11- or 21-digit codes), HomeKit (`X-HM://` QR codes and 8-digit setup codes) and Z-Wave (SmartStart QR codes and 40-digit DSKs), and checks each one. For Matter devices it fills in the manufacturer and model from the public [CSA DCL](https://on.dcl.csa-iot.org) when known. Your pairing codes are never sent anywhere.
+- **One device, several codes.** Many devices ship with both a Matter and a HomeKit sticker. Use **Add another code** when adding or editing a device, or **Add a code** from its re-pair view, so both live on one entry.
 - **Scan several at once.** Turn on **Scan several devices** to save each sticker the moment it's read, optionally straight into a room, and add names later.
-- **Re-pair in seconds.** Open any device for a large, high-contrast QR code and its formatted manual code, ready to scan from your controller. You can also download the QR code or a printable label.
-- **Organize.** Rooms, categories, tags, favorites and search. The **Incomplete** filter shows devices still missing a name, room or category, and bulk edit changes many devices at once.
+- **Re-pair in seconds.** Open any device for a large, high-contrast QR code and its code, ready to scan from your controller. A device with several codes has a switch to pick the one your controller wants. For Z-Wave, the S2 PIN comes first, with the full DSK and SmartStart QR code below it. You can also download the QR code or a printable label.
+- **Organize.** Rooms, categories, tags, favorites and search (by name or any code). Once your vault holds more than one kind of code, a **Protocols** filter appears. The **Incomplete** filter shows devices still missing a name, room or category, and bulk edit changes many devices at once.
 - **Nothing lost to one click.** Deletes go to a Trash with **Undo**, kept for 30 days. Deleting a room or category tells you how many devices it affects.
 - **Print a paper backup** of every code with the **Print Sheet** view.
 - **Backups built in.** Scheduled database snapshots, a live JSON mirror, and full export and import (JSON, or ZIP with photos).
@@ -104,7 +105,7 @@ Everything lives in `/data`:
 | `uploads/` | Sticker and device photos |
 | `certs/` | The built-in HTTPS certificate |
 
-**Settings → Backups** lets you take a snapshot now, download any snapshot, export everything as JSON or ZIP (with photos), and import an export. Imports show a preview first. Rooms and categories are matched by name, so importing from another MatterVault doesn't create a second "Kitchen". Devices in Trash are left out of exports and `vault.json`, but are included in `.db` snapshots.
+**Settings → Backups** lets you take a snapshot now, download any snapshot, export everything as JSON or ZIP (with photos), and import an export. Imports show a preview first, and exports from earlier versions of MatterVault still import. Rooms and categories are matched by name, so importing from another MatterVault doesn't create a second "Kitchen". Devices in Trash are left out of exports and `vault.json`, but are included in `.db` snapshots.
 
 **Upgrades** are applied automatically when a new version starts. Before changing your database, MatterVault saves a copy to `backups/pre-migration-…db`. These copies aren't deleted automatically. To roll back: stop the container, replace `mattervault.db` with the copy (and delete `mattervault.db-wal` and `mattervault.db-shm`), then run the previous version. MatterVault won't start on a database from a newer version.
 
@@ -139,10 +140,11 @@ All settings are environment variables. The defaults suit most installs.
 Interactive documentation is at `/api/docs`, and the OpenAPI 3.1 spec at `/api/v1/openapi.json`. The spec covers every route, including photos and export, so you can generate a typed client from it.
 
 - **Authentication** follows `AUTH_MODE`. Apps send `Authorization: Bearer <key>`.
+- **Codes:** each device has a `codes` array (`protocol`, `qrPayload`, `manualCode` and the decoded fields), primary first and never empty. Create a device with `codes: [{ "payload": "MT:…" }]`, where `payload` is a scanned QR payload or typed digits. Typed digits are read by their length (8 HomeKit, 11 or 21 Matter, 40 Z-Wave) unless you add `"protocol"`. `PATCH /api/v1/devices/{id}` with `codes` replaces the set: keep a code with `{ "id" }`, add one with `{ "payload" }`. `POST /api/v1/devices/{id}/codes` and `DELETE /api/v1/devices/{id}/codes/{codeId}` add or remove one. `POST /api/v1/parse` checks a code without saving it.
 - **Sync:** `GET /api/v1/meta` returns `lastModified`, which changes on any edit. `GET /api/v1/devices?updatedSince=<time>` returns what changed since then, including deleted devices (with `deletedAt` set) so apps can remove them. An app offline for longer than the Trash retention period should do a full sync.
-- **Search and filters:** `GET /api/v1/devices` accepts `q`, `unsorted=true` (the web app's Incomplete filter), `roomId`, `categoryId`, `tag` and `status`.
+- **Search and filters:** `GET /api/v1/devices` accepts `q`, `unsorted=true` (the web app's Incomplete filter), `roomId`, `categoryId`, `tag`, `status` and `protocol`.
 - **Deleting** moves devices to Trash. Restore them with `POST /api/v1/trash/{id}/restore`.
-- **Errors** always look like `{ "error": { "code", "message", "details" } }`. Common codes: `409 DUPLICATE_PAYLOAD` (that pairing code is already in the vault), `422 INVALID_MATTER_PAYLOAD` (not a valid Matter code), `401 UNAUTHORIZED` and `429 TOO_MANY_ATTEMPTS`. Unexpected errors return a generic message with an `errorId` that matches a line in the container log.
+- **Errors** always look like `{ "error": { "code", "message", "details" } }`. Common codes: `409 DUPLICATE_PAYLOAD` (that pairing code is already in the vault), `422 INVALID_PAIRING_CODE` (not a valid code), `422 LAST_CODE` (removing a device's only code), `401 UNAUTHORIZED` and `429 TOO_MANY_ATTEMPTS`. Unexpected errors return a generic message with an `errorId` that matches a line in the container log.
 
 ## Development
 
