@@ -151,7 +151,7 @@ All settings are environment variables, and the defaults suit most installs.
 
 The iPhone and Android app lives in [`mobile/`](mobile/README.md). Link it under **Settings → Phones → Connect a phone**: scan the QR in the app. The QR works once, for 10 minutes, and the phone trades it for a key of its own. On the phone itself, **Open in the PairBasket app** does the same without a second screen. Disconnect any one phone from the same page without touching the others.
 
-The app keeps a copy of your devices, so codes open and copy without the server. Devices added offline wait on the phone and sync on their own. You can add an away address, such as Tailscale: the app tries home first, then away. It only sends the key to a server that first proves it holds it. Plain `http://` is accepted only for home-network and Tailscale addresses.
+The app keeps a copy of your devices, so codes open and copy without the server. Devices added offline wait on the phone and sync on their own. You can add an away address, such as Tailscale: the app checks both at once and uses home when it answers, so it switches without a wait and needs no Wi-Fi name or location permission. It only sends the key to a server that first proves it holds it. Plain `http://` is accepted only for home-network and Tailscale addresses.
 
 ## API
 

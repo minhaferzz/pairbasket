@@ -119,3 +119,71 @@ describe('findServer with a phone’s own key', () => {
     expect(found).toMatchObject({ route: null, revoked: true, outdated: false, unrecognized: false });
   });
 });
+
+describe('findServer asks home and away at once', () => {
+  /** Servers holding the key that answer after a delay, or never ('hang', until cancelled). */
+  function timed(servers: Record<string, number | 'hang'>) {
+    const cancelled: string[] = [];
+    const fetchImpl = vi.fn(
+      (url: string, init: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          const base = Object.keys(servers).find((s) => url.startsWith(s))!;
+          const signal = init.signal as AbortSignal;
+          signal.addEventListener('abort', () => {
+            cancelled.push(base);
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+          const delay = servers[base]!;
+          if (delay === 'hang') return;
+          setTimeout(() => {
+            const { nonce } = JSON.parse(String(init.body)) as { nonce: string };
+            const proof = crypto.createHmac('sha256', KEY).update(`${SERVER_PROOF_LABEL}${nonce}`).digest('hex');
+            resolve(new Response(JSON.stringify({ proof }), { status: 200 }));
+          }, delay);
+        }),
+    );
+    return { fetchImpl: fetchImpl as unknown as typeof fetch, cancelled };
+  }
+  const both = { serverUrl: HOME, apiKey: KEY, awayUrl: AWAY };
+
+  it('away from home, uses the away address after the short grace, not home’s full wait', async () => {
+    const { fetchImpl, cancelled } = timed({ [HOME]: 'hang', [AWAY]: 10 });
+    const start = Date.now();
+    const result = await findServer(both, { fetchImpl, sha256, randomBytes, homeGraceMs: 100 });
+    expect(result.route).toEqual({ name: 'away', url: AWAY });
+    expect(Date.now() - start).toBeLessThan(600);
+    // The home request doesn't keep going.
+    expect(cancelled).toContain(HOME);
+  });
+
+  it('prefers home when it proves itself within the grace, even after away', async () => {
+    const { fetchImpl } = timed({ [HOME]: 60, [AWAY]: 5 });
+    const result = await findServer(both, { fetchImpl, sha256, randomBytes, homeGraceMs: 300 });
+    expect(result.route).toEqual({ name: 'home', url: HOME });
+  });
+
+  it('keeps the away address when home answers only after the grace', async () => {
+    const { fetchImpl } = timed({ [HOME]: 400, [AWAY]: 5 });
+    const result = await findServer(both, { fetchImpl, sha256, randomBytes, homeGraceMs: 50 });
+    expect(result.route).toEqual({ name: 'away', url: AWAY });
+  });
+
+  it('at home, uses home as soon as it answers, without waiting for away', async () => {
+    const { fetchImpl, cancelled } = timed({ [HOME]: 5, [AWAY]: 'hang' });
+    const start = Date.now();
+    const result = await findServer(both, { fetchImpl, sha256, randomBytes });
+    expect(result.route).toEqual({ name: 'home', url: HOME });
+    expect(Date.now() - start).toBeLessThan(500);
+    expect(cancelled).toContain(AWAY);
+  });
+
+  it('asks both at the same time', async () => {
+    const { fetchImpl } = timed({ [HOME]: 'hang', [AWAY]: 'hang' });
+    void findServer(both, { fetchImpl, sha256, randomBytes });
+    await new Promise((done) => setTimeout(done, 20));
+    expect(vi.mocked(fetchImpl).mock.calls.map(([url]) => url)).toEqual([
+      `${HOME}/api/v1/auth/proof`,
+      `${AWAY}/api/v1/auth/proof`,
+    ]);
+  });
+});
