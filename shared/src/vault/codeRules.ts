@@ -1,9 +1,4 @@
-import {
-  PairingCodeError,
-  decodeStoredCode,
-  parsePairingInput,
-  type ParsedPairingCode,
-} from '../codes.js';
+import { PairingCodeError, decodeStoredCode, parsePairingInput, type ParsedPairingCode } from '../codes.js';
 import type { PairingCode, PairingCodeInput, Protocol } from '../schemas.js';
 
 /** The fields that identify a code: what the live-code unique indexes compare. */
@@ -102,7 +97,6 @@ export function lookupIdsFor(inputs: PairingCodeInput[]): { vendorId: number; pr
 const messageOf = (err: unknown) => String((err as { message?: unknown } | null)?.message ?? '');
 
 /** The unique live-code indexes refused a write (a race the checks can't close). */
-export const isDuplicateCodeError = (err: unknown) =>
-  /UNIQUE constraint failed: pairing_codes\./.test(messageOf(err));
+export const isDuplicateCodeError = (err: unknown) => /UNIQUE constraint failed: pairing_codes\./.test(messageOf(err));
 
 export const isForeignKeyError = (err: unknown) => /FOREIGN KEY constraint failed/.test(messageOf(err));

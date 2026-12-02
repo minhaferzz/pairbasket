@@ -56,7 +56,7 @@ describe('device filters (MV-14 / MV-21)', () => {
     expect(matchesSearch(base, '   ')).toBe(true);
   });
 
-  it('filters by protocol across all of a device\'s codes', () => {
+  it("filters by protocol across all of a device's codes", () => {
     expect(hasProtocol(base, 'matter')).toBe(true);
     expect(hasProtocol(base, 'homekit')).toBe(true);
     expect(hasProtocol(base, 'zwave')).toBe(false);

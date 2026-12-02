@@ -92,7 +92,9 @@ describe('sync pull', () => {
     expect(first.body.records.every((r: any) => r.kind === 'category')).toBe(true);
     const cursor = first.body.nextSeq;
 
-    const device = (await call(ctx, 'POST', '/api/v1/devices', { name: 'Lamp', codes: [{ payload: CHIP_QR }], tagNames: ['Thread'] })).body;
+    const device = (
+      await call(ctx, 'POST', '/api/v1/devices', { name: 'Lamp', codes: [{ payload: CHIP_QR }], tagNames: ['Thread'] })
+    ).body;
     await call(ctx, 'DELETE', '/api/v1/categories/cat_other');
     const next = await pull(ctx, cursor);
     expect(next.body.records.map((r: any) => `${r.kind}:${r.name}`).sort()).toEqual(['device:Lamp', 'tag:Thread']);
@@ -122,14 +124,23 @@ describe('sync push', () => {
       { opId: opId(), kind: 'device', op: 'upsert', id: 'phone-device-1', fields: { name: 'Lamp', codes: [CHIP] } },
     ]);
     expect(res.status).toBe(200);
-    expect(res.body.results).toEqual([{ opId: expect.any(String), status: 'applied', id: 'phone-device-1', created: true }]);
+    expect(res.body.results).toEqual([
+      { opId: expect.any(String), status: 'applied', id: 'phone-device-1', created: true },
+    ]);
     expect((await call(ctx, 'GET', '/api/v1/devices/phone-device-1')).body.name).toBe('Lamp');
   });
 
   it('merges a sticker another client already saved, and answers a retry the same way', async () => {
     const ctx = server();
-    const saved = (await call(ctx, 'POST', '/api/v1/devices', { name: 'Hall light', codes: [{ payload: CHIP_QR }] })).body;
-    const op = { opId: 'scan-1', kind: 'device', op: 'upsert', id: 'phone-device-2', fields: { codes: [CHIP, HOMEKIT] } };
+    const saved = (await call(ctx, 'POST', '/api/v1/devices', { name: 'Hall light', codes: [{ payload: CHIP_QR }] }))
+      .body;
+    const op = {
+      opId: 'scan-1',
+      kind: 'device',
+      op: 'upsert',
+      id: 'phone-device-2',
+      fields: { codes: [CHIP, HOMEKIT] },
+    };
     const first = await push(ctx, [op]);
     expect(first.body.results[0]).toMatchObject({ status: 'merged', id: saved.id });
     expect((await call(ctx, 'GET', `/api/v1/devices/${saved.id}`)).body.codes).toHaveLength(2);
@@ -153,7 +164,9 @@ describe('sync push', () => {
     const device = (await call(ctx, 'POST', '/api/v1/devices', { codes: [{ payload: CHIP_QR }] })).body;
     const fd = new FormData();
     fd.append('file', new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' }), 'x.jpg');
-    const photo = (await (await ctx.app.request(`/api/v1/devices/${device.id}/images/sticker`, { method: 'POST', body: fd })).json()) as any;
+    const photo = (await (
+      await ctx.app.request(`/api/v1/devices/${device.id}/images/sticker`, { method: 'POST', body: fd })
+    ).json()) as any;
     const file = path.join(ctx.config.uploadsDir, photo.path);
     const res = await push(ctx, [
       { opId: opId(), kind: 'device', op: 'delete', id: device.id },
@@ -187,7 +200,9 @@ describe('sync push', () => {
   it('needs the API key like every other route', async () => {
     const ctx = server(undefined, { authMode: 'apikey', apiKey: 'secret-key-1234567890' });
     expect((await pull(ctx)).status).toBe(401);
-    const res = await ctx.app.request('/api/v1/sync/pull', { headers: { Authorization: 'Bearer secret-key-1234567890' } });
+    const res = await ctx.app.request('/api/v1/sync/pull', {
+      headers: { Authorization: 'Bearer secret-key-1234567890' },
+    });
     expect(res.status).toBe(200);
   });
 });

@@ -126,7 +126,7 @@ export function filterOptions(
     areas: { id: string; name: string }[];
     categories: { id: string; name: string }[];
     tags: { name: string }[];
-  },
+  }
 ): FilterChoices {
   const count = (pred: (d: Device) => boolean) => devices.filter(pred).length;
   const protocolCounts = new Map<Protocol, number>();

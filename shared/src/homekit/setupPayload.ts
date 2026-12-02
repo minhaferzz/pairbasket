@@ -164,8 +164,6 @@ export function encodeHomeKitQr(params: {
   if (!isValidHomeKitSetupCode(digits)) throw new HomeKitParseError('Invalid setup code');
   if (!/^[0-9A-Z]{4}$/.test(params.setupId)) throw new HomeKitParseError('Setup ID is 4 characters, 0-9 or A-Z');
   const value =
-    BigInt(Number(digits)) |
-    (BigInt((params.flags ?? 0b0010) & 0xf) << 27n) |
-    (BigInt(params.category & 0xff) << 31n);
+    BigInt(Number(digits)) | (BigInt((params.flags ?? 0b0010) & 0xf) << 27n) | (BigInt(params.category & 0xff) << 31n);
   return HOMEKIT_QR_PREFIX + value.toString(36).toUpperCase().padStart(9, '0') + params.setupId;
 }

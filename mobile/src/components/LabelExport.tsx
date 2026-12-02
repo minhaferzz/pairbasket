@@ -20,7 +20,7 @@ export interface LabelExportHandle {
  */
 export const LabelExport = forwardRef<LabelExportHandle, { code: LabelCode; title: string }>(function LabelExport(
   { code, title },
-  ref,
+  ref
 ) {
   const card = useRef<ComponentRef<typeof View>>(null);
   const qr = useRef<ComponentRef<typeof View>>(null);

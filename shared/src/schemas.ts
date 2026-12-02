@@ -33,12 +33,7 @@ export const DecodedHomeKitFieldsSchema = z.object({
 });
 export type DecodedHomeKitFields = z.infer<typeof DecodedHomeKitFieldsSchema>;
 
-export const ZWaveSecurityClassSchema = z.enum([
-  's2Unauthenticated',
-  's2Authenticated',
-  's2AccessControl',
-  's0Legacy',
-]);
+export const ZWaveSecurityClassSchema = z.enum(['s2Unauthenticated', 's2Authenticated', 's2AccessControl', 's0Legacy']);
 
 export const DecodedZWaveFieldsSchema = z.object({
   kind: z.enum(['qr', 'manual']),
@@ -120,10 +115,7 @@ export const PairingCodeInputSchema = z.object({
 export type PairingCodeInput = z.infer<typeof PairingCodeInputSchema>;
 
 /** In an update, the device's full set of codes: existing ones by id, new ones by payload. */
-export const PairingCodeUpdateSchema = z.union([
-  z.object({ id: z.string().min(1) }),
-  PairingCodeInputSchema,
-]);
+export const PairingCodeUpdateSchema = z.union([z.object({ id: z.string().min(1) }), PairingCodeInputSchema]);
 export type PairingCodeUpdate = z.infer<typeof PairingCodeUpdateSchema>;
 
 export const MAX_CODES_PER_DEVICE = 10;
@@ -204,20 +196,20 @@ export const DeviceSchema = z.object({
 export type Device = z.infer<typeof DeviceSchema>;
 
 export const CreateDeviceSchema = z.object({
-    name: z.string().trim().max(150).nullable().optional(),
-    codes: z.array(PairingCodeInputSchema).min(1).max(MAX_CODES_PER_DEVICE),
-    categoryId: z.string().nullable().optional(),
-    areaId: z.string().nullable().optional(),
-    locationDetail: z.string().trim().max(250).nullable().optional(),
-    manufacturer: z.string().trim().max(120).nullable().optional(),
-    model: z.string().trim().max(120).nullable().optional(),
-    serialNumber: z.string().trim().max(120).nullable().optional(),
-    status: DeviceStatusSchema.optional().default('active'),
-    isFavorite: z.boolean().optional().default(false),
-    notes: z.string().max(4000).nullable().optional(),
-    purchaseDate: z.string().max(32).nullable().optional(),
-    tagNames: z.array(z.string().trim().min(1).max(60)).optional().default([]),
-  });
+  name: z.string().trim().max(150).nullable().optional(),
+  codes: z.array(PairingCodeInputSchema).min(1).max(MAX_CODES_PER_DEVICE),
+  categoryId: z.string().nullable().optional(),
+  areaId: z.string().nullable().optional(),
+  locationDetail: z.string().trim().max(250).nullable().optional(),
+  manufacturer: z.string().trim().max(120).nullable().optional(),
+  model: z.string().trim().max(120).nullable().optional(),
+  serialNumber: z.string().trim().max(120).nullable().optional(),
+  status: DeviceStatusSchema.optional().default('active'),
+  isFavorite: z.boolean().optional().default(false),
+  notes: z.string().max(4000).nullable().optional(),
+  purchaseDate: z.string().max(32).nullable().optional(),
+  tagNames: z.array(z.string().trim().min(1).max(60)).optional().default([]),
+});
 
 export const UpdateDeviceSchema = z.object({
   name: z.string().trim().max(150).nullable().optional(),

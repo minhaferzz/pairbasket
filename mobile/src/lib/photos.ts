@@ -42,14 +42,14 @@ export class PhotoStore {
   constructor(
     private readonly db: SqlDb,
     private readonly files: PhotoFiles,
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = Date.now
   ) {}
 
   private row(deviceId: string): PhotoRow | undefined {
     return this.db.get<PhotoRow>(
       'SELECT device_id, file, server_path, pending FROM photos WHERE device_id = ? AND kind = ?',
       deviceId,
-      KIND,
+      KIND
     );
   }
 
@@ -65,7 +65,7 @@ export class PhotoStore {
     const out: Record<string, string> = {};
     for (const r of this.db.all<{ device_id: string; file: string }>(
       'SELECT device_id, file FROM photos WHERE kind = ? AND file IS NOT NULL',
-      KIND,
+      KIND
     )) {
       out[r.device_id] = this.files.uri(r.file);
     }
@@ -83,7 +83,7 @@ export class PhotoStore {
       deviceId,
       KIND,
       name,
-      syncing ? 'upload' : null,
+      syncing ? 'upload' : null
     );
     if (old?.file) this.files.remove(old.file);
   }
@@ -134,7 +134,7 @@ export class PhotoStore {
   async sync(transport: PhotoTransport): Promise<void> {
     // Removals first.
     for (const r of this.db.all<PhotoRow>(
-      "SELECT device_id, file, server_path, pending FROM photos WHERE pending = 'delete'",
+      "SELECT device_id, file, server_path, pending FROM photos WHERE pending = 'delete'"
     )) {
       await transport.remove(r.device_id);
       // As with an upload, the phone's copy of the device follows at once.
@@ -149,7 +149,7 @@ export class PhotoStore {
 
     // New photos taken here.
     for (const r of this.db.all<PhotoRow>(
-      "SELECT device_id, file, server_path, pending FROM photos WHERE pending = 'upload'",
+      "SELECT device_id, file, server_path, pending FROM photos WHERE pending = 'upload'"
     )) {
       const device = serverPath(r.device_id);
       if (!device || !r.file) {
@@ -184,7 +184,7 @@ export class PhotoStore {
           'UPDATE photos SET server_path = ?, pending = NULL WHERE device_id = ? AND kind = ?',
           path,
           r.device_id,
-          KIND,
+          KIND
         );
         this.db.run('UPDATE devices SET sticker_image_path = ? WHERE id = ?', path, r.device_id);
       });
@@ -192,7 +192,7 @@ export class PhotoStore {
 
     // The server's photos: download new or changed ones, drop ones it removed.
     const devices = this.db.all<{ id: string; path: string | null }>(
-      'SELECT id, sticker_image_path AS path FROM devices',
+      'SELECT id, sticker_image_path AS path FROM devices'
     );
     for (const d of devices) {
       const r = this.row(d.id);
@@ -212,7 +212,7 @@ export class PhotoStore {
         d.id,
         KIND,
         name,
-        d.path,
+        d.path
       );
       if (r?.file) this.files.remove(r.file);
     }
@@ -227,12 +227,12 @@ export class PhotoStore {
   /** Clears photos of devices that are gone, and files nothing points to. */
   sweep(): void {
     for (const r of this.db.all<PhotoRow>(
-      'SELECT device_id, file, server_path, pending FROM photos WHERE device_id NOT IN (SELECT id FROM devices)',
+      'SELECT device_id, file, server_path, pending FROM photos WHERE device_id NOT IN (SELECT id FROM devices)'
     )) {
       this.forget(r);
     }
     const kept = new Set(
-      this.db.all<{ file: string }>('SELECT file FROM photos WHERE file IS NOT NULL').map((r) => r.file),
+      this.db.all<{ file: string }>('SELECT file FROM photos WHERE file IS NOT NULL').map((r) => r.file)
     );
     for (const name of this.files.list()) if (!kept.has(name)) this.files.remove(name);
   }
@@ -245,7 +245,11 @@ export const PHOTO_MAX_SIDE = 1600;
  * The size to shrink a photo to so its longest side is at most `max`, keeping its shape.
  * Null when it's already that small (it's kept as it is).
  */
-export function fitWithin(width: number, height: number, max = PHOTO_MAX_SIDE): { width: number; height: number } | null {
+export function fitWithin(
+  width: number,
+  height: number,
+  max = PHOTO_MAX_SIDE
+): { width: number; height: number } | null {
   const longest = Math.max(width, height);
   if (!(longest > max)) return null;
   const scale = max / longest;

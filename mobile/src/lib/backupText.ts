@@ -62,14 +62,17 @@ export function describeImport(s: {
 }): string[] {
   const lines: string[] = [];
   if (s.added) lines.push(`${plural(s.added, 'new device')} will be added.`);
-  if (s.updated) lines.push(`${plural(s.updated, 'device')} you already have will be replaced with the file’s version.`);
+  if (s.updated)
+    lines.push(`${plural(s.updated, 'device')} you already have will be replaced with the file’s version.`);
   if (s.skipped)
-    lines.push(`${plural(s.skipped, 'device')} you already have will be left as ${s.skipped === 1 ? 'it is' : 'they are'}.`);
+    lines.push(
+      `${plural(s.skipped, 'device')} you already have will be left as ${s.skipped === 1 ? 'it is' : 'they are'}.`
+    );
   if (s.restored) lines.push(`${plural(s.restored, 'device')} will come back from Trash.`);
   if (s.invalid) lines.push(`${plural(s.invalid, 'device')} in the file can’t be read and will be skipped.`);
   const created = [
     s.areasCreated ? plural(s.areasCreated, 'area') : null,
-    s.categoriesCreated ? s.categoriesCreated === 1 ? '1 category' : `${s.categoriesCreated} categories` : null,
+    s.categoriesCreated ? (s.categoriesCreated === 1 ? '1 category' : `${s.categoriesCreated} categories`) : null,
   ].filter(Boolean);
   if (created.length) lines.push(`${created.join(' and ')} will be created.`);
   if (!lines.length) lines.push('Nothing in this file would change what you have.');

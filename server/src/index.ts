@@ -22,7 +22,7 @@ const ipv6Ranges = config.trustedProxyIps.filter((entry) => entry.includes(':') 
 if (ipv6Ranges.length) {
   console.warn(
     `[PairBasket] TRUSTED_PROXY_IPS has IPv6 ranges, which aren't supported and are ignored: ${ipv6Ranges.join(', ')}. ` +
-      'List the proxy\'s IPv6 address itself, or an IPv4 range.'
+      "List the proxy's IPv6 address itself, or an IPv4 range."
   );
 }
 
@@ -88,9 +88,7 @@ if (config.autoTls) {
       }
     );
   } else {
-    console.warn(
-      `[PairBasket] AUTO_TLS is enabled, but cert/key not found at ${config.tlsCertPath}`
-    );
+    console.warn(`[PairBasket] AUTO_TLS is enabled, but cert/key not found at ${config.tlsCertPath}`);
   }
 }
 

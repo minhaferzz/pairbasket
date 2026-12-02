@@ -10,7 +10,7 @@ import { exportFile } from './exportFiles';
 export async function downloadAndShare(
   source: { url: string; headers: Record<string, string> },
   filename: string,
-  mimeType: string,
+  mimeType: string
 ): Promise<void> {
   let file: File;
   try {

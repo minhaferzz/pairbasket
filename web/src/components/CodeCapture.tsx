@@ -435,8 +435,7 @@ export function CodeCapture({
       <button
         type="button"
         onClick={() => setChooserOpen(true)}
-        className="font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
-      >
+        className="font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
         {shownProtocol ? `Not ${PROTOCOL_LABELS[shownProtocol]}?` : 'Which kind of code is this?'}
       </button>
     ) : null;
@@ -447,8 +446,7 @@ export function CodeCapture({
       <div
         role="tablist"
         aria-label="How to get the code"
-        className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-night-800 border border-slate-200 dark:border-night-700 text-xs font-medium"
-      >
+        className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-night-800 border border-slate-200 dark:border-night-700 text-xs font-medium">
         {TABS.map(({ key, label, Icon }) => (
           <button
             key={key}
@@ -460,8 +458,7 @@ export function CodeCapture({
               tab === key
                 ? 'bg-white dark:bg-night-850 text-slate-900 dark:text-white font-semibold shadow-xs'
                 : 'text-slate-500 dark:text-slate-400'
-            }`}
-          >
+            }`}>
             <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>{label}</span>
           </button>
@@ -494,8 +491,7 @@ export function CodeCapture({
                         torchOn
                           ? 'bg-amber-500 border-amber-500 text-white'
                           : 'border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800'
-                      }`}
-                    >
+                      }`}>
                       <Flashlight className="w-3.5 h-3.5" />
                       <span>{torchOn ? 'Light on' : 'Torch'}</span>
                     </button>
@@ -503,8 +499,7 @@ export function CodeCapture({
                   <button
                     type="button"
                     onClick={() => setFacingMode((m) => (m === 'environment' ? 'user' : 'environment'))}
-                    className="h-9 px-3 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800 font-medium inline-flex items-center gap-1.5 cursor-pointer"
-                  >
+                    className="h-9 px-3 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800 font-medium inline-flex items-center gap-1.5 cursor-pointer">
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Flip camera</span>
                   </button>
@@ -552,16 +547,14 @@ export function CodeCapture({
                         setSwitching(true);
                         void onSwitch().catch(() => setSwitching(false));
                       }}
-                      className="h-11 w-full px-4 rounded-lg border border-emerald-600/60 bg-white/70 dark:bg-night-850/70 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
-                    >
+                      className="h-11 w-full px-4 rounded-lg border border-emerald-600/60 bg-white/70 dark:bg-night-850/70 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-wait">
                       <Lock className="w-4 h-4 shrink-0" />
                       <span>{switching ? 'Saving…' : switchLabel}</span>
                     </button>
                   ) : (
                     <a
                       href={httpsScanUrl(switchPort, undefined, undefined, switchTarget)}
-                      className="h-11 w-full px-4 rounded-lg border border-emerald-600/60 bg-white/70 dark:bg-night-850/70 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold inline-flex items-center justify-center gap-2"
-                    >
+                      className="h-11 w-full px-4 rounded-lg border border-emerald-600/60 bg-white/70 dark:bg-night-850/70 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold inline-flex items-center justify-center gap-2">
                       <Lock className="w-4 h-4 shrink-0" />
                       <span>{switchLabel}</span>
                     </a>
@@ -574,8 +567,8 @@ export function CodeCapture({
               {switchPort && (
                 // Opening the vault over HTTPS from the start makes every switch unnecessary.
                 <p data-testid="https-bookmark-tip" className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Tip: bookmark <span className="font-mono break-all">{httpsHome(switchPort)}</span> once this
-                  phone trusts it, and you won't see this step again.
+                  Tip: bookmark <span className="font-mono break-all">{httpsHome(switchPort)}</span> once this phone
+                  trusts it, and you won't see this step again.
                 </p>
               )}
             </div>
@@ -592,8 +585,7 @@ export function CodeCapture({
               const file = e.dataTransfer.files?.[0];
               if (file) void processFile(file);
             }}
-            className="block rounded-xl border-2 border-dashed border-slate-300 dark:border-night-600 bg-slate-50 dark:bg-night-800 p-8 text-center space-y-2 cursor-pointer hover:border-brand-500 focus-within:ring-2 focus-within:ring-brand-400"
-          >
+            className="block rounded-xl border-2 border-dashed border-slate-300 dark:border-night-600 bg-slate-50 dark:bg-night-800 p-8 text-center space-y-2 cursor-pointer hover:border-brand-500 focus-within:ring-2 focus-within:ring-brand-400">
             <Upload className="w-7 h-7 mx-auto text-slate-400" />
             <div className="text-xs font-semibold">Take or choose a photo of the sticker</div>
             <div className="text-xs text-slate-500 dark:text-slate-400">
@@ -668,7 +660,11 @@ export function CodeCapture({
                   : manualCodeName(parsed.code.protocol)}
               </span>
               {dupNote && <span className="text-amber-600 dark:text-amber-400 font-semibold">· {dupNote}</span>}
-              {chooserLink && <span aria-hidden="true" className="text-slate-400">·</span>}
+              {chooserLink && (
+                <span aria-hidden="true" className="text-slate-400">
+                  ·
+                </span>
+              )}
               {chooserLink}
             </div>
           )}
@@ -690,8 +686,7 @@ export function CodeCapture({
                       shownProtocol === p
                         ? 'border-brand-500 bg-brand-500/10 text-brand-700 dark:text-brand-300'
                         : 'border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
+                    }`}>
                     {PROTOCOL_LABELS[p]}
                   </button>
                 ))}
@@ -707,8 +702,7 @@ export function CodeCapture({
             type="button"
             onClick={() => void handleContinue()}
             disabled={!rawInput.trim() || Boolean(parseError) || checking}
-            className="h-11 w-full rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer disabled:cursor-not-allowed"
-          >
+            className="h-11 w-full rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer disabled:cursor-not-allowed">
             {checking ? 'Checking…' : continueLabel}
           </button>
         </div>

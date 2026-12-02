@@ -173,10 +173,12 @@ npm run build --workspace=shared   # once: the server and web app use the built 
 npm run dev                        # server on :3000 and the web app with hot reload
 npm test
 npm run typecheck
+npm run lint
+npm run format                     # Prettier; CI checks it
 npm run build
 ```
 
-There are three workspaces: `shared` (code parsing and types), `server` (the Hono API and SQLite) and `web` (the React app). The mobile app is not a workspace: it has its own lockfile and is left out of the Docker image (see [mobile/README.md](mobile/README.md)). CI runs the typecheck and tests on every push before building the image.
+There are three workspaces: `shared` (code parsing and types), `server` (the Hono API and SQLite) and `web` (the React app). The mobile app is not a workspace: it has its own lockfile and is left out of the Docker image (see [mobile/README.md](mobile/README.md)). CI checks every pull request: typecheck, lint, formatting and tests, for the mobile app too. See [CONTRIBUTING.md](CONTRIBUTING.md) for setting up and sending changes, and [SECURITY.md](SECURITY.md) for reporting a security problem.
 
 ## License
 

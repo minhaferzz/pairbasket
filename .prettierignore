@@ -1,0 +1,18 @@
+# Built, installed or generated
+**/dist/
+**/node_modules/
+data/
+coverage/
+package-lock.json
+mobile/ios/
+mobile/android/
+mobile/.expo/
+mobile/src/generated/
+scripts/embedded-licenses/
+web/public/
+
+# Prose is written by hand
+*.md
+
+# Local tool folders
+.codesight/

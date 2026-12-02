@@ -1,6 +1,14 @@
 import { PROTOCOL_LABELS, type Device } from '@pairbasket/shared';
 import { Stack, useRouter } from 'expo-router';
-import { ArrowUpDown, ChevronDown, GalleryHorizontalEnd, Merge, Pencil, SlidersHorizontal, Trash2 } from 'lucide-react-native';
+import {
+  ArrowUpDown,
+  ChevronDown,
+  GalleryHorizontalEnd,
+  Merge,
+  Pencil,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, BackHandler, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
 
@@ -28,7 +36,6 @@ import { useVault } from '@/vault';
 type Item = { key: string; data: CardData; open: () => void; longPress?: () => void; selected?: boolean };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
 
 export default function DevicesScreen() {
   const { colors } = useTheme();
@@ -60,7 +67,7 @@ export default function DevicesScreen() {
   const categoryName = useMemo(() => new Map(snapshot.categories.map((c) => [c.id, c.name])), [snapshot.categories]);
   const names = useMemo(
     () => ({ areaName: (id: string) => areaName.get(id), categoryName: (id: string) => categoryName.get(id) }),
-    [areaName, categoryName],
+    [areaName, categoryName]
   );
   const options = useMemo(
     () =>
@@ -69,12 +76,12 @@ export default function DevicesScreen() {
         categories: snapshot.categories,
         tags: snapshot.tags,
       }),
-    [snapshot.devices, snapshot.areas, snapshot.categories, snapshot.tags],
+    [snapshot.devices, snapshot.areas, snapshot.categories, snapshot.tags]
   );
 
   const visible = useMemo(
     () => sortDevices(filterDevices(snapshot.devices, criteria, names), sortBy, names),
-    [snapshot.devices, criteria, sortBy, names],
+    [snapshot.devices, criteria, sortBy, names]
   );
 
   const stopSelecting = useCallback(() => {
@@ -115,7 +122,7 @@ export default function DevicesScreen() {
         stopSelecting();
         setCriteria({ ...NO_CRITERIA, incompleteOnly: true });
       }),
-    [stopSelecting],
+    [stopSelecting]
   );
   useEffect(() => {
     if (!selecting) return;
@@ -131,7 +138,7 @@ export default function DevicesScreen() {
     data: cardFromDevice(
       d,
       d.areaId ? (areaName.get(d.areaId) ?? null) : null,
-      d.categoryId ? (categoryName.get(d.categoryId) ?? null) : null,
+      d.categoryId ? (categoryName.get(d.categoryId) ?? null) : null
     ),
     open: selecting ? () => toggle(d.id) : () => router.push({ pathname: '/devices/[id]', params: { id: d.id } }),
     longPress: () => {
@@ -181,7 +188,8 @@ export default function DevicesScreen() {
     });
   };
 
-  const describe = (d: Device) => d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
+  const describe = (d: Device) =>
+    d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
 
   const undoDelete = async (ids: string[]) => {
     try {
@@ -189,13 +197,13 @@ export default function DevicesScreen() {
       if (conflicts.length) {
         Alert.alert(
           `Restored ${restored.length} of ${plural(ids.length, 'device')}`,
-          `${plural(conflicts.length, 'device')} stayed in Trash: another device now uses ${conflicts.length === 1 ? 'its pairing code' : 'their pairing codes'}. You can restore ${conflicts.length === 1 ? 'it' : 'them'} from Settings › Trash after editing that device.`,
+          `${plural(conflicts.length, 'device')} stayed in Trash: another device now uses ${conflicts.length === 1 ? 'its pairing code' : 'their pairing codes'}. You can restore ${conflicts.length === 1 ? 'it' : 'them'} from Settings › Trash after editing that device.`
         );
       }
     } catch (err) {
       Alert.alert(
         'Couldn’t undo',
-        `${err instanceof Error ? err.message : 'Try again.'} The devices are in Settings › Trash.`,
+        `${err instanceof Error ? err.message : 'Try again.'} The devices are in Settings › Trash.`
       );
     }
   };
@@ -226,7 +234,7 @@ export default function DevicesScreen() {
             }
           },
         },
-      ],
+      ]
     );
   };
 
@@ -349,12 +357,7 @@ export default function DevicesScreen() {
           section.title ? <Text style={styles.sectionTitle}>{section.title}</Text> : null
         }
         renderItem={({ item }) => (
-          <DeviceCard
-            data={item.data}
-            onPress={item.open}
-            onLongPress={item.longPress}
-            selected={item.selected}
-          />
+          <DeviceCard data={item.data} onPress={item.open} onLongPress={item.longPress} selected={item.selected} />
         )}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         stickySectionHeadersEnabled={false}

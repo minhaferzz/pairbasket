@@ -51,7 +51,7 @@ describe('localDb', () => {
         sql.transaction(() => {
           sql.run("INSERT INTO t VALUES ('inner')");
           throw new Error('inner fails');
-        }),
+        })
       ).toThrow('inner fails');
     });
     expect(sql.all<{ v: string }>('SELECT v FROM t').map((r) => r.v)).toEqual(['outer']);
@@ -60,7 +60,7 @@ describe('localDb', () => {
       sql.transaction(() => {
         sql.run("INSERT INTO t VALUES ('gone')");
         throw new Error('outer fails');
-      }),
+      })
     ).toThrow('outer fails');
     expect(sql.all<{ v: string }>('SELECT v FROM t').map((r) => r.v)).toEqual(['outer']);
     // Still usable afterwards: no transaction left open.

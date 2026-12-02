@@ -5,18 +5,7 @@ import { computeVerhoeff, validateVerhoeff } from './verhoeff.js';
 export const MATTER_QR_PREFIX = 'MT:';
 
 const INVALID_PASSCODES = new Set<number>([
-  0,
-  11111111,
-  22222222,
-  33333333,
-  44444444,
-  55555555,
-  66666666,
-  77777777,
-  88888888,
-  99999999,
-  12345678,
-  87654321,
+  0, 11111111, 22222222, 33333333, 44444444, 55555555, 66666666, 77777777, 88888888, 99999999, 12345678, 87654321,
 ]);
 
 export interface DecodedMatterQr {
@@ -102,17 +91,13 @@ export function formatManualCode(digits: string): string {
  * Note: A manual code cannot be reversed back into a QR payload because it lacks
  * the full 12-bit discriminator, VID, PID, and discovery capability flags.
  */
-export function deriveManualCodeFromQr(params: {
-  discriminator: number;
-  passcode: number;
-}): string {
+export function deriveManualCodeFromQr(params: { discriminator: number; passcode: number }): string {
   const shortDiscriminator = (params.discriminator >>> 8) & 0x0f;
   const chunk1 = (shortDiscriminator >>> 2) & 0x03;
   const chunk2 = ((shortDiscriminator & 0x03) << 14) | (params.passcode & 0x3fff);
   const chunk3 = (params.passcode >>> 14) & 0x1fff;
 
-  const body =
-    String(chunk1) + String(chunk2).padStart(5, '0') + String(chunk3).padStart(4, '0');
+  const body = String(chunk1) + String(chunk2).padStart(5, '0') + String(chunk3).padStart(4, '0');
   const fullDigits = body + computeVerhoeff(body);
   return formatManualCode(fullDigits);
 }

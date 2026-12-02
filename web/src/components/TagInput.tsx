@@ -84,13 +84,11 @@ export function TagInput({ id, value, onChange, suggestions, placeholder }: TagI
     <div className="space-y-1">
       <div
         className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 focus-within:ring-2 focus-within:ring-brand-500/40 cursor-text"
-        onClick={() => inputRef.current?.focus()}
-      >
+        onClick={() => inputRef.current?.focus()}>
         {value.map((name) => (
           <span
             key={name}
-            className="inline-flex items-center gap-1 pl-2 pr-0.5 py-0.5 rounded-md bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 text-xs"
-          >
+            className="inline-flex items-center gap-1 pl-2 pr-0.5 py-0.5 rounded-md bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 text-xs">
             {name}
             <button
               type="button"
@@ -99,8 +97,7 @@ export function TagInput({ id, value, onChange, suggestions, placeholder }: TagI
                 remove(name);
               }}
               aria-label={`Remove ${name}`}
-              className="p-0.5 rounded text-slate-400 hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
-            >
+              className="p-0.5 rounded text-slate-400 hover:text-red-500 hover:bg-red-500/10 cursor-pointer">
               <X className="w-3 h-3" />
             </button>
           </span>
@@ -170,8 +167,7 @@ export function TagInput({ id, value, onChange, suggestions, placeholder }: TagI
           id={listId}
           role="listbox"
           aria-label={query ? 'Matching tags' : 'Most used tags'}
-          className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 dark:border-night-600 bg-white dark:bg-night-750 shadow-lg py-1 text-xs"
-        >
+          className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 dark:border-night-600 bg-white dark:bg-night-750 shadow-lg py-1 text-xs">
           {!query && (
             <li role="presentation" className="px-3 pt-1 pb-0.5 text-[11px] text-slate-400">
               Most used
@@ -191,8 +187,7 @@ export function TagInput({ id, value, onChange, suggestions, placeholder }: TagI
               onMouseEnter={() => setActive(i)}
               className={`px-3 py-1.5 flex items-center justify-between gap-3 cursor-pointer ${
                 i === active ? 'bg-brand-500/10 text-brand-700 dark:text-brand-300' : ''
-              }`}
-            >
+              }`}>
               {o.kind === 'tag' ? (
                 <>
                   <span className="truncate">{o.name}</span>

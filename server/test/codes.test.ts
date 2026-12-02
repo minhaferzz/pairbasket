@@ -64,7 +64,11 @@ describe('Pairing codes for Matter, HomeKit and Z-Wave', () => {
     });
 
     const zw = await call(ctx, 'POST', '/api/v1/parse', { payload: ZW_QR });
-    expect(zw.body.code).toMatchObject({ protocol: 'zwave', manualCode: DSK, decoded: { pin: '18234', manufacturerId: 0x0371 } });
+    expect(zw.body.code).toMatchObject({
+      protocol: 'zwave',
+      manualCode: DSK,
+      decoded: { pin: '18234', manufacturerId: 0x0371 },
+    });
 
     const typed = await call(ctx, 'POST', '/api/v1/parse', { payload: '48291357' });
     expect(typed.body.code).toMatchObject({ protocol: 'homekit', qrPayload: null, manualCode: '482-91-357' });
@@ -168,7 +172,8 @@ describe('Pairing codes for Matter, HomeKit and Z-Wave', () => {
 
   it('refuses to restore a device when any of its codes is taken', async () => {
     const ctx = server();
-    const d = (await call(ctx, 'POST', '/api/v1/devices', { codes: [{ payload: CHIP_MANUAL }, { payload: DSK }] })).body;
+    const d = (await call(ctx, 'POST', '/api/v1/devices', { codes: [{ payload: CHIP_MANUAL }, { payload: DSK }] }))
+      .body;
     await call(ctx, 'DELETE', `/api/v1/devices/${d.id}`);
     // A new device takes the second code while the first sits in Trash.
     const taker = (await call(ctx, 'POST', '/api/v1/devices', { codes: [{ payload: ZW_QR }] })).body;
@@ -237,7 +242,9 @@ describe('Pairing codes for Matter, HomeKit and Z-Wave', () => {
     v3.close();
 
     const ctx = server(dir);
-    const cols = (ctx.dbHandle.sqlite.prepare('PRAGMA table_info(devices)').all() as { name: string }[]).map((c) => c.name);
+    const cols = (ctx.dbHandle.sqlite.prepare('PRAGMA table_info(devices)').all() as { name: string }[]).map(
+      (c) => c.name
+    );
     expect(cols).not.toContain('qr_payload');
     expect(cols).not.toContain('protocol');
 
@@ -265,9 +272,9 @@ describe('Pairing codes for Matter, HomeKit and Z-Wave', () => {
 
     const ctx = server(dir);
     const { sqlite } = ctx.dbHandle;
-    const tables = (sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map(
-      (t) => t.name
-    );
+    const tables = (
+      sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]
+    ).map((t) => t.name);
     expect(tables).toContain('areas');
     expect(tables).not.toContain('rooms');
 
@@ -275,7 +282,12 @@ describe('Pairing codes for Matter, HomeKit and Z-Wave', () => {
       { id: 'r-kitchen', name: 'Kitchen', floor: 'Ground', icon: null, sortOrder: 2 },
     ]);
     const [device] = (await call(ctx, 'GET', '/api/v1/devices')).body;
-    expect(device).toMatchObject({ id: 'd1', name: 'Kettle Plug', areaId: 'r-kitchen', updatedAt: '2026-01-02T00:00:00.000Z' });
+    expect(device).toMatchObject({
+      id: 'd1',
+      name: 'Kettle Plug',
+      areaId: 'r-kitchen',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    });
     expect(device.codes[0].manualCode).toBe(CHIP_MANUAL);
 
     // The foreign key followed the rename: deleting the area unassigns the device.
@@ -346,10 +358,12 @@ describe('Merging devices', () => {
   it('refuses nothing to merge, a missing device, and more codes than a device holds', async () => {
     const ctx = server();
     const a = (await call(ctx, 'POST', '/api/v1/devices', { codes: [{ payload: CHIP_MANUAL }] })).body;
-    expect((await call(ctx, 'POST', '/api/v1/devices/merge', { targetId: a.id, sourceIds: [a.id] })).body.error.code).toBe(
-      'NOTHING_TO_MERGE'
+    expect(
+      (await call(ctx, 'POST', '/api/v1/devices/merge', { targetId: a.id, sourceIds: [a.id] })).body.error.code
+    ).toBe('NOTHING_TO_MERGE');
+    expect((await call(ctx, 'POST', '/api/v1/devices/merge', { targetId: a.id, sourceIds: ['ghost'] })).status).toBe(
+      404
     );
-    expect((await call(ctx, 'POST', '/api/v1/devices/merge', { targetId: a.id, sourceIds: ['ghost'] })).status).toBe(404);
 
     const many = (n: number, offset: number) =>
       Array.from({ length: n }, (_, i) => ({

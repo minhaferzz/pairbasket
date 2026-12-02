@@ -1,14 +1,8 @@
-import {
-  PROTOCOL_LABELS,
-  type Area,
-  type Device,
-  type PairingCode,
-  type Protocol,
-} from "@pairbasket/shared";
-import { Check, ChevronLeft, ChevronRight, Copy, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { copyText } from "../lib/clipboard.js";
-import { CodeLabel } from "./CodeLabel.js";
+import { PROTOCOL_LABELS, type Area, type Device, type PairingCode, type Protocol } from '@pairbasket/shared';
+import { Check, ChevronLeft, ChevronRight, Copy, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { copyText } from '../lib/clipboard.js';
+import { CodeLabel } from './CodeLabel.js';
 
 interface FlipThroughProps {
   /** What the vault shows now (filters and search), or the selection. */
@@ -33,51 +27,34 @@ interface Step {
  * with Matter and HomeKit stickers is two. "Mark paired" only tracks progress for this
  * session; nothing is saved.
  */
-export function FlipThrough({
-  devices,
-  areas,
-  protocols,
-  scope,
-  onClose,
-}: FlipThroughProps) {
+export function FlipThrough({ devices, areas, protocols, scope, onClose }: FlipThroughProps) {
   const steps = useMemo<Step[]>(
     () =>
       devices.flatMap((device) =>
         device.codes
-          .filter(
-            (code) =>
-              protocols.length === 0 || protocols.includes(code.protocol),
-          )
-          .map((code) => ({ key: code.id, device, code })),
+          .filter((code) => protocols.length === 0 || protocols.includes(code.protocol))
+          .map((code) => ({ key: code.id, device, code }))
       ),
-    [devices, protocols],
+    [devices, protocols]
   );
-  const areaName = useMemo(
-    () => new Map(areas.map((a) => [a.id, a.name])),
-    [areas],
-  );
+  const areaName = useMemo(() => new Map(areas.map((a) => [a.id, a.name])), [areas]);
   const [index, setIndex] = useState(0);
   const [paired, setPaired] = useState<Set<string>>(() => new Set());
-  const [copied, setCopied] = useState<"ok" | "failed" | null>(null);
+  const [copied, setCopied] = useState<'ok' | 'failed' | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   const step = steps[Math.min(index, steps.length - 1)];
   const go = useCallback(
-    (delta: number) =>
-      setIndex((i) => Math.min(steps.length - 1, Math.max(0, i + delta))),
-    [steps.length],
+    (delta: number) => setIndex((i) => Math.min(steps.length - 1, Math.max(0, i + delta))),
+    [steps.length]
   );
 
   const copy = useCallback(async () => {
     if (!step) return;
     // Z-Wave: the S2 PIN is what a controller asks you to type, as on the device screen.
     const { code } = step;
-    const ok = await copyText(
-      code.protocol === "zwave" && code.decoded
-        ? code.decoded.pin
-        : code.manualCode,
-    );
-    setCopied(ok ? "ok" : "failed");
+    const ok = await copyText(code.protocol === 'zwave' && code.decoded ? code.decoded.pin : code.manualCode);
+    setCopied(ok ? 'ok' : 'failed');
   }, [step]);
 
   useEffect(() => {
@@ -100,17 +77,17 @@ export function FlipThrough({
   useEffect(() => {
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowRight" || e.key === "PageDown") go(1);
-      else if (e.key === "ArrowLeft" || e.key === "PageUp") go(-1);
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowRight' || e.key === 'PageDown') go(1);
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') go(-1);
       else if (e.metaKey || e.ctrlKey || e.altKey) return;
-      else if (e.key === "c" || e.key === "C") void copy();
-      else if (e.key === "p" || e.key === "P") togglePaired();
+      else if (e.key === 'c' || e.key === 'C') void copy();
+      else if (e.key === 'p' || e.key === 'P') togglePaired();
       else return;
       e.preventDefault();
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
   }, [go, copy, togglePaired, onClose]);
 
   // Keep the screen on while this is open, where the browser allows it.
@@ -118,11 +95,11 @@ export function FlipThrough({
     let lock: { release: () => Promise<void> } | null = null;
     const nav = navigator as Navigator & {
       wakeLock?: {
-        request: (type: "screen") => Promise<{ release: () => Promise<void> }>;
+        request: (type: 'screen') => Promise<{ release: () => Promise<void> }>;
       };
     };
     nav.wakeLock
-      ?.request("screen")
+      ?.request('screen')
       .then((l) => (lock = l))
       .catch(() => undefined);
     return () => void lock?.release().catch(() => undefined);
@@ -130,8 +107,7 @@ export function FlipThrough({
 
   // Swipe left / right on touch screens.
   const touchX = useRef<number | null>(null);
-  const onTouchStart = (e: React.TouchEvent) =>
-    (touchX.current = e.touches[0]?.clientX ?? null);
+  const onTouchStart = (e: React.TouchEvent) => (touchX.current = e.touches[0]?.clientX ?? null);
   const onTouchEnd = (e: React.TouchEvent) => {
     const start = touchX.current;
     touchX.current = null;
@@ -143,25 +119,18 @@ export function FlipThrough({
   const markClass = (paired: boolean) =>
     `rounded-xl font-semibold items-center justify-center gap-1.5 border whitespace-nowrap cursor-pointer ${
       paired
-        ? "border-emerald-400 bg-emerald-400/15 text-emerald-400"
-        : "border-night-600 bg-night-750 text-slate-100 hover:bg-night-650"
+        ? 'border-emerald-400 bg-emerald-400/15 text-emerald-400'
+        : 'border-night-600 bg-night-750 text-slate-100 hover:bg-night-650'
     }`;
 
   const atStart = index === 0;
   const atEnd = index >= steps.length - 1;
   const isPaired = step ? paired.has(step.key) : false;
   const title = step
-    ? step.device.name?.trim() ||
-      step.device.model ||
-      step.device.manufacturer ||
-      "Unnamed device"
-    : "";
-  const maker = step
-    ? [step.device.manufacturer, step.device.model].filter(Boolean).join(" · ")
-    : "";
-  const area = step?.device.areaId
-    ? areaName.get(step.device.areaId)
-    : undefined;
+    ? step.device.name?.trim() || step.device.model || step.device.manufacturer || 'Unnamed device'
+    : '';
+  const maker = step ? [step.device.manufacturer, step.device.model].filter(Boolean).join(' · ') : '';
+  const area = step?.device.areaId ? areaName.get(step.device.areaId) : undefined;
 
   return (
     <div
@@ -170,20 +139,12 @@ export function FlipThrough({
       aria-label="Flip through codes"
       className="fixed inset-0 z-50 flex flex-col bg-night-950 text-slate-100"
       onTouchStart={onTouchStart}
-      onTouchEnd={onTouchEnd}
-    >
+      onTouchEnd={onTouchEnd}>
       <div className="flex items-center justify-between gap-3 px-4 sm:px-7 pt-4 pb-2.5">
         <div className="min-w-0">
           <div className="text-sm font-bold tabular-nums">
-            {steps.length === 0
-              ? "No codes"
-              : `${index + 1} of ${steps.length}`}
-            {paired.size > 0 && (
-              <span className="font-medium text-emerald-400">
-                {" "}
-                · {paired.size} paired
-              </span>
-            )}
+            {steps.length === 0 ? 'No codes' : `${index + 1} of ${steps.length}`}
+            {paired.size > 0 && <span className="font-medium text-emerald-400"> · {paired.size} paired</span>}
           </div>
           <div className="text-[11px] text-slate-400 truncate">{scope}</div>
         </div>
@@ -194,8 +155,7 @@ export function FlipThrough({
             onClick={onClose}
             aria-label="Close"
             title="Close (Esc)"
-            className="w-9 h-9 rounded-lg border border-night-700 bg-night-850 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
-          >
+            className="w-9 h-9 rounded-lg border border-night-700 bg-night-850 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -207,11 +167,7 @@ export function FlipThrough({
             <span
               key={s.key}
               className={`flex-1 h-1 rounded-full ${
-                paired.has(s.key)
-                  ? "bg-emerald-400"
-                  : i === index
-                    ? "bg-brand-400"
-                    : "bg-night-700"
+                paired.has(s.key) ? 'bg-emerald-400' : i === index ? 'bg-brand-400' : 'bg-night-700'
               }`}
             />
           ))}
@@ -226,9 +182,7 @@ export function FlipThrough({
               <div className="text-lg sm:text-[22px] font-bold">{title}</div>
               <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs">
                 {area && (
-                  <span className="px-2 py-0.5 rounded-full bg-brand-500/15 text-brand-400 font-semibold">
-                    {area}
-                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-brand-500/15 text-brand-400 font-semibold">{area}</span>
                 )}
                 <span className="px-2 py-0.5 rounded-full border border-night-600 text-slate-300 font-semibold">
                   {PROTOCOL_LABELS[step.code.protocol as Protocol]}
@@ -240,37 +194,33 @@ export function FlipThrough({
               <button
                 type="button"
                 onClick={() => void copy()}
-                className="h-9 px-3.5 rounded-lg border border-night-600 bg-night-750 hover:bg-night-650 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                {copied === "ok" ? (
+                className="h-9 px-3.5 rounded-lg border border-night-600 bg-night-750 hover:bg-night-650 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                {copied === 'ok' ? (
                   <Check className="w-3.5 h-3.5 text-emerald-400" />
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
-                {copied === "ok"
-                  ? "Copied"
-                  : copied === "failed"
+                {copied === 'ok'
+                  ? 'Copied'
+                  : copied === 'failed'
                     ? "Couldn't copy"
-                    : step.code.protocol === "zwave"
-                      ? "Copy PIN"
-                      : "Copy code"}
+                    : step.code.protocol === 'zwave'
+                      ? 'Copy PIN'
+                      : 'Copy code'}
               </button>
               {/* On a phone this lives in the bottom bar, within thumb reach. */}
               <button
                 type="button"
                 onClick={togglePaired}
                 aria-pressed={isPaired}
-                className={`hidden sm:inline-flex h-9 px-3.5 text-xs !rounded-lg ${markClass(isPaired)}`}
-              >
+                className={`hidden sm:inline-flex h-9 px-3.5 text-xs !rounded-lg ${markClass(isPaired)}`}>
                 <Check className="w-3.5 h-3.5" />
-                {isPaired ? "Paired" : "Mark paired"}
+                {isPaired ? 'Paired' : 'Mark paired'}
               </button>
             </div>
           </>
         ) : (
-          <p className="text-sm text-slate-400">
-            No codes match the current filter.
-          </p>
+          <p className="text-sm text-slate-400">No codes match the current filter.</p>
         )}
 
         {steps.length > 1 && (
@@ -280,8 +230,7 @@ export function FlipThrough({
               onClick={() => go(-1)}
               disabled={atStart}
               aria-label="Previous code"
-              className="hidden sm:flex absolute left-7 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full border border-night-600 bg-night-750 hover:bg-night-650 items-center justify-center disabled:opacity-30 cursor-pointer disabled:cursor-default"
-            >
+              className="hidden sm:flex absolute left-7 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full border border-night-600 bg-night-750 hover:bg-night-650 items-center justify-center disabled:opacity-30 cursor-pointer disabled:cursor-default">
               <ChevronLeft className="w-6 h-6" />
             </button>
             <button
@@ -289,8 +238,7 @@ export function FlipThrough({
               onClick={() => go(1)}
               disabled={atEnd}
               aria-label="Next code"
-              className="hidden sm:flex absolute right-7 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-brand-600 hover:bg-brand-700 items-center justify-center disabled:opacity-30 cursor-pointer disabled:cursor-default"
-            >
+              className="hidden sm:flex absolute right-7 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-brand-600 hover:bg-brand-700 items-center justify-center disabled:opacity-30 cursor-pointer disabled:cursor-default">
               <ChevronRight className="w-6 h-6" />
             </button>
           </>
@@ -304,26 +252,23 @@ export function FlipThrough({
             onClick={() => go(-1)}
             disabled={atStart}
             aria-label="Previous code"
-            className="h-12 rounded-xl border border-night-600 bg-night-750 flex items-center justify-center disabled:opacity-35"
-          >
+            className="h-12 rounded-xl border border-night-600 bg-night-750 flex items-center justify-center disabled:opacity-35">
             <ChevronLeft className="w-5 h-5" />
           </button>
           <button
             type="button"
             onClick={togglePaired}
             aria-pressed={isPaired}
-            className={`flex h-12 text-sm ${markClass(isPaired)}`}
-          >
+            className={`flex h-12 text-sm ${markClass(isPaired)}`}>
             <Check className="w-4 h-4" />
-            {isPaired ? "Paired" : "Mark paired"}
+            {isPaired ? 'Paired' : 'Mark paired'}
           </button>
           <button
             type="button"
             onClick={() => go(1)}
             disabled={atEnd}
             aria-label="Next code"
-            className="h-12 rounded-xl bg-brand-600 text-white flex items-center justify-center disabled:opacity-35"
-          >
+            className="h-12 rounded-xl bg-brand-600 text-white flex items-center justify-center disabled:opacity-35">
             <ChevronRight className="w-5 h-5" />
           </button>
         </div>

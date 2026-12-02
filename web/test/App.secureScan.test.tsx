@@ -121,9 +121,11 @@ describe('App · live camera when adding a code to a saved device', () => {
     await user.click(screen.getByRole('button', { name: 'Add another code' }));
 
     const dialog = addCodeDialog()!;
-    expect(within(dialog).getByRole('link', { name: /Use live camera/ }).getAttribute('href')).toBe(
-      'https://localhost:8443/?scan=camera&device=lamp&from=edit'
-    );
+    expect(
+      within(dialog)
+        .getByRole('link', { name: /Use live camera/ })
+        .getAttribute('href')
+    ).toBe('https://localhost:8443/?scan=camera&device=lamp&from=edit');
     expect(within(dialog).getByText(/save other changes first, or they're lost/)).toBeTruthy();
   });
 

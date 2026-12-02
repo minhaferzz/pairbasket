@@ -159,10 +159,7 @@ export async function buildLabelCardSvg(
   return { svg, width, height };
 }
 
-export async function downloadLabelSvg(
-  opts: LabelCardOptions,
-  filenameBase: string
-): Promise<void> {
+export async function downloadLabelSvg(opts: LabelCardOptions, filenameBase: string): Promise<void> {
   const { svg } = await buildLabelCardSvg(opts);
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -173,11 +170,7 @@ export async function downloadLabelSvg(
   }
 }
 
-export async function downloadLabelPng(
-  opts: LabelCardOptions,
-  filenameBase: string,
-  scale = 3
-): Promise<void> {
+export async function downloadLabelPng(opts: LabelCardOptions, filenameBase: string, scale = 3): Promise<void> {
   const { svg, width, height } = await buildLabelCardSvg(opts);
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);

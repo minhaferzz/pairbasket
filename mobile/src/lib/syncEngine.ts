@@ -94,7 +94,7 @@ export class SyncEngine {
     /** Runs SQL outside a transaction (foreign-key switches). */
     private readonly exec: (sql: string) => void,
     private readonly newId: () => string,
-    private readonly now: () => string = () => new Date().toISOString(),
+    private readonly now: () => string = () => new Date().toISOString()
   ) {}
 
   // ---------------------------------------------------------------- state
@@ -170,7 +170,7 @@ export class SyncEngine {
           op.kind,
           op.id,
           JSON.stringify(op),
-          this.now(),
+          this.now()
         );
       }
     });
@@ -194,7 +194,12 @@ export class SyncEngine {
       });
     }
     for (const c of store.listCategories()) {
-      ops.push({ kind: 'category', op: 'upsert', id: c.id, fields: { name: c.name, icon: c.icon ?? null, color: c.color ?? null } });
+      ops.push({
+        kind: 'category',
+        op: 'upsert',
+        id: c.id,
+        fields: { name: c.name, icon: c.icon ?? null, color: c.color ?? null },
+      });
     }
     for (const t of store.listTags()) ops.push({ kind: 'tag', op: 'upsert', id: t.id, fields: { name: t.name } });
     for (const d of [...store.listDevices(), ...store.listTrash()]) {
@@ -318,7 +323,7 @@ export class SyncEngine {
       this.db.run(
         `DELETE FROM pending_ops WHERE kind = 'device' AND record_id = ?
            AND json_extract(body, '$.op') IN ('delete', 'restore', 'purge')`,
-        from,
+        from
       );
     } else if (kind === 'area') {
       this.db.run('UPDATE devices SET area_id = ? WHERE area_id = ?', to, from);
@@ -327,7 +332,11 @@ export class SyncEngine {
       this.db.run('UPDATE devices SET category_id = ? WHERE category_id = ?', to, from);
       this.db.run('DELETE FROM categories WHERE id = ?', from);
     } else {
-      this.db.run('INSERT OR IGNORE INTO device_tags (device_id, tag_id) SELECT device_id, ? FROM device_tags WHERE tag_id = ?', to, from);
+      this.db.run(
+        'INSERT OR IGNORE INTO device_tags (device_id, tag_id) SELECT device_id, ? FROM device_tags WHERE tag_id = ?',
+        to,
+        from
+      );
       this.db.run('DELETE FROM device_tags WHERE tag_id = ?', from);
       this.db.run('DELETE FROM tags WHERE id = ?', from);
     }
@@ -345,7 +354,12 @@ export class SyncEngine {
         next.fields = f;
       }
       if (next.kind === 'device' && next.op === 'merge' && kind === 'device') next.sourceIds = next.sourceIds.map(swap);
-      this.db.run('UPDATE pending_ops SET body = ?, record_id = ? WHERE op_id = ?', JSON.stringify(next), next.id, row.op_id);
+      this.db.run(
+        'UPDATE pending_ops SET body = ?, record_id = ? WHERE op_id = ?',
+        JSON.stringify(next),
+        next.id,
+        row.op_id
+      );
     }
   }
 
@@ -370,9 +384,9 @@ export class SyncEngine {
   /** Records with a change still waiting to go: the pull leaves them for the next round. */
   private waiting(): Set<string> {
     return new Set(
-      this.db.all<{ kind: string; record_id: string }>('SELECT DISTINCT kind, record_id FROM pending_ops').map(
-        (r) => `${r.kind}:${r.record_id}`,
-      ),
+      this.db
+        .all<{ kind: string; record_id: string }>('SELECT DISTINCT kind, record_id FROM pending_ops')
+        .map((r) => `${r.kind}:${r.record_id}`)
     );
   }
 
@@ -406,7 +420,7 @@ export class SyncEngine {
           record.name,
           record.floor,
           record.icon,
-          record.sortOrder,
+          record.sortOrder
         );
         return;
       case 'category':
@@ -416,13 +430,17 @@ export class SyncEngine {
           record.id,
           record.name,
           record.icon,
-          record.color,
+          record.color
         );
         return;
       case 'tag': {
         // Tag names are unique: another tag here holding this name (merged on the server)
         // hands its devices over first.
-        const other = this.db.get<{ id: string }>('SELECT id FROM tags WHERE name = ? AND id <> ?', record.name, record.id);
+        const other = this.db.get<{ id: string }>(
+          'SELECT id FROM tags WHERE name = ? AND id <> ?',
+          record.name,
+          record.id
+        );
         if (other) {
           this.db.run('INSERT OR IGNORE INTO tags (id, name) VALUES (?, ?)', record.id, `${record.name}\u0000`);
           this.rewriteId('tag', other.id, record.id);
@@ -430,7 +448,7 @@ export class SyncEngine {
         this.db.run(
           'INSERT INTO tags (id, name) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name',
           record.id,
-          record.name,
+          record.name
         );
         return;
       }
@@ -470,7 +488,7 @@ export class SyncEngine {
       d.purchaseDate,
       d.createdAt,
       d.updatedAt,
-      d.deletedAt,
+      d.deletedAt
     );
     // Codes the phone already has keep their rows (and ids): a screen open on this device,
     // such as Edit, still names them. Others are added, and ones the server dropped go.
@@ -478,11 +496,13 @@ export class SyncEngine {
       `${c.protocol}:${c.qrPayload ?? c.manualCode}`;
     const have = new Map(
       this.db
-        .all<{ id: string; protocol: string; qr_payload: string | null; manual_code: string }>(
-          'SELECT id, protocol, qr_payload, manual_code FROM pairing_codes WHERE device_id = ?',
-          d.id,
-        )
-        .map((r) => [key({ protocol: r.protocol, qrPayload: r.qr_payload, manualCode: r.manual_code }), r.id]),
+        .all<{
+          id: string;
+          protocol: string;
+          qr_payload: string | null;
+          manual_code: string;
+        }>('SELECT id, protocol, qr_payload, manual_code FROM pairing_codes WHERE device_id = ?', d.id)
+        .map((r) => [key({ protocol: r.protocol, qrPayload: r.qr_payload, manualCode: r.manual_code }), r.id])
     );
     const keep = new Set<string>();
     d.codes.forEach((c, i) => {
@@ -494,7 +514,7 @@ export class SyncEngine {
           i,
           c.manualCode,
           d.deletedAt,
-          id,
+          id
         );
         return;
       }
@@ -508,7 +528,7 @@ export class SyncEngine {
         c.manualCode,
         i,
         d.createdAt,
-        d.deletedAt,
+        d.deletedAt
       );
     });
     for (const id of have.values()) {

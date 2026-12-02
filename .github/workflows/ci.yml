@@ -1,0 +1,79 @@
+name: CI
+
+# Every pull request and every push to main, with no path filters: the mobile app bundles
+# shared/, so a change there has to pass the app's checks too. (docker.yml builds and
+# publishes the image; it runs its own typecheck and tests before publishing.)
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workspaces:
+    name: Server, web and shared
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck (builds shared first)
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Formatting
+        run: npm run format:check
+
+      - name: Test
+        run: npm test
+
+  mobile:
+    name: Mobile app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+
+      # The app links ../shared and uses its build, so the root installs and builds it first.
+      - name: Install and build shared
+        run: |
+          npm ci
+          npm run build --workspace=shared
+
+      - name: Install the app
+        working-directory: mobile
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: mobile
+        run: npm run typecheck
+
+      - name: Lint
+        working-directory: mobile
+        run: npm run lint
+
+      - name: Test
+        working-directory: mobile
+        run: npm test

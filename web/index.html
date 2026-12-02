@@ -22,13 +22,17 @@
           var passed = url.searchParams.get('theme');
           if (passed === 'dark' || passed === 'light') {
             pref = passed;
-            try { localStorage.setItem(KEY, passed); } catch (e) {}
+            try {
+              localStorage.setItem(KEY, passed);
+            } catch (e) {}
             url.searchParams.delete('theme');
             history.replaceState(history.state, '', url.pathname + url.search + url.hash);
           }
         } catch (e) {}
         if (!pref) {
-          try { pref = localStorage.getItem(KEY); } catch (e) {}
+          try {
+            pref = localStorage.getItem(KEY);
+          } catch (e) {}
         }
         var dark =
           pref === 'dark' ||

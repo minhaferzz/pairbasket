@@ -71,8 +71,8 @@ a code).
 | `src/components/` | Labels, cards, the scanner and form pieces. |
 | `metro.config.js` | Bundles `../shared` straight from the repo. |
 
-`mobile/` isn't an npm workspace: it has its own `package.json` and lockfile, and Docker
-builds and CI ignore it.
+`mobile/` isn't an npm workspace: it has its own `package.json` and lockfile, and the Docker
+image leaves it out. CI checks it on every pull request (typecheck, lint, tests).
 
 ## Developing
 
@@ -83,7 +83,7 @@ npm install
 npm test                           # Vitest
 npm run licenses                   # after changing dependencies: Settings › About's notices
 npm run typecheck
-npx expo lint
+npm run lint
 npx expo run:ios                   # or run:android; needs Xcode / Android Studio
 ```
 

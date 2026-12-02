@@ -1,16 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Check, Trash2, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { KEYBOARD_GAP } from '@/components/FormScroll';
@@ -53,7 +44,11 @@ export default function ListScreen() {
     const source = kind === 'areas' ? snapshot.areas : kind === 'categories' ? snapshot.categories : snapshot.tags;
     const count = (id: string) =>
       snapshot.devices.filter((d) =>
-        kind === 'areas' ? d.areaId === id : kind === 'categories' ? d.categoryId === id : d.tags.some((t) => t.id === id),
+        kind === 'areas'
+          ? d.areaId === id
+          : kind === 'categories'
+            ? d.categoryId === id
+            : d.tags.some((t) => t.id === id)
       ).length;
     return source
       .map((x) => ({ id: x.id, name: x.name, count: count(x.id) }))
@@ -92,7 +87,9 @@ export default function ListScreen() {
       void run(item.id, `Couldn’t rename the ${copy.one}`, async () => {
         const result = await renameListItem(kind, item.id, name);
         setEditing(null);
-        setMessage(result.merged ? `Merged “${item.name}” into “${result.name}”.` : `Renamed “${item.name}” to “${result.name}”.`);
+        setMessage(
+          result.merged ? `Merged “${item.name}” into “${result.name}”.` : `Renamed “${item.name}” to “${result.name}”.`
+        );
       });
     const target =
       kind === 'tags' ? items.find((t) => t.id !== item.id && t.name.toLowerCase() === name.toLowerCase()) : undefined;
@@ -103,7 +100,7 @@ export default function ListScreen() {
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Merge', onPress: save },
-      ],
+      ]
     );
   };
 
@@ -240,7 +237,7 @@ export default function ListScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Delete ${item.name}`}
                     hitSlop={8}
-                      onPress={() => remove(item)}
+                    onPress={() => remove(item)}
                     style={styles.icon}>
                     <Trash2 size={18} color={colors.red} />
                   </Pressable>

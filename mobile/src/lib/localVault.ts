@@ -185,7 +185,7 @@ export class LocalVault {
         throw new VaultError(
           'DUPLICATE_PAYLOAD',
           'Another device already uses this pairing code, so this one cannot be restored. Delete or edit that device first.',
-          { existingDeviceId: result.existingDeviceId },
+          { existingDeviceId: result.existingDeviceId }
         );
       }
       throw new VaultError('NOT_FOUND', 'Device is not in Trash');
@@ -245,7 +245,14 @@ export class LocalVault {
       const area = this.store.createArea({ name });
       return {
         value: area.id,
-        ops: [{ kind: 'area', op: 'upsert', id: area.id, fields: { name: area.name, floor: null, icon: null, sortOrder: area.sortOrder } }],
+        ops: [
+          {
+            kind: 'area',
+            op: 'upsert',
+            id: area.id,
+            fields: { name: area.name, floor: null, icon: null, sortOrder: area.sortOrder },
+          },
+        ],
       };
     });
   }
@@ -255,7 +262,9 @@ export class LocalVault {
       const category = this.store.createCategory({ name });
       return {
         value: category.id,
-        ops: [{ kind: 'category', op: 'upsert', id: category.id, fields: { name: category.name, icon: null, color: null } }],
+        ops: [
+          { kind: 'category', op: 'upsert', id: category.id, fields: { name: category.name, icon: null, color: null } },
+        ],
       };
     });
   }
@@ -264,7 +273,10 @@ export class LocalVault {
     return this.change(() => {
       if (kind === 'areas') {
         const area = this.store.updateArea(id, { name });
-        return { value: { name: area.name, merged: false }, ops: [{ kind: 'area', op: 'upsert', id, fields: { name: area.name } }] };
+        return {
+          value: { name: area.name, merged: false },
+          ops: [{ kind: 'area', op: 'upsert', id, fields: { name: area.name } }],
+        };
       }
       if (kind === 'categories') {
         const category = this.store.updateCategory(id, { name });
@@ -275,7 +287,10 @@ export class LocalVault {
       }
       // Renaming onto another tag's name merges them; the server does the same with this op.
       const tag = this.store.renameTag(id, { name });
-      return { value: { name: tag.name, merged: tag.merged }, ops: [{ kind: 'tag', op: 'upsert', id, fields: { name } }] };
+      return {
+        value: { name: tag.name, merged: tag.merged },
+        ops: [{ kind: 'tag', op: 'upsert', id, fields: { name } }],
+      };
     });
   }
 

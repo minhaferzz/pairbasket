@@ -87,22 +87,36 @@ describe('CSV export', () => {
     const res = await ctx.app.request('/api/v1/export?format=csv');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('text/csv; charset=utf-8');
-    expect(res.headers.get('content-disposition')).toMatch(/attachment; filename="pairbasket-codes-\d{4}-\d{2}-\d{2}\.csv"/);
+    expect(res.headers.get('content-disposition')).toMatch(
+      /attachment; filename="pairbasket-codes-\d{4}-\d{2}-\d{2}\.csv"/
+    );
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]); // UTF-8 BOM, for Excel
     const text = new TextDecoder().decode(bytes); // drops the BOM, as spreadsheets do
 
     const [header, ...rows] = parseCsv(text);
     expect(header).toEqual([
-      'Device', 'Area', 'Category', 'Protocol', 'Code', 'PIN', 'QR text',
-      'Manufacturer', 'Model', 'Location', 'Status', 'Tags', 'Notes', 'Device ID',
+      'Device',
+      'Area',
+      'Category',
+      'Protocol',
+      'Code',
+      'PIN',
+      'QR text',
+      'Manufacturer',
+      'Model',
+      'Location',
+      'Status',
+      'Tags',
+      'Notes',
+      'Device ID',
     ]);
     // 4 codes on live devices; the trashed device is left out. Hallway, Office, then no area.
     expect(rows.map((r) => [r[0], r[1], r[3]])).toEqual([
       ['Front Door Sensor', 'Hallway', 'Z-Wave'],
       ['Eve Energy', 'Office', 'Matter'],
       ['Eve Energy', 'Office', 'HomeKit'],
-      ["'=HYPERLINK(\"http://evil\")", '', 'HomeKit'],
+      ['\'=HYPERLINK("http://evil")', '', 'HomeKit'],
     ]);
     const [zwave, matter, homekit] = rows;
     expect(zwave!.slice(4, 7)).toEqual([DSK, '18234', ZW_QR]);

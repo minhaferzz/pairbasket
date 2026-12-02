@@ -9,6 +9,10 @@ export function buildExportBundle(sqlite: Database.Database, appVersion: string)
   return createVaultStore(sqlite).exportBundle(appVersion);
 }
 
-export function importVaultBundle(sqlite: Database.Database, rawBundle: unknown, options: ImportOptions): ImportSummary {
+export function importVaultBundle(
+  sqlite: Database.Database,
+  rawBundle: unknown,
+  options: ImportOptions
+): ImportSummary {
   return createVaultStore(sqlite).importBundle(rawBundle, options);
 }

@@ -8,7 +8,6 @@ import { Button } from './ui';
 
 const colors = palettes.dark;
 
-
 const ULTRA_WIDE = 'AVCaptureDeviceTypeBuiltInUltraWideCamera';
 
 /**
@@ -126,31 +125,39 @@ export function Scanner({
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-  camera: { flex: 1, backgroundColor: '#000' },
-  permission: { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14 },
-  permissionTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
-  permissionText: { color: colors.textMuted, fontSize: 15, textAlign: 'center', lineHeight: 21 },
-  frameWrap: { position: 'absolute', top: 56, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', gap: 16 },
-  frame: { borderRadius: 24, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)' },
-  hint: {
-    color: '#e2e8f0',
-    fontSize: 15,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  controls: { position: 'absolute', top: 16, right: 16, flexDirection: 'row', gap: 8 },
-  control: {
-    minHeight: 40,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    justifyContent: 'center',
-  },
-  controlOn: { backgroundColor: colors.amber },
-  controlText: { color: colors.text, fontSize: 14, fontWeight: '600' },
-});
+    camera: { flex: 1, backgroundColor: '#000' },
+    permission: { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14 },
+    permissionTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
+    permissionText: { color: colors.textMuted, fontSize: 15, textAlign: 'center', lineHeight: 21 },
+    frameWrap: {
+      position: 'absolute',
+      top: 56,
+      left: 0,
+      right: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 16,
+    },
+    frame: { borderRadius: 24, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)' },
+    hint: {
+      color: '#e2e8f0',
+      fontSize: 15,
+      backgroundColor: 'rgba(0,0,0,0.55)',
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 999,
+      overflow: 'hidden',
+    },
+    controls: { position: 'absolute', top: 16, right: 16, flexDirection: 'row', gap: 8 },
+    control: {
+      minHeight: 40,
+      paddingHorizontal: 14,
+      borderRadius: 999,
+      backgroundColor: 'rgba(0,0,0,0.7)',
+      justifyContent: 'center',
+    },
+    controlOn: { backgroundColor: colors.amber },
+    controlText: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  });
 
 const styles = makeStyles(colors);

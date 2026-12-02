@@ -17,9 +17,7 @@ export const SESSION_COOKIE = 'pairbasket_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function getActiveApiKey(sqlite: Database.Database, envApiKey?: string): string | null {
-  const row = sqlite.prepare("SELECT value FROM settings WHERE key = 'api_key'").get() as
-    | { value: string }
-    | undefined;
+  const row = sqlite.prepare("SELECT value FROM settings WHERE key = 'api_key'").get() as { value: string } | undefined;
   return row?.value?.trim() || envApiKey?.trim() || null;
 }
 
@@ -36,10 +34,7 @@ function timingSafeEquals(a: string, b: string): boolean {
  */
 export function issueSessionToken(activeKey: string, now = Date.now()): string {
   const expiresAt = now + SESSION_TTL_MS;
-  const mac = crypto
-    .createHmac('sha256', activeKey)
-    .update(`session:${expiresAt}`)
-    .digest('hex');
+  const mac = crypto.createHmac('sha256', activeKey).update(`session:${expiresAt}`).digest('hex');
   return `${expiresAt}.${mac}`;
 }
 
@@ -56,20 +51,13 @@ export function serverProof(activeKey: string, nonce: string): string {
   return crypto.createHmac('sha256', activeKey).update(`${SERVER_PROOF_LABEL}${nonce}`).digest('hex');
 }
 
-export function isValidSessionToken(
-  token: string | undefined,
-  activeKey: string | null,
-  now = Date.now()
-): boolean {
+export function isValidSessionToken(token: string | undefined, activeKey: string | null, now = Date.now()): boolean {
   if (!token || !activeKey) return false;
   const [expiresRaw, mac] = token.split('.');
   if (!expiresRaw || !mac) return false;
   const expiresAt = Number(expiresRaw);
   if (!Number.isFinite(expiresAt) || expiresAt <= now) return false;
-  const expected = crypto
-    .createHmac('sha256', activeKey)
-    .update(`session:${expiresAt}`)
-    .digest('hex');
+  const expected = crypto.createHmac('sha256', activeKey).update(`session:${expiresAt}`).digest('hex');
   return timingSafeEquals(mac, expected);
 }
 
@@ -253,8 +241,7 @@ declare module 'hono' {
   }
 }
 
-const unauthorized = (c: Context, message: string) =>
-  c.json({ error: { code: 'UNAUTHORIZED', message } }, 401);
+const unauthorized = (c: Context, message: string) => c.json({ error: { code: 'UNAUTHORIZED', message } }, 401);
 
 export function createAuthMiddleware(options: {
   sqlite: Database.Database;
@@ -290,7 +277,11 @@ export function createAuthMiddleware(options: {
       }
       // A pairing code (the QR in Settings) opens one thing: trading it for a phone key.
       if (options.deviceTokens && token.startsWith(PAIRING_CODE_PREFIX)) {
-        if (c.req.method === 'POST' && c.req.path === '/api/v1/auth/devices' && options.deviceTokens.usePairing(token)) {
+        if (
+          c.req.method === 'POST' &&
+          c.req.path === '/api/v1/auth/devices' &&
+          options.deviceTokens.usePairing(token)
+        ) {
           await next();
           return;
         }
@@ -318,7 +309,8 @@ export function createAuthMiddleware(options: {
             {
               error: {
                 code: 'KEY_REVOKED',
-                message: 'This phone was disconnected from PairBasket (its key was revoked in Settings). Connect it again.',
+                message:
+                  'This phone was disconnected from PairBasket (its key was revoked in Settings). Connect it again.',
               },
             },
             401
@@ -365,8 +357,7 @@ export function createAuthMiddleware(options: {
       );
     }
 
-    const remoteUser =
-      c.req.header('remote-user')?.trim() || c.req.header('x-forwarded-user')?.trim();
+    const remoteUser = c.req.header('remote-user')?.trim() || c.req.header('x-forwarded-user')?.trim();
     if (remoteUser) {
       await next();
       return;

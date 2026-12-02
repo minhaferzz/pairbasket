@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/lib/qrScanner.js', () => ({ decodeQrFromImageData: vi.fn() }));
 
-import { cameraErrorMessage, createFrameReader, nativeQrDetector, pickCode, stopStream } from '../src/lib/cameraScan.js';
+import {
+  cameraErrorMessage,
+  createFrameReader,
+  nativeQrDetector,
+  pickCode,
+  stopStream,
+} from '../src/lib/cameraScan.js';
 import { decodeQrFromImageData } from '../src/lib/qrScanner.js';
 
 const MATTER = 'MT:Y.K9042C00KA0648G00';

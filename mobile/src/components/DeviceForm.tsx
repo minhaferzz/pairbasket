@@ -92,14 +92,35 @@ export function DeviceForm({ values, onChange }: { values: FormValues; onChange:
         <Field label="Name" value={values.name} onChangeText={(t) => set('name', t)} placeholder="Living room lamp" />
         <Row label="Area" value={area?.name ?? 'None'} onPress={() => setPicker('area')} />
         <Row label="Category" value={category?.name ?? 'None'} onPress={() => setPicker('category')} />
-        <Field label="Location" value={values.locationDetail} onChangeText={(t) => set('locationDetail', t)} placeholder="Desk by the window" last />
+        <Field
+          label="Location"
+          value={values.locationDetail}
+          onChangeText={(t) => set('locationDetail', t)}
+          placeholder="Desk by the window"
+          last
+        />
       </Section>
       <Section title="Device">
         <Field label="Manufacturer" value={values.manufacturer} onChangeText={(t) => set('manufacturer', t)} />
         <Field label="Model" value={values.model} onChangeText={(t) => set('model', t)} />
-        <Field label="Serial number" value={values.serialNumber} onChangeText={(t) => set('serialNumber', t)} autoCapitalize="characters" />
-        <Row label="Status" value={STATUS_OPTIONS.find((s) => s.value === values.status)?.label} onPress={() => setPicker('status')} />
-        <Field label="Tags" value={values.tags} onChangeText={(t) => set('tags', t)} placeholder="Thread, Apple Home" last />
+        <Field
+          label="Serial number"
+          value={values.serialNumber}
+          onChangeText={(t) => set('serialNumber', t)}
+          autoCapitalize="characters"
+        />
+        <Row
+          label="Status"
+          value={STATUS_OPTIONS.find((s) => s.value === values.status)?.label}
+          onPress={() => setPicker('status')}
+        />
+        <Field
+          label="Tags"
+          value={values.tags}
+          onChangeText={(t) => set('tags', t)}
+          placeholder="Thread, Apple Home"
+          last
+        />
       </Section>
       <Section title="Notes" footer="Reset steps, where the box is, anything you’ll want later.">
         <TextInput
@@ -164,9 +185,9 @@ function Field({ label, last, ...input }: TextInputProps & { label: string; last
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-  field: { minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 12 },
-  divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  label: { width: 110, fontSize: 16, color: colors.text },
-  input: { flex: 1, fontSize: 16, color: colors.text, paddingVertical: 12, textAlign: 'right' },
-  notes: { minHeight: 96, padding: 14, fontSize: 16, color: colors.text, textAlignVertical: 'top' },
-});
+    field: { minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 12 },
+    divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+    label: { width: 110, fontSize: 16, color: colors.text },
+    input: { flex: 1, fontSize: 16, color: colors.text, paddingVertical: 12, textAlign: 'right' },
+    notes: { minHeight: 96, padding: 14, fontSize: 16, color: colors.text, textAlignVertical: 'top' },
+  });

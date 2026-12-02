@@ -50,7 +50,8 @@ const DOWNLOADS = [
 export default function BackupsScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const { mode, getServerSettings, listBackups, backUpNow, restoreBackup, shareServerFile, sharePhoneCopy } = useVault();
+  const { mode, getServerSettings, listBackups, backUpNow, restoreBackup, shareServerFile, sharePhoneCopy } =
+    useVault();
   const onPhone = mode === 'local';
   // The phone makes the backup and the spreadsheet itself; it keeps no photos to zip yet.
   const downloads = onPhone ? DOWNLOADS.filter((d) => d.format !== 'zip') : DOWNLOADS;
@@ -81,7 +82,7 @@ export default function BackupsScreen() {
           ? 'Backups live on your server, and it can’t be reached right now.'
           : err instanceof Error
             ? err.message
-            : 'Couldn’t load backups.',
+            : 'Couldn’t load backups.'
       );
     }
   }, [getServerSettings, listBackups, onPhone]);
@@ -120,8 +121,8 @@ export default function BackupsScreen() {
       shareServerFile(
         `/api/v1/backups/${b.id}/download?format=json`,
         `pairbasket-backup-${b.createdAt.slice(0, 10)}.json`,
-        'application/json',
-      ),
+        'application/json'
+      )
     );
 
   const runPreview = (bundle: unknown, next: 'skip' | 'overwrite') =>
@@ -262,13 +263,18 @@ export default function BackupsScreen() {
                   );
                 })}
                 {listed.length > FIRST ? (
-                  <Pressable accessibilityRole="button" onPress={() => setShowAll((v) => !v)} style={{ paddingTop: 10 }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setShowAll((v) => !v)}
+                    style={{ paddingTop: 10 }}>
                     <Text style={styles.link}>{showAll ? 'Show fewer' : `Show all ${listed.length}`}</Text>
                   </Pressable>
                 ) : null}
               </View>
             )}
-            <Text style={styles.sub}>Change the schedule with AUTO_BACKUP_CRON and AUTO_BACKUP_RETENTION on the container.</Text>
+            <Text style={styles.sub}>
+              Change the schedule with AUTO_BACKUP_CRON and AUTO_BACKUP_RETENTION on the container.
+            </Text>
           </View>
         </>
       )}
@@ -285,7 +291,11 @@ export default function BackupsScreen() {
               void run(d.format, 'Couldn’t download the copy', () =>
                 onPhone && d.format !== 'zip'
                   ? sharePhoneCopy(d.format)
-                  : shareServerFile(`/api/v1/export?format=${d.format}`, `pairbasket-export-${today()}${d.type}`, d.mime),
+                  : shareServerFile(
+                      `/api/v1/export?format=${d.format}`,
+                      `pairbasket-export-${today()}${d.type}`,
+                      d.mime
+                    )
               )
             }
             style={({ pressed }) => [
@@ -310,12 +320,14 @@ export default function BackupsScreen() {
         {!restoring ? (
           <>
             <Text style={styles.body}>
-              Choose a Backup .json, or the vault.json inside a With photos .zip (photos aren’t brought back). You’ll see
-              what it would change before anything is saved. A Spreadsheet .csv can’t be used here.
+              Choose a Backup .json, or the vault.json inside a With photos .zip (photos aren’t brought back). You’ll
+              see what it would change before anything is saved. A Spreadsheet .csv can’t be used here.
             </Text>
             <Button
               title="Choose file"
-              icon={busy === 'choose' ? <ActivityIndicator color={colors.text} /> : <Upload size={17} color={colors.text} />}
+              icon={
+                busy === 'choose' ? <ActivityIndicator color={colors.text} /> : <Upload size={17} color={colors.text} />
+              }
               disabled={!!busy || !!error}
               onPress={() => void chooseFile()}
             />

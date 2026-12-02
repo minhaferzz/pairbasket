@@ -1,14 +1,7 @@
 import { PROTOCOL_LABELS } from '@pairbasket/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FormScroll } from '@/components/FormScroll';
 import { DeviceForm, fieldsFromValues, valuesFromDevice, type FormValues } from '@/components/DeviceForm';
@@ -78,30 +71,30 @@ export default function EditDeviceScreen() {
         }}
       />
       <FormScroll contentContainerStyle={styles.content}>
-          <Section title="Pairing codes" footer={kept.length === 1 ? 'A device keeps at least one code.' : undefined}>
-            {kept.map((c, i) => (
-              <View key={c.id} style={[styles.code, i < kept.length - 1 && styles.divider]}>
-                <ProtocolBadge protocol={c.protocol} />
-                <Text style={styles.codeText} numberOfLines={1}>
-                  {c.manualCode}
-                </Text>
-                {kept.length > 1 ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Remove ${PROTOCOL_LABELS[c.protocol]} code`}
-                    onPress={() => setRemoved((prev) => new Set(prev).add(c.id))}
-                    hitSlop={8}>
-                    <Text style={styles.remove}>Remove</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            ))}
-          </Section>
-          <Button
-            title="Add another code"
-            onPress={() => router.push({ pathname: '/add-code/[id]', params: { id: device.id } })}
-          />
-          <DeviceForm values={values} onChange={setValues} />
+        <Section title="Pairing codes" footer={kept.length === 1 ? 'A device keeps at least one code.' : undefined}>
+          {kept.map((c, i) => (
+            <View key={c.id} style={[styles.code, i < kept.length - 1 && styles.divider]}>
+              <ProtocolBadge protocol={c.protocol} />
+              <Text style={styles.codeText} numberOfLines={1}>
+                {c.manualCode}
+              </Text>
+              {kept.length > 1 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${PROTOCOL_LABELS[c.protocol]} code`}
+                  onPress={() => setRemoved((prev) => new Set(prev).add(c.id))}
+                  hitSlop={8}>
+                  <Text style={styles.remove}>Remove</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ))}
+        </Section>
+        <Button
+          title="Add another code"
+          onPress={() => router.push({ pathname: '/add-code/[id]', params: { id: device.id } })}
+        />
+        <DeviceForm values={values} onChange={setValues} />
       </FormScroll>
     </>
   );

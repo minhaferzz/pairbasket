@@ -128,19 +128,16 @@ export function EditDeviceModal({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
-      }}
-    >
+      }}>
       <form
         onSubmit={handleSave}
-        className="bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
-      >
+        className="bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <div className="flex items-center justify-between">
           <h3 className="text-base font-semibold">Edit device</h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer"
-          >
+            className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -168,8 +165,7 @@ export function EditDeviceModal({
                   <button
                     type="button"
                     onClick={() => setKeptCodes((prev) => prev.filter((k) => k.id !== c.id))}
-                    className="px-2 py-2 font-semibold text-slate-500 dark:text-slate-400 hover:underline cursor-pointer"
-                  >
+                    className="px-2 py-2 font-semibold text-slate-500 dark:text-slate-400 hover:underline cursor-pointer">
                     Remove
                   </button>
                 ) : (
@@ -190,8 +186,7 @@ export function EditDeviceModal({
                 <button
                   type="button"
                   onClick={() => setNewCodes((prev) => prev.filter((_, j) => j !== i))}
-                  className="px-2 py-2 font-semibold text-slate-500 dark:text-slate-400 hover:underline cursor-pointer"
-                >
+                  className="px-2 py-2 font-semibold text-slate-500 dark:text-slate-400 hover:underline cursor-pointer">
                   Remove
                 </button>
               }
@@ -203,8 +198,7 @@ export function EditDeviceModal({
               setError(null);
               setAddingCode(true);
             }}
-            className="h-11 w-full rounded-xl border border-dashed border-slate-300 dark:border-night-600 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-brand-500"
-          >
+            className="h-11 w-full rounded-xl border border-dashed border-slate-300 dark:border-night-600 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-brand-500">
             <Plus className="w-4 h-4" aria-hidden="true" />
             Add another code
           </button>
@@ -292,8 +286,7 @@ export function EditDeviceModal({
             <Select
               value={status}
               onChange={(e) => setStatus(e.target.value as 'active' | 'storage' | 'retired')}
-              aria-label="Status"
-            >
+              aria-label="Status">
               <option value="active">Active</option>
               <option value="storage">In storage</option>
               <option value="retired">Retired</option>
@@ -345,15 +338,13 @@ export function EditDeviceModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 cursor-pointer"
-          >
+            className="px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 cursor-pointer">
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-50 cursor-pointer"
-          >
+            className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-50 cursor-pointer">
             {saving ? 'Saving...' : 'Save changes'}
           </button>
         </div>

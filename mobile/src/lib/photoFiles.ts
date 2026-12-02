@@ -51,7 +51,7 @@ export function photoTransport(api: Api): PhotoTransport {
       const boundary = `pairbasket-${Date.now()}-${Math.random().toString(16).slice(2)}`;
       const encoder = new TextEncoder();
       const head = encoder.encode(
-        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="sticker"\r\nContent-Type: ${type}\r\n\r\n`,
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="sticker"\r\nContent-Type: ${type}\r\n\r\n`
       );
       const tail = encoder.encode(`\r\n--${boundary}--\r\n`);
       const body = new Uint8Array(head.length + bytes.length + tail.length);

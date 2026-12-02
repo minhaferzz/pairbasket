@@ -1,7 +1,7 @@
 import type { Category, Device, Area } from '@pairbasket/shared';
 import { Check, ChevronDown, Copy, Download, Pencil, QrCode, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
-import { PROTOCOL_LABELS, manualCodeName } from '../lib/codes.js';
+import { PROTOCOL_LABELS } from '../lib/codes.js';
 import { downloadLabelPng, downloadLabelSvg, downloadQrPng } from '../lib/labelCard.js';
 import { copyText } from '../lib/clipboard.js';
 import { ActionMenu } from './ActionMenu.js';
@@ -103,14 +103,7 @@ interface RepairModalProps {
   onDelete: (device: Device) => void;
 }
 
-export function RepairModal({
-  device,
-  area,
-  category,
-  onClose,
-  onEdit,
-  onDelete,
-}: RepairModalProps) {
+export function RepairModal({ device, area, category, onClose, onEdit, onDelete }: RepairModalProps) {
   // Which of the device's codes is shown. Only offered as a switch when there are several.
   const [codeIndex, setCodeIndex] = useState(0);
   const code = device.codes[Math.min(codeIndex, device.codes.length - 1)];
@@ -121,14 +114,11 @@ export function RepairModal({
 
   const displayTitle = device.name || device.model || device.manufacturer || 'Unnamed device';
   // What the device is. Area and category are badges above the name.
-  const subtitle = [device.manufacturer, device.model]
-    .filter(Boolean)
-    .join(' · ');
+  const subtitle = [device.manufacturer, device.model].filter(Boolean).join(' · ');
 
   const labelOpts = {
     title: displayTitle,
-    subtitle:
-      area?.name || [device.manufacturer, device.model].filter(Boolean).join(' · ') || undefined,
+    subtitle: area?.name || [device.manufacturer, device.model].filter(Boolean).join(' · ') || undefined,
     protocol: code?.protocol,
     qrPayload,
     manualCode: code?.manualCode,
@@ -157,9 +147,7 @@ export function RepairModal({
     try {
       await run();
     } catch (err) {
-      setDownloadError(
-        `Could not generate the ${what}: ${err instanceof Error ? err.message : 'unknown error'}`
-      );
+      setDownloadError(`Could not generate the ${what}: ${err instanceof Error ? err.message : 'unknown error'}`);
     }
   };
 
@@ -168,61 +156,56 @@ export function RepairModal({
       className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        className="bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
-      >
+      }}>
+      <div className="bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <div>
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-1.5 mb-1">
-              {/* How it's organized: area, category, then tags. The subtitle says what it is. */}
-              {area && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-brand-500/15 text-brand-600 dark:text-brand-400">
-                  {area.name}
-                </span>
-              )}
-              {category && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-medium border border-slate-300 dark:border-night-600 text-slate-600 dark:text-slate-300">
-                  {category.name}
-                </span>
-              )}
-              {(() => {
-                const missing: string[] = [];
-                if (!device.name?.trim()) missing.push('name');
-                if (!device.areaId) missing.push('area');
-                if (!device.categoryId) missing.push('category');
-                return missing.length > 0 ? (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                    Missing {missing.join(' · ')}
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                {/* How it's organized: area, category, then tags. The subtitle says what it is. */}
+                {area && (
+                  <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-brand-500/15 text-brand-600 dark:text-brand-400">
+                    {area.name}
                   </span>
-                ) : null;
-              })()}
-              {device.tags.map((t) => (
-                <span
-                  key={t.id}
-                  className="px-2 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-night-800 text-slate-600 dark:text-slate-300"
-                >
-                  {t.name}
-                </span>
-              ))}
+                )}
+                {category && (
+                  <span className="px-2 py-0.5 rounded-full text-xs font-medium border border-slate-300 dark:border-night-600 text-slate-600 dark:text-slate-300">
+                    {category.name}
+                  </span>
+                )}
+                {(() => {
+                  const missing: string[] = [];
+                  if (!device.name?.trim()) missing.push('name');
+                  if (!device.areaId) missing.push('area');
+                  if (!device.categoryId) missing.push('category');
+                  return missing.length > 0 ? (
+                    <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                      Missing {missing.join(' · ')}
+                    </span>
+                  ) : null;
+                })()}
+                {device.tags.map((t) => (
+                  <span
+                    key={t.id}
+                    className="px-2 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-night-800 text-slate-600 dark:text-slate-300">
+                    {t.name}
+                  </span>
+                ))}
+              </div>
+              <h3 className="text-base font-semibold leading-snug">{displayTitle}</h3>
             </div>
-            <h3 className="text-base font-semibold leading-snug">{displayTitle}</h3>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close"
+                className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 hover:opacity-80 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 hover:opacity-80 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-        {/* Outside the row with the close button, so it uses the full width before wrapping. */}
-        {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
+          {/* Outside the row with the close button, so it uses the full width before wrapping. */}
+          {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
         </div>
 
         {/* Several codes: pick the one your controller wants. */}
@@ -231,8 +214,7 @@ export function RepairModal({
             role="tablist"
             aria-label="Which code"
             className="grid gap-1 p-1 rounded-xl bg-slate-100 dark:bg-night-800 border border-slate-200 dark:border-night-700 text-xs font-medium"
-            style={{ gridTemplateColumns: `repeat(${device.codes.length}, minmax(0, 1fr))` }}
-          >
+            style={{ gridTemplateColumns: `repeat(${device.codes.length}, minmax(0, 1fr))` }}>
             {device.codes.map((c, i) => {
               const sameBefore = device.codes.slice(0, i).filter((o) => o.protocol === c.protocol).length;
               return (
@@ -246,8 +228,7 @@ export function RepairModal({
                     c.id === code?.id
                       ? 'bg-white dark:bg-night-850 text-slate-900 dark:text-white font-semibold shadow-xs'
                       : 'text-slate-500 dark:text-slate-400'
-                  }`}
-                >
+                  }`}>
                   {PROTOCOL_LABELS[c.protocol]}
                   {sameBefore > 0 ? ` ${sameBefore + 1}` : ''}
                 </button>
@@ -265,9 +246,12 @@ export function RepairModal({
               <button
                 type="button"
                 onClick={() => void copy('code')}
-                className="h-9 rounded-lg font-semibold text-white bg-brand-600 hover:bg-brand-700 inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                {copyState?.what === 'code' && copyState.ok ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                className="h-9 rounded-lg font-semibold text-white bg-brand-600 hover:bg-brand-700 inline-flex items-center justify-center gap-1.5 cursor-pointer">
+                {copyState?.what === 'code' && copyState.ok ? (
+                  <Check className="w-3.5 h-3.5" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
                 <span>{copyLabel('code', code.protocol === 'zwave' ? 'Copy PIN' : 'Copy code')}</span>
               </button>
               {qrPayload && (
@@ -275,9 +259,12 @@ export function RepairModal({
                   type="button"
                   onClick={() => void copy('qr')}
                   title={qrPayload}
-                  className="h-9 rounded-lg font-semibold border border-slate-300 dark:border-night-600 bg-white dark:bg-night-800 hover:opacity-90 inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  {copyState?.what === 'qr' && copyState.ok ? <Check className="w-3.5 h-3.5" /> : <QrCode className="w-3.5 h-3.5" />}
+                  className="h-9 rounded-lg font-semibold border border-slate-300 dark:border-night-600 bg-white dark:bg-night-800 hover:opacity-90 inline-flex items-center justify-center gap-1.5 cursor-pointer">
+                  {copyState?.what === 'qr' && copyState.ok ? (
+                    <Check className="w-3.5 h-3.5" />
+                  ) : (
+                    <QrCode className="w-3.5 h-3.5" />
+                  )}
                   <span>{copyLabel('qr', 'Copy QR text')}</span>
                 </button>
               )}
@@ -308,7 +295,10 @@ export function RepairModal({
           <details className="group rounded-xl border border-slate-200 dark:border-night-700 text-xs">
             <summary className="px-3 py-2.5 font-semibold cursor-pointer select-none list-none flex items-center justify-between [&::-webkit-details-marker]:hidden">
               <span>Technical details</span>
-              <ChevronDown className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
+              <ChevronDown
+                className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180"
+                aria-hidden="true"
+              />
             </summary>
             <dl className="px-3 pb-3 space-y-2.5">
               {technicalDetails(code, device).map((row) => (
@@ -328,13 +318,9 @@ export function RepairModal({
         {(device.locationDetail || device.notes) && (
           <div className="bg-slate-100 dark:bg-night-800 rounded-xl p-3 border border-slate-200 dark:border-night-700 text-xs space-y-1">
             <div className="font-semibold">Location & Reset Notes</div>
-            {device.locationDetail && (
-              <div className="text-slate-700 dark:text-slate-200">{device.locationDetail}</div>
-            )}
+            {device.locationDetail && <div className="text-slate-700 dark:text-slate-200">{device.locationDetail}</div>}
             {device.notes && (
-              <div className="text-slate-500 dark:text-slate-400 whitespace-pre-wrap">
-                {device.notes}
-              </div>
+              <div className="text-slate-500 dark:text-slate-400 whitespace-pre-wrap">{device.notes}</div>
             )}
           </div>
         )}
@@ -354,8 +340,7 @@ export function RepairModal({
         {downloadError && (
           <div
             role="alert"
-            className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400"
-          >
+            className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
             {downloadError}
           </div>
         )}
@@ -365,8 +350,7 @@ export function RepairModal({
           <button
             type="button"
             onClick={() => onDelete(device)}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 flex items-center gap-1.5 cursor-pointer"
-          >
+            className="px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 flex items-center gap-1.5 cursor-pointer">
             <Trash2 className="w-3.5 h-3.5" />
             <span>Delete</span>
           </button>
@@ -408,8 +392,7 @@ export function RepairModal({
             <button
               type="button"
               onClick={() => onEdit(device)}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 flex items-center gap-1.5 cursor-pointer"
-            >
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 flex items-center gap-1.5 cursor-pointer">
               <Pencil className="w-3.5 h-3.5" />
               <span>Edit</span>
             </button>

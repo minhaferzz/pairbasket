@@ -52,13 +52,13 @@ export default function MergeScreen() {
     try {
       const merged = await mergeDevices(
         keep.id,
-        others.map((d) => d.id),
+        others.map((d) => d.id)
       );
       endSelection();
       router.back();
       Alert.alert(
         `Merged into ${titleOf(merged)}`,
-        `The ${others.length === 1 ? 'other device is' : `other ${others.length} are`} in Settings › Trash as a backup.`,
+        `The ${others.length === 1 ? 'other device is' : `other ${others.length} are`} in Settings › Trash as a backup.`
       );
     } catch (err) {
       Alert.alert('Couldn’t merge', err instanceof Error ? err.message : 'Try again.');
@@ -135,8 +135,8 @@ export default function MergeScreen() {
             {protocols.map((p) => PROTOCOL_LABELS[p]).join(', ')})
           </Text>
           <Text style={styles.summaryText}>
-            Details it’s missing come from the {others.length === 1 ? 'other device' : 'others'}, and notes and tags
-            are combined. The {others.length === 1 ? 'other device goes' : `other ${others.length} go`} to Trash as a
+            Details it’s missing come from the {others.length === 1 ? 'other device' : 'others'}, and notes and tags are
+            combined. The {others.length === 1 ? 'other device goes' : `other ${others.length} go`} to Trash as a
             backup.
           </Text>
           {tooMany ? (
@@ -155,7 +155,14 @@ const makeStyles = (colors: Colors) =>
     content: { padding: 16, gap: 18, paddingBottom: 48 },
     action: { color: colors.accentText, fontSize: 17, paddingHorizontal: 4 },
     intro: { color: colors.textMuted, fontSize: 15, lineHeight: 21 },
-    option: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
+    option: {
+      minHeight: 60,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     radio: {
       width: 22,

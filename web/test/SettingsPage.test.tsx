@@ -225,7 +225,14 @@ describe('Settings · Backups', () => {
   it('lists the backups that can still be downloaded, and failures with their reason', async () => {
     vi.mocked(api.listBackups).mockResolvedValue([
       backup({ id: 'new', kind: 'manual' }),
-      backup({ id: 'bad', status: 'failed', filePath: null, sizeBytes: null, errorMessage: 'disk full', available: false }),
+      backup({
+        id: 'bad',
+        status: 'failed',
+        filePath: null,
+        sizeBytes: null,
+        errorMessage: 'disk full',
+        available: false,
+      }),
       backup({ id: 'old', available: false }),
     ]);
     const { user } = await openBackups();
@@ -278,7 +285,9 @@ describe('Settings · Backups', () => {
       .mockResolvedValueOnce(summary({ dryRun: false, strategy: 'overwrite', skipped: 0, updated: 1 }));
     const { user, onChanged } = await openBackups();
 
-    const file = new File([JSON.stringify({ schemaVersion: 2, devices: [] })], 'vault.json', { type: 'application/json' });
+    const file = new File([JSON.stringify({ schemaVersion: 2, devices: [] })], 'vault.json', {
+      type: 'application/json',
+    });
     await user.upload(screen.getByLabelText('Choose a backup file'), file);
     expect(await screen.findByText('2 new devices will be added.')).toBeTruthy();
     expect(screen.getByText('1 device you already have will be left as it is.')).toBeTruthy();
@@ -305,16 +314,11 @@ describe('Settings · Backups', () => {
 describe('Settings · the page', () => {
   it('lists every section; choosing one shows it, and All settings goes back to the list', async () => {
     const { user } = renderSettings();
-    expect(nav().getAllByRole('button').map((b) => b.textContent?.replace(/\d+$/, ''))).toEqual([
-      'General',
-      'Areas',
-      'Categories',
-      'Tags',
-      'Backups',
-      'Trash',
-      'Phones',
-      'API key',
-    ]);
+    expect(
+      nav()
+        .getAllByRole('button')
+        .map((b) => b.textContent?.replace(/\d+$/, ''))
+    ).toEqual(['General', 'Areas', 'Categories', 'Tags', 'Backups', 'Trash', 'Phones', 'API key']);
     // Trash's count: the two trashed devices. Backups: none yet.
     await waitFor(() => expect(nav().getByRole('button', { name: /Trash/ }).textContent).toBe('Trash2'));
     expect(nav().getByRole('button', { name: /Backups/ }).textContent).toBe('Backups0');

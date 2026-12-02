@@ -100,8 +100,12 @@ phone:
     device is), nothing about the user or the phone.
   - Data sent to a server the user runs themselves isn't collected by the developer. Check
     this, and the ML Kit page, against Google's current guidance before submitting.
-- **Privacy policy URL:** both stores require one, even for apps that collect nothing.
-  A short page is enough; it could live in the repo or on GitHub Pages. It should say:
+- **Domains:** pairbasket.com is the public home, used for contact addresses, the privacy policy and support.
+  pairbasket.app redirects to it, and could later be a short "get the app" link.
+  - Contacts: `conduct@pairbasket.com` and `security@pairbasket.com`.
+  - Store support email: an address on pairbasket.com.
+- **Privacy policy URL:** both stores require one, even for apps that collect nothing. Use `https://pairbasket.com/privacy`,
+  for example served by GitHub Pages. It should say:
   - The developer collects nothing: no accounts, analytics, crash reports or ads. Codes stay on
     the phone, or on the user's own server if they connect one.
   - The maker and model lookup sends a Matter device's vendor and product numbers to the

@@ -205,20 +205,11 @@ export function App() {
   const areaMap = useMemo(() => new Map(areas.map((r) => [r.id, r])), [areas]);
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
-  const unassignedCount = useMemo(
-    () => devices.filter((d) => !d.areaId).length,
-    [devices]
-  );
+  const unassignedCount = useMemo(() => devices.filter((d) => !d.areaId).length, [devices]);
 
-  const incompleteCount = useMemo(
-    () => devices.filter(isIncomplete).length,
-    [devices]
-  );
+  const incompleteCount = useMemo(() => devices.filter(isIncomplete).length, [devices]);
 
-  const retiredCount = useMemo(
-    () => devices.filter((d) => d.status === 'retired').length,
-    [devices]
-  );
+  const retiredCount = useMemo(() => devices.filter((d) => d.status === 'retired').length, [devices]);
 
   const areaOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -269,15 +260,7 @@ export function App() {
       incompleteOnly,
       showRetired,
     }),
-    [
-      search,
-      selectedAreaIds,
-      selectedCategoryIds,
-      selectedTagNames,
-      selectedProtocols,
-      incompleteOnly,
-      showRetired,
-    ]
+    [search, selectedAreaIds, selectedCategoryIds, selectedTagNames, selectedProtocols, incompleteOnly, showRetired]
   );
 
   const names = useMemo<NameLookup>(
@@ -305,10 +288,7 @@ export function App() {
     setSelectedProtocols(c.protocols);
   };
 
-  const countFor = useCallback(
-    (c: Criteria) => filterDevices(devices, c, names).length,
-    [devices, names]
-  );
+  const countFor = useCallback((c: Criteria) => filterDevices(devices, c, names).length, [devices, names]);
 
   const closeFilterSheet = useCallback(() => setShowFilterSheet(false), []);
 
@@ -354,9 +334,7 @@ export function App() {
   const flipScope = useMemo(() => {
     if (selectMode && selectedDevices.length > 0) return `${selectedDevices.length} selected`;
     const parts = [
-      ...selectedAreaIds.map((id) =>
-        id === '__unassigned__' ? 'Unassigned' : (areaMap.get(id)?.name ?? id)
-      ),
+      ...selectedAreaIds.map((id) => (id === '__unassigned__' ? 'Unassigned' : (areaMap.get(id)?.name ?? id))),
       ...selectedCategoryIds.map((id) => catMap.get(id)?.name ?? id),
       ...selectedTagNames,
       ...selectedProtocols.map((p) => PROTOCOL_LABELS[p as Protocol] ?? p),
@@ -453,9 +431,7 @@ export function App() {
   // that sort is on, and without the cards of collapsed areas.
   const visibleOrder = useMemo(
     () =>
-      sortBy === 'area'
-        ? groupedByArea.flatMap((g) => (collapsedAreas.has(g.key) ? [] : g.devices))
-        : filteredDevices,
+      sortBy === 'area' ? groupedByArea.flatMap((g) => (collapsedAreas.has(g.key) ? [] : g.devices)) : filteredDevices,
     [sortBy, groupedByArea, collapsedAreas, filteredDevices]
   );
 
@@ -531,7 +507,10 @@ export function App() {
         undoIds: ids,
       });
     } catch (err) {
-      setNotice({ kind: 'error', message: `Delete failed: ${errorMessage(err, 'request failed')}. Nothing was moved.` });
+      setNotice({
+        kind: 'error',
+        message: `Delete failed: ${errorMessage(err, 'request failed')}. Nothing was moved.`,
+      });
     }
     await refreshAll();
   };
@@ -558,7 +537,6 @@ export function App() {
     await refreshAll();
   };
 
-
   if (locked) {
     return <UnlockScreen onUnlocked={() => void refreshAll()} />;
   }
@@ -568,8 +546,7 @@ export function App() {
       <div className="min-h-screen flex items-center justify-center p-4">
         <div
           role="alert"
-          className="w-full max-w-sm bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl p-6 shadow-xl space-y-3 text-center"
-        >
+          className="w-full max-w-sm bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl p-6 shadow-xl space-y-3 text-center">
           <AlertCircle className="w-8 h-8 mx-auto text-amber-500" />
           <h1 className="font-semibold text-sm">Couldn't reach PairBasket</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 break-words">{loadError}</p>
@@ -580,8 +557,7 @@ export function App() {
               setLoading(true);
               void refreshAll();
             }}
-            className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 cursor-pointer"
-          >
+            className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 cursor-pointer">
             Retry
           </button>
         </div>
@@ -628,8 +604,7 @@ export function App() {
               onClick={() => setFlippingThrough(true)}
               disabled={filteredDevices.length === 0}
               className="px-2.5 sm:px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800 hover:opacity-90 disabled:opacity-40 flex items-center gap-1.5 cursor-pointer disabled:cursor-default"
-              title="Walk through the codes on screen one at a time, to pair them in a row"
-            >
+              title="Walk through the codes on screen one at a time, to pair them in a row">
               <GalleryHorizontalEnd className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Flip through</span>
             </button>
@@ -641,8 +616,7 @@ export function App() {
                 setPrintMode((p) => !p);
               }}
               className="px-2.5 sm:px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800 hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
-              title="Printable reference sheet"
-            >
+              title="Printable reference sheet">
               <Printer className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{printMode && !settingsView ? 'Devices' : 'Print sheet'}</span>
             </button>
@@ -665,16 +639,14 @@ export function App() {
                   : 'border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800'
               }`}
               title="Settings: areas, backups, Trash, the mobile app, appearance"
-              aria-label="Settings"
-            >
+              aria-label="Settings">
               <Settings className="w-4 h-4" />
             </button>
 
             <button
               type="button"
               onClick={openAddModal}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 flex items-center gap-1.5 shadow-xs cursor-pointer"
-            >
+              className="px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 flex items-center gap-1.5 shadow-xs cursor-pointer">
               <Plus className="w-3.5 h-3.5" />
               <span>Add</span>
             </button>
@@ -707,8 +679,7 @@ export function App() {
         <main
           className={`no-print flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5 ${
             selectMode ? 'pb-40 sm:pb-28' : ''
-          }`}
-        >
+          }`}>
           {/* Filter Bar & View Controls */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
@@ -722,8 +693,7 @@ export function App() {
                     activeFilterCount(criteria) > 0
                       ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
                       : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-200'
-                  }`}
-                >
+                  }`}>
                   <SlidersHorizontal className="w-3.5 h-3.5" />
                   <span>
                     Filters
@@ -741,8 +711,7 @@ export function App() {
                     !incompleteOnly && selectedAreaIds.length === 0
                       ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
                       : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-600 dark:text-slate-400'
-                  }`}
-                >
+                  }`}>
                   <span>All</span>
                   <span className="hidden sm:inline"> ({devices.length})</span>
                 </button>
@@ -757,8 +726,7 @@ export function App() {
                       incompleteOnly
                         ? 'bg-amber-500/15 border-amber-500 text-amber-600 dark:text-amber-400'
                         : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
+                    }`}>
                     <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                     <span className="sm:hidden font-semibold tabular-nums">{incompleteCount}</span>
                     <span className="hidden sm:inline">Incomplete ({incompleteCount})</span>
@@ -806,8 +774,7 @@ export function App() {
                         showRetired
                           ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
                           : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-600 dark:text-slate-400'
-                      }`}
-                    >
+                      }`}>
                       Retired ({retiredCount})
                     </button>
                   )}
@@ -816,12 +783,9 @@ export function App() {
                 <div className="relative shrink-0">
                   <select
                     value={sortBy}
-                    onChange={(e) =>
-                      setSortBy(e.target.value as SortBy)
-                    }
+                    onChange={(e) => setSortBy(e.target.value as SortBy)}
                     aria-label="Sort devices"
-                    className="appearance-none pl-2.5 pr-7 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none"
-                  >
+                    className="appearance-none pl-2.5 pr-7 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none">
                     <option value="updated">Sort: Updated</option>
                     <option value="name">Sort: Name</option>
                     <option value="newest">Sort: Newest</option>
@@ -844,8 +808,7 @@ export function App() {
                     selectMode
                       ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
                       : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-200'
-                  }`}
-                >
+                  }`}>
                   {selectMode ? 'Cancel' : 'Select'}
                 </button>
               </div>
@@ -857,8 +820,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => setIncompleteOnly(false)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 cursor-pointer"
-                  >
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 cursor-pointer">
                     <span>Incomplete</span>
                     <X className="w-3 h-3" />
                   </button>
@@ -868,11 +830,8 @@ export function App() {
                     key={rid}
                     type="button"
                     onClick={() => setSelectedAreaIds((prev) => prev.filter((id) => id !== rid))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30 cursor-pointer"
-                  >
-                    <span>
-                      Area: {rid === '__unassigned__' ? 'Unassigned' : (areaMap.get(rid)?.name ?? rid)}
-                    </span>
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30 cursor-pointer">
+                    <span>Area: {rid === '__unassigned__' ? 'Unassigned' : (areaMap.get(rid)?.name ?? rid)}</span>
                     <X className="w-3 h-3" />
                   </button>
                 ))}
@@ -880,11 +839,8 @@ export function App() {
                   <button
                     key={cid}
                     type="button"
-                    onClick={() =>
-                      setSelectedCategoryIds((prev) => prev.filter((id) => id !== cid))
-                    }
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30 cursor-pointer"
-                  >
+                    onClick={() => setSelectedCategoryIds((prev) => prev.filter((id) => id !== cid))}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30 cursor-pointer">
                     <span>Category: {catMap.get(cid)?.name ?? cid}</span>
                     <X className="w-3 h-3" />
                   </button>
@@ -894,8 +850,7 @@ export function App() {
                     key={tname}
                     type="button"
                     onClick={() => setSelectedTagNames((prev) => prev.filter((t) => t !== tname))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30 cursor-pointer"
-                  >
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30 cursor-pointer">
                     <span>Tag: {tname}</span>
                     <X className="w-3 h-3" />
                   </button>
@@ -905,8 +860,7 @@ export function App() {
                     key={p}
                     type="button"
                     onClick={() => setSelectedProtocols((prev) => prev.filter((x) => x !== p))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30 cursor-pointer"
-                  >
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30 cursor-pointer">
                     <span>Protocol: {PROTOCOL_LABELS[p as Protocol]}</span>
                     <X className="w-3 h-3" />
                   </button>
@@ -914,8 +868,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={clearAllFilters}
-                  className="px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
-                >
+                  className="px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer">
                   Clear all
                 </button>
               </div>
@@ -952,8 +905,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={openAddModal}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 cursor-pointer"
-                >
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 cursor-pointer">
                   Scan your first code
                 </button>
               )}
@@ -968,8 +920,7 @@ export function App() {
                       <button
                         type="button"
                         onClick={() => toggleAreaCollapse(group.key)}
-                        className="flex items-center gap-2 text-left cursor-pointer group"
-                      >
+                        className="flex items-center gap-2 text-left cursor-pointer group">
                         {isCollapsed ? (
                           <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200" />
                         ) : (
@@ -990,16 +941,13 @@ export function App() {
                               return next;
                             })
                           }
-                          className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
-                        >
+                          className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
                           Select area
                         </button>
                       )}
                     </div>
                     {!isCollapsed && (
-                      <div
-                        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
-                      >
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         {group.devices.map((d) => (
                           <DeviceCard
                             key={d.id}
@@ -1019,9 +967,7 @@ export function App() {
               })}
             </div>
           ) : (
-            <div
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
-            >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredDevices.map((d) => (
                 <DeviceCard
                   key={d.id}
@@ -1062,8 +1008,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setSelectedIds(new Set(filteredDevices.map((d) => d.id)))}
-                  className="text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
-                >
+                  className="text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
                   Select all ({filteredDevices.length})
                 </button>
               )}
@@ -1071,8 +1016,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setSelectedIds(new Set())}
-                  className="text-slate-500 hover:text-slate-800 dark:text-slate-400 cursor-pointer"
-                >
+                  className="text-slate-500 hover:text-slate-800 dark:text-slate-400 cursor-pointer">
                   Clear
                 </button>
               )}
@@ -1084,8 +1028,7 @@ export function App() {
                 type="button"
                 disabled={selectedDevices.length === 0}
                 onClick={() => setShowBulkEditModal(true)}
-                className="px-3 py-2 sm:py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-40 text-white font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed"
-              >
+                className="px-3 py-2 sm:py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-40 text-white font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed">
                 <Pencil className="w-3.5 h-3.5" />
                 <span>Edit</span>
               </button>
@@ -1094,8 +1037,7 @@ export function App() {
                 disabled={selectedDevices.length < 2}
                 onClick={() => setShowMergeModal(true)}
                 title="Combine devices saved twice, such as one per sticker"
-                className="px-3 py-2 sm:py-1.5 rounded-lg border border-slate-300 dark:border-night-500 disabled:opacity-40 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed"
-              >
+                className="px-3 py-2 sm:py-1.5 rounded-lg border border-slate-300 dark:border-night-500 disabled:opacity-40 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed">
                 <Merge className="w-3.5 h-3.5" />
                 <span>Merge</span>
               </button>
@@ -1103,8 +1045,7 @@ export function App() {
                 type="button"
                 disabled={selectedDevices.length === 0}
                 onClick={() => void handleBulkDelete()}
-                className="px-3 py-2 sm:py-1.5 rounded-lg bg-red-600/10 hover:bg-red-600/20 disabled:opacity-40 text-red-600 dark:text-red-400 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed"
-              >
+                className="px-3 py-2 sm:py-1.5 rounded-lg bg-red-600/10 hover:bg-red-600/20 disabled:opacity-40 text-red-600 dark:text-red-400 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed">
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Delete</span>
               </button>
@@ -1231,16 +1172,14 @@ export function App() {
             notice.kind === 'error'
               ? 'bg-red-50 dark:bg-[#2a1718] border-red-300 dark:border-red-900 text-red-700 dark:text-red-300'
               : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700'
-          }`}
-        >
+          }`}>
           {notice.kind === 'error' && <AlertCircle className="w-4 h-4 shrink-0 mt-px" />}
           <span className="flex-1 break-words">{notice.message}</span>
           {notice.undoIds && (
             <button
               type="button"
               onClick={() => void handleUndoDelete(notice.undoIds!)}
-              className="shrink-0 font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
-            >
+              className="shrink-0 font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
               Undo
             </button>
           )}
@@ -1248,8 +1187,7 @@ export function App() {
             type="button"
             onClick={() => setNotice(null)}
             aria-label="Dismiss"
-            className="shrink-0 text-slate-400 hover:text-slate-600 cursor-pointer"
-          >
+            className="shrink-0 text-slate-400 hover:text-slate-600 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>

@@ -110,7 +110,11 @@ export function AppLock({ children }: { children: ReactNode }) {
         </View>
       ) : null}
       {away && !locked ? (
-        <View style={styles.privacy} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View
+          style={styles.privacy}
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants">
           <BrandMark size={72} color="#ffffff" />
         </View>
       ) : null}
@@ -120,19 +124,19 @@ export function AppLock({ children }: { children: ReactNode }) {
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-  cover: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: colors.backgroundDeep,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 32,
-    gap: 20,
-  },
-  title: { fontSize: 20, fontWeight: '700', color: colors.text },
-  privacy: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+    cover: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: colors.backgroundDeep,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 32,
+      gap: 20,
+    },
+    title: { fontSize: 20, fontWeight: '700', color: colors.text },
+    privacy: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  });

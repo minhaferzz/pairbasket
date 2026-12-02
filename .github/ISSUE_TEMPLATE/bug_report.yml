@@ -1,0 +1,53 @@
+name: Bug report
+description: Something doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Don't paste pairing codes, API keys or phone keys here**: issues are public.
+        For a security problem, use the repository's Security tab (Report a vulnerability) instead; see SECURITY.md.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where it happens
+      multiple: true
+      options:
+        - Web app
+        - Server or API
+        - iPhone app
+        - Android app
+        - Docker or Unraid setup
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Settings › Phones
+        2. Click Connect a phone
+        3. …
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The image tag or commit, and the app version (Settings › About) if it's the mobile app.
+  - type: textarea
+    id: setup
+    attributes:
+      label: Setup
+      description: AUTH_MODE, behind a reverse proxy or not, browser, phone model and OS version, as relevant.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The container log around the time, or an error's errorId. Remove anything private first.
+      render: text

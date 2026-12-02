@@ -136,18 +136,18 @@ export function AddressSheet({
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: colors.backdrop },
-  sheet: { backgroundColor: colors.menu, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, gap: 12 },
-  title: { fontSize: 18, fontWeight: '700', color: colors.text },
-  help: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
-  input: {
-    minHeight: 50,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    backgroundColor: colors.background,
-    color: colors.text,
-    fontSize: 16,
-  },
-  error: { color: colors.red, fontSize: 14, lineHeight: 19 },
-  result: { fontSize: 14, lineHeight: 20 },
-});
+    backdrop: { flex: 1, backgroundColor: colors.backdrop },
+    sheet: { backgroundColor: colors.menu, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, gap: 12 },
+    title: { fontSize: 18, fontWeight: '700', color: colors.text },
+    help: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
+    input: {
+      minHeight: 50,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      backgroundColor: colors.background,
+      color: colors.text,
+      fontSize: 16,
+    },
+    error: { color: colors.red, fontSize: 14, lineHeight: 19 },
+    result: { fontSize: 14, lineHeight: 20 },
+  });

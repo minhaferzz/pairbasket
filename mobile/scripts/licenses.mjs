@@ -71,7 +71,7 @@ function androidArtifacts() {
   const tree = run(
     './gradlew',
     [':app:dependencies', '--configuration', 'releaseRuntimeClasspath', '--console=plain', '-q'],
-    path.join(mobileDir, 'android'),
+    path.join(mobileDir, 'android')
   );
   const artifacts = new Map();
   for (const line of tree.split('\n')) {
@@ -132,7 +132,7 @@ async function pomLicenses(group, artifact, version, depth = 0) {
       tag(parent, 'groupId'),
       tag(parent, 'artifactId'),
       tag(parent, 'version'),
-      depth + 1,
+      depth + 1
     );
     return { licenses: inherited.licenses, url: url ?? inherited.url };
   }
@@ -227,5 +227,5 @@ fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, `${JSON.stringify(result, null, 1)}\n`);
 fs.rmSync(work, { recursive: true, force: true });
 console.log(
-  `Wrote ${path.relative(mobileDir, outFile)}: ${js.length} JavaScript packages, ${native.length} native libraries, ${android.length} Android libraries.`,
+  `Wrote ${path.relative(mobileDir, outFile)}: ${js.length} JavaScript packages, ${native.length} native libraries, ${android.length} Android libraries.`
 );

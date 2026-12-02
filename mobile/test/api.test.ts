@@ -33,10 +33,17 @@ describe('connection QR', () => {
 });
 
 describe('plain HTTP only at home', () => {
-  it.each(['192.168.1.20', '10.0.0.5', '172.20.1.1', '100.101.102.103', 'tower', 'nas.local', 'localhost', 'fd00::1', 'tower.tail1234.ts.net'])(
-    '%s is local',
-    (host) => expect(isPrivateHost(host)).toBe(true)
-  );
+  it.each([
+    '192.168.1.20',
+    '10.0.0.5',
+    '172.20.1.1',
+    '100.101.102.103',
+    'tower',
+    'nas.local',
+    'localhost',
+    'fd00::1',
+    'tower.tail1234.ts.net',
+  ])('%s is local', (host) => expect(isPrivateHost(host)).toBe(true));
   it.each(['8.8.8.8', '172.32.0.1', 'vault.example.com', '2001:db8::1'])('%s is not', (host) =>
     expect(isPrivateHost(host)).toBe(false)
   );
@@ -83,7 +90,12 @@ describe('bulk requests', () => {
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify(response), { status: 200 }));
     const result = await run(createApi(connection, fetchImpl as never));
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    return { result, path: url.replace(connection.serverUrl, ''), method: init.method, body: JSON.parse(String(init.body)) };
+    return {
+      result,
+      path: url.replace(connection.serverUrl, ''),
+      method: init.method,
+      body: JSON.parse(String(init.body)),
+    };
   };
 
   it('sends only the fields being changed, with the ids', async () => {

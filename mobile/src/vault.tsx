@@ -68,7 +68,9 @@ export interface CheckedCode {
 /** Something answered but couldn't prove it holds the key: not this vault, or a rotated key. */
 export class UnrecognizedServerError extends Error {
   constructor() {
-    super('Something answered at PairBasket’s address, but it isn’t your PairBasket, or the key doesn’t match anymore.');
+    super(
+      'Something answered at PairBasket’s address, but it isn’t your PairBasket, or the key doesn’t match anymore.'
+    );
     this.name = 'UnrecognizedServerError';
   }
 }
@@ -84,7 +86,9 @@ export class OutdatedServerError extends Error {
 /** This phone's own key was revoked in the web app (Settings › Phones). */
 export class KeyRevokedError extends Error {
   constructor() {
-    super('This phone was disconnected from PairBasket in the web app. Your codes are safe on this phone; connect it again to sync.');
+    super(
+      'This phone was disconnected from PairBasket in the web app. Your codes are safe on this phone; connect it again to sync.'
+    );
     this.name = 'KeyRevokedError';
   }
 }
@@ -236,7 +240,8 @@ const transportFor = (api: Api): SyncTransport => ({
 
 /** A sync failure in words for Settings and the device list. */
 function describeSyncError(err: unknown): string {
-  if (err instanceof NetworkError) return 'Couldn’t reach PairBasket. Changes are saved on this phone and will sync later.';
+  if (err instanceof NetworkError)
+    return 'Couldn’t reach PairBasket. Changes are saved on this phone and will sync later.';
   if (err instanceof ApiClientError && err.code === 'KEY_REVOKED') return new KeyRevokedError().message;
   if (err instanceof ApiClientError && err.status === 401) {
     return 'PairBasket didn’t accept this phone’s key. Connect again with a fresh QR from the web app.';
@@ -311,7 +316,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       }
       return createApi({ ...c, serverUrl: routeRef.current!.url });
     },
-    [applyRoute],
+    [applyRoute]
   );
 
   /** Pushes what's waiting and pulls what changed. One at a time; a request meanwhile runs after. */
@@ -357,7 +362,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           setLastSyncError(
             summary.refused.length
               ? `${summary.refused.length === 1 ? 'A change' : `${summary.refused.length} changes`} couldn’t be saved on PairBasket, so its version was kept: ${summary.refused[0]}`
-              : null,
+              : null
           );
           show();
         } while (syncAgainRef.current);
@@ -374,7 +379,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         setSyncing(false);
       }
     },
-    [ensureApi, applyRoute, show],
+    [ensureApi, applyRoute, show]
   );
 
   const sync = useCallback(() => runSync(), [runSync]);
@@ -396,7 +401,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         scheduleSync();
       }
     },
-    [vault, show, scheduleSync],
+    [vault, show, scheduleSync]
   );
 
   // Open the vault, then sync if a server is connected.
@@ -409,7 +414,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         prepareVaultDb(db),
         (n) => Crypto.getRandomBytes(n),
         (sql) => db.execSync(sql),
-        appPhotoFiles(),
+        appPhotoFiles()
       );
       localRef.current = local;
       const prefs = await store.loadPrefs();
@@ -452,39 +457,43 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     };
   }, [connection, runSync]);
 
-  const prepareConnect = useCallback(async (next: Connection): Promise<ConnectPlan> => {
-    assertSafeConnection(next);
-    if (connectionRef.current && !revoked) throw new Error('This phone already syncs with a server. Stop syncing first.');
-    const found = await findServer(next, routeDeps);
-    if (!found.route) {
-      // The server doesn't know a pairing code once it's used or has run out.
-      if (found.revoked && next.apiKey.startsWith('pbp.')) {
-        throw new ApiClientError(401, 'PAIRING_EXPIRED', 'That QR has expired or was already used.', {});
+  const prepareConnect = useCallback(
+    async (next: Connection): Promise<ConnectPlan> => {
+      assertSafeConnection(next);
+      if (connectionRef.current && !revoked)
+        throw new Error('This phone already syncs with a server. Stop syncing first.');
+      const found = await findServer(next, routeDeps);
+      if (!found.route) {
+        // The server doesn't know a pairing code once it's used or has run out.
+        if (found.revoked && next.apiKey.startsWith('pbp.')) {
+          throw new ApiClientError(401, 'PAIRING_EXPIRED', 'That QR has expired or was already used.', {});
+        }
+        throw notFoundError(found);
       }
-      throw notFoundError(found);
-    }
-    // The pairing code (or main key) is traded for this phone's own key first: a pairing code
-    // opens nothing else, and the preview below needs to read the server.
-    const connection = await withPhoneKey(createApi({ ...next, serverUrl: found.route.url }), next);
-    const api = createApi({ ...connection, serverUrl: found.route.url });
-    const meta = await api.getMeta();
-    const local = vault();
-    // Connecting again to the same vault: just the new key, nothing to merge.
-    if (connectionRef.current && meta.vaultId && meta.vaultId === local.sync.vaultId) {
-      return { connection, serverDevices: meta.deviceCount, merge: null, vaultId: meta.vaultId, again: true };
-    }
-    const hasDevices = local.store.listDevices().length + local.store.listTrash().length > 0;
-    let merge: MergePreview | null = null;
-    if (hasDevices) {
-      try {
-        merge = await local.sync.previewMerge(local.store, transportFor(api));
-      } catch (err) {
-        if (err instanceof ApiClientError && err.status === 404) throw new OutdatedServerError();
-        throw err;
+      // The pairing code (or main key) is traded for this phone's own key first: a pairing code
+      // opens nothing else, and the preview below needs to read the server.
+      const connection = await withPhoneKey(createApi({ ...next, serverUrl: found.route.url }), next);
+      const api = createApi({ ...connection, serverUrl: found.route.url });
+      const meta = await api.getMeta();
+      const local = vault();
+      // Connecting again to the same vault: just the new key, nothing to merge.
+      if (connectionRef.current && meta.vaultId && meta.vaultId === local.sync.vaultId) {
+        return { connection, serverDevices: meta.deviceCount, merge: null, vaultId: meta.vaultId, again: true };
       }
-    }
-    return { connection, serverDevices: meta.deviceCount, merge, vaultId: meta.vaultId, again: false };
-  }, [vault, revoked]);
+      const hasDevices = local.store.listDevices().length + local.store.listTrash().length > 0;
+      let merge: MergePreview | null = null;
+      if (hasDevices) {
+        try {
+          merge = await local.sync.previewMerge(local.store, transportFor(api));
+        } catch (err) {
+          if (err instanceof ApiClientError && err.status === 404) throw new OutdatedServerError();
+          throw err;
+        }
+      }
+      return { connection, serverDevices: meta.deviceCount, merge, vaultId: meta.vaultId, again: false };
+    },
+    [vault, revoked]
+  );
 
   const cancelConnect = useCallback(async (plan: ConnectPlan) => {
     const key = phoneKeyParts(plan.connection.apiKey);
@@ -502,7 +511,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       // This phone gets its own key; the main key from the QR isn't kept.
       const found = await findServer(plan.connection, routeDeps);
       if (!found.route) throw notFoundError(found);
-      let connection = await withPhoneKey(createApi({ ...plan.connection, serverUrl: found.route.url }), plan.connection);
+      let connection = await withPhoneKey(
+        createApi({ ...plan.connection, serverUrl: found.route.url }),
+        plan.connection
+      );
       const previous = connectionRef.current;
       if (plan.again && previous) {
         // The same vault: keep the addresses set on this phone, with the new key, unless
@@ -520,7 +532,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         }
         await store.saveConnection(connection);
         const s = local.store;
-        local.sync.begin(s, s.listDevices().length + s.listTrash().length + s.listAreas().length + s.listTags().length > 0);
+        local.sync.begin(
+          s,
+          s.listDevices().length + s.listTrash().length + s.listAreas().length + s.listTags().length > 0
+        );
         local.photos.begin();
       }
       local.sync.vaultId = plan.vaultId;
@@ -533,7 +548,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       show();
       await runSync();
     },
-    [vault, applyRoute, show, runSync],
+    [vault, applyRoute, show, runSync]
   );
 
   const setAddress = useCallback(
@@ -563,7 +578,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       void runSync();
       return check;
     },
-    [runSync, applyRoute],
+    [runSync, applyRoute]
   );
 
   const disconnect = useCallback(async () => {
@@ -586,7 +601,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       // Decoding happens on the phone, so a bad code is caught even offline. Throws PairingCodeError.
       const parsed = parsePairingInput(payload, protocol);
       const owner = vault().store.findCodeOwner(parsed);
-      const ids = parsed.protocol === 'matter' ? lookupIdsFor([{ payload: parsed.qrPayload ?? parsed.manualCode }]) : null;
+      const ids =
+        parsed.protocol === 'matter' ? lookupIdsFor([{ payload: parsed.qrPayload ?? parsed.manualCode }]) : null;
       const names = ids && phoneLookupRef.current ? await lookupDcl(ids.vendorId, ids.productId) : null;
       return {
         payload,
@@ -601,7 +617,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         duplicateBlocking: owner?.blocking ?? false,
       };
     },
-    [vault],
+    [vault]
   );
 
   const saveNewDevice = useCallback(
@@ -614,22 +630,22 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           : null;
       return change((v) => v.createDevice(input, lookup));
     },
-    [change],
+    [change]
   );
 
   const updateDevice = useCallback(
     (id: string, input: UpdateDeviceInput) => change((v) => v.updateDevice(id, input)),
-    [change],
+    [change]
   );
   const addCode = useCallback(
     (id: string, payload: string, protocol?: Protocol) => change((v) => v.addCode(id, { payload, protocol })),
-    [change],
+    [change]
   );
   const deleteDevice = useCallback(
     async (id: string) => {
       await change((v) => v.deleteDevices([id]));
     },
-    [change],
+    [change]
   );
   const listTrash = useCallback(() => vault().listTrash(), [vault]);
   const restoreDevice = useCallback((id: string) => change((v) => v.restoreDevice(id)), [change]);
@@ -637,23 +653,23 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const emptyTrash = useCallback(() => change((v) => v.emptyTrash()), [change]);
   const bulkUpdate = useCallback(
     (ids: string[], changes: BulkUpdateInput) => change((v) => v.bulkUpdate(ids, changes)),
-    [change],
+    [change]
   );
   const bulkDelete = useCallback((ids: string[]) => change((v) => v.deleteDevices(ids)), [change]);
   const restoreDevices = useCallback((ids: string[]) => change((v) => v.restoreDevices(ids)), [change]);
   const mergeDevices = useCallback(
     (targetId: string, sourceIds: string[]) => change((v) => v.mergeDevices(targetId, sourceIds)),
-    [change],
+    [change]
   );
   const createArea = useCallback((name: string) => change((v) => v.createArea(name)), [change]);
   const createCategory = useCallback((name: string) => change((v) => v.createCategory(name)), [change]);
   const renameListItem = useCallback(
     (kind: ListKind, id: string, name: string) => change((v) => v.renameListItem(kind, id, name)),
-    [change],
+    [change]
   );
   const deleteListItem = useCallback(
     (kind: ListKind, id: string) => change((v) => v.deleteListItem(kind, id)),
-    [change],
+    [change]
   );
 
   const getServerSettings = useCallback(async () => (await ensureApi()).getSettings(), [ensureApi]);
@@ -672,7 +688,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       if (!opts.dryRun) await runSync({ full: true });
       return summary;
     },
-    [vault, change, ensureApi, runSync],
+    [vault, change, ensureApi, runSync]
   );
 
   const shareServerFile = useCallback(
@@ -680,7 +696,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       const api = await ensureApi();
       await downloadAndShare(api.authorized(path), filename, mimeType);
     },
-    [ensureApi],
+    [ensureApi]
   );
 
   const sharePhoneCopy = useCallback(
@@ -688,7 +704,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       const file = vault().exportFile(format, Constants.expoConfig?.version ?? 'mobile');
       await shareTextFile(file.text, file.filename, file.mimeType);
     },
-    [vault],
+    [vault]
   );
 
   const setStickerPhoto = useCallback(
@@ -700,7 +716,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         scheduleSync();
       }
     },
-    [vault, show, scheduleSync],
+    [vault, show, scheduleSync]
   );
 
   const removeStickerPhoto = useCallback(
@@ -709,7 +725,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       show();
       scheduleSync();
     },
-    [vault, show, scheduleSync],
+    [vault, show, scheduleSync]
   );
 
   const setPhoneLookup = useCallback(async (on: boolean) => {
@@ -811,7 +827,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       sharePhoneCopy,
       phoneLookup,
       setPhoneLookup,
-    ],
+    ]
   );
 
   return <VaultContext.Provider value={value}>{children}</VaultContext.Provider>;

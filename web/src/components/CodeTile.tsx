@@ -36,13 +36,10 @@ interface CodeTileProps {
 export function CodeTile({ code, isNew, warning, action, testId }: CodeTileProps) {
   const tone = TONE[code.protocol];
   return (
-    <div
-      className={`flex items-center gap-3 p-3 rounded-xl border ${tone.box} ${isNew ? 'border-dashed' : ''}`}
-    >
+    <div className={`flex items-center gap-3 p-3 rounded-xl border ${tone.box} ${isNew ? 'border-dashed' : ''}`}>
       <div
         aria-hidden="true"
-        className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-[11px] font-bold ${tone.mono}`}
-      >
+        className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-[11px] font-bold ${tone.mono}`}>
         {PROTOCOL_MONOGRAM[code.protocol]}
       </div>
       <div className="min-w-0 flex-1">

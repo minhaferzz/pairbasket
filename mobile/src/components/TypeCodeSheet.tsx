@@ -83,7 +83,9 @@ export function TypeCodeSheet({
                 accessibilityState={{ selected: protocol === p }}
                 onPress={() => setChosen(p)}
                 style={[styles.protocol, protocol === p && styles.protocolOn]}>
-                <Text style={[styles.protocolText, protocol === p && { color: colors.accentText }]}>{PROTOCOL_LABELS[p]}</Text>
+                <Text style={[styles.protocolText, protocol === p && { color: colors.accentText }]}>
+                  {PROTOCOL_LABELS[p]}
+                </Text>
               </Pressable>
             ))}
           </View>
@@ -100,30 +102,30 @@ export function TypeCodeSheet({
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: colors.backdrop },
-  sheet: { backgroundColor: colors.menu, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, gap: 12 },
-  title: { fontSize: 18, fontWeight: '700', color: colors.text },
-  input: {
-    minHeight: 52,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    backgroundColor: colors.background,
-    color: colors.text,
-    fontSize: 20,
-    fontFamily: fonts.mono,
-  },
-  protocols: { flexDirection: 'row', gap: 8 },
-  protocol: {
-    flex: 1,
-    minHeight: 40,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  protocolOn: { borderColor: colors.accentBorder, backgroundColor: colors.accentTint },
-  protocolText: { color: colors.textSoft, fontWeight: '600' },
-  help: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
-  error: { color: colors.red, fontSize: 14 },
-});
+    backdrop: { flex: 1, backgroundColor: colors.backdrop },
+    sheet: { backgroundColor: colors.menu, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, gap: 12 },
+    title: { fontSize: 18, fontWeight: '700', color: colors.text },
+    input: {
+      minHeight: 52,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      backgroundColor: colors.background,
+      color: colors.text,
+      fontSize: 20,
+      fontFamily: fonts.mono,
+    },
+    protocols: { flexDirection: 'row', gap: 8 },
+    protocol: {
+      flex: 1,
+      minHeight: 40,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    protocolOn: { borderColor: colors.accentBorder, backgroundColor: colors.accentTint },
+    protocolText: { color: colors.textSoft, fontWeight: '600' },
+    help: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
+    error: { color: colors.red, fontSize: 14 },
+  });

@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { TaxonomySelect } from '../src/components/TaxonomySelect.js';
 
-
 const AREAS = [
   { id: 'r1', name: 'Kitchen' },
   { id: 'r2', name: 'Office' },
@@ -31,9 +30,7 @@ describe('TaxonomySelect', () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     const onCreate = vi.fn().mockResolvedValue({ id: 'r3', name: 'Garage' });
-    render(
-      <TaxonomySelect label="Area" options={AREAS} value="" onChange={onChange} onCreate={onCreate} />
-    );
+    render(<TaxonomySelect label="Area" options={AREAS} value="" onChange={onChange} onCreate={onCreate} />);
 
     await user.click(screen.getByRole('button', { name: /new/i }));
     await user.type(screen.getByPlaceholderText('New area...'), '  Garage {Enter}');
@@ -48,9 +45,7 @@ describe('TaxonomySelect', () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     const onCreate = vi.fn().mockRejectedValue(new Error('Area already exists'));
-    render(
-      <TaxonomySelect label="Area" options={AREAS} value="" onChange={onChange} onCreate={onCreate} />
-    );
+    render(<TaxonomySelect label="Area" options={AREAS} value="" onChange={onChange} onCreate={onCreate} />);
 
     await user.click(screen.getByRole('button', { name: /new/i }));
     await user.type(screen.getByPlaceholderText('New area...'), 'Kitchen');

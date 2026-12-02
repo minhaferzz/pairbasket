@@ -35,7 +35,13 @@ describe('loadConfig', () => {
       DCL_LOOKUP_ENABLED: 'Yes',
       TRUSTED_PROXY_IPS: '10.0.0.1, 172.16.0.0/12 192.168.1.2',
     });
-    expect(config).toMatchObject({ authMode: 'apikey', port: 8484, autoBackupRetention: 7, autoJsonMirror: false, dclLookupEnabled: true });
+    expect(config).toMatchObject({
+      authMode: 'apikey',
+      port: 8484,
+      autoBackupRetention: 7,
+      autoJsonMirror: false,
+      dclLookupEnabled: true,
+    });
     expect(config.trustedProxyIps).toEqual(['10.0.0.1', '172.16.0.0/12', '192.168.1.2']);
   });
 
@@ -80,7 +86,9 @@ describe('loadConfig', () => {
   });
 
   it('lets explicit overrides win over the environment', () => {
-    expect(loadConfig({ dataDir: '/tmp/x', authMode: 'apikey', port: 1 }, { AUTH_MODE: 'bogus', PORT: 'bogus' })).toMatchObject({
+    expect(
+      loadConfig({ dataDir: '/tmp/x', authMode: 'apikey', port: 1 }, { AUTH_MODE: 'bogus', PORT: 'bogus' })
+    ).toMatchObject({
       authMode: 'apikey',
       port: 1,
     });

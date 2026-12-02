@@ -1,0 +1,41 @@
+# Weekly dependency updates, grouped so minor and patch bumps come as one pull request per area.
+version: 2
+updates:
+  # Server, web and shared (the npm workspaces).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # The mobile app. Expo and React Native versions follow the Expo SDK, so they're upgraded
+  # together with `npx expo install --fix` (or an SDK upgrade), not one by one here.
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: 'expo'
+      - dependency-name: 'expo-*'
+      - dependency-name: '@expo/*'
+      - dependency-name: 'react'
+      - dependency-name: 'react-dom'
+      - dependency-name: 'react-native'
+      - dependency-name: 'react-native-*'
+      - dependency-name: '@react-native/*'
+      - dependency-name: '@react-navigation/*'
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

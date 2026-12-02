@@ -211,11 +211,7 @@ describe('PairBasket Server API', () => {
     const unauth = await ctx.app.request('/api/v1/meta');
     expect(unauth.status).toBe(401);
 
-    const proxyOk = await ctx.app.request(
-      '/api/v1/meta',
-      { headers: { 'Remote-User': 'minh' } },
-      fromPeer('10.1.1.1')
-    );
+    const proxyOk = await ctx.app.request('/api/v1/meta', { headers: { 'Remote-User': 'minh' } }, fromPeer('10.1.1.1'));
     expect(proxyOk.status).toBe(200);
 
     const bearerOk = await ctx.app.request('/api/v1/meta', {
@@ -345,9 +341,7 @@ describe('PairBasket Server API', () => {
     expect(bulkErr.error.details).toEqual({ field: 'areaId', id: 'deleted-in-another-tab' });
 
     // The rejected bulk edit must not have written anything.
-    const unchanged = (await (
-      await ctx.app.request(`/api/v1/devices/${created.id}`)
-    ).json()) as any;
+    const unchanged = (await (await ctx.app.request(`/api/v1/devices/${created.id}`)).json()) as any;
     expect(unchanged.areaId).toBeNull();
     expect(unchanged.updatedAt).toBe(created.updatedAt);
 
@@ -357,13 +351,9 @@ describe('PairBasket Server API', () => {
     // Valid references still apply, and null still clears.
     const area = (await (await postJson('/api/v1/areas', { name: 'Kitchen' })).json()) as any;
     expect((await postJson('/api/v1/devices/bulk', { ids: [created.id], areaId: area.id })).status).toBe(200);
-    expect(
-      ((await (await ctx.app.request(`/api/v1/devices/${created.id}`)).json()) as any).areaId
-    ).toBe(area.id);
+    expect(((await (await ctx.app.request(`/api/v1/devices/${created.id}`)).json()) as any).areaId).toBe(area.id);
     expect((await postJson('/api/v1/devices/bulk', { ids: [created.id], areaId: null })).status).toBe(200);
-    expect(
-      ((await (await ctx.app.request(`/api/v1/devices/${created.id}`)).json()) as any).areaId
-    ).toBeNull();
+    expect(((await (await ctx.app.request(`/api/v1/devices/${created.id}`)).json()) as any).areaId).toBeNull();
   });
 
   it('keeps internal error detail out of responses and uses one error envelope throughout', async () => {
@@ -413,7 +403,10 @@ describe('PairBasket Server API', () => {
     });
     const create = async (code: string, tagNames: string[]) =>
       (await (
-        await ctx.app.request('/api/v1/devices', json('POST', { codes: [{ payload: code, protocol: 'homekit' }], tagNames }))
+        await ctx.app.request(
+          '/api/v1/devices',
+          json('POST', { codes: [{ payload: code, protocol: 'homekit' }], tagNames })
+        )
       ).json()) as any;
     const a = await create('482-91-357', ['Thred']);
     const b = await create('482-91-358', ['Thread']);
@@ -425,7 +418,9 @@ describe('PairBasket Server API', () => {
     await new Promise((r) => setTimeout(r, 5));
 
     // A plain rename keeps the tag.
-    const cased = (await (await ctx.app.request(`/api/v1/tags/${thread.id}`, json('PATCH', { name: 'Thread network' }))).json()) as any;
+    const cased = (await (
+      await ctx.app.request(`/api/v1/tags/${thread.id}`, json('PATCH', { name: 'Thread network' }))
+    ).json()) as any;
     expect(cased).toEqual({ id: thread.id, name: 'Thread network', merged: false });
 
     // Renaming onto an existing name (in any case) merges.
@@ -440,7 +435,9 @@ describe('PairBasket Server API', () => {
       expect(devices.find((d) => d.id === id).tags.map((t: any) => t.name)).toEqual(['Thread network']);
     }
     // Every device whose tags changed comes back in a delta sync.
-    const delta = (await (await ctx.app.request(`/api/v1/devices?updatedSince=${encodeURIComponent(before)}`)).json()) as any[];
+    const delta = (await (
+      await ctx.app.request(`/api/v1/devices?updatedSince=${encodeURIComponent(before)}`)
+    ).json()) as any[];
     expect(delta.map((d) => d.id).sort()).toEqual([a.id, b.id, both.id].sort());
 
     expect((await ctx.app.request('/api/v1/tags/nope', json('PATCH', { name: 'x' }))).status).toBe(404);
@@ -448,7 +445,9 @@ describe('PairBasket Server API', () => {
 
   it('takes the vault.json mirror from AUTO_JSON_MIRROR only, dropping an override saved by the old switch', async () => {
     const ctx = createTestServer({ autoJsonMirror: true });
-    ctx.dbHandle.sqlite.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('auto_json_mirror', 'false')").run();
+    ctx.dbHandle.sqlite
+      .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('auto_json_mirror', 'false')")
+      .run();
     // A restart over the same data folder, as after an upgrade.
     const again = createTestServer({ dataDir: ctx.config.dataDir, autoJsonMirror: true });
     const settings = (await (await again.app.request('/api/v1/settings')).json()) as any;
@@ -551,9 +550,9 @@ describe('PairBasket Server API', () => {
 
     const session = setCookieHeader.split(';')[0];
     expect((await ctx.app.request('/api/v1/devices', { headers: { Cookie: session } })).status).toBe(200);
-    expect(
-      (await ctx.app.request('/api/v1/devices', { headers: { Authorization: `Bearer ${apiKey}` } })).status
-    ).toBe(200);
+    expect((await ctx.app.request('/api/v1/devices', { headers: { Authorization: `Bearer ${apiKey}` } })).status).toBe(
+      200
+    );
 
     // Rotating the key must sign every browser out.
     await ctx.app.request('/api/v1/settings', {

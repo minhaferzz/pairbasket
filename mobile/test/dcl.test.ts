@@ -35,7 +35,7 @@ describe('lookupDcl', () => {
   it('reads the vendor and product names, sending only the two numbers', async () => {
     const fetchImpl = dcl(
       json(200, { vendorInfo: { vendorName: 'Acme' } }),
-      json(200, { model: { productName: 'Bulb' } }),
+      json(200, { model: { productName: 'Bulb' } })
     );
     expect(await lookupDcl(4447, 32769, fetchImpl, 0)).toEqual({ vendorName: 'Acme', productName: 'Bulb' });
     expect(fetchImpl.mock.calls.map((c) => c[0])).toEqual([

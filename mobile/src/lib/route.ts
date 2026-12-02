@@ -137,7 +137,7 @@ export async function findServer(
     check(c, controllers[i]!.signal).then((r) => {
       settled.push(r);
       return r;
-    }),
+    })
   );
 
   /** The result, with what the addresses that failed said about themselves. */
@@ -150,7 +150,10 @@ export async function findServer(
   try {
     const [home, away] = checks;
     if (!away) return result((await home!).route);
-    const first = await Promise.race([home!.then((r) => ({ from: 'home', r })), away.then((r) => ({ from: 'away', r }))]);
+    const first = await Promise.race([
+      home!.then((r) => ({ from: 'home', r })),
+      away.then((r) => ({ from: 'away', r })),
+    ]);
     if (first.from === 'home') {
       if (first.r.route) return result(first.r.route);
       return result((await away).route);
