@@ -41,6 +41,7 @@ export default function SettingsScreen() {
     disconnect,
     setAddress,
     lastSyncError,
+    revoked,
     phoneLookup,
     setPhoneLookup,
   } = useVault();
@@ -144,9 +145,11 @@ export default function SettingsScreen() {
             <View style={styles.status}>
               <View style={{ flex: 1, gap: 3 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <View style={[styles.dot, { backgroundColor: route ? colors.green : colors.amber }]} />
+                  <View style={[styles.dot, { backgroundColor: route && !revoked ? colors.green : colors.amber }]} />
                   <Text style={styles.statusText}>
-                    {!route
+                    {revoked
+                      ? 'Disconnected'
+                      : !route
                       ? online === false
                         ? 'Can’t reach PairBasket'
                         : 'Not connected'
@@ -156,16 +159,31 @@ export default function SettingsScreen() {
                   </Text>
                 </View>
                 <Text style={styles.sub} numberOfLines={4}>
-                  {lastSyncError && !syncing ? lastSyncError : `Synced ${when(lastSyncedAt)}`}
+                  {revoked
+                    ? `This phone was disconnected in the web app. Your codes are safe here${
+                        pendingChanges ? ', and changes made since will sync once it’s connected again' : ''
+                      }.`
+                    : lastSyncError && !syncing
+                      ? lastSyncError
+                      : `Synced ${when(lastSyncedAt)}`}
                 </Text>
               </View>
-              <Button
-                title={syncing ? 'Syncing' : 'Sync now'}
-                busy={syncing}
-                disabled={syncing}
-                style={styles.syncButton}
-                onPress={() => void sync()}
-              />
+              {revoked ? (
+                <Button
+                  title="Connect again"
+                  tone="primary"
+                  style={styles.syncButton}
+                  onPress={() => router.push('/connect')}
+                />
+              ) : (
+                <Button
+                  title={syncing ? 'Syncing' : 'Sync now'}
+                  busy={syncing}
+                  disabled={syncing}
+                  style={styles.syncButton}
+                  onPress={() => void sync()}
+                />
+              )}
             </View>
             <Row
               label="Home address"

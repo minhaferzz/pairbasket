@@ -181,3 +181,21 @@ describe('pairing codes', () => {
     expect((await call(ctx, 'POST', '/api/v1/auth/pairing', token)).status).toBe(403);
   });
 });
+
+describe('the vault id', () => {
+  it('is made once and kept, so a phone can tell it’s the same vault', async () => {
+    const ctx = server();
+    const first = (await call(ctx, 'GET', '/api/v1/meta', MAIN_KEY)).body.vaultId;
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    const dataDir = ctx.config.dataDir;
+    ctx.close();
+    contexts.pop();
+    const again = createPairBasketServer(
+      loadConfig({ dataDir, dclLookupEnabled: false, autoJsonMirror: false, webDistDir: path.join(dataDir, 'no-web'), authMode: 'apikey', apiKey: MAIN_KEY })
+    );
+    contexts.push(again);
+    expect((await call(again, 'GET', '/api/v1/meta', MAIN_KEY)).body.vaultId).toBe(first);
+    // Another server is another vault.
+    expect((await call(server(), 'GET', '/api/v1/meta', MAIN_KEY)).body.vaultId).not.toBe(first);
+  });
+});

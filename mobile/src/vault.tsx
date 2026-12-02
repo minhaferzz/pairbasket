@@ -113,6 +113,13 @@ export interface ConnectPlan {
   serverDevices: number;
   /** When this phone has devices of its own: what merging the two vaults would do. */
   merge: MergePreview | null;
+  /** The server's vault id. */
+  vaultId: string;
+  /**
+   * Connecting again to the vault this phone already syncs with (its key was revoked): only
+   * the key changes. Unsent changes are kept and go at the next sync; there's nothing to merge.
+   */
+  again: boolean;
 }
 
 /**
@@ -150,6 +157,8 @@ interface VaultContextValue {
   online: boolean | null;
   syncing: boolean;
   lastSyncError: string | null;
+  /** This phone's key was revoked in the web app: it can connect again with a new QR. */
+  revoked: boolean;
   /** When the last sync finished (phone clock). */
   lastSyncedAt: string | null;
   /** Changes made on this phone that haven't reached the server yet. */
@@ -244,6 +253,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [online, setOnline] = useState<boolean | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [lastSyncError, setLastSyncError] = useState<string | null>(null);
+  const [revoked, setRevoked] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [pendingChanges, setPendingChanges] = useState(0);
   const [route, setRoute] = useState<Route | null>(null);
@@ -335,6 +345,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
             }
           }
           const summary = await local.sync.run(transportFor(api), options);
+          setRevoked(false);
+          // Connected before vault ids: learn it now, for connecting again later.
+          if (!local.sync.vaultId) local.sync.vaultId = (await api.getMeta()).vaultId;
           // Photos after the vault, so new devices are on the server before their photos.
           show();
           await local.photos.sync(photoTransport(api));
@@ -353,6 +366,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           applyRoute(null);
         }
         setLastSyncError(describeSyncError(err));
+        setRevoked(err instanceof KeyRevokedError || (err instanceof ApiClientError && err.code === 'KEY_REVOKED'));
         show();
       } finally {
         syncingRef.current = false;
@@ -437,6 +451,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
   const prepareConnect = useCallback(async (next: Connection): Promise<ConnectPlan> => {
     assertSafeConnection(next);
+    if (connectionRef.current && !revoked) throw new Error('This phone already syncs with a server. Stop syncing first.');
     const found = await findServer(next, routeDeps);
     if (!found.route) {
       // The server doesn't know a pairing code once it's used or has run out.
@@ -451,6 +466,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     const api = createApi({ ...connection, serverUrl: found.route.url });
     const meta = await api.getMeta();
     const local = vault();
+    // Connecting again to the same vault: just the new key, nothing to merge.
+    if (connectionRef.current && meta.vaultId && meta.vaultId === local.sync.vaultId) {
+      return { connection, serverDevices: meta.deviceCount, merge: null, vaultId: meta.vaultId, again: true };
+    }
     const hasDevices = local.store.listDevices().length + local.store.listTrash().length > 0;
     let merge: MergePreview | null = null;
     if (hasDevices) {
@@ -461,8 +480,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         throw err;
       }
     }
-    return { connection, serverDevices: meta.deviceCount, merge };
-  }, [vault]);
+    return { connection, serverDevices: meta.deviceCount, merge, vaultId: meta.vaultId, again: false };
+  }, [vault, revoked]);
 
   const cancelConnect = useCallback(async (plan: ConnectPlan) => {
     const key = phoneKeyParts(plan.connection.apiKey);
@@ -480,17 +499,34 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       // This phone gets its own key; the main key from the QR isn't kept.
       const found = await findServer(plan.connection, routeDeps);
       if (!found.route) throw notFoundError(found);
-      const connection = await withPhoneKey(createApi({ ...plan.connection, serverUrl: found.route.url }), plan.connection);
+      let connection = await withPhoneKey(createApi({ ...plan.connection, serverUrl: found.route.url }), plan.connection);
+      const previous = connectionRef.current;
+      if (plan.again && previous) {
+        // The same vault: keep the addresses set on this phone, with the new key, unless
+        // neither answers now; then the address the QR came from.
+        const kept: Connection = { ...previous, apiKey: connection.apiKey };
+        const reachable = await findServer(kept, routeDeps).catch(() => null);
+        connection = reachable?.route ? kept : { ...connection, awayUrl: previous.awayUrl };
+        await store.saveConnection(connection);
+      } else {
+        // Another vault (or the first): this phone's records go to the server first; then
+        // everything comes back merged. A previous server's unsent changes are part of that.
+        if (previous) {
+          local.sync.stop();
+          local.photos.stop();
+        }
+        await store.saveConnection(connection);
+        const s = local.store;
+        local.sync.begin(s, s.listDevices().length + s.listTrash().length + s.listAreas().length + s.listTags().length > 0);
+        local.photos.begin();
+      }
+      local.sync.vaultId = plan.vaultId;
       plan = { ...plan, connection };
-      await store.saveConnection(plan.connection);
-      // The phone's own records go to the server first; then everything comes back merged.
-      const s = local.store;
-      local.sync.begin(s, s.listDevices().length + s.listTrash().length + s.listAreas().length + s.listTags().length > 0);
-      local.photos.begin();
       connectionRef.current = plan.connection;
       applyRoute(null);
       setConnection(plan.connection);
       setLastSyncError(null);
+      setRevoked(false);
       show();
       await runSync();
     },
@@ -537,6 +573,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     setConnection(null);
     setOnline(null);
     setLastSyncError(null);
+    setRevoked(false);
     setLastSyncedAt(null);
     show();
   }, [vault, applyRoute, show]);
@@ -691,6 +728,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       online,
       syncing,
       lastSyncError,
+      revoked,
       lastSyncedAt,
       pendingChanges,
       prepareConnect,
@@ -736,6 +774,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       online,
       syncing,
       lastSyncError,
+      revoked,
       lastSyncedAt,
       pendingChanges,
       prepareConnect,

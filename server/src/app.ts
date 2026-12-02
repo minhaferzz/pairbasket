@@ -128,6 +128,11 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
   const mirrorEnabled = config.autoJsonMirror;
   const dclEnabled = getSettingBool('dcl_lookup_enabled', config.dclLookupEnabled);
 
+  // This vault's id, made once: a phone connecting again (after its key was revoked) checks
+  // it's the same vault, and then keeps its unsent changes rather than merging afresh.
+  sqlite.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('vault_id', ?)").run(crypto.randomUUID());
+  const vaultId = (sqlite.prepare("SELECT value FROM settings WHERE key = 'vault_id'").get() as { value: string }).value;
+
   const mirror = new VaultMirrorService(sqlite, config.mirrorPath, config.appVersion, mirrorEnabled);
   const backup = new BackupService(
     sqlite,
@@ -591,6 +596,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
           trashCount: stats.trashed,
           trashRetentionDays: trash.retentionDays,
           syncSeq: sync.currentSeq(),
+          vaultId,
         },
         200
       );

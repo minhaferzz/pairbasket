@@ -63,6 +63,7 @@ export function makeMeta(overrides: Partial<MetaResponse> = {}): MetaResponse {
     deviceCount: 0,
     unsortedCount: 0,
     appVersion: '1.0.0',
+    vaultId: 'vault-test',
     authMode: 'none',
     autoJsonMirror: true,
     dclLookupEnabled: false,

@@ -294,6 +294,8 @@ export const MetaResponseSchema = z.object({
   trashRetentionDays: z.number().int().default(30),
   /** The newest sync seq: a sync client is up to date when its cursor has reached it. */
   syncSeq: z.number().int().default(0),
+  /** This vault's id, made once by the server: a phone connecting again checks it's the same vault. */
+  vaultId: z.string().default(''),
 });
 export type MetaResponse = z.infer<typeof MetaResponseSchema>;
 
