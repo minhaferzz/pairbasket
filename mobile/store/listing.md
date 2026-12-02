@@ -102,6 +102,6 @@ sample devices in it:
 - **Trademarks:** "Matter" belongs to the Connectivity Standards Alliance and "HomeKit"
   to Apple. Saying the app works with them in the description is normal. Keep them out
   of the app name and icon, and avoid suggesting official certification.
-- **Screenshots:** see `screenshots/android/` and the list in `README.md`. Apple needs
-  iPhone sizes (6.9", 1320 × 2868, or 6.5", 1284 × 2778), taken on an iOS simulator.
+- **Screenshots:** `screenshots/android/` and `screenshots/ios/` (6.9", 1320 × 2868);
+  see `README.md`.
 - **Version:** 1.0.0, from `app.json`.
