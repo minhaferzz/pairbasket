@@ -430,7 +430,7 @@ describe('AddScanModal · scan several devices', () => {
     await uploadSticker(user);
     expect(await screen.findByText('Step 2 of 2 · Details')).toBeTruthy();
     expect(screen.getByText('Matter · QR code')).toBeTruthy();
-    expect(screen.getByAltText('Sticker photo')).toBeTruthy();
+    expect(screen.getByAltText('Your sticker')).toBeTruthy();
     expect(api.createDevice).not.toHaveBeenCalled();
   });
 });

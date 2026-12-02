@@ -702,7 +702,7 @@ export function AddScanModal({
               <label className="flex items-center gap-3 p-2 rounded-xl border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 cursor-pointer">
                 <img
                   src={previewUrl}
-                  alt="Sticker photo"
+                  alt="Your sticker"
                   className="w-12 h-12 object-cover rounded-lg border border-slate-200 dark:border-night-700"
                 />
                 <input

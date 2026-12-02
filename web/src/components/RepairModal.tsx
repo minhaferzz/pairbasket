@@ -1,7 +1,7 @@
 import type { Category, Device, Area } from '@pairbasket/shared';
 import { Check, ChevronDown, Copy, Download, Pencil, QrCode, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
-import { PROTOCOL_LABELS, manualCodeName } from '../lib/codes.js';
+import { PROTOCOL_LABELS } from '../lib/codes.js';
 import { downloadLabelPng, downloadLabelSvg, downloadQrPng } from '../lib/labelCard.js';
 import { copyText } from '../lib/clipboard.js';
 import { ActionMenu } from './ActionMenu.js';

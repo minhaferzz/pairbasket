@@ -15,9 +15,21 @@
     "dev:web": "npm run dev --workspace=web",
     "build": "npm run build --workspace=shared && npm run build --workspace=server && npm run build --workspace=web",
     "test": "npm run test --workspace=shared && npm run test --workspace=server && npm run test --workspace=web",
-    "typecheck": "npm run build --workspace=shared && npm run typecheck --workspace=shared && npm run typecheck --workspace=server && npm run typecheck --workspace=web"
+    "typecheck": "npm run build --workspace=shared && npm run typecheck --workspace=shared && npm run typecheck --workspace=server && npm run typecheck --workspace=web",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "engines": {
     "node": ">=24"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "3.6.2",
+    "typescript-eslint": "^8.74.0"
   }
 }

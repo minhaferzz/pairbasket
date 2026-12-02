@@ -481,7 +481,7 @@ export class VaultStore {
     const body = UpdateDeviceSchema.parse(input);
 
     // `codes` is the device's full new set: kept codes by id, new ones by payload.
-    let newCodes: ParsedPairingCode[] = [];
+    const newCodes: ParsedPairingCode[] = [];
     let keptIds: string[] | null = null;
     if (body.codes !== undefined) {
       const existingIds = new Set(existing.codes.map((code) => code.id));

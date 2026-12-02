@@ -4,7 +4,6 @@ import {
   BookOpen,
   Check,
   ChevronRight,
-  Download,
   HardDrive,
   KeyRound,
   MapPin,
@@ -383,7 +382,6 @@ export function SettingsPage({
   // Leaving Phones, leaving Settings, or closing the tab ends the code too.
   useEffect(() => {
     if (shown !== 'phones') cancelPairing();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
   useEffect(() => {
     const end = () => {
