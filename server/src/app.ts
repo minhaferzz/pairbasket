@@ -18,7 +18,6 @@ import {
   DeviceSchema,
   ExportBundleSchema,
   ImportBundleSchema,
-  MAX_CODES_PER_DEVICE,
   MetaResponseSchema,
   PairingCodeError,
   PairingCodeInputSchema,
@@ -29,8 +28,8 @@ import {
   UpdateCategorySchema,
   UpdateDeviceSchema,
   UpdateAreaSchema,
-  hasProtocol,
-  matchesSearch,
+  VaultError,
+  lookupIdsFor,
   parsePairingInput,
   ProtocolSchema,
   type ParsedPairingCode,
@@ -38,6 +37,7 @@ import {
 import { zipSync } from 'fflate';
 import type { AppConfig } from './config.js';
 import { openDatabase, type DbHandle } from './db/index.js';
+import { createVaultStore } from './db/vaultStore.js';
 import {
   FailureLimiter,
   SESSION_COOKIE,
@@ -52,21 +52,9 @@ import {
 } from './middleware/auth.js';
 import { BackupService } from './services/backup.js';
 import { DclService } from './services/dcl.js';
-import {
-  findBlockingOwner,
-  findCodeOwner,
-  insertCodes,
-  isDuplicateCodeError,
-  matterIdentity,
-  parseCodeInputs,
-} from './services/codes.js';
-import { DEVICE_SELECT_COLUMNS, hydrateDevices } from './services/devices.js';
-import { mergeDevices } from './services/merge.js';
 import { buildCodesCsv } from './services/csvExport.js';
-import { buildExportBundle, importVaultBundle } from './services/exportImport.js';
 import { VaultMirrorService } from './services/mirror.js';
 import { TrashService } from './services/trash.js';
-import { newId } from './utils/id.js';
 
 export interface ServerContext {
   config: AppConfig;
@@ -143,7 +131,10 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     config.autoBackupRetention
   );
   const dcl = new DclService(sqlite, dclEnabled);
-  const trash = new TrashService(sqlite, config.uploadsDir, config.trashRetentionDays);
+  // Every rule for devices, codes, Trash, merge and lists lives in the shared store, which
+  // the mobile app runs too. The routes here translate HTTP to and from it.
+  const store = createVaultStore(sqlite);
+  const trash = new TrashService(store, config.uploadsDir, config.trashRetentionDays);
 
   const app = new OpenAPIHono({
     defaultHook: (result, c) => {
@@ -168,6 +159,10 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     // client-appropriate status and message, so it passes through rather than becoming a 500.
     if (err instanceof HTTPException) {
       return c.json(jsonError('HTTP_ERROR', err.message), err.status);
+    }
+    // Something the caller can fix: a duplicate code, a missing device, a bad code.
+    if (err instanceof VaultError) {
+      return c.json(jsonError(err.code, err.message, err.details), err.status);
     }
 
     // Anything else is a bug or an infrastructure failure. The detail goes to the log and
@@ -422,27 +417,8 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       },
     }),
     (c) => {
-      const stats = sqlite
-        .prepare(
-          `SELECT
-            COALESCE(SUM(CASE WHEN deleted_at IS NULL THEN 1 ELSE 0 END), 0) AS total,
-            COALESCE(SUM(CASE WHEN deleted_at IS NULL AND status <> 'retired' AND (name IS NULL OR TRIM(name) = '' OR area_id IS NULL OR category_id IS NULL) THEN 1 ELSE 0 END), 0) AS unsorted,
-            COALESCE(SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS trashed,
-            -- Includes trashed rows on purpose: a delete bumps updated_at, so it moves lastModified.
-            MAX(updated_at) AS lastModified
-           FROM devices`
-        )
-        .get() as { total: number; unsorted: number; trashed: number; lastModified: string | null };
-      const taxonomyModified = (
-        sqlite.prepare("SELECT value FROM settings WHERE key = 'vault_modified_at'").get() as
-          | { value: string }
-          | undefined
-      )?.value;
-      // ISO-8601 UTC strings compare correctly as text.
-      const lastModified = [stats.lastModified, taxonomyModified]
-        .filter((v): v is string => Boolean(v))
-        .sort()
-        .at(-1);
+      const stats = store.stats();
+      const lastModified = stats.lastModified;
 
       const httpsReady =
         config.autoTls && fs.existsSync(config.tlsCertPath) && fs.existsSync(config.tlsKeyPath);
@@ -503,7 +479,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
         throw err;
       }
 
-      const owner = findCodeOwner(sqlite, parsed);
+      const owner = store.findCodeOwner(parsed);
       let dclResult = null;
       let allPayloads: z.infer<typeof ParseResponseSchema>['allPayloads'] = [];
       if (parsed.protocol === 'matter') {
@@ -537,92 +513,11 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     }
   );
 
-  // Helper to sync tags for a device
-  const syncDeviceTags = (deviceId: string, tagNames: string[]) => {
-    const clean = [...new Set(tagNames.map((t) => t.trim()).filter(Boolean))];
-    sqlite.prepare('DELETE FROM device_tags WHERE device_id = ?').run(deviceId);
-    const findTag = sqlite.prepare('SELECT id FROM tags WHERE LOWER(name) = LOWER(?)');
-    const insertTag = sqlite.prepare('INSERT INTO tags (id, name) VALUES (?, ?)');
-    const linkTag = sqlite.prepare('INSERT OR IGNORE INTO device_tags (device_id, tag_id) VALUES (?, ?)');
-    for (const name of clean) {
-      let row = findTag.get(name) as { id: string } | undefined;
-      if (!row) {
-        const id = newId();
-        insertTag.run(id, name);
-        row = { id };
-      }
-      linkTag.run(deviceId, row.id);
-    }
-  };
-
-  /**
-   * Resolves client-supplied area/category references before they reach a write.
-   * Without this, a stale id (an area deleted in another tab, or a client working from a
-   * cached list) trips SQLite's foreign-key constraint and surfaces as an opaque 500.
-   */
-  const findMissingReference = (
-    areaId: string | null | undefined,
-    categoryId: string | null | undefined
-  ): { field: 'areaId' | 'categoryId'; id: string } | null => {
-    if (areaId && !sqlite.prepare('SELECT 1 FROM areas WHERE id = ?').get(areaId)) {
-      return { field: 'areaId', id: areaId };
-    }
-    if (categoryId && !sqlite.prepare('SELECT 1 FROM categories WHERE id = ?').get(categoryId)) {
-      return { field: 'categoryId', id: categoryId };
-    }
-    return null;
-  };
-
-  const invalidReferenceError = (missing: { field: 'areaId' | 'categoryId'; id: string }) =>
-    jsonError(
-      'INVALID_REFERENCE',
-      missing.field === 'areaId'
-        ? 'That area no longer exists. It may have been deleted in another session — reload and choose another area.'
-        : 'That category no longer exists. It may have been deleted in another session — reload and choose another category.',
-      { field: missing.field, id: missing.id }
-    );
-
-  /**
-   * Backstop for the race the check above cannot close: an area deleted between the
-   * lookup and the write. Keeps the constraint from reaching the generic 500 handler.
-   */
-  const isForeignKeyError = (err: unknown): boolean =>
-    typeof err === 'object' &&
-    err !== null &&
-    (err as { code?: string }).code === 'SQLITE_CONSTRAINT_FOREIGNKEY';
-
   const invalidCodeError = (err: PairingCodeError) =>
     jsonError('INVALID_PAIRING_CODE', err.message, err.protocol ? { protocol: err.protocol } : undefined);
 
-  const duplicateError = (existingDeviceId: string | null) =>
-    jsonError('DUPLICATE_PAYLOAD', 'A device with this pairing code is already saved.', {
-      ...(existingDeviceId ? { existingDeviceId } : {}),
-    });
-
-  /**
-   * MV-06: areas, categories and tags have no updated_at of their own, so their edits
-   * are recorded here and folded into meta.lastModified. Without it a sync client
-   * polling lastModified never noticed a renamed area or a new category.
-   */
-  const touchVault = () => {
-    sqlite
-      .prepare(
-        `INSERT INTO settings (key, value) VALUES ('vault_modified_at', ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
-      )
-      .run(new Date().toISOString());
-  };
-
-  /** Live devices only, unless includeDeleted — a trashed device is "not found" to every write path. */
-  const getDeviceById = (id: string, opts: { includeDeleted?: boolean } = {}) => {
-    const row = sqlite
-      .prepare(
-        `SELECT ${DEVICE_SELECT_COLUMNS} FROM devices WHERE id = ?${opts.includeDeleted ? '' : ' AND deleted_at IS NULL'}`
-      )
-      .get(id) as any | undefined;
-    if (!row) return null;
-    return hydrateDevices(sqlite, [row])[0];
-  };
+  /** Live devices only, unless includeDeleted: a trashed device is "not found" to every write path. */
+  const getDeviceById = (id: string, opts: { includeDeleted?: boolean } = {}) => store.getDevice(id, opts);
 
   // List devices
   app.openapi(
@@ -653,81 +548,16 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     }),
     (c) => {
       const query = c.req.valid('query');
-      const clauses: string[] = [];
-      const params: unknown[] = [];
-
-      if (query.updatedSince) {
-        // Delta sync: include tombstones (deletedAt set) so clients can drop trashed devices.
-        clauses.push('d.updated_at > ?');
-        params.push(query.updatedSince);
-      } else {
-        clauses.push('d.deleted_at IS NULL');
-      }
-      if (query.unsorted === 'true') {
-        // Same definition as the shared isIncomplete() (web "Incomplete" chip); parity is tested.
-        clauses.push(
-          "(d.status <> 'retired' AND (d.name IS NULL OR TRIM(d.name) = '' OR d.area_id IS NULL OR d.category_id IS NULL))"
-        );
-      }
-      if (query.areaId) {
-        clauses.push('d.area_id = ?');
-        params.push(query.areaId);
-      }
-      if (query.categoryId) {
-        clauses.push('d.category_id = ?');
-        params.push(query.categoryId);
-      }
-      if (query.status) {
-        clauses.push('d.status = ?');
-        params.push(query.status);
-      }
-      if (query.tag) {
-        clauses.push(
-          'EXISTS (SELECT 1 FROM device_tags dt JOIN tags t ON t.id = dt.tag_id WHERE dt.device_id = d.id AND LOWER(t.name) = LOWER(?))'
-        );
-        params.push(query.tag);
-      }
-      // `q` is applied after the query with the shared matchesSearch(), the exact function
-      // the web client uses (MV-14). The old SQL LIKE missed area, category and tag names
-      // and treated % and _ as wildcards. Vaults are small enough that this is cheap.
-
-      const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
-      const rows = sqlite
-        .prepare(
-          `SELECT
-            d.id, d.name, d.vendor_id AS vendorId, d.product_id AS productId, d.category_id AS categoryId,
-            d.area_id AS areaId, d.location_detail AS locationDetail, d.manufacturer, d.model,
-            d.serial_number AS serialNumber, d.status, d.is_favorite AS isFavorite, d.notes,
-            d.sticker_image_path AS stickerImagePath, d.device_image_path AS deviceImagePath,
-            d.purchase_date AS purchaseDate, d.created_at AS createdAt, d.updated_at AS updatedAt,
-            d.deleted_at AS deletedAt
-          FROM devices d
-          ${whereSql}
-          ORDER BY d.updated_at DESC`
-        )
-        .all(...params) as any[];
-
-      let devices = hydrateDevices(sqlite, rows);
-      if (query.protocol) {
-        devices = devices.filter((d) => hasProtocol(d, query.protocol!));
-      }
-      if (query.q?.trim()) {
-        const areaNames = new Map(
-          (sqlite.prepare('SELECT id, name FROM areas').all() as { id: string; name: string }[]).map((r) => [r.id, r.name])
-        );
-        const categoryNames = new Map(
-          (sqlite.prepare('SELECT id, name FROM categories').all() as { id: string; name: string }[]).map((r) => [
-            r.id,
-            r.name,
-          ])
-        );
-        devices = devices.filter((d) =>
-          matchesSearch(d, query.q!, {
-            areaName: d.areaId ? areaNames.get(d.areaId) : null,
-            categoryName: d.categoryId ? categoryNames.get(d.categoryId) : null,
-          })
-        );
-      }
+      const devices = store.listDevices({
+        updatedSince: query.updatedSince,
+        unsorted: query.unsorted === 'true',
+        areaId: query.areaId,
+        categoryId: query.categoryId,
+        tag: query.tag,
+        status: query.status,
+        protocol: query.protocol,
+        q: query.q,
+      });
       return c.json(devices, 200);
     }
   );
@@ -759,77 +589,13 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     }),
     async (c) => {
       const body = c.req.valid('json');
-      let codes: ParsedPairingCode[];
-      try {
-        codes = parseCodeInputs(body.codes);
-      } catch (err) {
-        if (err instanceof PairingCodeError) return c.json(invalidCodeError(err), 422);
-        throw err;
-      }
-
-      const dupId = findBlockingOwner(sqlite, codes);
-      if (dupId) {
-        return c.json(duplicateError(dupId), 409);
-      }
-
-      const missingRef = findMissingReference(body.areaId, body.categoryId);
-      if (missingRef) {
-        return c.json(invalidReferenceError(missingRef), 422);
-      }
-
-      const { vendorId, productId, serialNumber: codeSerial } = matterIdentity(codes);
-      const serialNumber = body.serialNumber?.trim() || codeSerial;
-      let manufacturer = body.manufacturer?.trim() || null;
-      let model = body.model?.trim() || null;
-      if ((!manufacturer || !model) && vendorId != null && productId != null) {
-        const dclResult = await dcl.lookup(vendorId, productId);
-        manufacturer = manufacturer ?? dclResult.vendorName;
-        model = model ?? dclResult.productName;
-      }
-
-      const id = newId();
-      const now = new Date().toISOString();
-
-      try {
-        sqlite.transaction(() => {
-          sqlite
-            .prepare(
-              `INSERT INTO devices (
-                id, name, vendor_id, product_id,
-                category_id, area_id, location_detail, manufacturer, model, serial_number,
-                status, is_favorite, notes, purchase_date, created_at, updated_at
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-            )
-            .run(
-              id,
-              body.name?.trim() || null,
-              vendorId,
-              productId,
-              body.categoryId ?? null,
-              body.areaId ?? null,
-              body.locationDetail?.trim() || null,
-              manufacturer,
-              model,
-              serialNumber,
-              body.status ?? 'active',
-              body.isFavorite ? 1 : 0,
-              body.notes ?? null,
-              body.purchaseDate ?? null,
-              now,
-              now
-            );
-          insertCodes(sqlite, id, codes, { now });
-          syncDeviceTags(id, body.tagNames ?? []);
-        })();
-      } catch (err) {
-        if (isDuplicateCodeError(err)) {
-          return c.json(duplicateError(findBlockingOwner(sqlite, codes)), 409);
-        }
-        throw err;
-      }
-
+      // The maker and model come from the DCL when they weren't typed and the codes say who made it.
+      const ids = lookupIdsFor(body.codes);
+      const lookup =
+        ids && (!body.manufacturer?.trim() || !body.model?.trim()) ? await dcl.lookup(ids.vendorId, ids.productId) : null;
+      const device = store.createDevice(body, { lookup });
       mirror.schedule();
-      return c.json(getDeviceById(id)!, 201);
+      return c.json(device, 201);
     }
   );
 
@@ -877,119 +643,9 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     }),
     (c) => {
       const { id } = c.req.valid('param');
-      const existing = getDeviceById(id);
-      if (!existing) return c.json(jsonError('NOT_FOUND', 'Device not found'), 404);
-
-      const body = c.req.valid('json');
-
-      // `codes` is the device's full new set: kept codes by id, new ones by payload.
-      let newCodes: ParsedPairingCode[] = [];
-      let keptIds: string[] | null = null;
-      if (body.codes !== undefined) {
-        const existingIds = new Set(existing.codes.map((code) => code.id));
-        keptIds = [];
-        try {
-          for (const entry of body.codes) {
-            if ('id' in entry) {
-              if (!existingIds.has(entry.id)) {
-                return c.json(jsonError('NOT_FOUND', 'That code is not on this device', { codeId: entry.id }), 404);
-              }
-              keptIds.push(entry.id);
-            } else {
-              newCodes.push(parsePairingInput(entry.payload, entry.protocol));
-            }
-          }
-          // The same code twice, among new codes or a new copy of a kept one.
-          const kept = existing.codes.filter((code) => keptIds!.includes(code.id));
-          parseCodeInputs([
-            ...kept.map((code) => ({ payload: code.qrPayload ?? code.manualCode, protocol: code.protocol })),
-            ...newCodes.map((code) => ({ payload: code.qrPayload ?? code.manualCode, protocol: code.protocol })),
-          ]);
-        } catch (err) {
-          if (err instanceof PairingCodeError) return c.json(invalidCodeError(err), 422);
-          throw err;
-        }
-      }
-
-      const missingRef = findMissingReference(
-        body.areaId !== undefined ? body.areaId : undefined,
-        body.categoryId !== undefined ? body.categoryId : undefined
-      );
-      if (missingRef) {
-        return c.json(invalidReferenceError(missingRef), 422);
-      }
-
-      const dupId = findBlockingOwner(sqlite, newCodes, id);
-      if (dupId) {
-        return c.json(duplicateError(dupId), 409);
-      }
-
-      // The Matter vendor/product id follow the codes when they change.
-      let { vendorId, productId } = existing;
-      if (keptIds) {
-        const finalCodes = [
-          ...existing.codes
-            .filter((code) => keptIds!.includes(code.id))
-            .map((code) => parsePairingInput(code.qrPayload ?? code.manualCode, code.protocol)),
-          ...newCodes,
-        ];
-        ({ vendorId, productId } = matterIdentity(finalCodes));
-      }
-
-      const now = new Date().toISOString();
-      try {
-        sqlite.transaction(() => {
-          sqlite
-            .prepare(
-              `UPDATE devices SET
-                name = ?, vendor_id = ?, product_id = ?,
-                category_id = ?, area_id = ?, location_detail = ?, manufacturer = ?, model = ?,
-                serial_number = ?, status = ?, is_favorite = ?, notes = ?, purchase_date = ?, updated_at = ?
-              WHERE id = ?`
-            )
-            .run(
-              body.name !== undefined ? body.name?.trim() || null : existing.name,
-              vendorId,
-              productId,
-              body.categoryId !== undefined ? body.categoryId : existing.categoryId,
-              body.areaId !== undefined ? body.areaId : existing.areaId,
-              body.locationDetail !== undefined
-                ? body.locationDetail?.trim() || null
-                : existing.locationDetail,
-              body.manufacturer !== undefined ? body.manufacturer?.trim() || null : existing.manufacturer,
-              body.model !== undefined ? body.model?.trim() || null : existing.model,
-              body.serialNumber !== undefined ? body.serialNumber?.trim() || null : existing.serialNumber,
-              body.status ?? existing.status,
-              body.isFavorite !== undefined ? (body.isFavorite ? 1 : 0) : existing.isFavorite ? 1 : 0,
-              body.notes !== undefined ? body.notes : existing.notes,
-              body.purchaseDate !== undefined ? body.purchaseDate : existing.purchaseDate,
-              now,
-              id
-            );
-
-          if (keptIds) {
-            const removed = existing.codes.filter((code) => !keptIds!.includes(code.id));
-            const del = sqlite.prepare('DELETE FROM pairing_codes WHERE id = ? AND device_id = ?');
-            for (const code of removed) del.run(code.id, id);
-            // Kept codes take the order the client sent; new ones follow.
-            const reorder = sqlite.prepare('UPDATE pairing_codes SET sort_order = ? WHERE id = ?');
-            keptIds.forEach((codeId, i) => reorder.run(i, codeId));
-            insertCodes(sqlite, id, newCodes, { startOrder: keptIds.length, now });
-          }
-
-          if (body.tagNames !== undefined) {
-            syncDeviceTags(id, body.tagNames);
-          }
-        })();
-      } catch (err) {
-        if (isDuplicateCodeError(err)) {
-          return c.json(duplicateError(findBlockingOwner(sqlite, newCodes, id)), 409);
-        }
-        throw err;
-      }
-
+      const device = store.updateDevice(id, c.req.valid('json'));
       mirror.schedule();
-      return c.json(getDeviceById(id)!, 200);
+      return c.json(device, 200);
     }
   );
 
@@ -1013,41 +669,9 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     }),
     (c) => {
       const { id } = c.req.valid('param');
-      const existing = getDeviceById(id);
-      if (!existing) return c.json(jsonError('NOT_FOUND', 'Device not found'), 404);
-      if (existing.codes.length >= MAX_CODES_PER_DEVICE) {
-        return c.json(jsonError('TOO_MANY_CODES', `A device can hold up to ${MAX_CODES_PER_DEVICE} codes.`), 422);
-      }
-      const input = c.req.valid('json');
-      let code: ParsedPairingCode;
-      try {
-        code = parsePairingInput(input.payload, input.protocol);
-      } catch (err) {
-        if (err instanceof PairingCodeError) return c.json(invalidCodeError(err), 422);
-        throw err;
-      }
-      // Here the device itself counts too: the same code twice on one device is a mistake.
-      const owner = findCodeOwner(sqlite, code);
-      if (owner?.blocking || (owner && owner.deviceId === id)) {
-        return c.json(duplicateError(owner.deviceId), 409);
-      }
-
-      const now = new Date().toISOString();
-      try {
-        sqlite.transaction(() => {
-          insertCodes(sqlite, id, [code], { startOrder: existing.codes.length, now });
-          if (existing.vendorId == null && code.protocol === 'matter') {
-            const { vendorId, productId } = matterIdentity([code]);
-            sqlite.prepare('UPDATE devices SET vendor_id = ?, product_id = ? WHERE id = ?').run(vendorId, productId, id);
-          }
-          sqlite.prepare('UPDATE devices SET updated_at = ? WHERE id = ?').run(now, id);
-        })();
-      } catch (err) {
-        if (isDuplicateCodeError(err)) return c.json(duplicateError(findBlockingOwner(sqlite, [code])), 409);
-        throw err;
-      }
+      const device = store.addCode(id, c.req.valid('json'));
       mirror.schedule();
-      return c.json(getDeviceById(id)!, 201);
+      return c.json(device, 201);
     }
   );
 
@@ -1068,27 +692,9 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     }),
     (c) => {
       const { id, codeId } = c.req.valid('param');
-      const existing = getDeviceById(id);
-      if (!existing) return c.json(jsonError('NOT_FOUND', 'Device not found'), 404);
-      if (!existing.codes.some((code) => code.id === codeId)) {
-        return c.json(jsonError('NOT_FOUND', 'That code is not on this device'), 404);
-      }
-      if (existing.codes.length === 1) {
-        return c.json(jsonError('LAST_CODE', 'A device needs at least one code. Delete the device instead.'), 422);
-      }
-      const now = new Date().toISOString();
-      sqlite.transaction(() => {
-        sqlite.prepare('DELETE FROM pairing_codes WHERE id = ? AND device_id = ?').run(codeId, id);
-        const remaining = existing.codes
-          .filter((code) => code.id !== codeId)
-          .map((code) => parsePairingInput(code.qrPayload ?? code.manualCode, code.protocol));
-        const { vendorId, productId } = matterIdentity(remaining);
-        sqlite
-          .prepare('UPDATE devices SET vendor_id = ?, product_id = ?, updated_at = ? WHERE id = ?')
-          .run(vendorId, productId, now, id);
-      })();
+      const device = store.removeCode(id, codeId);
       mirror.schedule();
-      return c.json(getDeviceById(id)!, 200);
+      return c.json(device, 200);
     }
   );
 
@@ -1152,78 +758,8 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       },
     }),
     (c) => {
-      const body = c.req.valid('json');
-
-      const missing = findMissingReference(body.areaId, body.categoryId);
-      if (missing) {
-        return c.json(invalidReferenceError(missing), 422);
-      }
-
-      const now = new Date().toISOString();
-      const setParts: string[] = ['updated_at = ?'];
-      const baseValues: unknown[] = [now];
-
-      if (body.areaId !== undefined) {
-        setParts.push('area_id = ?');
-        baseValues.push(body.areaId);
-      }
-      if (body.categoryId !== undefined) {
-        setParts.push('category_id = ?');
-        baseValues.push(body.categoryId);
-      }
-      if (body.status !== undefined) {
-        setParts.push('status = ?');
-        baseValues.push(body.status);
-      }
-
-      const cleanTags = [...new Set((body.addTags ?? []).map((t) => t.trim()).filter(Boolean))];
-      let updated = 0;
-
-      const applyBulkUpdate = sqlite.transaction(() => {
-        const updateStmt = sqlite.prepare(`UPDATE devices SET ${setParts.join(', ')} WHERE id = ?`);
-        const existsStmt = sqlite.prepare('SELECT id FROM devices WHERE id = ? AND deleted_at IS NULL');
-        const findTag = sqlite.prepare('SELECT id FROM tags WHERE LOWER(name) = LOWER(?)');
-        const insertTag = sqlite.prepare('INSERT INTO tags (id, name) VALUES (?, ?)');
-        const linkTag = sqlite.prepare(
-          'INSERT OR IGNORE INTO device_tags (device_id, tag_id) VALUES (?, ?)'
-        );
-
-        const tagIds: string[] = [];
-        for (const tagName of cleanTags) {
-          let row = findTag.get(tagName) as { id: string } | undefined;
-          if (!row) {
-            const tid = newId();
-            insertTag.run(tid, tagName);
-            row = { id: tid };
-          }
-          tagIds.push(row.id);
-        }
-
-        for (const id of body.ids) {
-          if (!existsStmt.get(id)) continue;
-          updateStmt.run(...baseValues, id);
-          for (const tid of tagIds) {
-            linkTag.run(id, tid);
-          }
-          updated++;
-        }
-      });
-
-      try {
-        applyBulkUpdate();
-      } catch (err) {
-        if (isForeignKeyError(err)) {
-          updated = 0;
-          return c.json(
-            invalidReferenceError(
-              body.areaId ? { field: 'areaId', id: body.areaId } : { field: 'categoryId', id: body.categoryId ?? '' }
-            ),
-            422
-          );
-        }
-        throw err;
-      }
-
+      const { ids, ...changes } = c.req.valid('json');
+      const updated = store.bulkUpdate(ids, changes);
       if (updated > 0) {
         mirror.schedule();
       }
@@ -1299,19 +835,16 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     }),
     (c) => {
       const { targetId, sourceIds } = c.req.valid('json');
-      const ids = [...new Set(sourceIds)].filter((id) => id !== targetId);
-      if (ids.length === 0) {
-        return c.json(jsonError('NOTHING_TO_MERGE', 'Choose at least one other device to merge.'), 422);
-      }
-      const target = getDeviceById(targetId);
-      const sources = ids.map((id) => getDeviceById(id));
-      if (!target || sources.some((d) => !d)) {
-        return c.json(jsonError('NOT_FOUND', 'One of these devices no longer exists.'), 404);
-      }
-      const result = mergeDevices(sqlite, trash, config.uploadsDir, target, sources as NonNullable<typeof target>[]);
-      if (!result.ok) return c.json(jsonError(result.code, result.message), result.status);
+      // A photo the kept device lacks is copied, not moved: the trashed one keeps its own.
+      const merged = store.mergeDevices(targetId, sourceIds, (from, id, kind) => {
+        const src = path.join(config.uploadsDir, path.basename(from));
+        if (!fs.existsSync(src)) return null;
+        const filename = `${id}-${kind}-${Date.now()}${path.extname(from)}`;
+        fs.copyFileSync(src, path.join(config.uploadsDir, filename));
+        return filename;
+      });
       mirror.schedule();
-      return c.json(getDeviceById(targetId)!, 200);
+      return c.json(merged, 200);
     }
   );
 
@@ -1335,14 +868,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       },
     }),
     (c) => {
-      const rows = sqlite
-        .prepare(
-          `SELECT ${DEVICE_SELECT_COLUMNS} FROM devices
-           WHERE deleted_at IS NOT NULL
-           ORDER BY deleted_at DESC`
-        )
-        .all() as any[];
-      const items = hydrateDevices(sqlite, rows).map((d) => ({
+      const items = store.listTrash().map((d) => ({
         ...d,
         deletedAt: d.deletedAt!,
         purgeAt: trash.purgeAt(d.deletedAt!),
@@ -1415,17 +941,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     }),
     (c) => {
       const { ids } = c.req.valid('json');
-      const restored: string[] = [];
-      const conflicts: { id: string; existingDeviceId: string }[] = [];
-      sqlite.transaction(() => {
-        for (const id of new Set(ids)) {
-          const result = trash.restore(id);
-          if (result.ok) restored.push(id);
-          else if (result.reason === 'duplicate') {
-            conflicts.push({ id, existingDeviceId: result.existingDeviceId });
-          }
-        }
-      })();
+      const { restored, conflicts } = store.restoreMany(ids);
       if (restored.length > 0) mirror.schedule();
       return c.json({ restored, conflicts }, 200);
     }
@@ -1584,15 +1100,10 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     const filename = `${id}-${kind}-${Date.now()}.${ext}`;
     await fsp.writeFile(path.join(config.uploadsDir, filename), buf);
 
-    const prevPath = kind === 'sticker' ? existing.stickerImagePath : existing.deviceImagePath;
+    const prevPath = store.setPhotoPath(id, kind, filename);
     if (prevPath) {
-      await fsp.unlink(path.join(config.uploadsDir, prevPath)).catch(() => {});
+      await fsp.unlink(path.join(config.uploadsDir, path.basename(prevPath))).catch(() => {});
     }
-
-    const col = kind === 'sticker' ? 'sticker_image_path' : 'device_image_path';
-    sqlite
-      .prepare(`UPDATE devices SET ${col} = ?, updated_at = ? WHERE id = ?`)
-      .run(filename, new Date().toISOString(), id);
 
     mirror.schedule();
     return c.json({ ok: true, path: filename }, 200);
@@ -1637,14 +1148,10 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     }
     const existing = getDeviceById(id);
     if (!existing) return c.json(jsonError('NOT_FOUND', 'Device not found'), 404);
-    const relPath = kind === 'sticker' ? existing.stickerImagePath : existing.deviceImagePath;
+    const relPath = store.setPhotoPath(id, kind, null);
     if (relPath) {
       await fsp.unlink(path.join(config.uploadsDir, path.basename(relPath))).catch(() => {});
     }
-    const col = kind === 'sticker' ? 'sticker_image_path' : 'device_image_path';
-    sqlite
-      .prepare(`UPDATE devices SET ${col} = NULL, updated_at = ? WHERE id = ?`)
-      .run(new Date().toISOString(), id);
     mirror.schedule();
     return c.json({ ok: true }, 200);
   });
@@ -1661,10 +1168,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       },
     }),
     (c) => {
-      const rows = sqlite
-        .prepare('SELECT id, name, floor, icon, sort_order AS sortOrder FROM areas ORDER BY sort_order ASC, name ASC')
-        .all() as any[];
-      return c.json(rows, 200);
+      return c.json(store.listAreas(), 200);
     }
   );
 
@@ -1681,26 +1185,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       },
     }),
     (c) => {
-      const body = c.req.valid('json');
-      const dup = sqlite
-        .prepare('SELECT id FROM areas WHERE LOWER(TRIM(name)) = LOWER(?) LIMIT 1')
-        .get(body.name) as { id: string } | undefined;
-      if (dup) {
-        return c.json(jsonError('DUPLICATE_AREA', 'An area with this name already exists.'), 409);
-      }
-
-      const id = newId();
-      const area = {
-        id,
-        name: body.name,
-        floor: body.floor ?? null,
-        icon: body.icon ?? null,
-        sortOrder: body.sortOrder ?? 0,
-      };
-      sqlite
-        .prepare('INSERT INTO areas (id, name, floor, icon, sort_order) VALUES (?, ?, ?, ?, ?)')
-        .run(area.id, area.name, area.floor, area.icon, area.sortOrder);
-      touchVault();
+      const area = store.createArea(c.req.valid('json'));
       mirror.schedule();
       return c.json(area, 201);
     }
@@ -1724,30 +1209,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     }),
     (c) => {
       const { id } = c.req.valid('param');
-      const existing = sqlite
-        .prepare('SELECT id, name, floor, icon, sort_order AS sortOrder FROM areas WHERE id = ?')
-        .get(id) as any;
-      if (!existing) return c.json(jsonError('NOT_FOUND', 'Area not found'), 404);
-      const body = c.req.valid('json');
-      const nextName = body.name ?? existing.name;
-      const dup = sqlite
-        .prepare('SELECT id FROM areas WHERE LOWER(TRIM(name)) = LOWER(?) AND id != ? LIMIT 1')
-        .get(nextName, id) as { id: string } | undefined;
-      if (dup) {
-        return c.json(jsonError('DUPLICATE_AREA', 'An area with this name already exists.'), 409);
-      }
-
-      const updated = {
-        id,
-        name: nextName,
-        floor: body.floor !== undefined ? body.floor : existing.floor,
-        icon: body.icon !== undefined ? body.icon : existing.icon,
-        sortOrder: body.sortOrder ?? existing.sortOrder,
-      };
-      sqlite
-        .prepare('UPDATE areas SET name = ?, floor = ?, icon = ?, sort_order = ? WHERE id = ?')
-        .run(updated.name, updated.floor, updated.icon, updated.sortOrder, id);
-      touchVault();
+      const updated = store.updateArea(id, c.req.valid('json'));
       mirror.schedule();
       return c.json(updated, 200);
     }
@@ -1765,14 +1227,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       },
     }),
     (c) => {
-      const { id } = c.req.valid('param');
-      // ON DELETE SET NULL changes these devices without touching updated_at, which would
-      // hide the change from ?updatedSince= delta sync. Bump them in the same transaction.
-      sqlite.transaction(() => {
-        sqlite.prepare('UPDATE devices SET updated_at = ? WHERE area_id = ?').run(new Date().toISOString(), id);
-        sqlite.prepare('DELETE FROM areas WHERE id = ?').run(id);
-        touchVault();
-      })();
+      store.deleteArea(c.req.valid('param').id);
       mirror.schedule();
       return c.json({ ok: true as const }, 200);
     }
@@ -1790,8 +1245,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       },
     }),
     (c) => {
-      const rows = sqlite.prepare('SELECT id, name, icon, color FROM categories ORDER BY name ASC').all() as any[];
-      return c.json(rows, 200);
+      return c.json(store.listCategories(), 200);
     }
   );
 
@@ -1808,27 +1262,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       },
     }),
     (c) => {
-      const body = c.req.valid('json');
-      const dup = sqlite
-        .prepare('SELECT id FROM categories WHERE LOWER(TRIM(name)) = LOWER(?) LIMIT 1')
-        .get(body.name) as { id: string } | undefined;
-      if (dup) {
-        return c.json(
-          jsonError('DUPLICATE_CATEGORY', 'A category with this name already exists.'),
-          409
-        );
-      }
-
-      const cat = {
-        id: newId(),
-        name: body.name,
-        icon: body.icon ?? null,
-        color: body.color ?? null,
-      };
-      sqlite
-        .prepare('INSERT INTO categories (id, name, icon, color) VALUES (?, ?, ?, ?)')
-        .run(cat.id, cat.name, cat.icon, cat.color);
-      touchVault();
+      const cat = store.createCategory(c.req.valid('json'));
       mirror.schedule();
       return c.json(cat, 201);
     }
@@ -1852,30 +1286,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     }),
     (c) => {
       const { id } = c.req.valid('param');
-      const existing = sqlite.prepare('SELECT id, name, icon, color FROM categories WHERE id = ?').get(id) as any;
-      if (!existing) return c.json(jsonError('NOT_FOUND', 'Category not found'), 404);
-      const body = c.req.valid('json');
-      const nextName = body.name ?? existing.name;
-      const dup = sqlite
-        .prepare('SELECT id FROM categories WHERE LOWER(TRIM(name)) = LOWER(?) AND id != ? LIMIT 1')
-        .get(nextName, id) as { id: string } | undefined;
-      if (dup) {
-        return c.json(
-          jsonError('DUPLICATE_CATEGORY', 'A category with this name already exists.'),
-          409
-        );
-      }
-
-      const updated = {
-        id,
-        name: nextName,
-        icon: body.icon !== undefined ? body.icon : existing.icon,
-        color: body.color !== undefined ? body.color : existing.color,
-      };
-      sqlite
-        .prepare('UPDATE categories SET name = ?, icon = ?, color = ? WHERE id = ?')
-        .run(updated.name, updated.icon, updated.color, id);
-      touchVault();
+      const updated = store.updateCategory(id, c.req.valid('json'));
       mirror.schedule();
       return c.json(updated, 200);
     }
@@ -1893,14 +1304,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       },
     }),
     (c) => {
-      const { id } = c.req.valid('param');
-      sqlite.transaction(() => {
-        sqlite
-          .prepare('UPDATE devices SET updated_at = ? WHERE category_id = ?')
-          .run(new Date().toISOString(), id);
-        sqlite.prepare('DELETE FROM categories WHERE id = ?').run(id);
-        touchVault();
-      })();
+      store.deleteCategory(c.req.valid('param').id);
       mirror.schedule();
       return c.json({ ok: true as const }, 200);
     }
@@ -1918,8 +1322,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       },
     }),
     (c) => {
-      const rows = sqlite.prepare('SELECT id, name FROM tags ORDER BY name ASC').all() as any[];
-      return c.json(rows, 200);
+      return c.json(store.listTags(), 200);
     }
   );
 
@@ -1935,14 +1338,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       },
     }),
     (c) => {
-      const { name } = c.req.valid('json');
-      const existing = sqlite
-        .prepare('SELECT id, name FROM tags WHERE LOWER(name) = LOWER(?)')
-        .get(name) as any;
-      if (existing) return c.json(existing, 201);
-      const tag = { id: newId(), name };
-      sqlite.prepare('INSERT INTO tags (id, name) VALUES (?, ?)').run(tag.id, tag.name);
-      touchVault();
+      const tag = store.createTag(c.req.valid('json'));
       mirror.schedule();
       return c.json(tag, 201);
     }
@@ -1971,36 +1367,9 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       },
     }),
     (c) => {
-      const { id } = c.req.valid('param');
-      const { name } = c.req.valid('json');
-      const existing = sqlite.prepare('SELECT id, name FROM tags WHERE id = ?').get(id) as
-        | { id: string; name: string }
-        | undefined;
-      if (!existing) return c.json(jsonError('NOT_FOUND', 'Tag not found'), 404);
-      const target = sqlite
-        .prepare('SELECT id, name FROM tags WHERE LOWER(name) = LOWER(?) AND id != ? LIMIT 1')
-        .get(name, id) as { id: string; name: string } | undefined;
-
-      sqlite.transaction(() => {
-        // The devices' tag list changes either way, so delta sync must hand them out again.
-        sqlite
-          .prepare('UPDATE devices SET updated_at = ? WHERE id IN (SELECT device_id FROM device_tags WHERE tag_id = ?)')
-          .run(new Date().toISOString(), id);
-        if (target) {
-          sqlite
-            .prepare(
-              'INSERT OR IGNORE INTO device_tags (device_id, tag_id) SELECT device_id, ? FROM device_tags WHERE tag_id = ?'
-            )
-            .run(target.id, id);
-          sqlite.prepare('DELETE FROM device_tags WHERE tag_id = ?').run(id);
-          sqlite.prepare('DELETE FROM tags WHERE id = ?').run(id);
-        } else {
-          sqlite.prepare('UPDATE tags SET name = ? WHERE id = ?').run(name, id);
-        }
-        touchVault();
-      })();
+      const result = store.renameTag(c.req.valid('param').id, c.req.valid('json'));
       mirror.schedule();
-      return c.json(target ? { ...target, merged: true } : { id, name, merged: false }, 200);
+      return c.json(result, 200);
     }
   );
 
@@ -2016,16 +1385,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       },
     }),
     (c) => {
-      const { id } = c.req.valid('param');
-      sqlite.transaction(() => {
-        sqlite
-          .prepare(
-            'UPDATE devices SET updated_at = ? WHERE id IN (SELECT device_id FROM device_tags WHERE tag_id = ?)'
-          )
-          .run(new Date().toISOString(), id);
-        sqlite.prepare('DELETE FROM tags WHERE id = ?').run(id);
-        touchVault();
-      })();
+      store.deleteTag(c.req.valid('param').id);
       mirror.schedule();
       return c.json({ ok: true as const }, 200);
     }
@@ -2059,7 +1419,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
   app.get('/api/v1/export', async (c) => {
     const requested = c.req.query('format');
     const format = requested === 'zip' || requested === 'csv' ? requested : 'json';
-    const bundle = buildExportBundle(sqlite, config.appVersion);
+    const bundle = store.exportBundle(config.appVersion);
     const dateSlug = new Date().toISOString().slice(0, 10);
 
     if (format === 'csv') {
@@ -2145,12 +1505,11 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     (c) => {
       const { dryRun, strategy } = c.req.valid('query');
       const bundle = c.req.valid('json');
-      const summary = importVaultBundle(sqlite, bundle, {
+      const summary = store.importBundle(bundle, {
         dryRun: dryRun === 'true',
         strategy,
       });
       if (dryRun !== 'true') {
-        touchVault();
         mirror.schedule();
       }
       return c.json(summary, 200);

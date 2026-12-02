@@ -1,14 +1,10 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import type Database from 'better-sqlite3';
-import { findBlockingOwner, isDuplicateCodeError, type CodeIdentity } from './codes.js';
+import type { PurgedDevice, RestoreResult, VaultStore } from '@pairbasket/shared';
+
+export type { RestoreResult };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-export type RestoreResult =
-  | { ok: true }
-  | { ok: false; reason: 'not_found' }
-  | { ok: false; reason: 'duplicate'; existingDeviceId: string };
 
 /**
  * Soft delete for devices (MV-03).
@@ -16,108 +12,40 @@ export type RestoreResult =
  * Deleting a device stamps `deleted_at` (and bumps `updated_at`, so delta-sync clients
  * polling `?updatedSince=` see the tombstone). The row and its photos are kept until
  * the retention window passes, so a mistaken delete can be restored from Trash.
- * Purging is the only path that removes rows or photo files.
+ * Purging is the only path that removes rows or photo files. The rules live in the shared
+ * VaultStore; this adds the photo files and the purge schedule.
  */
 export class TrashService {
   private timer: NodeJS.Timeout | null = null;
 
   constructor(
-    private readonly sqlite: Database.Database,
+    private readonly store: VaultStore,
     private readonly uploadsDir: string,
     readonly retentionDays: number
   ) {}
 
   /** Moves live devices to Trash. Returns the ids that were actually moved. */
   softDelete(ids: string[]): string[] {
-    const now = new Date().toISOString();
-    const stmt = this.sqlite.prepare(
-      'UPDATE devices SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL'
-    );
-    const moved: string[] = [];
-    this.sqlite.transaction(() => {
-      for (const id of new Set(ids)) {
-        if (stmt.run(now, now, id).changes > 0) moved.push(id);
-      }
-    })();
-    return moved;
+    return this.store.softDelete(ids);
   }
 
-  /**
-   * Brings a device back from Trash. Refuses when a live device already holds the same
-   * pairing code (it may have been re-added while this one was in Trash), because two
-   * live entries for one code is exactly what duplicate detection exists to prevent.
-   */
+  /** Brings a device back, unless a live device holds one of its codes now. */
   restore(id: string): RestoreResult {
-    const exists = this.sqlite
-      .prepare('SELECT 1 FROM devices WHERE id = ? AND deleted_at IS NOT NULL')
-      .get(id);
-    if (!exists) return { ok: false, reason: 'not_found' };
-
-    const codes = this.sqlite
-      .prepare(
-        `SELECT protocol, qr_payload AS qrPayload, manual_code AS manualCode
-         FROM pairing_codes WHERE device_id = ?`
-      )
-      .all(id) as CodeIdentity[];
-    const conflict = findBlockingOwner(this.sqlite, codes, id);
-    if (conflict) return { ok: false, reason: 'duplicate', existingDeviceId: conflict };
-
-    try {
-      // The trigger on deleted_at makes the device's codes live again with it.
-      this.sqlite
-        .prepare('UPDATE devices SET deleted_at = NULL, updated_at = ? WHERE id = ?')
-        .run(new Date().toISOString(), id);
-    } catch (err) {
-      // The unique live-code indexes (MV-15) close the race between the check above and
-      // this write; report it the same way as the check would have.
-      if (isDuplicateCodeError(err)) {
-        return {
-          ok: false,
-          reason: 'duplicate',
-          existingDeviceId: findBlockingOwner(this.sqlite, codes, id) ?? '',
-        };
-      }
-      throw err;
-    }
-    return { ok: true };
+    return this.store.restore(id);
   }
 
   /**
-   * Permanently removes trashed devices (rows, tag links via cascade, and photo files).
+   * Permanently removes trashed devices (rows, codes and tag links, then photo files).
    * Only ever touches rows that are already in Trash. Pass no ids to empty the Trash.
    */
   async purge(ids?: string[]): Promise<number> {
-    const rows = (
-      ids
-        ? ids.map((id) =>
-            this.sqlite
-              .prepare(
-                `SELECT id, sticker_image_path AS sticker, device_image_path AS device
-                 FROM devices WHERE id = ? AND deleted_at IS NOT NULL`
-              )
-              .get(id)
-          )
-        : this.sqlite
-            .prepare(
-              `SELECT id, sticker_image_path AS sticker, device_image_path AS device
-               FROM devices WHERE deleted_at IS NOT NULL`
-            )
-            .all()
-    ).filter(Boolean) as { id: string; sticker: string | null; device: string | null }[];
-
-    return this.deleteRows(rows);
+    return this.deleteFiles(this.store.purge({ ids }));
   }
 
   /** Purges everything that has been in Trash longer than the retention window. */
   async purgeExpired(now = Date.now()): Promise<number> {
-    const cutoff = new Date(now - this.retentionDays * DAY_MS).toISOString();
-    const rows = this.sqlite
-      .prepare(
-        `SELECT id, sticker_image_path AS sticker, device_image_path AS device
-         FROM devices WHERE deleted_at IS NOT NULL AND deleted_at < ?`
-      )
-      .all(cutoff) as { id: string; sticker: string | null; device: string | null }[];
-    return this.deleteRows(rows);
+    const olderThan = new Date(now - this.retentionDays * DAY_MS).toISOString();
+    return this.deleteFiles(this.store.purge({ olderThan }));
   }
 
   /** The date a trashed device will be purged, for display. */
@@ -126,10 +54,7 @@ export class TrashService {
   }
 
   count(): number {
-    const row = this.sqlite
-      .prepare('SELECT COUNT(*) AS count FROM devices WHERE deleted_at IS NOT NULL')
-      .get() as { count: number };
-    return row.count;
+    return this.store.stats().trashed;
   }
 
   /** Purges once now, then every 6 hours. The timer never keeps the process alive. */
@@ -157,22 +82,16 @@ export class TrashService {
     }
   }
 
-  private async deleteRows(
-    rows: { id: string; sticker: string | null; device: string | null }[]
-  ): Promise<number> {
-    if (rows.length === 0) return 0;
-    const del = this.sqlite.prepare('DELETE FROM devices WHERE id = ? AND deleted_at IS NOT NULL');
-    let deleted = 0;
-    this.sqlite.transaction(() => {
-      for (const row of rows) deleted += del.run(row.id).changes;
-    })();
-    // Files go only after the rows are gone: a crash in between leaves an orphaned
-    // photo (harmless) rather than a restorable device pointing at a missing file.
-    for (const row of rows) {
+  /**
+   * Files go only after the rows are gone: a crash in between leaves an orphaned photo
+   * (harmless) rather than a restorable device pointing at a missing file.
+   */
+  private async deleteFiles(purged: PurgedDevice[]): Promise<number> {
+    for (const row of purged) {
       for (const rel of [row.sticker, row.device]) {
         if (rel) await fsp.unlink(path.join(this.uploadsDir, path.basename(rel))).catch(() => {});
       }
     }
-    return deleted;
+    return purged.length;
   }
 }

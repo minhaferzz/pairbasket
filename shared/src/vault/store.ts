@@ -1265,7 +1265,12 @@ export class VaultStore {
     };
 
     if (options.dryRun) run();
-    else this.db.transaction(run);
+    else {
+      this.db.transaction(() => {
+        run();
+        this.touchLists();
+      });
+    }
     return summary;
   }
 
