@@ -7,6 +7,10 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['zxing-wasm'],
   },
+  // The QR decode worker (src/lib/qrWorker.ts) is an ES module: zxing loads its parts on demand.
+  worker: {
+    format: 'es',
+  },
   server: {
     proxy: {
       '/api': {
