@@ -13,21 +13,43 @@ import { useVault, type ConnectPlan } from '@/vault';
 
 type ReviewTone = 'accent' | 'amber';
 
+/** "device goes" or "devices go": each line names what it counts, agreeing with the number. */
+const devices = (n: number, one: string, many: string) => `${n === 1 ? 'device' : 'devices'} ${n === 1 ? one : many}`;
+
 /** One line of the merge review: what happens to how many devices. Lines with none are left out. */
 function reviewRows(plan: ConnectPlan): { key: string; Icon: typeof Upload; count: number; label: string; tone: ReviewTone }[] {
   const merge = plan.merge!;
+  // The server's devices, less the ones this phone already has (or is combining into).
+  const toPhone = Math.max(0, plan.serverDevices - merge.combined);
   return [
-    { key: 'added', Icon: Upload, count: merge.added, label: 'go to your server', tone: 'accent' as const },
-    { key: 'combined', Icon: Combine, count: merge.combined, label: 'already on both, kept as one', tone: 'accent' as const },
-    // The server's devices, less the ones this phone already has (or is combining into).
+    {
+      key: 'added',
+      Icon: Upload,
+      count: merge.added,
+      label: devices(merge.added, 'goes to your server', 'go to your server'),
+      tone: 'accent' as const,
+    },
+    {
+      key: 'combined',
+      Icon: Combine,
+      count: merge.combined,
+      label: devices(merge.combined, 'already on both, kept as one', 'already on both, kept as one'),
+      tone: 'accent' as const,
+    },
     {
       key: 'server',
       Icon: Download,
-      count: Math.max(0, plan.serverDevices - merge.combined),
-      label: 'come to this phone',
+      count: toPhone,
+      label: devices(toPhone, 'comes to this phone', 'come to this phone'),
       tone: 'accent' as const,
     },
-    { key: 'refused', Icon: CircleAlert, count: merge.refused, label: 'stay on this phone only', tone: 'amber' as const },
+    {
+      key: 'refused',
+      Icon: CircleAlert,
+      count: merge.refused,
+      label: devices(merge.refused, 'stays on this phone only', 'stay on this phone only'),
+      tone: 'amber' as const,
+    },
   ].filter((row) => row.count > 0);
 }
 
@@ -145,7 +167,7 @@ export default function ConnectScreen() {
                     key={key}
                     style={styles.reviewRow}
                     accessible
-                    accessibilityLabel={`${count} ${count === 1 ? 'device' : 'devices'}: ${label}`}>
+                    accessibilityLabel={`${count} ${label}`}>
                     <View style={[styles.reviewIcon, tone === 'amber' && { backgroundColor: colors.amberTint }]}>
                       <Icon size={18} color={tone === 'amber' ? colors.amber : colors.accentText} />
                     </View>
