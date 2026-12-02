@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../.github/assets/pairbasket-icon.svg" alt="" width="96">
+</p>
+
 # PairBasket mobile
 
 The iPhone and Android app for PairBasket, built with Expo (React Native, TypeScript).
@@ -6,7 +10,7 @@ your devices on the phone so codes open offline, and queues devices added while 
 
 ## What it does
 
-- **Connect:** scan the QR from the web app's Settings › API › Connect a mobile app, or
+- **Connect:** scan the QR from the web app's Settings › Mobile app & API, or
   type the address and key. The key is kept in the Keychain (iOS) or Keystore (Android).
   Plain `http://` is only accepted for home-network addresses (private IPs, Tailscale,
   single-label names, `.local`); anything else needs `https://`.
@@ -40,12 +44,12 @@ your devices on the phone so codes open offline, and queues devices added while 
   photo** reads the QR from a photo already on the phone (a sticker photographed before the
   device went in, a screenshot); with several pairing codes in one photo it asks which.
   Only QR codes can be read from a photo; printed digits go in Type code.
-- **Scan several devices:** a switch on the Scan tab for a box of new devices. Each sticker
-  (camera or Choose photo) is saved as soon as it's read, without a name, into the area
-  chosen under **Put them in**; the maker and model come from the server's lookup when it can
-  be reached. Codes already saved, or already waiting to sync, are skipped. **N saved ·
-  Review** opens Devices showing Incomplete, where they wait for names. Typed codes still
-  go to the New device screen, as in the web app. Offline, each one joins the queue.
+- **Scan several devices:** choose **Several** at the top of the Scan tab for a box of new
+  devices. Each sticker (camera or Choose photo) is saved as soon as it's read, without a
+  name, into the area picked with **Put in …**; the maker and model come from the server's
+  lookup when it can be reached. Codes already saved, or already waiting to sync, are
+  skipped. **N saved · Review** opens Devices showing Incomplete, where they wait for names.
+  Typed codes still go to the New device screen. Offline, each one joins the queue.
 - **Offline:** the copy refreshes on launch, when the app returns to the front, when the
   network comes back and on pull to refresh (only changed devices are fetched). Offline,
   everything can be viewed and copied; editing needs the server. New devices saved
@@ -57,9 +61,10 @@ your devices on the phone so codes open offline, and queues devices added while 
 ## Layout
 
 - `src/app/`: screens (Expo Router). `(tabs)` holds Devices, Scan and Settings;
-  `flip`, `new`, `edit/[id]` and `add-code/[id]` are modals; `connect` is first run.
+  `flip`, `new`, `edit/[id]` and `add-code/[id]` are modals; `connect` is first run;
+  `lists/[kind]`, `backups` and `trash` open from Settings.
 - `src/vault.tsx`: connection, offline copy, queue and every server call.
-- `src/lib/`: the API client, sync logic (pure, unit-tested) and storage.
+- `src/lib/`: the API client, sync logic (pure, unit-tested), storage and file downloads.
 - `src/components/`: the sticker label, cards, scanner and form pieces.
 - `metro.config.js`: bundles `../shared` straight from the repo.
 
