@@ -281,6 +281,14 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
       request<{ results: SyncOpResult[] }>(`/api/v1/sync/push${dryRun ? '?dryRun=true' : ''}`, json('POST', body)),
     /** What changed on the server after `since`, a page at a time. */
     syncPull: (since: number, limit: number) => request<PullResponse>(`/api/v1/sync/pull?since=${since}&limit=${limit}`),
+    /** Removes a device's sticker photo on the server. A device it doesn't have is fine. */
+    async deletePhoto(deviceId: string): Promise<void> {
+      try {
+        await request<{ ok: true }>(`/api/v1/devices/${encodeURIComponent(deviceId)}/images/sticker`, { method: 'DELETE' });
+      } catch (err) {
+        if (!(err instanceof ApiClientError && err.status === 404)) throw err;
+      }
+    },
   };
 }
 

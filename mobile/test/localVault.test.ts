@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiClientError } from '../src/lib/api';
 import { migrate, prepareVaultDb, toSqlDb } from '../src/lib/localDb';
 import { LOCAL_TRASH_RETENTION_DAYS, LocalVault } from '../src/lib/localVault';
+import { memoryFiles } from './harness';
 
 const CHIP_QR = 'MT:Y.K9042C00KA0648G00';
 
@@ -32,7 +33,7 @@ describe('localDb', () => {
   it('migrates once, records the version and seeds the default categories', () => {
     const db = fakeExpoDb();
     const sql = prepareVaultDb(db);
-    expect(db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version).toBe(2);
+    expect(db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version).toBe(3);
     expect(sql.get<{ n: number }>('SELECT COUNT(*) AS n FROM categories')?.n).toBe(9);
     // Opening again changes nothing.
     migrate(db);
@@ -71,7 +72,7 @@ describe('localDb', () => {
 describe('LocalVault', () => {
   const open = () => {
     const db = fakeExpoDb();
-    return new LocalVault(prepareVaultDb(db), randomBytes, (sql) => db.execSync(sql));
+    return new LocalVault(prepareVaultDb(db), randomBytes, (sql) => db.execSync(sql), memoryFiles());
   };
 
   it('saves, edits and shows devices with no server', async () => {

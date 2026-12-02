@@ -8,7 +8,24 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 const MIGRATIONS: { version: number; up: (db: SQLiteDatabase) => void }[] = [
   { version: 1, up: (db) => db.execSync(VAULT_SCHEMA_SQL) },
   { version: 2, up: (db) => db.execSync(SYNC_TABLES_SQL) },
+  { version: 3, up: (db) => db.execSync(PHOTOS_TABLE_SQL) },
 ];
+
+/**
+ * Sticker photos kept on the phone (photos.ts): the file for each device, the server's copy
+ * it matches (null until uploaded, or with no server), and what's waiting: 'upload' or
+ * 'delete' (a delete keeps its row, without a file, until the server has it).
+ */
+export const PHOTOS_TABLE_SQL = `
+  CREATE TABLE photos (
+    device_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    file TEXT,
+    server_path TEXT,
+    pending TEXT,
+    PRIMARY KEY (device_id, kind)
+  );
+`;
 
 /**
  * Sync with a server (see syncEngine.ts): the changes made here and not yet sent, in order,

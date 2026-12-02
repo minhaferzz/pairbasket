@@ -20,6 +20,8 @@ with the web app.
 - **Devices:** search, filters, sort, and copy a code or its QR text. Select several to
   edit, merge or delete them together.
 - **Flip through** shows one code at a time, full screen, for re-pairing a batch.
+- **Sticker photos:** take or choose one on a device, or keep the photo a code was read from.
+  They sync with the server like everything else.
 - **Trash** keeps deleted devices for 30 days, with Undo.
 - **Backups:** save a `.json` backup or a `.csv` spreadsheet through the share sheet, and
   restore a backup with a preview first.
@@ -52,7 +54,7 @@ a code).
 |---|---|
 | `src/app/` | Screens (Expo Router). `(tabs)` holds Devices, Scan and Settings. |
 | `src/vault.tsx` | What the screens use: each change goes to the phone's vault and, with a server, syncs. |
-| `src/lib/` | The phone's database (`localDb.ts`, `localVault.ts`), sync (`syncEngine.ts`), API client, lookup and file sharing. |
+| `src/lib/` | The phone's database (`localDb.ts`, `localVault.ts`), sync (`syncEngine.ts`), photos (`photos.ts`), API client, lookup and file sharing. |
 | `src/components/` | Labels, cards, the scanner and form pieces. |
 | `metro.config.js` | Bundles `../shared` straight from the repo. |
 

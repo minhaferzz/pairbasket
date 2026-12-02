@@ -7,6 +7,7 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { CodeTray } from '@/components/CodeTray';
 import { LabelExport, type LabelExportHandle } from '@/components/LabelExport';
 import { PickerSheet } from '@/components/PickerSheet';
+import { StickerPhoto } from '@/components/StickerPhoto';
 import { deliverPng, sanitizeFilename } from '@/lib/exportLabel';
 import { Chip, HeaderButton, ProtocolChip } from '@/components/ui';
 import { technicalDetails } from '@/lib/technical';
@@ -132,6 +133,8 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
           onShow={setShown}
           below={(code) => <TechnicalDetails code={code} device={device} />}
         />
+
+        <StickerPhoto deviceId={device.id} title={title} />
 
         {device.locationDetail || device.notes ? (
           <View style={styles.notesCard}>

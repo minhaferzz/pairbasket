@@ -302,6 +302,8 @@ export class SyncEngine {
     if (kind === 'device') {
       // The merged device arrives with the pull. Deleting, restoring or purging the device
       // that was folded in must not reach the device it became part of, so those ops go.
+      // Its photo goes with it, unless the kept device has one here already.
+      this.db.run('UPDATE OR IGNORE photos SET device_id = ? WHERE device_id = ?', to, from);
       this.removeLocal('device', from);
       this.db.run(
         `DELETE FROM pending_ops WHERE kind = 'device' AND record_id = ?

@@ -26,6 +26,7 @@ import {
 import { lookupDcl } from './lib/dcl';
 import { prepareVaultDb } from './lib/localDb';
 import { EMPTY_SNAPSHOT, LocalVault, type ListKind, type VaultSnapshot } from './lib/localVault';
+import { appPhotoFiles, photoTransport } from './lib/photoFiles';
 import { findServer, type Route } from './lib/route';
 import { downloadAndShare, shareTextFile } from './lib/serverFiles';
 import * as store from './lib/storage';
@@ -114,6 +115,11 @@ interface VaultContextValue {
   /** Where the server was last reached: the home or the away address. Null when unreachable. */
   route: Route | null;
   snapshot: VaultSnapshot;
+  /** Each device's sticker photo on the phone, as a file uri, by device id. */
+  photos: Record<string, string>;
+  /** Sets a device's sticker photo from a taken or chosen image (a file uri). */
+  setStickerPhoto: (deviceId: string, uri: string) => Promise<void>;
+  removeStickerPhoto: (deviceId: string) => Promise<void>;
   /** Whether the last sync reached the server. Null until the first attempt, and with no server. */
   online: boolean | null;
   syncing: boolean;
@@ -206,6 +212,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
   const [connection, setConnection] = useState<Connection | null>(null);
   const [snapshot, setSnapshot] = useState<VaultSnapshot>(EMPTY_SNAPSHOT);
+  const [photos, setPhotos] = useState<Record<string, string>>({});
   const [online, setOnline] = useState<boolean | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [lastSyncError, setLastSyncError] = useState<string | null>(null);
@@ -239,6 +246,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     const local = localRef.current;
     if (!local) return;
     setSnapshot(local.snapshot());
+    setPhotos(local.photos.all());
     setPendingChanges(local.sync.pendingCount());
   }, []);
 
@@ -288,6 +296,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           syncAgainRef.current = false;
           const api = await ensureApi(true);
           const summary = await local.sync.run(transportFor(api), options);
+          // Photos after the vault, so new devices are on the server before their photos.
+          show();
+          await local.photos.sync(photoTransport(api));
           setOnline(true);
           setLastSyncedAt(new Date().toISOString());
           setLastSyncError(
@@ -338,7 +349,12 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void (async () => {
       const db = openDatabaseSync('vault.db');
-      const local = new LocalVault(prepareVaultDb(db), (n) => Crypto.getRandomBytes(n), (sql) => db.execSync(sql));
+      const local = new LocalVault(
+        prepareVaultDb(db),
+        (n) => Crypto.getRandomBytes(n),
+        (sql) => db.execSync(sql),
+        appPhotoFiles(),
+      );
       localRef.current = local;
       const prefs = await store.loadPrefs();
       phoneLookupRef.current = prefs.lookupMakerModel;
@@ -407,6 +423,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       // The phone's own records go to the server first; then everything comes back merged.
       const s = local.store;
       local.sync.begin(s, s.listDevices().length + s.listTrash().length + s.listAreas().length + s.listTags().length > 0);
+      local.photos.begin();
       connectionRef.current = plan.connection;
       applyRoute(null);
       setConnection(plan.connection);
@@ -451,6 +468,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     if (timerRef.current) clearTimeout(timerRef.current);
     await store.clearConnection();
     vault().sync.stop();
+    vault().photos.stop();
     connectionRef.current = null;
     applyRoute(null);
     setConnection(null);
@@ -574,6 +592,27 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     [vault],
   );
 
+  const setStickerPhoto = useCallback(
+    async (deviceId: string, uri: string) => {
+      try {
+        await vault().photos.set(deviceId, uri, vault().sync.recording);
+      } finally {
+        show();
+        scheduleSync();
+      }
+    },
+    [vault, show, scheduleSync],
+  );
+
+  const removeStickerPhoto = useCallback(
+    async (deviceId: string) => {
+      vault().photos.remove(deviceId, vault().sync.recording);
+      show();
+      scheduleSync();
+    },
+    [vault, show, scheduleSync],
+  );
+
   const setPhoneLookup = useCallback(async (on: boolean) => {
     phoneLookupRef.current = on;
     setPhoneLookupState(on);
@@ -587,6 +626,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       connection,
       route,
       snapshot,
+      photos,
+      setStickerPhoto,
+      removeStickerPhoto,
       online,
       syncing,
       lastSyncError,
@@ -629,6 +671,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       connection,
       route,
       snapshot,
+      photos,
+      setStickerPhoto,
+      removeStickerPhoto,
       online,
       syncing,
       lastSyncError,
