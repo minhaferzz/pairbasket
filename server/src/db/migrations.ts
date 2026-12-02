@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseMatterInput } from '@pairbasket/shared';
+import { addSyncSchema, parseMatterInput } from '@pairbasket/shared';
 import type Database from 'better-sqlite3';
 import { newId } from '../utils/id.js';
+import { toSqlDb } from './vaultStore.js';
 
 /**
  * Numbered, forward-only schema migrations tracked in SQLite's `PRAGMA user_version`.
@@ -266,6 +267,15 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_devices_area_id ON devices(area_id);
       `);
     },
+  },
+  {
+    // Sync for clients that keep their own vault (the mobile app): a seq on every device,
+    // area, category and tag from one counter, set by triggers; tombstones for deletions;
+    // and the ops already handled per client. Existing rows are numbered oldest change first.
+    // The tables and triggers are defined once, in shared/src/vault/syncSchema.ts.
+    version: 6,
+    name: 'sync',
+    up: (sqlite) => addSyncSchema(toSqlDb(sqlite), (sql) => sqlite.exec(sql)),
   },
 ];
 

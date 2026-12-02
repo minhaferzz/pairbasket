@@ -30,6 +30,10 @@ import {
   UpdateAreaSchema,
   VaultError,
   buildCodesCsv,
+  PullResponseSchema,
+  PushRequestSchema,
+  PushResponseSchema,
+  SyncService,
   lookupIdsFor,
   parsePairingInput,
   ProtocolSchema,
@@ -135,6 +139,17 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
   // the mobile app runs too. The routes here translate HTTP to and from it.
   const store = createVaultStore(sqlite);
   const trash = new TrashService(store, config.uploadsDir, config.trashRetentionDays);
+  const sync = new SyncService(store, store.db);
+  sync.capTombstones(config.syncTombstoneMax);
+
+  /** A merge copies a photo the kept device lacks: copied, not moved, as the other keeps its own. */
+  const copyPhoto = (from: string, id: string, kind: 'sticker' | 'device') => {
+    const src = path.join(config.uploadsDir, path.basename(from));
+    if (!fs.existsSync(src)) return null;
+    const filename = `${id}-${kind}-${Date.now()}${path.extname(from)}`;
+    fs.copyFileSync(src, path.join(config.uploadsDir, filename));
+    return filename;
+  };
 
   const app = new OpenAPIHono({
     defaultHook: (result, c) => {
@@ -437,6 +452,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
           publicHttpsPort: httpsReady ? config.publicHttpsPort : null,
           trashCount: stats.trashed,
           trashRetentionDays: trash.retentionDays,
+          syncSeq: sync.currentSeq(),
         },
         200
       );
@@ -835,16 +851,75 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     }),
     (c) => {
       const { targetId, sourceIds } = c.req.valid('json');
-      // A photo the kept device lacks is copied, not moved: the trashed one keeps its own.
-      const merged = store.mergeDevices(targetId, sourceIds, (from, id, kind) => {
-        const src = path.join(config.uploadsDir, path.basename(from));
-        if (!fs.existsSync(src)) return null;
-        const filename = `${id}-${kind}-${Date.now()}${path.extname(from)}`;
-        fs.copyFileSync(src, path.join(config.uploadsDir, filename));
-        return filename;
-      });
+      const merged = store.mergeDevices(targetId, sourceIds, copyPhoto);
       mirror.schedule();
       return c.json(merged, 200);
+    }
+  );
+
+  // Sync, for clients that keep their own copy of the vault (the mobile app)
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/sync/pull',
+      tags: ['Sync'],
+      summary: 'Changes after a cursor',
+      description:
+        'Every device, area, category and tag changed after `since`, and the ones deleted for good (tombstones), ' +
+        'oldest first. Save `nextSeq` and pull again from it while `hasMore`. Start with `since=0`. When ' +
+        '`resetRequired` is true, deletions newer than the cursor were dropped: pull again from 0, keeping any ' +
+        'changes not yet pushed.',
+      request: {
+        query: z.object({
+          since: z.coerce.number().int().min(0).optional().default(0),
+          limit: z.coerce.number().int().min(1).max(1000).optional().default(500),
+        }),
+      },
+      responses: {
+        200: { description: 'A page of changes', content: { 'application/json': { schema: PullResponseSchema } } },
+      },
+    }),
+    (c) => {
+      const { since, limit } = c.req.valid('query');
+      return c.json(sync.pull(since, limit), 200);
+    }
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/sync/push',
+      tags: ['Sync'],
+      summary: "Apply a client's changes",
+      description:
+        'Applies operations in order, each on its own, and answers each: `applied`; `merged` into the existing ' +
+        'record whose id is returned (the same pairing code saved elsewhere, or a name already in use; later ops ' +
+        'in the push use that id); `gone` (deleted for good); or `invalid` with a code and message. An op id ' +
+        'already handled for this `clientId` gets its first answer again, so a push can be retried safely. ' +
+        '`dryRun=true` answers without saving anything.',
+      request: {
+        query: z.object({ dryRun: z.enum(['true', 'false']).optional().default('false') }),
+        body: { content: { 'application/json': { schema: PushRequestSchema } } },
+      },
+      responses: {
+        200: { description: 'One result per operation', content: { 'application/json': { schema: PushResponseSchema } } },
+      },
+    }),
+    async (c) => {
+      const dryRun = c.req.valid('query').dryRun === 'true';
+      const { results, purged } = sync.push(c.req.valid('json'), { dryRun, copyPhoto });
+      if (!dryRun) {
+        // Files go after the rows, as with Trash: a crash leaves an orphaned photo, never a
+        // device pointing at a missing file.
+        for (const row of purged) {
+          for (const rel of [row.sticker, row.device]) {
+            if (rel) await fsp.unlink(path.join(config.uploadsDir, path.basename(rel))).catch(() => {});
+          }
+        }
+        if (results.some((r) => r.status === 'applied' || r.status === 'merged')) mirror.schedule();
+        sync.capTombstones(config.syncTombstoneMax);
+      }
+      return c.json({ results, dryRun }, 200);
     }
   );
 
