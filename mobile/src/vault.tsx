@@ -36,7 +36,8 @@ import type { MergePreview, SyncTransport } from './lib/syncEngine';
 
 export type { ListKind, VaultSnapshot };
 
-type Status = 'loading' | 'ready';
+/** `error`: the phone's vault couldn't be opened; `openError` says why, and `retryOpen` tries again. */
+type Status = 'loading' | 'ready' | 'error';
 
 /** Whether the phone's vault syncs with a PairBasket server. */
 export type VaultMode = 'local' | 'server';
@@ -148,6 +149,10 @@ const SYNC_DELAY_MS = 2000;
 
 interface VaultContextValue {
   status: Status;
+  /** Why the vault couldn't be opened, when `status` is `error`. */
+  openError: string | null;
+  /** Tries opening the vault again after an error. */
+  retryOpen: () => void;
   mode: VaultMode;
   connection: Connection | null;
   /** Where the server was last reached: the home or the away address. Null when unreachable. */
@@ -253,6 +258,8 @@ function describeSyncError(err: unknown): string {
 
 export function VaultProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
+  const [openError, setOpenError] = useState<string | null>(null);
+  const [openAttempt, setOpenAttempt] = useState(0);
   const [connection, setConnection] = useState<Connection | null>(null);
   const [snapshot, setSnapshot] = useState<VaultSnapshot>(EMPTY_SNAPSHOT);
   const [photos, setPhotos] = useState<Record<string, string>>({});
@@ -404,40 +411,52 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     [vault, show, scheduleSync]
   );
 
-  // Open the vault, then sync if a server is connected.
+  // Open the vault, then sync if a server is connected. If it can't be opened (a migration
+  // that fails, a full disk), say so with a way to try again, rather than staying on the splash.
   useEffect(() => {
+    let cancelled = false;
     void (async () => {
-      // Files shared last time (backups, label images) aren't needed any more.
-      clearExports();
-      const db = openDatabaseSync('vault.db');
-      const local = new LocalVault(
-        prepareVaultDb(db),
-        (n) => Crypto.getRandomBytes(n),
-        (sql) => db.execSync(sql),
-        appPhotoFiles()
-      );
-      localRef.current = local;
-      const prefs = await store.loadPrefs();
-      phoneLookupRef.current = prefs.lookupMakerModel;
-      setPhoneLookupState(prefs.lookupMakerModel);
+      try {
+        // Files shared last time (backups, label images) aren't needed any more.
+        clearExports();
+        const db = openDatabaseSync('vault.db');
+        const local = new LocalVault(
+          prepareVaultDb(db),
+          (n) => Crypto.getRandomBytes(n),
+          (sql) => db.execSync(sql),
+          appPhotoFiles()
+        );
+        localRef.current = local;
+        const prefs = await store.loadPrefs();
+        phoneLookupRef.current = prefs.lookupMakerModel;
+        setPhoneLookupState(prefs.lookupMakerModel);
 
-      const saved = await store.loadConnection();
-      if (saved && !local.sync.recording) {
-        // Connected before the vault moved to the phone: start syncing, sending what the
-        // phone has, and save devices still waiting in the old offline queue.
-        local.sync.begin(local.store, local.store.listDevices().length > 0);
-        for (const item of await store.loadQueue()) {
-          await local.createDevice(item.input).catch(() => undefined);
-        }
-        await store.clearOldCopy();
+        const saved = await store.loadConnection();
+        // A saved connection that isn't syncing yet: start, sending what the phone has.
+        if (saved && !local.sync.recording) local.sync.begin(local.store, local.store.listDevices().length > 0);
+        local.purgeExpired();
+        if (cancelled) return;
+        connectionRef.current = saved;
+        setConnection(saved);
+        show();
+        setStatus('ready');
+      } catch (err) {
+        if (cancelled) return;
+        localRef.current = null;
+        setOpenError(err instanceof Error ? err.message : String(err));
+        setStatus('error');
       }
-      local.purgeExpired();
-      connectionRef.current = saved;
-      setConnection(saved);
-      show();
-      setStatus('ready');
     })();
-  }, [show]);
+    return () => {
+      cancelled = true;
+    };
+  }, [show, openAttempt]);
+
+  const retryOpen = useCallback(() => {
+    setOpenError(null);
+    setStatus('loading');
+    setOpenAttempt((n) => n + 1);
+  }, []);
 
   // Sync when connected, when the app comes back to the front, and when the network returns.
   useEffect(() => {
@@ -737,6 +756,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const value = useMemo<VaultContextValue>(
     () => ({
       status,
+      openError,
+      retryOpen,
       mode: connection ? 'server' : 'local',
       connection,
       route,
@@ -784,6 +805,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     }),
     [
       status,
+      openError,
+      retryOpen,
       connection,
       route,
       snapshot,
