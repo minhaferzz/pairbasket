@@ -7,6 +7,7 @@ import {
   createApi,
   isPrivateHost,
   normalizeServerUrl,
+  parseConnectionLink,
   parseConnectionQr,
 } from '../src/lib/api';
 
@@ -106,5 +107,26 @@ describe('bulk requests', () => {
       path: '/api/v1/devices/merge',
       body: { targetId: 'a', sourceIds: ['b', 'c'] },
     });
+  });
+});
+
+describe('parseConnectionLink', () => {
+  const code = 'pbp.0190-abc.s3cr3t_-x';
+
+  it('reads the address and pairing code from a connect link', () => {
+    expect(parseConnectionLink({ server: 'http://192.168.1.20:8484/', code })).toEqual({
+      serverUrl: 'http://192.168.1.20:8484',
+      apiKey: code,
+      awayUrl: null,
+    });
+  });
+
+  it('takes only a pairing code, never a key, and only an http(s) address', () => {
+    expect(parseConnectionLink({ server: 'http://192.168.1.20:8484', code: 'main-api-key' })).toBeNull();
+    expect(parseConnectionLink({ server: 'http://192.168.1.20:8484', code: 'pbd.0190-abc.secret' })).toBeNull();
+    expect(parseConnectionLink({ server: 'javascript:alert(1)', code })).toBeNull();
+    expect(parseConnectionLink({ server: '192.168.1.20:8484', code })).toBeNull();
+    expect(parseConnectionLink({ server: ['http://a'], code })).toBeNull();
+    expect(parseConnectionLink({})).toBeNull();
   });
 });

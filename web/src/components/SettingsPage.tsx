@@ -30,6 +30,7 @@ import type { ThemePreference } from '../hooks/useTheme.js';
 import type { SettingsSection } from '../lib/settingsRoute.js';
 import { BackupsSection } from './BackupsSection.js';
 import { CopyField } from './CopyField.js';
+import { connectLink, isPhoneBrowser } from '../lib/connectLink.js';
 import { Switch } from './Switch.js';
 import { QrDisplay } from './QrDisplay.js';
 
@@ -363,6 +364,9 @@ export function SettingsPage({
   const [pairing, setPairing] = useState<{ code: string; expiresAt: string; phonesBefore: number } | null>(null);
   const [pairingExpired, setPairingExpired] = useState(false);
   const pairingQr = pairing ? JSON.stringify({ serverUrl: window.location.origin, apiKey: pairing.code }) : null;
+  // On a phone, the QR can't be scanned by the phone showing it: the app opens from a link instead.
+  const pairingLink = pairing ? connectLink(window.location.origin, pairing.code) : null;
+  const onPhone = isPhoneBrowser();
 
   // The code on show, for ending it when the QR goes away without a phone using it.
   const pairingCode = useRef<string | null>(null);
@@ -938,6 +942,20 @@ export function SettingsPage({
 
               {pairing && pairingQr && (
                 <div className="space-y-2.5">
+                  {onPhone && pairingLink && (
+                    <div className="space-y-1.5">
+                      <a
+                        href={pairingLink}
+                        className="w-full px-3 py-2.5 rounded-lg bg-brand-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5"
+                      >
+                        <Smartphone className="w-4 h-4" />
+                        <span>Open in the PairBasket app</span>
+                      </a>
+                      <div className="text-slate-500 dark:text-slate-400 text-center">
+                        On this phone, with the app installed. Or scan the QR from another phone.
+                      </div>
+                    </div>
+                  )}
                   <div className="bg-white rounded-xl p-4 border border-slate-200 flex flex-col items-center gap-2 text-slate-900">
                     <QrDisplay value={pairingQr} size={180} />
                     <div className="text-[11px] text-slate-600">Waiting for the phone…</div>
