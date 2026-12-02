@@ -68,6 +68,7 @@
     "lint": "expo lint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "icons": "node scripts/icons.mjs",
     "licenses": "node scripts/licenses.mjs"
   },
   "private": true
