@@ -5,15 +5,15 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
+import { KEYBOARD_GAP } from '@/components/FormScroll';
 import { Button } from '@/components/ui';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault, type ListKind } from '@/vault';
@@ -165,8 +165,12 @@ export default function ListScreen() {
   return (
     <>
       <Stack.Screen options={{ title: copy.title }} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={{ flex: 1 }}>
         <FlatList
+          // Keeps the name being typed in clear of the keyboard (see FormScroll).
+          renderScrollComponent={(props) => (
+            <KeyboardAwareScrollView {...props} bottomOffset={KEYBOARD_GAP} keyboardDismissMode="interactive" />
+          )}
           contentInsetAdjustmentBehavior="automatic"
           data={items}
           keyExtractor={(item) => item.id}
@@ -248,7 +252,7 @@ export default function ListScreen() {
             items.length ? <Text style={[styles.note, { marginTop: 10 }]}>Tap a name to rename it.</Text> : undefined
           }
         />
-      </KeyboardAvoidingView>
+      </View>
     </>
   );
 }

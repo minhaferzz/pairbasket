@@ -4,15 +4,13 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 
+import { FormScroll } from '@/components/FormScroll';
 import { PickerSheet } from '@/components/PickerSheet';
 import { HeaderButton, Row, Section } from '@/components/ui';
 import type { BulkUpdateInput } from '@/lib/api';
@@ -102,8 +100,7 @@ export default function BulkEditScreen() {
             ),
         }}
       />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <FormScroll contentContainerStyle={styles.content}>
           <Section footer="Only what you change is saved. Everything else stays as it is on each device.">
             <Row label="Area" value={label(areaId, snapshot.areas)} onPress={() => setPicker('area')} />
             <Row
@@ -131,8 +128,7 @@ export default function BulkEditScreen() {
               />
             </View>
           </Section>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </FormScroll>
 
       <PickerSheet
         visible={picker === 'area'}
