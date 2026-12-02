@@ -22,7 +22,7 @@ const FIRST = 5;
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] p-4 space-y-3">
+    <section className="rounded-2xl border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 p-4 space-y-3">
       <h4 className="text-sm font-semibold">{title}</h4>
       {children}
     </section>
@@ -150,7 +150,7 @@ export function BackupsSection({
           type="button"
           disabled={busy}
           onClick={() => void backUpNow()}
-          className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
         >
           <HardDrive className="w-3.5 h-3.5" /> {busy ? 'Backing up…' : 'Back up now'}
         </button>
@@ -158,7 +158,7 @@ export function BackupsSection({
         {listed.length === 0 ? (
           <p className="text-slate-500 dark:text-slate-400">No backups yet.</p>
         ) : (
-          <ul className="divide-y divide-slate-200 dark:divide-[#263148] border-t border-slate-200 dark:border-[#263148]">
+          <ul className="divide-y divide-slate-200 dark:divide-night-700 border-t border-slate-200 dark:border-night-700">
             {shown.map((b) => {
               const size = formatSize(b.sizeBytes);
               return (
@@ -207,7 +207,7 @@ export function BackupsSection({
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+            className="font-medium text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
           >
             {showAll ? 'Show fewer' : `Show all ${listed.length}`}
           </button>
@@ -221,10 +221,10 @@ export function BackupsSection({
             <li key={d.href}>
               <a
                 href={d.href}
-                className="h-full flex flex-col gap-1 p-3 rounded-xl border border-slate-200 dark:border-[#263148] hover:border-blue-500 hover:bg-blue-500/5"
+                className="h-full flex flex-col gap-1 p-3 rounded-xl border border-slate-200 dark:border-night-700 hover:border-brand-500 hover:bg-brand-500/5"
               >
                 <span className="flex items-center gap-2 text-sm font-medium">
-                  <span className="text-blue-600 dark:text-blue-400">{d.icon}</span>
+                  <span className="text-brand-600 dark:text-brand-400">{d.icon}</span>
                   {d.title}
                   <span className="font-normal text-slate-400">{d.type}</span>
                 </span>
@@ -242,7 +242,7 @@ export function BackupsSection({
               Choose a Backup .json, or the vault.json inside a With photos .zip (photos aren’t brought back). You’ll
               see what it would change before anything is saved. A Spreadsheet .csv can’t be used here.
             </p>
-            <label className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+            <label className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 font-semibold inline-flex items-center gap-1.5 cursor-pointer">
               <Upload className="w-3.5 h-3.5" />
               <span>Choose file</span>
               <input
@@ -285,7 +285,7 @@ export function BackupsSection({
                       name="import-strategy"
                       checked={strategy === value}
                       onChange={() => changeStrategy(value)}
-                      className="accent-blue-600"
+                      className="accent-brand-600"
                     />
                     <span>{label}</span>
                   </label>
@@ -294,7 +294,7 @@ export function BackupsSection({
             )}
 
             {preview && (
-              <ul className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 space-y-1 list-disc pl-7">
+              <ul className="p-3 rounded-xl bg-brand-500/10 border border-brand-500/30 space-y-1 list-disc pl-7">
                 {describeImport(preview).map((line) => (
                   <li key={line}>{line}</li>
                 ))}
@@ -306,14 +306,14 @@ export function BackupsSection({
                 type="button"
                 disabled={!preview}
                 onClick={() => void runImport()}
-                className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold cursor-pointer"
+                className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold cursor-pointer"
               >
                 Restore
               </button>
               <button
                 type="button"
                 onClick={cancelImport}
-                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-[#263148] font-medium cursor-pointer"
+                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-night-700 font-medium cursor-pointer"
               >
                 Cancel
               </button>

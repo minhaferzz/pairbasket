@@ -83,13 +83,13 @@ export function TagInput({ id, value, onChange, suggestions, placeholder }: TagI
   return (
     <div className="space-y-1">
       <div
-        className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] focus-within:ring-2 focus-within:ring-blue-500/40 cursor-text"
+        className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 focus-within:ring-2 focus-within:ring-brand-500/40 cursor-text"
         onClick={() => inputRef.current?.focus()}
       >
         {value.map((name) => (
           <span
             key={name}
-            className="inline-flex items-center gap-1 pl-2 pr-0.5 py-0.5 rounded-md bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] text-xs"
+            className="inline-flex items-center gap-1 pl-2 pr-0.5 py-0.5 rounded-md bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 text-xs"
           >
             {name}
             <button
@@ -170,7 +170,7 @@ export function TagInput({ id, value, onChange, suggestions, placeholder }: TagI
           id={listId}
           role="listbox"
           aria-label={query ? 'Matching tags' : 'Most used tags'}
-          className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 dark:border-[#334061] bg-white dark:bg-[#1c2538] shadow-lg py-1 text-xs"
+          className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 dark:border-night-600 bg-white dark:bg-night-750 shadow-lg py-1 text-xs"
         >
           {!query && (
             <li role="presentation" className="px-3 pt-1 pb-0.5 text-[11px] text-slate-400">
@@ -190,7 +190,7 @@ export function TagInput({ id, value, onChange, suggestions, placeholder }: TagI
               }}
               onMouseEnter={() => setActive(i)}
               className={`px-3 py-1.5 flex items-center justify-between gap-3 cursor-pointer ${
-                i === active ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300' : ''
+                i === active ? 'bg-brand-500/10 text-brand-700 dark:text-brand-300' : ''
               }`}
             >
               {o.kind === 'tag' ? (

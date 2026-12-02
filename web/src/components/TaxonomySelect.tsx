@@ -59,7 +59,7 @@ export function TaxonomySelect({
             setCreating((c) => !c);
             setError(null);
           }}
-          className="text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+          className="text-[11px] font-medium text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
         >
           {creating ? (
             <>
@@ -92,13 +92,13 @@ export function TaxonomySelect({
               }}
               placeholder={`New ${label.toLowerCase()}...`}
               autoFocus
-              className="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234]"
+              className="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
             />
             <button
               type="button"
               disabled={busy || !draftName.trim()}
               onClick={() => void handleCreate()}
-              className="px-2.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold cursor-pointer shrink-0"
+              className="px-2.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold cursor-pointer shrink-0"
             >
               Add
             </button>

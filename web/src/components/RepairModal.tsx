@@ -171,7 +171,7 @@ export function RepairModal({
       }}
     >
       <div
-        className="bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        className="bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
         <div>
         <div className="flex items-start justify-between gap-3">
@@ -179,12 +179,12 @@ export function RepairModal({
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
               {/* How it's organized: area, category, then tags. The subtitle says what it is. */}
               {area && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-500/15 text-blue-600 dark:text-blue-400">
+                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-brand-500/15 text-brand-600 dark:text-brand-400">
                   {area.name}
                 </span>
               )}
               {category && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-medium border border-slate-300 dark:border-[#334155] text-slate-600 dark:text-slate-300">
+                <span className="px-2 py-0.5 rounded-full text-xs font-medium border border-slate-300 dark:border-night-600 text-slate-600 dark:text-slate-300">
                   {category.name}
                 </span>
               )}
@@ -202,7 +202,7 @@ export function RepairModal({
               {device.tags.map((t) => (
                 <span
                   key={t.id}
-                  className="px-2 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-[#1a2234] text-slate-600 dark:text-slate-300"
+                  className="px-2 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-night-800 text-slate-600 dark:text-slate-300"
                 >
                   {t.name}
                 </span>
@@ -215,7 +215,7 @@ export function RepairModal({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="p-1.5 rounded-lg bg-slate-100 dark:bg-[#1a2234] text-slate-500 hover:opacity-80 cursor-pointer"
+              className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 hover:opacity-80 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -230,7 +230,7 @@ export function RepairModal({
           <div
             role="tablist"
             aria-label="Which code"
-            className="grid gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] text-xs font-medium"
+            className="grid gap-1 p-1 rounded-xl bg-slate-100 dark:bg-night-800 border border-slate-200 dark:border-night-700 text-xs font-medium"
             style={{ gridTemplateColumns: `repeat(${device.codes.length}, minmax(0, 1fr))` }}
           >
             {device.codes.map((c, i) => {
@@ -244,7 +244,7 @@ export function RepairModal({
                   onClick={() => setCodeIndex(i)}
                   className={`h-9 rounded-lg cursor-pointer transition-colors ${
                     c.id === code?.id
-                      ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white font-semibold shadow-xs'
+                      ? 'bg-white dark:bg-night-850 text-slate-900 dark:text-white font-semibold shadow-xs'
                       : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
@@ -259,13 +259,13 @@ export function RepairModal({
         {/* The code as its sticker shows it, in a tray with its copy buttons. Copy QR text is
             for tools that take the QR's text instead of a scan (matter.js, chip-tool, Z-Wave JS). */}
         {code && (
-          <div className="rounded-2xl border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#0b0f18] p-4 flex flex-col gap-3.5">
+          <div className="rounded-2xl border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-900 p-4 flex flex-col gap-3.5">
             <CodeLabel code={code} />
             <div className={`grid gap-2 text-xs ${qrPayload ? 'grid-cols-2' : 'grid-cols-1'}`}>
               <button
                 type="button"
                 onClick={() => void copy('code')}
-                className="h-9 rounded-lg font-semibold text-white bg-blue-600 hover:bg-blue-700 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="h-9 rounded-lg font-semibold text-white bg-brand-600 hover:bg-brand-700 inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 {copyState?.what === 'code' && copyState.ok ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copyLabel('code', code.protocol === 'zwave' ? 'Copy PIN' : 'Copy code')}</span>
@@ -275,7 +275,7 @@ export function RepairModal({
                   type="button"
                   onClick={() => void copy('qr')}
                   title={qrPayload}
-                  className="h-9 rounded-lg font-semibold border border-slate-300 dark:border-[#334155] bg-white dark:bg-[#1a2234] hover:opacity-90 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="h-9 rounded-lg font-semibold border border-slate-300 dark:border-night-600 bg-white dark:bg-night-800 hover:opacity-90 inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   {copyState?.what === 'qr' && copyState.ok ? <Check className="w-3.5 h-3.5" /> : <QrCode className="w-3.5 h-3.5" />}
                   <span>{copyLabel('qr', 'Copy QR text')}</span>
@@ -305,7 +305,7 @@ export function RepairModal({
 
         {/* Technical details for the code shown: collapsed, since pairing never needs them. */}
         {code && technicalDetails(code, device).length > 0 && (
-          <details className="group rounded-xl border border-slate-200 dark:border-[#263148] text-xs">
+          <details className="group rounded-xl border border-slate-200 dark:border-night-700 text-xs">
             <summary className="px-3 py-2.5 font-semibold cursor-pointer select-none list-none flex items-center justify-between [&::-webkit-details-marker]:hidden">
               <span>Technical details</span>
               <ChevronDown className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
@@ -326,7 +326,7 @@ export function RepairModal({
 
         {/* Location & Notes */}
         {(device.locationDetail || device.notes) && (
-          <div className="bg-slate-100 dark:bg-[#1a2234] rounded-xl p-3 border border-slate-200 dark:border-[#263148] text-xs space-y-1">
+          <div className="bg-slate-100 dark:bg-night-800 rounded-xl p-3 border border-slate-200 dark:border-night-700 text-xs space-y-1">
             <div className="font-semibold">Location & Reset Notes</div>
             {device.locationDetail && (
               <div className="text-slate-700 dark:text-slate-200">{device.locationDetail}</div>
@@ -346,7 +346,7 @@ export function RepairModal({
             <img
               src={`/api/v1/devices/${device.id}/images/sticker`}
               alt="Device sticker"
-              className="w-full max-h-48 object-contain rounded-xl border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234]"
+              className="w-full max-h-48 object-contain rounded-xl border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800"
             />
           </div>
         )}
@@ -361,7 +361,7 @@ export function RepairModal({
         )}
 
         {/* Footer Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-[#263148]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-night-700">
           <button
             type="button"
             onClick={() => onDelete(device)}
@@ -408,7 +408,7 @@ export function RepairModal({
             <button
               type="button"
               onClick={() => onEdit(device)}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 flex items-center gap-1.5 cursor-pointer"
             >
               <Pencil className="w-3.5 h-3.5" />
               <span>Edit</span>

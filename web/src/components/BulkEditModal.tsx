@@ -91,7 +91,7 @@ export function BulkEditModal({
     >
       <form
         onSubmit={handleApply}
-        className="bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4"
+        className="bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4"
       >
         <div className="flex items-center justify-between">
           <div>
@@ -105,7 +105,7 @@ export function BulkEditModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-100 dark:bg-[#1a2234] text-slate-500 cursor-pointer"
+            className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -164,18 +164,18 @@ export function BulkEditModal({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-[#263148]">
+        <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-night-700">
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] cursor-pointer"
+            className="px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+            className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-50 cursor-pointer"
           >
             {saving ? 'Applying...' : 'Apply changes'}
           </button>

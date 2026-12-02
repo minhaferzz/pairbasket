@@ -144,7 +144,7 @@ export function FlipThrough({
     `rounded-xl font-semibold items-center justify-center gap-1.5 border whitespace-nowrap cursor-pointer ${
       paired
         ? "border-emerald-400 bg-emerald-400/15 text-emerald-400"
-        : "border-[#334061] bg-[#1c2538] text-slate-100 hover:bg-[#2a3550]"
+        : "border-night-600 bg-night-750 text-slate-100 hover:bg-night-650"
     }`;
 
   const atStart = index === 0;
@@ -168,7 +168,7 @@ export function FlipThrough({
       role="dialog"
       aria-modal="true"
       aria-label="Flip through codes"
-      className="fixed inset-0 z-50 flex flex-col bg-[#05070b] text-slate-100"
+      className="fixed inset-0 z-50 flex flex-col bg-night-950 text-slate-100"
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
@@ -194,7 +194,7 @@ export function FlipThrough({
             onClick={onClose}
             aria-label="Close"
             title="Close (Esc)"
-            className="w-9 h-9 rounded-lg border border-[#263148] bg-[#121826] text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
+            className="w-9 h-9 rounded-lg border border-night-700 bg-night-850 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -210,8 +210,8 @@ export function FlipThrough({
                 paired.has(s.key)
                   ? "bg-emerald-400"
                   : i === index
-                    ? "bg-blue-400"
-                    : "bg-[#263148]"
+                    ? "bg-brand-400"
+                    : "bg-night-700"
               }`}
             />
           ))}
@@ -226,11 +226,11 @@ export function FlipThrough({
               <div className="text-lg sm:text-[22px] font-bold">{title}</div>
               <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs">
                 {area && (
-                  <span className="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 font-semibold">
+                  <span className="px-2 py-0.5 rounded-full bg-brand-500/15 text-brand-400 font-semibold">
                     {area}
                   </span>
                 )}
-                <span className="px-2 py-0.5 rounded-full border border-[#334061] text-slate-300 font-semibold">
+                <span className="px-2 py-0.5 rounded-full border border-night-600 text-slate-300 font-semibold">
                   {PROTOCOL_LABELS[step.code.protocol as Protocol]}
                 </span>
               </div>
@@ -240,7 +240,7 @@ export function FlipThrough({
               <button
                 type="button"
                 onClick={() => void copy()}
-                className="h-9 px-3.5 rounded-lg border border-[#334061] bg-[#1c2538] hover:bg-[#2a3550] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-3.5 rounded-lg border border-night-600 bg-night-750 hover:bg-night-650 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 {copied === "ok" ? (
                   <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -280,7 +280,7 @@ export function FlipThrough({
               onClick={() => go(-1)}
               disabled={atStart}
               aria-label="Previous code"
-              className="hidden sm:flex absolute left-7 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full border border-[#334061] bg-[#1c2538] hover:bg-[#2a3550] items-center justify-center disabled:opacity-30 cursor-pointer disabled:cursor-default"
+              className="hidden sm:flex absolute left-7 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full border border-night-600 bg-night-750 hover:bg-night-650 items-center justify-center disabled:opacity-30 cursor-pointer disabled:cursor-default"
             >
               <ChevronLeft className="w-6 h-6" />
             </button>
@@ -289,7 +289,7 @@ export function FlipThrough({
               onClick={() => go(1)}
               disabled={atEnd}
               aria-label="Next code"
-              className="hidden sm:flex absolute right-7 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 items-center justify-center disabled:opacity-30 cursor-pointer disabled:cursor-default"
+              className="hidden sm:flex absolute right-7 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-brand-600 hover:bg-brand-700 items-center justify-center disabled:opacity-30 cursor-pointer disabled:cursor-default"
             >
               <ChevronRight className="w-6 h-6" />
             </button>
@@ -304,7 +304,7 @@ export function FlipThrough({
             onClick={() => go(-1)}
             disabled={atStart}
             aria-label="Previous code"
-            className="h-12 rounded-xl border border-[#334061] bg-[#1c2538] flex items-center justify-center disabled:opacity-35"
+            className="h-12 rounded-xl border border-night-600 bg-night-750 flex items-center justify-center disabled:opacity-35"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -322,7 +322,7 @@ export function FlipThrough({
             onClick={() => go(1)}
             disabled={atEnd}
             aria-label="Next code"
-            className="h-12 rounded-xl bg-blue-600 text-white flex items-center justify-center disabled:opacity-35"
+            className="h-12 rounded-xl bg-brand-600 text-white flex items-center justify-center disabled:opacity-35"
           >
             <ChevronRight className="w-5 h-5" />
           </button>

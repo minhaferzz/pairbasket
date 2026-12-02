@@ -1,6 +1,7 @@
-import { KeyRound, QrCode } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { api, ApiClientError } from '../lib/api.js';
+import { BrandMark } from './BrandMark.js';
 
 interface UnlockScreenProps {
   onUnlocked: () => void;
@@ -37,11 +38,11 @@ export function UnlockScreen({ onUnlocked }: UnlockScreenProps) {
     <div className="min-h-screen flex items-center justify-center p-4">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl p-6 shadow-xl space-y-4"
+        className="w-full max-w-sm bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl p-6 shadow-xl space-y-4"
       >
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-xs bg-gradient-to-br from-blue-600 to-cyan-500">
-            <QrCode className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-xs bg-brand-600">
+            <BrandMark className="w-6 h-6" />
           </div>
           <div>
             <h1 className="font-semibold text-sm leading-tight tracking-tight">PairBasket</h1>
@@ -68,7 +69,7 @@ export function UnlockScreen({ onUnlocked }: UnlockScreenProps) {
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
             placeholder="mv_..."
-            className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
           />
         </div>
 
@@ -84,7 +85,7 @@ export function UnlockScreen({ onUnlocked }: UnlockScreenProps) {
         <button
           type="submit"
           disabled={busy || !apiKey.trim()}
-          className="w-full px-4 py-2.5 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          className="w-full px-4 py-2.5 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
         >
           <KeyRound className="w-3.5 h-3.5" />
           <span>{busy ? 'Unlocking...' : 'Unlock'}</span>
