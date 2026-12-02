@@ -71,61 +71,98 @@ export function nonceFrom(bytes: Uint8Array): string {
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Home first with a short wait (it answers fast when you're there), then the away address. */
+/**
+ * The addresses to try, each with how long to wait for it: home briefly (it answers fast when
+ * you're there), the away address for longer.
+ */
 export function candidates(connection: Connection): (Route & { timeoutMs: number })[] {
   const list: (Route & { timeoutMs: number })[] = [{ name: 'home', url: connection.serverUrl, timeoutMs: 1500 }];
   if (connection.awayUrl) list.push({ name: 'away', url: connection.awayUrl, timeoutMs: 8000 });
   return list;
 }
 
+/** How long home gets, from the start, to answer too once the away address has proved itself. */
+export const HOME_GRACE_MS = 1000;
+
+type Check = { route: Route } | { route: null; reason: 'revoked' | 'outdated' | 'unrecognized' | 'unreachable' };
+
 /**
  * Finds the address where this vault answers, without sending the key anywhere: each
  * candidate is asked to prove it holds the key (an HMAC of a fresh nonce), and only one that
- * does is used. Returns null when none could be reached or proved itself.
+ * does is used. Home and away are asked at once. Home is preferred: when away proves itself
+ * first, home still has until HOME_GRACE_MS after the start to do the same; when home has
+ * already failed, away is used straight away. Returns null when none could be reached or
+ * proved itself.
  */
 export async function findServer(
   connection: Connection,
-  deps: { fetchImpl: typeof fetch; sha256: Digest; randomBytes: (n: number) => Uint8Array }
+  deps: { fetchImpl: typeof fetch; sha256: Digest; randomBytes: (n: number) => Uint8Array; homeGraceMs?: number }
 ): Promise<FindResult> {
-  let unrecognized = false;
-  let outdated = false;
-  let revoked = false;
   // With a phone's own key, the server keys its proof with the SHA-256 of the key's secret
   // (all it stores); with the main key, with the key itself.
   const phoneKey = phoneKeyParts(connection.apiKey);
   const proofKey = phoneKey ? hex(await deps.sha256(new TextEncoder().encode(phoneKey.secret))) : connection.apiKey;
-  for (const c of candidates(connection)) {
+  const started = Date.now();
+  const list = candidates(connection);
+  const controllers = list.map(() => new AbortController());
+  const timers = list.map((c, i) => setTimeout(() => controllers[i]!.abort(), c.timeoutMs));
+  const settled: Check[] = [];
+
+  const check = async (c: Route, signal: AbortSignal): Promise<Check> => {
     const nonce = nonceFrom(deps.randomBytes(16));
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), c.timeoutMs);
     try {
       const res = await deps.fetchImpl(`${c.url}/api/v1/auth/proof`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(phoneKey ? { nonce, tokenId: phoneKey.id } : { nonce }),
-        signal: controller.signal,
+        signal,
       });
       if (!res.ok) {
         const code = await res
           .json()
           .then((b: { error?: { code?: string } }) => b.error?.code)
           .catch(() => undefined);
-        if (code === 'KEY_REVOKED') revoked = true;
-        else if (res.status === 404) outdated = true;
-        else unrecognized = true;
-        continue;
+        if (code === 'KEY_REVOKED') return { route: null, reason: 'revoked' };
+        return { route: null, reason: res.status === 404 ? 'outdated' : 'unrecognized' };
       }
       const { proof } = (await res.json()) as { proof?: unknown };
       const expected = await hmacSha256Hex(proofKey, `${SERVER_PROOF_LABEL}${nonce}`, deps.sha256);
-      if (typeof proof === 'string' && proof === expected) {
-        return { route: { name: c.name, url: c.url }, unrecognized, outdated, ...(revoked ? { revoked } : {}) };
-      }
-      unrecognized = true;
+      if (typeof proof === 'string' && proof === expected) return { route: { name: c.name, url: c.url } };
+      return { route: null, reason: 'unrecognized' };
     } catch {
-      // unreachable from here: try the next address
-    } finally {
-      clearTimeout(timer);
+      return { route: null, reason: 'unreachable' };
     }
+  };
+  const checks = list.map((c, i) =>
+    check(c, controllers[i]!.signal).then((r) => {
+      settled.push(r);
+      return r;
+    }),
+  );
+
+  /** The result, with what the addresses that failed said about themselves. */
+  const result = (route: Route | null): FindResult => {
+    const says = (reason: string) => settled.some((r) => r.route === null && r.reason === reason);
+    const revoked = says('revoked');
+    return { route, unrecognized: says('unrecognized'), outdated: says('outdated'), ...(revoked ? { revoked } : {}) };
+  };
+
+  try {
+    const [home, away] = checks;
+    if (!away) return result((await home!).route);
+    const first = await Promise.race([home!.then((r) => ({ from: 'home', r })), away.then((r) => ({ from: 'away', r }))]);
+    if (first.from === 'home') {
+      if (first.r.route) return result(first.r.route);
+      return result((await away).route);
+    }
+    if (!first.r.route) return result((await home!).route);
+    // Away proved itself first: home gets what's left of its grace to do the same.
+    const grace = Math.max(0, (deps.homeGraceMs ?? HOME_GRACE_MS) - (Date.now() - started));
+    const homeInTime = await Promise.race([home!, new Promise<null>((done) => setTimeout(() => done(null), grace))]);
+    return result(homeInTime?.route ?? first.r.route);
+  } finally {
+    timers.forEach(clearTimeout);
+    // The address not used needn't keep waiting.
+    controllers.forEach((c) => c.abort());
   }
-  return { route: null, unrecognized, outdated, ...(revoked ? { revoked } : {}) };
 }
