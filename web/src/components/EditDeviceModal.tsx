@@ -132,14 +132,14 @@ export function EditDeviceModal({
     >
       <form
         onSubmit={handleSave}
-        className="bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        className="bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
         <div className="flex items-center justify-between">
           <h3 className="text-base font-semibold">Edit device</h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-100 dark:bg-[#1a2234] text-slate-500 cursor-pointer"
+            className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -203,7 +203,7 @@ export function EditDeviceModal({
               setError(null);
               setAddingCode(true);
             }}
-            className="h-11 w-full rounded-xl border border-dashed border-slate-300 dark:border-[#334155] text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-brand-500"
+            className="h-11 w-full rounded-xl border border-dashed border-slate-300 dark:border-night-600 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-brand-500"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             Add another code
@@ -218,7 +218,7 @@ export function EditDeviceModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Optional — defaults to device model"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234]"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
             />
           </div>
 
@@ -253,7 +253,7 @@ export function EditDeviceModal({
               value={locationDetail}
               onChange={(e) => setLocationDetail(e.target.value)}
               placeholder="e.g., Behind TV console, top outlet"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234]"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
             />
           </div>
 
@@ -263,7 +263,7 @@ export function EditDeviceModal({
               type="text"
               value={manufacturer}
               onChange={(e) => setManufacturer(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234]"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
             />
           </div>
 
@@ -273,7 +273,7 @@ export function EditDeviceModal({
               type="text"
               value={model}
               onChange={(e) => setModel(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234]"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
             />
           </div>
 
@@ -283,7 +283,7 @@ export function EditDeviceModal({
               type="text"
               value={serialNumber}
               onChange={(e) => setSerialNumber(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] font-mono"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 font-mono"
             />
           </div>
 
@@ -320,13 +320,13 @@ export function EditDeviceModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Hold button 5s until LED flashes..."
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234]"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
             />
           </div>
 
           <div className="sm:col-span-2">
             <label className="block font-medium mb-1">Attach / replace sticker photo</label>
-            <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-slate-300 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] cursor-pointer">
+            <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-slate-300 dark:border-night-700 bg-slate-50 dark:bg-night-800 cursor-pointer">
               <Upload className="w-4 h-4 text-slate-500" />
               <span className="text-slate-600 dark:text-slate-300">
                 {stickerFile ? 'New sticker photo selected (resized on save)' : 'Choose photo...'}
@@ -341,11 +341,11 @@ export function EditDeviceModal({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-[#263148]">
+        <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-night-700">
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] cursor-pointer"
+            className="px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 cursor-pointer"
           >
             Cancel
           </button>

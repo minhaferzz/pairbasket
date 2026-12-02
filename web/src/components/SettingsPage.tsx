@@ -335,7 +335,7 @@ export function SettingsPage({
         <button
           type="button"
           onClick={onClose}
-          className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] inline-flex items-center gap-1.5 cursor-pointer"
+          className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 inline-flex items-center gap-1.5 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Devices</span>
@@ -346,7 +346,7 @@ export function SettingsPage({
       <div className="md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8 md:items-start">
         {/* A phone shows this list until a section is chosen; wider screens keep it beside the section. */}
         <nav aria-label="Settings sections" className={`${section ? 'hidden md:block' : 'block'} md:sticky md:top-20`}>
-          <ul className="rounded-2xl border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] divide-y divide-slate-200 dark:divide-[#263148] overflow-hidden md:rounded-none md:border-0 md:bg-transparent md:dark:bg-transparent md:divide-y-0 md:space-y-0.5">
+          <ul className="rounded-2xl border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 divide-y divide-slate-200 dark:divide-night-700 overflow-hidden md:rounded-none md:border-0 md:bg-transparent md:dark:bg-transparent md:divide-y-0 md:space-y-0.5">
             {SECTIONS.map((s) => {
               const active = shown === s.key;
               return (
@@ -359,7 +359,7 @@ export function SettingsPage({
                       active
                         ? // On a phone's list nothing is chosen yet, so only wider screens mark it.
                           `${section ? 'bg-brand-500/10 text-brand-600 dark:text-brand-400' : ''} md:bg-brand-500/10 md:text-brand-600 md:dark:text-brand-400 font-medium`
-                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1a2234]'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-night-800'
                     }`}
                   >
                     <span className={active ? '' : 'text-slate-400'}>{s.icon}</span>
@@ -412,7 +412,7 @@ export function SettingsPage({
                   value={newArea}
                   onChange={(e) => setNewArea(e.target.value)}
                   placeholder="Area name (e.g., Home Office)"
-                  className="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234]"
+                  className="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
                 />
                 <button
                   type="submit"
@@ -426,7 +426,7 @@ export function SettingsPage({
                   editingArea?.id === r.id ? (
                     <div
                       key={r.id}
-                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-brand-500"
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-night-800 border border-brand-500"
                     >
                       <input
                         type="text"
@@ -480,7 +480,7 @@ export function SettingsPage({
                   ) : (
                     <div
                       key={r.id}
-                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148]"
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-night-800 border border-slate-200 dark:border-night-700"
                     >
                       <span className="truncate font-medium">{r.name}</span>
                       <div className="flex items-center gap-1 shrink-0">
@@ -516,7 +516,7 @@ export function SettingsPage({
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
                   placeholder="New category name"
-                  className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234]"
+                  className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
                 />
                 <button
                   type="submit"
@@ -530,7 +530,7 @@ export function SettingsPage({
                   editingCategory?.id === c.id ? (
                     <div
                       key={c.id}
-                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-brand-500"
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-night-800 border border-brand-500"
                     >
                       <input
                         type="text"
@@ -592,7 +592,7 @@ export function SettingsPage({
                   ) : (
                     <div
                       key={c.id}
-                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148]"
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-night-800 border border-slate-200 dark:border-night-700"
                     >
                       <span className="truncate font-medium">{c.name}</span>
                       <div className="flex items-center gap-1 shrink-0">
@@ -623,7 +623,7 @@ export function SettingsPage({
             {shown === 'tags' && (
               <div className="space-y-2.5">
                 {tags.length === 0 ? (
-                  <div className="py-6 text-center rounded-xl border border-dashed border-slate-200 dark:border-[#263148] text-slate-500 dark:text-slate-400">
+                  <div className="py-6 text-center rounded-xl border border-dashed border-slate-200 dark:border-night-700 text-slate-500 dark:text-slate-400">
                     No tags yet. Add them while adding or editing a device.
                   </div>
                 ) : (
@@ -634,8 +634,8 @@ export function SettingsPage({
                       return (
                         <li
                           key={t.id}
-                          className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border ${
-                            editing ? 'border-brand-500' : 'border-slate-200 dark:border-[#263148]'
+                          className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-night-800 border ${
+                            editing ? 'border-brand-500' : 'border-slate-200 dark:border-night-700'
                           }`}
                         >
                           {editing ? (
@@ -742,11 +742,11 @@ export function SettingsPage({
             {trashItems === null ? (
               <div className="py-6 text-center text-slate-500 dark:text-slate-400">Loading…</div>
             ) : trashItems.length === 0 ? (
-              <div className="py-6 text-center rounded-xl border border-dashed border-slate-200 dark:border-[#263148] text-slate-500 dark:text-slate-400">
+              <div className="py-6 text-center rounded-xl border border-dashed border-slate-200 dark:border-night-700 text-slate-500 dark:text-slate-400">
                 Trash is empty.
               </div>
             ) : (
-              <div className="divide-y divide-slate-200 dark:divide-[#263148] border border-slate-200 dark:border-[#263148] rounded-xl">
+              <div className="divide-y divide-slate-200 dark:divide-night-700 border border-slate-200 dark:border-night-700 rounded-xl">
                 {trashItems.map((item) => (
                   <div key={item.id} className="px-3 py-2.5 flex items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -784,7 +784,7 @@ export function SettingsPage({
 
         {shown === 'mobile' && (
           <div className="space-y-4 text-xs">
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-[#263148] space-y-3">
+            <div className="p-4 rounded-xl border border-slate-200 dark:border-night-700 space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <div className="font-semibold text-sm flex items-center gap-1.5">
@@ -841,7 +841,7 @@ export function SettingsPage({
                       setError(err instanceof Error ? err.message : 'Could not sign out');
                     }
                   }}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] font-medium cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 font-medium cursor-pointer"
                 >
                   Lock this browser
                 </button>
@@ -856,7 +856,7 @@ export function SettingsPage({
                 </div>
               )}
             </div>
-            <div className="p-3.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] flex flex-wrap items-center justify-between gap-3">
+            <div className="p-3.5 rounded-xl bg-slate-100 dark:bg-night-800 border border-slate-200 dark:border-night-700 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="font-semibold text-sm flex items-center gap-1.5">
                   <BookOpen className="w-4 h-4 text-brand-500" />
@@ -880,7 +880,7 @@ export function SettingsPage({
                   href="/api/v1/openapi.json"
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] font-mono"
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 font-mono"
                 >
                   openapi.json
                 </a>
@@ -891,7 +891,7 @@ export function SettingsPage({
         )}
         {shown === 'general' && (
           // One list of settings, each a label on the left and its control on the right.
-          <div className="rounded-2xl border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] divide-y divide-slate-200 dark:divide-[#263148]">
+          <div className="rounded-2xl border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 divide-y divide-slate-200 dark:divide-night-700">
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4">
               <div className="min-w-0">
                 <div className="text-sm font-medium">Theme</div>
@@ -900,7 +900,7 @@ export function SettingsPage({
               <div
                 role="radiogroup"
                 aria-label="Theme"
-                className="inline-grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] text-xs font-medium"
+                className="inline-grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-night-800 border border-slate-200 dark:border-night-700 text-xs font-medium"
               >
                 {THEMES.map((t) => (
                   <button
@@ -911,7 +911,7 @@ export function SettingsPage({
                     onClick={() => onThemeChange(t.value)}
                     className={`px-3.5 py-1.5 rounded-lg cursor-pointer ${
                       theme === t.value
-                        ? 'bg-white dark:bg-[#121826] text-slate-900 dark:text-white shadow-xs'
+                        ? 'bg-white dark:bg-night-850 text-slate-900 dark:text-white shadow-xs'
                         : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >

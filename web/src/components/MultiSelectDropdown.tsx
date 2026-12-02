@@ -104,7 +104,7 @@ export function MultiSelectDropdown({
         className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
           hasSelected
             ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-            : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'
+            : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'
         }`}
       >
         <span>{hasSelected ? `${label} (${selected.length})` : label}</span>
@@ -114,10 +114,10 @@ export function MultiSelectDropdown({
       {open && menuPos && (
         <div
           style={{ top: menuPos.top, left: menuPos.left, width: menuPos.width }}
-          className="fixed rounded-xl border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] shadow-xl z-50 overflow-hidden"
+          className="fixed rounded-xl border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 shadow-xl z-50 overflow-hidden"
         >
           {options.length > 8 && (
-            <div className="p-2 border-b border-slate-200 dark:border-[#263148]">
+            <div className="p-2 border-b border-slate-200 dark:border-night-700">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -125,7 +125,7 @@ export function MultiSelectDropdown({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={`Filter ${label.toLowerCase()}...`}
-                  className="w-full pl-7 pr-2 py-1 text-xs rounded-md border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] focus:outline-none"
+                  className="w-full pl-7 pr-2 py-1 text-xs rounded-md border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 focus:outline-none"
                 />
               </div>
             </div>
@@ -144,7 +144,7 @@ export function MultiSelectDropdown({
                     key={opt.value}
                     type="button"
                     onClick={() => toggle(opt.value)}
-                    className="w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 hover:bg-slate-100 dark:hover:bg-[#1a2234] cursor-pointer"
+                    className="w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 hover:bg-slate-100 dark:hover:bg-night-800 cursor-pointer"
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <span
@@ -170,7 +170,7 @@ export function MultiSelectDropdown({
           </div>
 
           {hasSelected && (
-            <div className="px-3 py-1.5 border-t border-slate-200 dark:border-[#263148] flex justify-end">
+            <div className="px-3 py-1.5 border-t border-slate-200 dark:border-night-700 flex justify-end">
               <button
                 type="button"
                 onClick={() => onChange([])}

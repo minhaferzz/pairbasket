@@ -17,7 +17,7 @@ export function Switch({ checked, onChange, label, disabled }: SwitchProps) {
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
-        checked ? 'bg-brand-600' : 'bg-slate-300 dark:bg-[#334061]'
+        checked ? 'bg-brand-600' : 'bg-slate-300 dark:bg-night-600'
       }`}
     >
       <span

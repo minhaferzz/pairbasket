@@ -155,7 +155,7 @@ export function DeviceCard({
       className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
         selected
           ? 'bg-brand-600 border-brand-600 text-white'
-          : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-[#1a2234]'
+          : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-night-800'
       }`}
     >
       {selected && <Check className="w-3.5 h-3.5" />}
@@ -165,7 +165,7 @@ export function DeviceCard({
 
   const cardBorderClass = selected
     ? 'border-brand-500 ring-1 ring-brand-500/40'
-    : 'border-slate-200 dark:border-[#263148] hover:border-brand-500';
+    : 'border-slate-200 dark:border-night-700 hover:border-brand-500';
 
   return (
     <div
@@ -186,7 +186,7 @@ export function DeviceCard({
         }
       }}
       style={{ WebkitTouchCallout: 'none' }}
-      className={`w-full text-left bg-white dark:bg-[#121826] border ${cardBorderClass} rounded-2xl p-4 flex flex-col justify-between gap-3 transition-colors cursor-pointer pointer-coarse:select-none ${
+      className={`w-full text-left bg-white dark:bg-night-850 border ${cardBorderClass} rounded-2xl p-4 flex flex-col justify-between gap-3 transition-colors cursor-pointer pointer-coarse:select-none ${
         device.status === 'retired' ? 'opacity-70' : ''
       }`}
     >
@@ -195,7 +195,7 @@ export function DeviceCard({
           <div className="flex flex-wrap items-center gap-1.5 mb-1">
             {selectionBox}
             {area && (
-              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-[#1a2234] text-slate-600 dark:text-slate-300">
+              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-night-800 text-slate-600 dark:text-slate-300">
                 {area.name}
               </span>
             )}
@@ -208,7 +208,7 @@ export function DeviceCard({
               </span>
             )}
             {statusLabel && (
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-200 dark:bg-[#1a2234] text-slate-600 dark:text-slate-300">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-200 dark:bg-night-800 text-slate-600 dark:text-slate-300">
                 {statusLabel}
               </span>
             )}
@@ -230,7 +230,7 @@ export function DeviceCard({
       </div>
 
       <div className="space-y-2">
-        <div className="font-mono text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] flex items-center justify-between">
+        <div className="font-mono text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-night-800 border border-slate-200 dark:border-night-700 flex items-center justify-between">
           <span>{codeText}</span>
           <ProtocolBadges device={device} />
         </div>
@@ -239,7 +239,7 @@ export function DeviceCard({
             {device.tags.map((t) => (
               <span
                 key={t.id}
-                className="px-2 py-0.5 rounded-md text-xs bg-slate-100 dark:bg-[#1a2234] text-slate-600 dark:text-slate-300"
+                className="px-2 py-0.5 rounded-md text-xs bg-slate-100 dark:bg-night-800 text-slate-600 dark:text-slate-300"
               >
                 {t.name}
               </span>

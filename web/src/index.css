@@ -17,6 +17,39 @@
   --color-brand-700: #166534;
   --color-brand-800: #14532d;
   --color-brand-900: #052e16;
+
+  /*
+   * Dark mode's greys: neutral, like the brand's ink (#27272a), darkest last.
+   * 900 the page, 850 cards and the header, 800 raised panels and inputs, 750 their hover,
+   * 700 borders, 650 hover fills, 600 and 500 stronger borders. 950 is Flip through's backdrop.
+   */
+  --color-night-500: #52525b;
+  --color-night-600: #3f3f46;
+  --color-night-650: #2e2e33;
+  --color-night-700: #27272a;
+  --color-night-750: #232327;
+  --color-night-800: #1f1f23;
+  --color-night-850: #18181b;
+  --color-night-900: #0c0c0e;
+  --color-night-950: #050506;
+}
+
+/*
+ * Tailwind's slate greys (used for text, borders and fills throughout) lean blue, which
+ * fights the green. Point them at neutral greys, in both modes, to match the night scale.
+ */
+:root {
+  --color-slate-50: #fafafa;
+  --color-slate-100: #f4f4f5;
+  --color-slate-200: #e4e4e7;
+  --color-slate-300: #d4d4d8;
+  --color-slate-400: #a1a1aa;
+  --color-slate-500: #71717a;
+  --color-slate-600: #52525b;
+  --color-slate-700: #3f3f46;
+  --color-slate-800: #27272a;
+  --color-slate-900: #18181b;
+  --color-slate-950: #09090b;
 }
 
 .no-scrollbar {

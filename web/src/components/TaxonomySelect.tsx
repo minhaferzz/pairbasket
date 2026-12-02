@@ -92,7 +92,7 @@ export function TaxonomySelect({
               }}
               placeholder={`New ${label.toLowerCase()}...`}
               autoFocus
-              className="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234]"
+              className="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
             />
             <button
               type="button"

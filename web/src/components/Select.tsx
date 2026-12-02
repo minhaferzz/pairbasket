@@ -25,7 +25,7 @@ export function Select({ size = 'md', wrapperClassName = 'w-full', className = '
     <div className={`relative ${wrapperClassName}`}>
       <select
         {...props}
-        className={`w-full appearance-none ${s.select} rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] text-slate-900 dark:text-slate-100 cursor-pointer hover:border-slate-300 dark:hover:border-[#33405c] focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+        className={`w-full appearance-none ${s.select} rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 text-slate-900 dark:text-slate-100 cursor-pointer hover:border-slate-300 dark:hover:border-night-600 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
       >
         {children}
       </select>

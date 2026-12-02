@@ -568,7 +568,7 @@ export function App() {
       <div className="min-h-screen flex items-center justify-center p-4">
         <div
           role="alert"
-          className="w-full max-w-sm bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl p-6 shadow-xl space-y-3 text-center"
+          className="w-full max-w-sm bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl p-6 shadow-xl space-y-3 text-center"
         >
           <AlertCircle className="w-8 h-8 mx-auto text-amber-500" />
           <h1 className="font-semibold text-sm">Couldn't reach PairBasket</h1>
@@ -592,7 +592,7 @@ export function App() {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Top Navbar */}
-      <header className="no-print sticky top-0 z-20 border-b border-slate-200 dark:border-[#263148] bg-white/85 dark:bg-[#121826]/85 backdrop-blur-md">
+      <header className="no-print sticky top-0 z-20 border-b border-slate-200 dark:border-night-700 bg-white/85 dark:bg-night-850/85 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-white shadow-xs bg-brand-600">
@@ -618,7 +618,7 @@ export function App() {
                 if (settingsView) navigateSettings(null);
               }}
               placeholder="Search devices, areas, manual codes, notes..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
             />
           </div>
 
@@ -627,7 +627,7 @@ export function App() {
               type="button"
               onClick={() => setFlippingThrough(true)}
               disabled={filteredDevices.length === 0}
-              className="px-2.5 sm:px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] hover:opacity-90 disabled:opacity-40 flex items-center gap-1.5 cursor-pointer disabled:cursor-default"
+              className="px-2.5 sm:px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800 hover:opacity-90 disabled:opacity-40 flex items-center gap-1.5 cursor-pointer disabled:cursor-default"
               title="Walk through the codes on screen one at a time, to pair them in a row"
             >
               <GalleryHorizontalEnd className="w-3.5 h-3.5" />
@@ -640,7 +640,7 @@ export function App() {
                 navigateSettings(null);
                 setPrintMode((p) => !p);
               }}
-              className="px-2.5 sm:px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 sm:px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800 hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
               title="Printable reference sheet"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -662,7 +662,7 @@ export function App() {
               className={`p-2 rounded-lg border hover:opacity-90 cursor-pointer ${
                 settingsView
                   ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-                  : 'border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234]'
+                  : 'border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800'
               }`}
               title="Settings: areas, backups, Trash, the mobile app, appearance"
               aria-label="Settings"
@@ -721,7 +721,7 @@ export function App() {
                   className={`sm:hidden shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border inline-flex items-center gap-1.5 cursor-pointer ${
                     activeFilterCount(criteria) > 0
                       ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-                      : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-700 dark:text-slate-200'
+                      : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-200'
                   }`}
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -740,7 +740,7 @@ export function App() {
                   className={`hidden sm:block shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                     !incompleteOnly && selectedAreaIds.length === 0
                       ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-                      : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-600 dark:text-slate-400'
+                      : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-600 dark:text-slate-400'
                   }`}
                 >
                   <span>All</span>
@@ -756,7 +756,7 @@ export function App() {
                     className={`shrink-0 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium border flex items-center gap-1 cursor-pointer ${
                       incompleteOnly
                         ? 'bg-amber-500/15 border-amber-500 text-amber-600 dark:text-amber-400'
-                        : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-600 dark:text-slate-400'
+                        : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
@@ -805,7 +805,7 @@ export function App() {
                       className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                         showRetired
                           ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-                          : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-600 dark:text-slate-400'
+                          : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-600 dark:text-slate-400'
                       }`}
                     >
                       Retired ({retiredCount})
@@ -820,7 +820,7 @@ export function App() {
                       setSortBy(e.target.value as SortBy)
                     }
                     aria-label="Sort devices"
-                    className="appearance-none pl-2.5 pr-7 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826] text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none"
+                    className="appearance-none pl-2.5 pr-7 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none"
                   >
                     <option value="updated">Sort: Updated</option>
                     <option value="name">Sort: Name</option>
@@ -843,7 +843,7 @@ export function App() {
                   className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                     selectMode
                       ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-                      : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-700 dark:text-slate-200'
+                      : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-200'
                   }`}
                 >
                   {selectMode ? 'Cancel' : 'Select'}
@@ -930,7 +930,7 @@ export function App() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search devices, areas, codes..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-[#263148] bg-white dark:bg-[#121826]"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850"
             />
           </div>
 
@@ -938,7 +938,7 @@ export function App() {
           {loading ? (
             <div className="py-16 text-center text-sm text-slate-500">Loading your devices...</div>
           ) : filteredDevices.length === 0 ? (
-            <div className="py-16 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-[#263148] bg-white/50 dark:bg-[#121826]/50 space-y-3">
+            <div className="py-16 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-night-700 bg-white/50 dark:bg-night-850/50 space-y-3">
               <QrCode className="w-10 h-10 mx-auto text-slate-400" />
               <div className="text-sm font-semibold">
                 {devices.length === 0 ? 'Your PairBasket is empty' : 'No matching devices'}
@@ -964,7 +964,7 @@ export function App() {
                 const isCollapsed = collapsedAreas.has(group.key);
                 return (
                   <section key={group.key} className="space-y-3">
-                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200 dark:border-[#263148]">
+                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200 dark:border-night-700">
                       <button
                         type="button"
                         onClick={() => toggleAreaCollapse(group.key)}
@@ -976,7 +976,7 @@ export function App() {
                           <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200" />
                         )}
                         <h2 className="text-sm font-semibold">{group.name}</h2>
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-[#1a2234] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-[#263148]">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-night-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-night-700">
                           {group.devices.length}
                         </span>
                       </button>
@@ -1043,13 +1043,13 @@ export function App() {
         // Fades the cards out behind the bar, so it reads as above the page, not part of it.
         <div
           aria-hidden="true"
-          className="no-print pointer-events-none fixed inset-x-0 bottom-0 h-32 z-20 bg-linear-to-t from-slate-50 via-slate-50/80 to-transparent dark:from-[#0b0f17] dark:via-[#0b0f17]/80"
+          className="no-print pointer-events-none fixed inset-x-0 bottom-0 h-32 z-20 bg-linear-to-t from-slate-50 via-slate-50/80 to-transparent dark:from-night-900 dark:via-night-900/80"
         />
       )}
       {selectMode && !printMode && !settingsView && (
         <div className="no-print fixed bottom-[max(1rem,env(safe-area-inset-bottom))] inset-x-4 max-w-2xl mx-auto z-30">
           {/* A raised panel (lighter than the cards, edged like a selected card). */}
-          <div className="bg-white dark:bg-[#1c2538] border border-brand-500/60 dark:border-brand-400/50 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/60 ring-1 ring-black/5 dark:ring-black/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs">
+          <div className="bg-white dark:bg-night-750 border border-brand-500/60 dark:border-brand-400/50 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/60 ring-1 ring-black/5 dark:ring-black/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs">
             <div className="flex items-center gap-3 min-h-7">
               <span className="text-sm font-semibold" aria-live="polite">
                 {selectedDevices.length > 0
@@ -1094,7 +1094,7 @@ export function App() {
                 disabled={selectedDevices.length < 2}
                 onClick={() => setShowMergeModal(true)}
                 title="Combine devices saved twice, such as one per sticker"
-                className="px-3 py-2 sm:py-1.5 rounded-lg border border-slate-300 dark:border-[#3a4766] disabled:opacity-40 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+                className="px-3 py-2 sm:py-1.5 rounded-lg border border-slate-300 dark:border-night-500 disabled:opacity-40 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed"
               >
                 <Merge className="w-3.5 h-3.5" />
                 <span>Merge</span>
@@ -1230,7 +1230,7 @@ export function App() {
           className={`no-print fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md flex items-start gap-3 px-4 py-3 rounded-xl shadow-2xl border text-xs ${
             notice.kind === 'error'
               ? 'bg-red-50 dark:bg-[#2a1718] border-red-300 dark:border-red-900 text-red-700 dark:text-red-300'
-              : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148]'
+              : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700'
           }`}
         >
           {notice.kind === 'error' && <AlertCircle className="w-4 h-4 shrink-0 mt-px" />}

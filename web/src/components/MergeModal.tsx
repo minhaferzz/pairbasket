@@ -66,7 +66,7 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
         role="dialog"
         aria-modal="true"
         aria-labelledby="merge-title"
-        className="bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto text-xs"
+        className="bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto text-xs"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -81,7 +81,7 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 rounded-lg bg-slate-100 dark:bg-[#1a2234] text-slate-500 cursor-pointer"
+            className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -101,7 +101,7 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
               className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer ${
                 d.id === keepId
                   ? 'border-brand-500 bg-brand-500/10'
-                  : 'border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234]'
+                  : 'border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800'
               }`}
             >
               <input
@@ -122,7 +122,7 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
           ))}
         </fieldset>
 
-        <div className="rounded-xl p-3 bg-slate-50 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] space-y-1">
+        <div className="rounded-xl p-3 bg-slate-50 dark:bg-night-800 border border-slate-200 dark:border-night-700 space-y-1">
           <div className="font-semibold">
             {titleOf(keep)} will have {codeKeys.size} {codeKeys.size === 1 ? 'code' : 'codes'} (
             {protocols.map((p) => PROTOCOL_LABELS[p]).join(', ')})
@@ -143,7 +143,7 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
           <button
             type="button"
             onClick={onClose}
-            className="h-11 rounded-lg border border-slate-300 dark:border-[#334155] bg-slate-50 dark:bg-[#1a2234] font-semibold cursor-pointer"
+            className="h-11 rounded-lg border border-slate-300 dark:border-night-600 bg-slate-50 dark:bg-night-800 font-semibold cursor-pointer"
           >
             Cancel
           </button>

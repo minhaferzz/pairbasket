@@ -38,7 +38,7 @@ export function UnlockScreen({ onUnlocked }: UnlockScreenProps) {
     <div className="min-h-screen flex items-center justify-center p-4">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl p-6 shadow-xl space-y-4"
+        className="w-full max-w-sm bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl p-6 shadow-xl space-y-4"
       >
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-xs bg-brand-600">
@@ -69,7 +69,7 @@ export function UnlockScreen({ onUnlocked }: UnlockScreenProps) {
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
             placeholder="mv_..."
-            className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+            className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
           />
         </div>
 

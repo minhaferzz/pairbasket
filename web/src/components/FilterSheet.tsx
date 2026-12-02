@@ -106,7 +106,7 @@ export function FilterSheet({ criteria, choices, countFor, onApply, onClose }: F
         aria-modal="true"
         aria-labelledby="filter-sheet-title"
         tabIndex={-1}
-        className="w-full sm:max-w-lg max-h-[85dvh] flex flex-col bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-t-2xl sm:rounded-2xl shadow-2xl focus:outline-none"
+        className="w-full sm:max-w-lg max-h-[85dvh] flex flex-col bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-t-2xl sm:rounded-2xl shadow-2xl focus:outline-none"
       >
         <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
           <h3 id="filter-sheet-title" className="text-base font-semibold">
@@ -116,7 +116,7 @@ export function FilterSheet({ criteria, choices, countFor, onApply, onClose }: F
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 rounded-lg bg-slate-100 dark:bg-[#1a2234] text-slate-500 cursor-pointer"
+            className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -156,12 +156,12 @@ export function FilterSheet({ criteria, choices, countFor, onApply, onClose }: F
             group('Protocols', 'protocols', choices.protocols)}
         </div>
 
-        <div className="flex gap-2 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-slate-200 dark:border-[#263148]">
+        <div className="flex gap-2 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-slate-200 dark:border-night-700">
           <button
             type="button"
             // The search box isn't in the sheet, so Reset leaves it alone.
             onClick={() => setDraft((d) => ({ ...NO_CRITERIA, search: d.search }))}
-            className="px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 dark:border-[#263148] text-slate-700 dark:text-slate-200 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-200 cursor-pointer"
           >
             Reset
           </button>
@@ -206,7 +206,7 @@ function Pill({
       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border cursor-pointer ${
         selected
           ? on
-          : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-700 dark:text-slate-300'
+          : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-300'
       }`}
     >
       <span>{label}</span>
