@@ -125,7 +125,7 @@ const makeStyles = (colors: Colors) =>
   hint: {
     color: '#e2e8f0',
     fontSize: 15,
-    backgroundColor: 'rgba(15,23,42,0.6)',
+    backgroundColor: 'rgba(0,0,0,0.55)',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
@@ -136,7 +136,7 @@ const makeStyles = (colors: Colors) =>
     minHeight: 40,
     paddingHorizontal: 14,
     borderRadius: 999,
-    backgroundColor: 'rgba(15,23,42,0.75)',
+    backgroundColor: 'rgba(0,0,0,0.7)',
     justifyContent: 'center',
   },
   controlOn: { backgroundColor: colors.amber },

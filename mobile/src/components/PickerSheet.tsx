@@ -113,7 +113,7 @@ export function PickerSheet({
                         styles.optionText,
                         o.destructive && { color: colors.red, fontWeight: '600' },
                         isSelected && {
-                          color: colors.blueText,
+                          color: colors.accentText,
                           fontWeight: '600',
                         },
                       ]}>
@@ -173,7 +173,7 @@ const makeStyles = (colors: Colors) =>
       paddingVertical: 12,
     },
     title: { fontSize: 17, fontWeight: '700', color: colors.text },
-    done: { fontSize: 16, color: colors.blueText, fontWeight: '600' },
+    done: { fontSize: 16, color: colors.accentText, fontWeight: '600' },
     clear: { fontSize: 16, color: colors.textMuted },
     headerActions: { flexDirection: 'row', alignItems: 'center', gap: 20 },
     optionEnd: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -192,7 +192,7 @@ const makeStyles = (colors: Colors) =>
     destructive: { marginTop: 8, borderTopWidth: 1 },
     optionStart: { flexDirection: 'row', alignItems: 'center', gap: 14, flexShrink: 1 },
     optionText: { fontSize: 16, color: colors.text },
-    check: { fontSize: 16, color: colors.blueText },
+    check: { fontSize: 16, color: colors.accentText },
     createRow: {
       flexDirection: 'row',
       gap: 8,
@@ -212,7 +212,7 @@ const makeStyles = (colors: Colors) =>
       minHeight: 44,
       paddingHorizontal: 16,
       borderRadius: 10,
-      backgroundColor: colors.blue,
+      backgroundColor: colors.accent,
       justifyContent: 'center',
     },
     addText: { color: '#ffffff', fontWeight: '600', fontSize: 16 },

@@ -83,7 +83,7 @@ export function TypeCodeSheet({
                 accessibilityState={{ selected: protocol === p }}
                 onPress={() => setChosen(p)}
                 style={[styles.protocol, protocol === p && styles.protocolOn]}>
-                <Text style={[styles.protocolText, protocol === p && { color: colors.blueText }]}>{PROTOCOL_LABELS[p]}</Text>
+                <Text style={[styles.protocolText, protocol === p && { color: colors.accentText }]}>{PROTOCOL_LABELS[p]}</Text>
               </Pressable>
             ))}
           </View>
@@ -122,7 +122,7 @@ const makeStyles = (colors: Colors) =>
     alignItems: 'center',
     justifyContent: 'center',
   },
-  protocolOn: { borderColor: '#3b82f6', backgroundColor: colors.blueTint },
+  protocolOn: { borderColor: colors.accentBorder, backgroundColor: colors.accentTint },
   protocolText: { color: colors.textSoft, fontWeight: '600' },
   help: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
   error: { color: colors.red, fontSize: 14 },

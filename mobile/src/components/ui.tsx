@@ -15,7 +15,7 @@ import {
 
 import { BADGE_LABELS, type Colors, fonts, useStyles, useTheme } from '@/theme';
 
-/** Area chip (blue) or category chip (outlined), as on the web app's cards. */
+/** Area chip (green) or category chip (outlined), as on the web app's cards. */
 export function Chip({ label, tone = 'outline' }: { label: string; tone?: 'area' | 'outline' | 'warning' | 'tag' }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
@@ -27,7 +27,7 @@ export function Chip({ label, tone = 'outline' }: { label: string; tone?: 'area'
         : tone === 'tag'
           ? styles.chipTag
           : styles.chipOutline;
-  const text = tone === 'area' ? colors.blueText : tone === 'warning' ? colors.amber : colors.textSoft;
+  const text = tone === 'area' ? colors.accentText : tone === 'warning' ? colors.amber : colors.textSoft;
   return (
     <View style={[styles.chip, style]}>
       <Text
@@ -107,7 +107,7 @@ export function Button({
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const tones: Record<ButtonTone, { bg: string; border: string; text: string }> = {
-    primary: { bg: colors.blue, border: colors.blue, text: '#ffffff' },
+    primary: { bg: colors.accent, border: colors.accent, text: '#ffffff' },
     secondary: {
       bg: colors.surfaceRaised,
       border: colors.borderStrong,
@@ -118,7 +118,7 @@ export function Button({
       border: 'transparent',
       text: colors.red,
     },
-    plain: { bg: 'transparent', border: 'transparent', text: colors.blueText },
+    plain: { bg: 'transparent', border: 'transparent', text: colors.accentText },
   };
   const t = tones[tone];
   return (
@@ -197,7 +197,7 @@ export function Row({
 export const makeStyles = (colors: Colors) =>
   StyleSheet.create({
     chip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
-    chipArea: { backgroundColor: colors.blueTint },
+    chipArea: { backgroundColor: colors.accentTint },
     chipOutline: { borderWidth: 1, borderColor: colors.borderStrong },
     chipWarning: { backgroundColor: colors.amberTint },
     // Tags: a quiet filled chip, as on the web app's device screen.

@@ -18,7 +18,7 @@ function NavigationChrome({ children }: { children: ReactNode }) {
       ...base,
       colors: {
         ...base.colors,
-        primary: colors.blueText,
+        primary: colors.accentText,
         background: colors.background,
         card: colors.surface,
         text: colors.text,

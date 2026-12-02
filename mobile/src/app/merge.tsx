@@ -82,7 +82,7 @@ export default function MergeScreen() {
           ),
           headerRight: () =>
             merging ? (
-              <ActivityIndicator color={colors.blueText} />
+              <ActivityIndicator color={colors.accentText} />
             ) : (
               <HeaderButton onPress={() => void merge()} disabled={tooMany}>
                 <Text style={[styles.action, { fontWeight: '600' }, tooMany && { color: colors.textFaint }]}>
@@ -153,7 +153,7 @@ export default function MergeScreen() {
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
     content: { padding: 16, gap: 18, paddingBottom: 48 },
-    action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
+    action: { color: colors.accentText, fontSize: 17, paddingHorizontal: 4 },
     intro: { color: colors.textMuted, fontSize: 15, lineHeight: 21 },
     option: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
@@ -166,8 +166,8 @@ const makeStyles = (colors: Colors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    radioOn: { borderColor: colors.blue },
-    radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.blue },
+    radioOn: { borderColor: colors.accent },
+    radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
     optionTitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
     optionDetail: { color: colors.textMuted, fontSize: 13, marginTop: 2 },
     badges: { flexDirection: 'row', gap: 4 },

@@ -178,7 +178,7 @@ function Pill({
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const warning = tone === 'warning';
-  const textColor = selected ? (warning ? colors.amber : colors.blueText) : colors.textSoft;
+  const textColor = selected ? (warning ? colors.amber : colors.accentText) : colors.textSoft;
   return (
     <Pressable
       accessibilityRole={radio ? 'radio' : 'checkbox'}
@@ -230,11 +230,11 @@ const makeStyles = (colors: Colors) =>
       alignItems: 'center',
       gap: 6,
     },
-    pillSelected: { borderColor: colors.blueBorder, backgroundColor: colors.blueTint },
+    pillSelected: { borderColor: colors.accentBorder, backgroundColor: colors.accentTint },
     pillWarning: { borderColor: colors.amber, backgroundColor: colors.amberTint },
     pillText: { fontSize: 14 },
     more: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 6 },
-    moreText: { fontSize: 14, fontWeight: '600', color: colors.blueText },
+    moreText: { fontSize: 14, fontWeight: '600', color: colors.accentText },
     pillCount: { fontSize: 12, color: colors.textFaint, fontVariant: ['tabular-nums'] },
     footer: {
       flexDirection: 'row',
@@ -247,6 +247,6 @@ const makeStyles = (colors: Colors) =>
     footerButton: { minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
     reset: { flex: 1, borderWidth: 1, borderColor: colors.borderStrong },
     resetText: { fontSize: 16, fontWeight: '600', color: colors.text },
-    apply: { flex: 2, backgroundColor: colors.blue },
+    apply: { flex: 2, backgroundColor: colors.accent },
     applyText: { fontSize: 16, fontWeight: '600', color: '#ffffff' },
   });

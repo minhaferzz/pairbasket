@@ -9,7 +9,7 @@ export default function DevicesLayout() {
   return (
     <Stack
       screenOptions={{
-        headerTintColor: colors.blueText,
+        headerTintColor: colors.accentText,
         headerTitleStyle: { color: colors.text },
         headerLargeTitleStyle: { color: colors.text },
         contentStyle: { backgroundColor: colors.background },

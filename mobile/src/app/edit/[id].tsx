@@ -71,7 +71,7 @@ export default function EditDeviceScreen() {
           ),
           headerRight: () =>
             saving ? (
-              <ActivityIndicator color={colors.blueText} />
+              <ActivityIndicator color={colors.accentText} />
             ) : (
               <HeaderButton onPress={() => void save()}>
                 <Text style={[styles.action, { fontWeight: '600' }]}>Save</Text>
@@ -114,7 +114,7 @@ export default function EditDeviceScreen() {
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
     content: { padding: 16, gap: 18, paddingBottom: 48 },
-    action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
+    action: { color: colors.accentText, fontSize: 17, paddingHorizontal: 4 },
     code: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     codeText: { flex: 1, fontFamily: fonts.mono, fontSize: 15, color: colors.text },

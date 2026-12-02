@@ -93,7 +93,7 @@ export default function BulkEditScreen() {
           ),
           headerRight: () =>
             saving ? (
-              <ActivityIndicator color={colors.blueText} />
+              <ActivityIndicator color={colors.accentText} />
             ) : (
               <HeaderButton onPress={() => void apply()} disabled={!changed}>
                 <Text style={[styles.action, { fontWeight: '600' }, !changed && { color: colors.textFaint }]}>
@@ -177,7 +177,7 @@ export default function BulkEditScreen() {
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
     content: { padding: 16, gap: 18, paddingBottom: 48 },
-    action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
+    action: { color: colors.accentText, fontSize: 17, paddingHorizontal: 4 },
     field: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 14 },
     input: { fontSize: 16, color: colors.text, paddingVertical: 12 },
   });

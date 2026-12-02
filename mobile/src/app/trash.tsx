@@ -166,7 +166,7 @@ export default function TrashScreen() {
       <Stack.Screen
         options={{
           title: 'Trash',
-          headerTintColor: colors.blueText,
+          headerTintColor: colors.accentText,
           headerTitleStyle: { color: colors.text },
           headerStyle: { backgroundColor: colors.background },
           headerShadowVisible: false,

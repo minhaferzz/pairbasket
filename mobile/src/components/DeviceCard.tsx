@@ -133,7 +133,7 @@ const makeStyles = (colors: Colors) =>
     gap: 12,
     overflow: 'hidden',
   },
-  cardSelected: { borderColor: colors.blueBorder, backgroundColor: colors.blueTint },
+  cardSelected: { borderColor: colors.accentBorder, backgroundColor: colors.accentTint },
   check: {
     width: 24,
     height: 24,
@@ -144,7 +144,7 @@ const makeStyles = (colors: Colors) =>
     justifyContent: 'center',
     marginTop: 2,
   },
-  checkOn: { backgroundColor: colors.blue, borderColor: colors.blue },
+  checkOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   top: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   info: { flex: 1, gap: 5, minWidth: 0 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
