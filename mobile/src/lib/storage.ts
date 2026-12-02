@@ -47,10 +47,19 @@ async function readJson<T>(key: string, fallback: T): Promise<T> {
 
 export const loadPrefs = () => readJson<Prefs>(PREFS_KEY, DEFAULT_PREFS);
 /** Saves some preferences, keeping the others as they are. */
-export async function savePrefs(change: Partial<Prefs>): Promise<Prefs> {
-  const next = { ...(await loadPrefs()), ...change };
-  await Storage.setItem(PREFS_KEY, JSON.stringify(next));
-  return next;
+// Saves run one after another: each reads the preferences, changes some and writes them all
+// back, so two at once (the theme and the lock, say) would otherwise lose one change.
+let lastSave: Promise<unknown> = Promise.resolve();
+
+export function savePrefs(change: Partial<Prefs>): Promise<Prefs> {
+  const save = lastSave.then(async () => {
+    const next = { ...(await loadPrefs()), ...change };
+    await Storage.setItem(PREFS_KEY, JSON.stringify(next));
+    return next;
+  });
+  // A failed save doesn't stop the ones after it.
+  lastSave = save.catch(() => undefined);
+  return save;
 }
 
 /** Stop syncing: the key leaves the phone. The vault stays. */
