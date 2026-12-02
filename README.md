@@ -60,7 +60,12 @@ Before exposing PairBasket beyond devices you trust, read [Access and security](
 
 ## Live camera over HTTPS
 
-Phone browsers only allow the live camera over HTTPS. Over plain HTTP everything else still works, and **Take photo** opens the phone's own camera app instead. To scan live, pick one of these, easiest first.
+Phone browsers only allow the live camera over HTTPS. Over plain HTTP everything else still works, and **Take photo** opens the phone's own camera app instead.
+
+> [!TIP]
+> **The easiest way to scan live is the [mobile app](mobile/README.md).** It uses the phone's camera directly, so it scans over plain HTTP on your home network with no certificates to set up.
+
+To scan live in the browser instead, pick one of these, easiest first.
 
 1. **Tailscale Serve.** Turn on MagicDNS and HTTPS Certificates in the Tailscale admin console. Then serve PairBasket on your tailnet, using Unraid 7's Tailscale container option or `tailscale serve --bg 8484` on the host. Open `https://<machine>.<tailnet>.ts.net` on a phone with Tailscale connected. No PairBasket settings are needed.
 2. **Your reverse proxy.** Add a proxy host such as `pairbasket.example.com` → `http://<server>:8484` with a Let's Encrypt certificate (use a DNS challenge if it isn't reachable from the internet). Set `TRUSTED_PROXY_IPS` to your proxy's IP, and with `AUTH_MODE=none` also set `ALLOWED_HOSTS=pairbasket.example.com`.
