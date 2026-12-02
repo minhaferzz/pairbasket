@@ -274,8 +274,6 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
       url: `${connection.serverUrl}${path}`,
       headers: { Authorization: `Bearer ${connection.apiKey}` },
     }),
-    updateSettings: (changes: { dclLookupEnabled?: boolean }) =>
-      request<ServerSettings>('/api/v1/settings', json('PATCH', changes)),
     /** Sends the phone's changes; each gets an answer. `dryRun` keeps nothing (the connect preview). */
     syncPush: (body: { clientId: string; ops: SyncOp[] }, dryRun = false) =>
       request<{ results: SyncOpResult[] }>(`/api/v1/sync/push${dryRun ? '?dryRun=true' : ''}`, json('POST', body)),

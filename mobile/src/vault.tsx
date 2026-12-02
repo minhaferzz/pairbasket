@@ -191,9 +191,8 @@ interface VaultContextValue {
   renameListItem: (kind: ListKind, id: string, name: string) => Promise<{ name: string; merged: boolean }>;
   /** Deletes an area, category or tag; devices keep everything else. */
   deleteListItem: (kind: ListKind, id: string) => Promise<void>;
-  /** The server-wide settings (the web app's Settings › General), and changing them. Need the server. */
+  /** The server's settings, for its backup schedule (Settings › Backups). Needs the server. */
   getServerSettings: () => Promise<ServerSettings>;
-  updateServerSettings: (changes: { dclLookupEnabled?: boolean }) => Promise<ServerSettings>;
   /** Settings › Backups: the server's backup log, and a backup made now. Need the server. */
   listBackups: () => Promise<BackupLogItem[]>;
   backUpNow: () => Promise<BackupLogItem>;
@@ -596,10 +595,6 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   );
 
   const getServerSettings = useCallback(async () => (await ensureApi()).getSettings(), [ensureApi]);
-  const updateServerSettings = useCallback(
-    async (changes: { dclLookupEnabled?: boolean }) => (await ensureApi()).updateSettings(changes),
-    [ensureApi],
-  );
   const listBackups = useCallback(async () => (await ensureApi()).listBackups(), [ensureApi]);
   const backUpNow = useCallback(async () => (await ensureApi()).runBackupNow(), [ensureApi]);
 
@@ -699,7 +694,6 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       renameListItem,
       deleteListItem,
       getServerSettings,
-      updateServerSettings,
       listBackups,
       backUpNow,
       restoreBackup,
@@ -744,7 +738,6 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       renameListItem,
       deleteListItem,
       getServerSettings,
-      updateServerSettings,
       listBackups,
       backUpNow,
       restoreBackup,
