@@ -1,0 +1,44 @@
+# Changelog
+
+Notable changes to PairBasket. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
+versions follow [Semantic Versioning](https://semver.org/). Docker images are tagged with each release version.
+
+## [Unreleased]
+
+The first public release, in preparation.
+
+### Added
+
+- **Server and web app:** a self-hosted vault for Matter, HomeKit and Z-Wave pairing codes. It has:
+  - SQLite storage, with a readable `vault.json` mirror;
+  - scheduled backups and Trash;
+  - areas, categories and tags;
+  - printing and label export;
+  - a documented REST API (OpenAPI at `/api/docs`).
+- **Mobile app (iPhone and Android):** works fully offline with a vault on the phone, and can optionally sync with a
+  server. It includes:
+  - scanning, including several stickers in a row;
+  - Flip through;
+  - sticker photos, shrunk to 1600 px before they're kept;
+  - Trash, and backups through the share sheet;
+  - an optional Face ID or fingerprint lock.
+- **Sync** between the phone and the server, with a merge preview when connecting a phone that already has devices.
+- **Connect a phone:** the web app shows a one-time QR code that a phone trades for a key of its own. The code works
+  once, for 10 minutes. On the phone itself, an **Open in the PairBasket app** link does the same. Each phone can be
+  disconnected on its own, and a disconnected phone can **Connect again** without losing changes made meanwhile.
+- **Home and away addresses:** the app checks both at once and prefers home, so it needs no Wi-Fi name or location
+  permission.
+- Open-source notices in the web app, the Docker image and the mobile app.
+- Contributor setup: CI for every pull request (mobile included), ESLint and Prettier, `CONTRIBUTING.md`,
+  `SECURITY.md`, issue templates and Dependabot.
+
+### Security
+
+- A pairing code given a phone key's `pbd.` prefix no longer works as a phone key.
+- A phone's key can no longer rotate or clear the main API key, or download a backup's database copy, which holds it.
+- Ids sent by an app or in a restored backup can no longer make a photo upload write outside the uploads folder.
+- Settings PairBasket can't read now stop it from starting, instead of falling back. A misspelt `AUTH_MODE` used to
+  leave the vault open.
+- Request bodies have size limits, and photos are checked by their contents, not their claimed type.
+- On phones, the app switcher shows no codes, Android cloud backup is off, and screen readers can't reach the content
+  while the app is locked.
