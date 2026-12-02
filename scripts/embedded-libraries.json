@@ -1,0 +1,141 @@
+{
+  "$comment": "Open-source code that ships compiled inside a package or native binary without its own license file. `node scripts/fetch-embedded-licenses.mjs` downloads each licenseUrl into scripts/embedded-licenses/. `in` says which apps ship it.",
+  "libraries": [
+    {
+      "name": "zxing-cpp",
+      "license": "Apache-2.0",
+      "url": "https://github.com/zxing-cpp/zxing-cpp",
+      "licenseUrl": "https://raw.githubusercontent.com/zxing-cpp/zxing-cpp/master/LICENSE",
+      "via": "zxing-wasm (compiled to WebAssembly)",
+      "in": ["web"]
+    },
+    {
+      "name": "Hermes",
+      "license": "MIT",
+      "url": "https://github.com/facebook/hermes",
+      "licenseUrl": "https://raw.githubusercontent.com/facebook/hermes/main/LICENSE",
+      "via": "React Native (JavaScript engine)",
+      "in": ["ios", "android"]
+    },
+    {
+      "name": "Folly",
+      "license": "Apache-2.0",
+      "url": "https://github.com/facebook/folly",
+      "licenseUrl": "https://raw.githubusercontent.com/facebook/folly/main/LICENSE",
+      "via": "React Native",
+      "in": ["ios", "android"]
+    },
+    {
+      "name": "Boost",
+      "license": "BSL-1.0",
+      "url": "https://www.boost.org",
+      "licenseUrl": "https://www.boost.org/LICENSE_1_0.txt",
+      "via": "React Native",
+      "in": ["ios", "android"]
+    },
+    {
+      "name": "{fmt}",
+      "license": "MIT",
+      "url": "https://github.com/fmtlib/fmt",
+      "licenseUrl": "https://raw.githubusercontent.com/fmtlib/fmt/master/LICENSE",
+      "via": "React Native",
+      "in": ["ios", "android"]
+    },
+    {
+      "name": "glog",
+      "license": "BSD-3-Clause",
+      "url": "https://github.com/google/glog",
+      "licenseUrl": "https://raw.githubusercontent.com/google/glog/v0.3.5/COPYING",
+      "via": "React Native",
+      "in": ["ios", "android"]
+    },
+    {
+      "name": "double-conversion",
+      "license": "BSD-3-Clause",
+      "url": "https://github.com/google/double-conversion",
+      "licenseUrl": "https://raw.githubusercontent.com/google/double-conversion/master/LICENSE",
+      "via": "React Native",
+      "in": ["ios", "android"]
+    },
+    {
+      "name": "fast_float",
+      "license": "MIT",
+      "url": "https://github.com/fastfloat/fast_float",
+      "licenseUrl": "https://raw.githubusercontent.com/fastfloat/fast_float/main/LICENSE-MIT",
+      "via": "React Native",
+      "in": ["ios", "android"]
+    },
+    {
+      "name": "SocketRocket",
+      "license": "BSD-3-Clause",
+      "url": "https://github.com/facebookincubator/SocketRocket",
+      "licenseUrl": "https://raw.githubusercontent.com/facebookincubator/SocketRocket/main/LICENSE",
+      "via": "React Native",
+      "in": ["ios"]
+    },
+    {
+      "name": "ZXingObjC",
+      "license": "Apache-2.0",
+      "url": "https://github.com/zxingify/zxingify-objc",
+      "licenseUrl": "https://raw.githubusercontent.com/zxingify/zxingify-objc/master/COPYING",
+      "via": "expo-camera (barcode scanning)",
+      "in": ["ios"]
+    },
+    {
+      "name": "SDWebImage",
+      "license": "MIT",
+      "url": "https://github.com/SDWebImage/SDWebImage",
+      "licenseUrl": "https://raw.githubusercontent.com/SDWebImage/SDWebImage/master/LICENSE",
+      "via": "expo-image",
+      "in": ["ios"]
+    },
+    {
+      "name": "SDWebImageAVIFCoder",
+      "license": "MIT",
+      "url": "https://github.com/SDWebImage/SDWebImageAVIFCoder",
+      "licenseUrl": "https://raw.githubusercontent.com/SDWebImage/SDWebImageAVIFCoder/master/LICENSE",
+      "via": "expo-image",
+      "in": ["ios"]
+    },
+    {
+      "name": "SDWebImageSVGCoder",
+      "license": "MIT",
+      "url": "https://github.com/SDWebImage/SDWebImageSVGCoder",
+      "licenseUrl": "https://raw.githubusercontent.com/SDWebImage/SDWebImageSVGCoder/master/LICENSE",
+      "via": "expo-image",
+      "in": ["ios"]
+    },
+    {
+      "name": "SDWebImageWebPCoder",
+      "license": "MIT",
+      "url": "https://github.com/SDWebImage/SDWebImageWebPCoder",
+      "licenseUrl": "https://raw.githubusercontent.com/SDWebImage/SDWebImageWebPCoder/master/LICENSE",
+      "via": "expo-image",
+      "in": ["ios"]
+    },
+    {
+      "name": "libwebp",
+      "license": "BSD-3-Clause",
+      "url": "https://chromium.googlesource.com/webm/libwebp",
+      "licenseUrl": "https://raw.githubusercontent.com/webmproject/libwebp/main/COPYING",
+      "via": "expo-image",
+      "in": ["ios"]
+    },
+    {
+      "name": "libavif",
+      "license": "BSD-2-Clause",
+      "url": "https://github.com/AOMediaCodec/libavif",
+      "licenseUrl": "https://raw.githubusercontent.com/AOMediaCodec/libavif/main/LICENSE",
+      "via": "expo-image",
+      "in": ["ios"]
+    },
+    {
+      "name": "dav1d",
+      "license": "BSD-2-Clause",
+      "url": "https://code.videolan.org/videolan/dav1d",
+      "licenseUrl": "https://code.videolan.org/videolan/dav1d/-/raw/master/COPYING",
+      "via": "expo-image (AVIF decoding)",
+      "in": ["ios"]
+    }
+  ]
+}
