@@ -113,32 +113,16 @@ export default function BackupsScreen() {
       setBackups(await listBackups());
     });
 
+  // The vault as .json. (The database copy holds the server's API key, so it downloads only
+  // in the web app.)
   const downloadBackup = (b: BackupLogItem) =>
-    Alert.alert('Download this backup', formatWhen(b.createdAt), [
-      {
-        text: 'Backup (.json)',
-        onPress: () =>
-          void run(b.id, 'Couldn’t download the backup', () =>
-            shareServerFile(
-              `/api/v1/backups/${b.id}/download?format=json`,
-              `pairbasket-backup-${b.createdAt.slice(0, 10)}.json`,
-              'application/json',
-            ),
-          ),
-      },
-      {
-        text: 'Database (.db)',
-        onPress: () =>
-          void run(b.id, 'Couldn’t download the backup', () =>
-            shareServerFile(
-              `/api/v1/backups/${b.id}/download?format=db`,
-              `pairbasket-${b.createdAt.slice(0, 10)}.db`,
-              'application/octet-stream',
-            ),
-          ),
-      },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    void run(b.id, 'Couldn’t download the backup', () =>
+      shareServerFile(
+        `/api/v1/backups/${b.id}/download?format=json`,
+        `pairbasket-backup-${b.createdAt.slice(0, 10)}.json`,
+        'application/json',
+      ),
+    );
 
   const runPreview = (bundle: unknown, next: 'skip' | 'overwrite') =>
     run('preview', 'That file couldn’t be checked', async () => {

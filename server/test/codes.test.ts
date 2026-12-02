@@ -333,7 +333,8 @@ describe('Merging devices', () => {
     });
     expect(merged.body.codes.map((c: any) => c.protocol)).toEqual(['matter', 'homekit']);
     expect(merged.body.tags.map((t: any) => t.name).sort()).toEqual(['Apple Home', 'Thread']);
-    expect(merged.body.stickerImagePath).toMatch(new RegExp(`^${keep.id}-sticker-`));
+    // A copy under a new, random name (never built from an id).
+    expect(merged.body.stickerImagePath).toMatch(/^sticker-[0-9a-f-]{36}\.jpg$/);
     expect((await ctx.app.request(`/api/v1/devices/${keep.id}/images/sticker`)).status).toBe(200);
 
     // The other device is in Trash as a backup, and can't come back while its code is taken.

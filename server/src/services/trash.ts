@@ -1,6 +1,5 @@
-import fsp from 'node:fs/promises';
-import path from 'node:path';
 import type { PurgedDevice, RestoreResult, VaultStore } from '@pairbasket/shared';
+import type { UploadsFolder } from './uploads.js';
 
 export type { RestoreResult };
 
@@ -20,7 +19,7 @@ export class TrashService {
 
   constructor(
     private readonly store: VaultStore,
-    private readonly uploadsDir: string,
+    private readonly uploads: UploadsFolder,
     readonly retentionDays: number
   ) {}
 
@@ -89,7 +88,7 @@ export class TrashService {
   private async deleteFiles(purged: PurgedDevice[]): Promise<number> {
     for (const row of purged) {
       for (const rel of [row.sticker, row.device]) {
-        if (rel) await fsp.unlink(path.join(this.uploadsDir, path.basename(rel))).catch(() => {});
+        await this.uploads.remove(rel);
       }
     }
     return purged.length;
