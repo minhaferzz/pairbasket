@@ -238,6 +238,20 @@ export class PhotoStore {
   }
 }
 
+/** The longest side a kept photo is stored at: plenty to read a sticker, a fraction of a camera photo's size. */
+export const PHOTO_MAX_SIDE = 1600;
+
+/**
+ * The size to shrink a photo to so its longest side is at most `max`, keeping its shape.
+ * Null when it's already that small (it's kept as it is).
+ */
+export function fitWithin(width: number, height: number, max = PHOTO_MAX_SIDE): { width: number; height: number } | null {
+  const longest = Math.max(width, height);
+  if (!(longest > max)) return null;
+  const scale = max / longest;
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
+
 /** The image type from a file's first bytes: JPEG, PNG or WebP (what the server keeps), else null. */
 export function imageType(bytes: Uint8Array): 'image/jpeg' | 'image/png' | 'image/webp' | null {
   const at = (i: number) => bytes[i] ?? -1;

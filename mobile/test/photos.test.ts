@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { imageType } from '../src/lib/photos';
+import { fitWithin, imageType } from '../src/lib/photos';
 import { makePhone, makeServer } from './harness';
 
 const CHIP_QR = 'MT:Y.K9042C00KA0648G00';
@@ -160,5 +160,20 @@ describe('imageType', () => {
     // HEIC: an ISO media box ("ftypheic").
     expect(imageType(new TextEncoder().encode('\u0000\u0000\u0000\u0018ftypheic'))).toBeNull();
     expect(imageType(new Uint8Array([]))).toBeNull();
+  });
+});
+
+describe('fitWithin', () => {
+  it('shrinks the longest side to the limit, keeping the shape', () => {
+    expect(fitWithin(4032, 3024)).toEqual({ width: 1600, height: 1200 });
+    expect(fitWithin(3024, 4032)).toEqual({ width: 1200, height: 1600 });
+    expect(fitWithin(4000, 4000, 1000)).toEqual({ width: 1000, height: 1000 });
+  });
+
+  it('leaves a photo that’s already small enough, or has no size', () => {
+    expect(fitWithin(1600, 900)).toBeNull();
+    expect(fitWithin(800, 600)).toBeNull();
+    expect(fitWithin(0, 0)).toBeNull();
+    expect(fitWithin(Number.NaN, 100)).toBeNull();
   });
 });
