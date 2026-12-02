@@ -1,15 +1,30 @@
+import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, ImageIcon, ImagePlus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PickerSheet } from '@/components/PickerSheet';
+import { fitWithin } from '@/lib/photos';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
 
 /** JPEG quality for a kept photo: plenty for reading a sticker, a fraction of the size. */
-const QUALITY = 0.6;
+const QUALITY = 0.7;
+
+/**
+ * A copy of a photo shrunk so its longest side is at most PHOTO_MAX_SIDE, saved once as JPEG
+ * (in the cache folder). Its size is read from the image itself: a picker's width and height
+ * can be before the photo's rotation.
+ */
+async function shrinkPhoto(uri: string): Promise<string> {
+  const original = await ImageManipulator.manipulate(uri).renderAsync();
+  const size = fitWithin(original.width, original.height);
+  const image = size ? await ImageManipulator.manipulate(original).resize(size).renderAsync() : original;
+  return (await image.saveAsync({ compress: QUALITY, format: SaveFormat.JPEG })).uri;
+}
 
 /** Takes or chooses a photo. Resolves to its file uri, or null when cancelled or not allowed. */
 export async function pickPhoto(source: 'camera' | 'library'): Promise<string | null> {
@@ -22,7 +37,8 @@ export async function pickPhoto(source: 'camera' | 'library'): Promise<string | 
   }
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'],
-    quality: QUALITY,
+    // Full quality here: it's compressed once, when shrunk.
+    quality: 1,
     // JPEG rather than the library's HEIC on iPhone: the web app has to show it too.
     preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
   };
@@ -47,7 +63,14 @@ export function StickerPhoto({ deviceId, title }: { deviceId: string; title: str
       const picked = await pickPhoto(source);
       if (!picked) return;
       setBusy(true);
-      await setStickerPhoto(deviceId, picked);
+      const small = await shrinkPhoto(picked);
+      try {
+        await setStickerPhoto(deviceId, small);
+      } finally {
+        // The kept copy is in the app's photo folder now.
+        const temp = new File(small);
+        if (temp.exists) temp.delete();
+      }
     } catch (err) {
       Alert.alert('Couldn’t save the photo', err instanceof Error ? err.message : 'Try again.');
     } finally {
@@ -69,9 +92,13 @@ export function StickerPhoto({ deviceId, title }: { deviceId: string; title: str
           accessibilityLabel="Sticker photo"
           accessibilityHint="Replace or remove the photo"
           onPress={() => setMenu(true)}
+          disabled={busy}
           style={styles.card}>
-          <Text style={styles.title}>Sticker photo</Text>
-          <Image source={{ uri }} style={styles.photo} contentFit="contain" transition={150} />
+          <View style={styles.titleRow}>
+            <Text style={styles.title}>Sticker photo</Text>
+            {busy ? <ActivityIndicator size="small" color={colors.textMuted} accessibilityLabel="Saving the photo" /> : null}
+          </View>
+          <Image source={{ uri }} style={[styles.photo, busy && { opacity: 0.5 }]} contentFit="contain" transition={150} />
         </Pressable>
       ) : (
         <Pressable
@@ -130,6 +157,7 @@ const makeStyles = (colors: Colors) =>
       padding: 12,
       gap: 10,
     },
+    titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     title: { color: colors.textMuted, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },
     photo: { width: '100%', height: 240, borderRadius: 10, backgroundColor: colors.surfaceRaised },
     add: {
