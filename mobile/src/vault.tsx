@@ -15,10 +15,14 @@ import {
   type Connection,
   type CreateDeviceInput,
   type RestoreResult,
+  type BackupLogItem,
+  type ImportSummary,
+  type ServerSettings,
   type TrashedDevice,
   type UpdateDeviceInput,
 } from './lib/api';
 import { findServer, type Route } from './lib/route';
+import { downloadAndShare } from './lib/serverFiles';
 import * as store from './lib/storage';
 import {
   EMPTY_SNAPSHOT,
@@ -126,9 +130,25 @@ interface VaultContextValue {
   mergeDevices: (targetId: string, sourceIds: string[]) => Promise<Device>;
   createArea: (name: string) => Promise<string>;
   createCategory: (name: string) => Promise<string>;
+  /** Renames an area, category or tag. A tag renamed onto another's name merges into it. Needs the server. */
+  renameListItem: (kind: ListKind, id: string, name: string) => Promise<{ name: string; merged: boolean }>;
+  /** Deletes an area, category or tag; devices keep everything else. Needs the server. */
+  deleteListItem: (kind: ListKind, id: string) => Promise<void>;
+  /** The server-wide settings (Settings › General), and changing them. Need the server. */
+  getServerSettings: () => Promise<ServerSettings>;
+  updateServerSettings: (changes: { dclLookupEnabled?: boolean }) => Promise<ServerSettings>;
+  /** Settings › Backups: the server's backup log, a backup made now, and restoring a file. */
+  listBackups: () => Promise<BackupLogItem[]>;
+  backUpNow: () => Promise<BackupLogItem>;
+  restoreBackup: (bundle: unknown, opts: { dryRun: boolean; strategy: 'skip' | 'overwrite' }) => Promise<ImportSummary>;
+  /** Downloads a file from the server (a backup or an export) and opens the share sheet. */
+  shareServerFile: (path: string, filename: string, mimeType: string) => Promise<void>;
   removeQueued: (localId: string) => Promise<void>;
   addQueuedToExisting: (localId: string) => Promise<Device | null>;
 }
+
+/** The lists managed in Settings, as on the web app. */
+export type ListKind = 'areas' | 'categories' | 'tags';
 
 const VaultContext = createContext<VaultContextValue | null>(null);
 
@@ -541,6 +561,65 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     },
     [ensureApi, reach, commitSnapshot],
   );
+  const renameListItem = useCallback(
+    async (kind: ListKind, id: string, name: string) => {
+      const result = await reach(async () => {
+        const api = await ensureApi();
+        if (kind === 'areas') return { ...(await api.renameArea(id, name)), merged: false };
+        if (kind === 'categories') return { ...(await api.renameCategory(id, name)), merged: false };
+        return api.renameTag(id, name);
+      });
+      // Devices carry tag names, and a merge moves devices: re-read what changed.
+      await refreshCopy();
+      return { name: result.name, merged: result.merged };
+    },
+    [ensureApi, reach, refreshCopy],
+  );
+
+  const deleteListItem = useCallback(
+    async (kind: ListKind, id: string) => {
+      await reach(async () => {
+        const api = await ensureApi();
+        if (kind === 'areas') return api.deleteArea(id);
+        if (kind === 'categories') return api.deleteCategory(id);
+        return api.deleteTag(id);
+      });
+      await refreshCopy();
+    },
+    [ensureApi, reach, refreshCopy],
+  );
+
+  const getServerSettings = useCallback(
+    async () => reach(async () => (await ensureApi()).getSettings()),
+    [ensureApi, reach],
+  );
+
+  const updateServerSettings = useCallback(
+    async (changes: { dclLookupEnabled?: boolean }) => reach(async () => (await ensureApi()).updateSettings(changes)),
+    [ensureApi, reach],
+  );
+  const listBackups = useCallback(async () => reach(async () => (await ensureApi()).listBackups()), [ensureApi, reach]);
+
+  const backUpNow = useCallback(async () => reach(async () => (await ensureApi()).runBackupNow()), [ensureApi, reach]);
+
+  const restoreBackup = useCallback(
+    async (bundle: unknown, opts: { dryRun: boolean; strategy: 'skip' | 'overwrite' }) => {
+      const summary = await reach(async () => (await ensureApi()).importBundle(bundle, opts));
+      if (!opts.dryRun) await refreshCopy();
+      return summary;
+    },
+    [ensureApi, reach, refreshCopy],
+  );
+
+  const shareServerFile = useCallback(
+    async (path: string, filename: string, mimeType: string) => {
+      const api = await ensureApi();
+      await reach(() => downloadAndShare(api.authorized(path), filename, mimeType));
+    },
+    [ensureApi, reach],
+  );
+
+
 
   const removeQueued = useCallback(
     async (localId: string) => {
@@ -590,6 +669,14 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       mergeDevices,
       createArea,
       createCategory,
+      renameListItem,
+      deleteListItem,
+      getServerSettings,
+      updateServerSettings,
+      listBackups,
+      backUpNow,
+      restoreBackup,
+      shareServerFile,
       removeQueued,
       addQueuedToExisting,
     }),
@@ -621,6 +708,14 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       mergeDevices,
       createArea,
       createCategory,
+      renameListItem,
+      deleteListItem,
+      getServerSettings,
+      updateServerSettings,
+      listBackups,
+      backUpNow,
+      restoreBackup,
+      shareServerFile,
       removeQueued,
       addQueuedToExisting,
     ],

@@ -148,6 +148,41 @@ export function parseConnectionQr(data: string): Connection | null {
   }
 }
 
+/** The server-wide settings the phone shows, as in the web app's Settings (a subset of the response). */
+export interface ServerSettings {
+  dclLookupEnabled: boolean;
+  hasApiKey: boolean;
+  /** When automatic backups run (cron), and how many are kept. Set on the container. */
+  autoBackupCron: string;
+  autoBackupRetention: number;
+}
+
+/** One entry in the server's backup log (Settings › Backups). */
+export interface BackupLogItem {
+  id: string;
+  kind: string;
+  status: string;
+  sizeBytes: number | null;
+  createdAt: string;
+  errorMessage: string | null;
+  /** False once the server has removed the files: only the newest few are kept. */
+  available: boolean;
+}
+
+/** What a restore did, or would do (a dry run). */
+export interface ImportSummary {
+  dryRun: boolean;
+  strategy: 'skip' | 'overwrite';
+  totalInFile: number;
+  added: number;
+  updated: number;
+  skipped: number;
+  restored: number;
+  invalid: number;
+  areasCreated: number;
+  categoriesCreated: number;
+}
+
 export function createApi(connection: Connection, fetchImpl: typeof fetch = fetch) {
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const controller = new AbortController();
@@ -217,6 +252,27 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
       request<Device>('/api/v1/devices/merge', json('POST', { targetId, sourceIds })),
     createArea: (name: string) => request<Area>('/api/v1/areas', json('POST', { name })),
     createCategory: (name: string) => request<Category>('/api/v1/categories', json('POST', { name })),
+    renameArea: (id: string, name: string) => request<Area>(`/api/v1/areas/${id}`, json('PATCH', { name })),
+    deleteArea: (id: string) => request<{ ok: true }>(`/api/v1/areas/${id}`, { method: 'DELETE' }),
+    renameCategory: (id: string, name: string) =>
+      request<Category>(`/api/v1/categories/${id}`, json('PATCH', { name })),
+    deleteCategory: (id: string) => request<{ ok: true }>(`/api/v1/categories/${id}`, { method: 'DELETE' }),
+    /** Renaming onto another tag's name merges the two; `merged` says which happened. */
+    renameTag: (id: string, name: string) =>
+      request<Tag & { merged: boolean }>(`/api/v1/tags/${id}`, json('PATCH', { name })),
+    deleteTag: (id: string) => request<{ ok: true }>(`/api/v1/tags/${id}`, { method: 'DELETE' }),
+    getSettings: () => request<ServerSettings>('/api/v1/settings'),
+    listBackups: () => request<BackupLogItem[]>('/api/v1/backups'),
+    runBackupNow: () => request<BackupLogItem>('/api/v1/backups/now', { method: 'POST' }),
+    importBundle: (bundle: unknown, opts: { dryRun: boolean; strategy: 'skip' | 'overwrite' }) =>
+      request<ImportSummary>(`/api/v1/import?dryRun=${opts.dryRun}&strategy=${opts.strategy}`, json('POST', bundle)),
+    /** A server address and the headers that open it, for a file the phone downloads itself. */
+    authorized: (path: string) => ({
+      url: `${connection.serverUrl}${path}`,
+      headers: { Authorization: `Bearer ${connection.apiKey}` },
+    }),
+    updateSettings: (changes: { dclLookupEnabled?: boolean }) =>
+      request<ServerSettings>('/api/v1/settings', json('PATCH', changes)),
   };
 }
 

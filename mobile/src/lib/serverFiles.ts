@@ -1,0 +1,46 @@
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+
+/**
+ * Files to and from the server, for Settings › Backups. Downloads land in the cache and open
+ * the share sheet, so a copy can go to Files, Drive, email or another app.
+ */
+export async function downloadAndShare(
+  source: { url: string; headers: Record<string, string> },
+  filename: string,
+  mimeType: string,
+): Promise<void> {
+  let file: File;
+  try {
+    file = await File.downloadFileAsync(source.url, new File(Paths.cache, filename), {
+      headers: source.headers,
+      idempotent: true,
+    });
+  } catch (err) {
+    // Not a NetworkError: the server may well have answered (an old backup since removed).
+    throw new Error(`Couldn’t download ${filename}. ${err instanceof Error ? err.message : ''}`.trim());
+  }
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing isn’t available on this phone.');
+  await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: filename });
+}
+
+/** Lets the person choose a backup file, and reads it. Null when they cancel. */
+export async function chooseBackupFile(): Promise<{ name: string; text: string } | null> {
+  // Loaded here rather than at the top: an app built before the picker was added would
+  // otherwise fail on startup, not just here.
+  let DocumentPicker: typeof import('expo-document-picker');
+  try {
+    DocumentPicker = await import('expo-document-picker');
+  } catch {
+    throw new Error('Choosing a file needs a newer build of the app. Rebuild it, then try again.');
+  }
+  const picked = await DocumentPicker.getDocumentAsync({
+    // Any file: phones often label a .json as plain text or unknown. The contents are checked after.
+    type: '*/*',
+    copyToCacheDirectory: true,
+    multiple: false,
+  });
+  const asset = picked.canceled ? null : picked.assets[0];
+  if (!asset) return null;
+  return { name: asset.name, text: await new File(asset.uri).text() };
+}

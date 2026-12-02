@@ -55,6 +55,8 @@ function RootStack() {
         <Stack.Screen name="merge" options={{ presentation: 'modal' }} />
         <Stack.Screen name="add-code/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="trash" options={{ headerShown: true, title: 'Trash' }} />
+        <Stack.Screen name="lists/[kind]" options={{ headerShown: true, title: '' }} />
+        <Stack.Screen name="backups" options={{ headerShown: true, title: 'Backups' }} />
       </Stack.Protected>
       <Stack.Protected guard={!ready}>
         <Stack.Screen name="connect" />

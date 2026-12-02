@@ -29,6 +29,12 @@ your devices on the phone so codes open offline, and queues devices added while 
   Undo), as in the web app. Needs the server; devices waiting to sync can't be selected.
 - **Trash:** Settings › Trash lists deleted devices with Restore, Delete permanently and
   Empty, as in the web app. It needs the server; nothing in Trash is kept on the phone.
+- **Settings** matches the web app's: General (theme, and the server-wide maker and model
+  lookup), Areas, Categories and Tags (add, rename, delete; renaming a tag onto another
+  merges them), Backups (Back up now, download a backup or a copy through the share sheet,
+  and Restore from a backup .json with a preview first), Trash, and a link to the API docs.
+  These need the server. Restore uses `expo-document-picker`, so it needs a build made
+  after it was added (`npm run android:fresh`).
 - **Scan:** the native camera with torch and, on iPhone, the close-up (ultra-wide) lens.
   Codes are decoded on the phone with `../shared`, so scanning works offline. **Choose
   photo** reads the QR from a photo already on the phone (a sticker photographed before the
