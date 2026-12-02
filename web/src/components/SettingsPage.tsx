@@ -183,6 +183,9 @@ export function SettingsPage({
     areas: areas.length,
     categories: categories.length,
     tags: tags.length,
+    // Backups that can be restored from; failed runs and removed files are listed but not counted.
+    backups: backups.filter((b) => b.available).length,
+    ...(trashItems ? { trash: trashItems.length } : {}),
   };
   const current = SECTIONS.find((s) => s.key === shown)!;
 
@@ -307,6 +310,8 @@ export function SettingsPage({
     }
     // A server from before phone keys has no list; the card stays hidden.
     api.listPhoneKeys().then(setPhones, () => setPhones(null));
+    // For the count beside Trash. Trash itself loads again, with errors shown, when opened.
+    api.listTrash().then(setTrashItems, () => undefined);
   };
 
   const revokePhone = (phone: PhoneKey) => {

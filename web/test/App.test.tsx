@@ -436,7 +436,7 @@ describe('App · Settings page', () => {
     expect(screen.queryByText('Desk Lamp')).toBeNull();
 
     const nav = within(screen.getByRole('navigation', { name: 'Settings sections' }));
-    await user.click(nav.getByRole('button', { name: 'Backups' }));
+    await user.click(nav.getByRole('button', { name: /^Backups/ }));
     expect(window.location.hash).toBe('#settings/backups');
 
     // The browser's Back button: one step to the list, another to the vault.

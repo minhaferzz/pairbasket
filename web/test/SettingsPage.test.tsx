@@ -88,7 +88,7 @@ function renderSettings(devices = [makeDevice()]) {
 const nav = () => within(screen.getByRole('navigation', { name: 'Settings sections' }));
 
 async function openTrash(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(nav().getByRole('button', { name: 'Trash' }));
+  await user.click(nav().getByRole('button', { name: /^Trash/ }));
   await screen.findByText('Desk Lamp');
 }
 
@@ -104,7 +104,7 @@ describe('Settings · Trash', () => {
   it('shows an empty state when Trash is empty', async () => {
     vi.mocked(api.listTrash).mockResolvedValue([]);
     const { user } = renderSettings();
-    await user.click(nav().getByRole('button', { name: 'Trash' }));
+    await user.click(nav().getByRole('button', { name: /^Trash/ }));
     expect(await screen.findByText('Trash is empty.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Empty Trash/ })).toBeNull();
   });
@@ -210,7 +210,7 @@ describe('Settings · Backups', () => {
 
   async function openBackups() {
     const out = renderSettings();
-    await out.user.click(nav().getByRole('button', { name: 'Backups' }));
+    await out.user.click(nav().getByRole('button', { name: /^Backups/ }));
     return out;
   }
 
@@ -312,6 +312,9 @@ describe('Settings · the page', () => {
       'Phones',
       'API key',
     ]);
+    // Trash's count: the two trashed devices. Backups: none yet.
+    await waitFor(() => expect(nav().getByRole('button', { name: /Trash/ }).textContent).toBe('Trash2'));
+    expect(nav().getByRole('button', { name: /Backups/ }).textContent).toBe('Backups0');
     // Nothing chosen yet: wider screens show General, but no section is marked as the current page.
     expect(screen.getByRole('heading', { name: 'General' })).toBeTruthy();
     expect(nav().queryByRole('button', { current: 'page' })).toBeNull();
@@ -337,7 +340,7 @@ describe('Settings · the page', () => {
     await openTrash(user);
     await user.click(screen.getByRole('button', { name: /Empty Trash/ }));
     expect(await screen.findByText('Disk full')).toBeTruthy();
-    await user.click(nav().getByRole('button', { name: 'Backups' }));
+    await user.click(nav().getByRole('button', { name: /^Backups/ }));
     expect(screen.queryByText('Disk full')).toBeNull();
   });
 
