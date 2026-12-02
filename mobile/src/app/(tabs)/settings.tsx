@@ -203,7 +203,7 @@ export default function SettingsScreen() {
                         : 'Connected away from home'}
                   </Text>
                 </View>
-                <Text style={styles.sub} numberOfLines={3}>
+                <Text style={styles.sub} numberOfLines={4}>
                   {lastSyncError && !syncing ? lastSyncError : `Synced ${when(lastSyncedAt)}`}
                 </Text>
               </View>

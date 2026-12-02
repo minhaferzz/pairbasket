@@ -1,6 +1,7 @@
 import { lookupIdsFor, parsePairingInput, type Device, type Protocol } from '@pairbasket/shared';
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
+import * as PhoneInfo from 'expo-device';
 import { addNetworkStateListener } from 'expo-network';
 import { openDatabaseSync } from 'expo-sqlite';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -27,7 +28,7 @@ import { lookupDcl } from './lib/dcl';
 import { prepareVaultDb } from './lib/localDb';
 import { EMPTY_SNAPSHOT, LocalVault, type ListKind, type VaultSnapshot } from './lib/localVault';
 import { appPhotoFiles, photoTransport } from './lib/photoFiles';
-import { findServer, type Route } from './lib/route';
+import { findServer, phoneKeyParts, type Route } from './lib/route';
 import { downloadAndShare, shareTextFile } from './lib/serverFiles';
 import * as store from './lib/storage';
 import type { MergePreview, SyncTransport } from './lib/syncEngine';
@@ -79,8 +80,17 @@ export class OutdatedServerError extends Error {
   }
 }
 
-/** Why no address could be used: an old server, the wrong server or key, or no answer at all. */
-function notFoundError(found: { outdated: boolean; unrecognized: boolean }): Error {
+/** This phone's own key was revoked in the web app (Settings › Mobile app & API). */
+export class KeyRevokedError extends Error {
+  constructor() {
+    super('This phone was disconnected from PairBasket in the web app. Your codes are safe on this phone; connect it again to sync.');
+    this.name = 'KeyRevokedError';
+  }
+}
+
+/** Why no address could be used: a revoked key, an old server, the wrong server or key, or no answer. */
+function notFoundError(found: { outdated: boolean; unrecognized: boolean; revoked?: boolean }): Error {
+  if (found.revoked) return new KeyRevokedError();
   if (found.outdated) return new OutdatedServerError();
   if (found.unrecognized) return new UnrecognizedServerError();
   return new NetworkError();
@@ -103,6 +113,21 @@ export interface ConnectPlan {
   serverDevices: number;
   /** When this phone has devices of its own: what merging the two vaults would do. */
   merge: MergePreview | null;
+}
+
+/**
+ * Swaps the main key from the web app's QR for a key of this phone's own, named after the
+ * phone, so it can be revoked on its own. A server from before phone keys keeps the main key.
+ */
+async function withPhoneKey(api: Api, connection: Connection): Promise<Connection> {
+  if (phoneKeyParts(connection.apiKey)) return connection;
+  try {
+    const { token } = await api.createPhoneKey(PhoneInfo.modelName ?? PhoneInfo.deviceName ?? 'Phone');
+    return { ...connection, apiKey: token };
+  } catch (err) {
+    if (err instanceof ApiClientError && err.status === 404) return connection;
+    throw err;
+  }
 }
 
 /** A change is synced this long after it's made, so a burst of edits goes in one push. */
@@ -200,6 +225,7 @@ const transportFor = (api: Api): SyncTransport => ({
 /** A sync failure in words for Settings and the device list. */
 function describeSyncError(err: unknown): string {
   if (err instanceof NetworkError) return 'Couldn’t reach PairBasket. Changes are saved on this phone and will sync later.';
+  if (err instanceof ApiClientError && err.code === 'KEY_REVOKED') return new KeyRevokedError().message;
   if (err instanceof ApiClientError && err.status === 401) {
     return 'PairBasket didn’t accept this phone’s key. Connect again with a fresh QR from the web app.';
   }
@@ -295,6 +321,17 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         do {
           syncAgainRef.current = false;
           const api = await ensureApi(true);
+          // Connected with the main key (before phone keys, or a server that was older): swap
+          // it for this phone's own key now, quietly. The sync below uses the new key.
+          const c: Connection = connectionRef.current!;
+          if (!phoneKeyParts(c.apiKey)) {
+            const next: Connection = await withPhoneKey(api, c).catch(() => c);
+            if (next !== c) {
+              await store.saveConnection(next);
+              connectionRef.current = next;
+              setConnection(next);
+            }
+          }
           const summary = await local.sync.run(transportFor(api), options);
           // Photos after the vault, so new devices are on the server before their photos.
           show();
@@ -419,6 +456,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const connect = useCallback(
     async (plan: ConnectPlan) => {
       const local = vault();
+      // This phone gets its own key; the main key from the QR isn't kept.
+      const found = await findServer(plan.connection, routeDeps);
+      if (!found.route) throw notFoundError(found);
+      const connection = await withPhoneKey(createApi({ ...plan.connection, serverUrl: found.route.url }), plan.connection);
+      plan = { ...plan, connection };
       await store.saveConnection(plan.connection);
       // The phone's own records go to the server first; then everything comes back merged.
       const s = local.store;

@@ -40,8 +40,10 @@ a code).
   touched and synced on launch, on return to the app, when the network comes back, on pull
   to refresh, and a moment after the change. Everything works offline; changes wait on the
   phone. See `src/lib/syncEngine.ts` and the server's `/api/v1/sync/*`.
-- The key is kept in the Keychain or Keystore, and is only sent to a server that first
-  proves it holds the key (`POST /api/v1/auth/proof`).
+- The phone swaps the QR's main key for a key of its own (`POST /api/v1/auth/devices`), named
+  after the phone, so it can be disconnected on its own in the web app's Settings › Mobile app &
+  API. The key is kept in the Keychain or Keystore, and is only sent to a server that first
+  proves it holds it (`POST /api/v1/auth/proof`).
 - Plain `http://` is only allowed for home-network addresses (private IPs, Tailscale,
   `.local`, single-label names). If the web app was opened on its self-signed HTTPS port,
   open it over plain HTTP on your LAN before showing the QR, or type the address.

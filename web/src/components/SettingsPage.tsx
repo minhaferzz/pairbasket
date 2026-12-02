@@ -22,6 +22,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   api,
   type BackupLogItem,
+  type PhoneKey,
   type SettingsState,
   type TrashedDevice,
 } from '../lib/api.js';
@@ -286,6 +287,8 @@ export function SettingsPage({
     });
   };
 
+  const [phones, setPhones] = useState<PhoneKey[] | null>(null);
+
   const loadData = async () => {
     try {
       const [s, b] = await Promise.all([api.getSettings(), api.listBackups()]);
@@ -294,6 +297,19 @@ export function SettingsPage({
     } catch {
       // ignore
     }
+    // A server from before phone keys has no list; the card stays hidden.
+    api.listPhoneKeys().then(setPhones, () => setPhones(null));
+  };
+
+  const revokePhone = (phone: PhoneKey) => {
+    if (!window.confirm(`Disconnect ${phone.name}? It stops syncing until it’s connected again. Its codes stay on the phone.`)) {
+      return;
+    }
+    void runAction('Could not disconnect the phone', async () => {
+      await api.revokePhoneKey(phone.id);
+      setPhones((list) => (list ?? []).filter((p) => p.id !== phone.id));
+      setMessage(`${phone.name} was disconnected.`);
+    });
   };
 
   useEffect(() => {
@@ -858,7 +874,8 @@ export function SettingsPage({
               {settings?.hasApiKey && !mobileQrPayload && (
                 <div className="text-slate-500 dark:text-slate-400">
                   A key is set. Click <strong>Rotate key</strong> to replace it and reveal a new QR
-                  pairing code — rotating also signs out every browser session.
+                  pairing code — rotating also signs out every browser session. Phones connected
+                  with their own key keep working; disconnect them one by one below.
                 </div>
               )}
 
@@ -888,6 +905,46 @@ export function SettingsPage({
                 </div>
               )}
             </div>
+            {phones && (
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-night-700 space-y-2.5">
+                <div>
+                  <div className="font-semibold text-sm flex items-center gap-1.5">
+                    <Smartphone className="w-4 h-4 text-brand-500" />
+                    Connected phones
+                  </div>
+                  <div className="text-slate-500 dark:text-slate-400">
+                    Each phone gets a key of its own when it connects. Disconnect a lost or old one
+                    here; the others keep syncing.
+                  </div>
+                </div>
+                {phones.length === 0 ? (
+                  <div className="text-slate-500 dark:text-slate-400">No phones yet.</div>
+                ) : (
+                  <ul className="divide-y divide-slate-200 dark:divide-night-700">
+                    {phones.map((phone) => (
+                      <li key={phone.id} className="flex items-center justify-between gap-3 py-2">
+                        <div className="min-w-0">
+                          <div className="font-medium text-sm truncate">{phone.name}</div>
+                          <div className="text-slate-500 dark:text-slate-400">
+                            Connected {new Date(phone.createdAt).toLocaleDateString()}
+                            {phone.lastUsedAt
+                              ? ` · last synced ${new Date(phone.lastUsedAt).toLocaleString()}`
+                              : ''}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => revokePhone(phone)}
+                          className="px-3 py-1.5 rounded-lg border border-red-500/30 text-red-600 dark:text-red-400 font-medium cursor-pointer shrink-0"
+                        >
+                          Disconnect
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             <div className="p-3.5 rounded-xl bg-slate-100 dark:bg-night-800 border border-slate-200 dark:border-night-700 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="font-semibold text-sm flex items-center gap-1.5">

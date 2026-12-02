@@ -281,6 +281,12 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
       request<{ results: SyncOpResult[] }>(`/api/v1/sync/push${dryRun ? '?dryRun=true' : ''}`, json('POST', body)),
     /** What changed on the server after `since`, a page at a time. */
     syncPull: (since: number, limit: number) => request<PullResponse>(`/api/v1/sync/pull?since=${since}&limit=${limit}`),
+    /**
+     * Asks for a key of this phone's own, with the main key (when connecting). It replaces the
+     * main key on the phone, so the phone can be cut off on its own in the web app.
+     */
+    createPhoneKey: (name: string) =>
+      request<{ id: string; token: string }>('/api/v1/auth/devices', json('POST', { name })),
     /** Removes a device's sticker photo on the server. A device it doesn't have is fine. */
     async deletePhoto(deviceId: string): Promise<void> {
       try {

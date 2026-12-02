@@ -85,6 +85,14 @@ export interface ImportSummary {
 
 export type TrashedDevice = Device & { deletedAt: string; purgeAt: string };
 
+/** A phone with its own key: made when it connected, revocable on its own. */
+export interface PhoneKey {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
 export const api = {
   getMeta: () => request<MetaResponse>('/api/v1/meta'),
 
@@ -272,6 +280,10 @@ export const api = {
   runBackupNow: () => request<BackupLogItem>('/api/v1/backups/now', { method: 'POST' }),
 
   getSettings: () => request<SettingsState>('/api/v1/settings'),
+  /** Phones connected with a key of their own (Settings › Mobile app & API). */
+  listPhoneKeys: () => request<PhoneKey[]>('/api/v1/auth/devices'),
+  revokePhoneKey: (id: string) =>
+    request<{ ok: true }>(`/api/v1/auth/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   updateSettings: (data: {
     dclLookupEnabled?: boolean;
     rotateApiKey?: boolean;

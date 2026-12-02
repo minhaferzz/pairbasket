@@ -58,6 +58,7 @@ import {
 import { BackupService } from './services/backup.js';
 import { DclService } from './services/dcl.js';
 import { VaultMirrorService } from './services/mirror.js';
+import { DeviceTokenService } from './services/deviceTokens.js';
 import { TrashService } from './services/trash.js';
 
 export interface ServerContext {
@@ -297,12 +298,14 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
   // Protect all /api/v1/* endpoints except /api/v1/openapi.json
   // One failure count per client for every way of presenting the key.
   const credentialFailures = new FailureLimiter();
+  const deviceTokens = new DeviceTokenService(sqlite);
   const authMiddleware = createAuthMiddleware({
     sqlite,
     authMode: config.authMode,
     envApiKey: config.apiKey,
     trustedProxyIps: config.trustedProxyIps,
     failureLimiter: credentialFailures,
+    deviceTokens,
   });
   // The unlock endpoint has to be reachable without credentials — it is how they are obtained.
   const UNAUTHENTICATED_PATHS = new Set(['/api/v1/openapi.json', '/api/v1/auth/session', '/api/v1/auth/proof']);
@@ -393,27 +396,115 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       security: [],
       summary: 'Prove this server holds the API key (HMAC of a client nonce)',
       description:
-        'Returns HMAC-SHA256(apiKey, "pairbasket-server-proof:v1:" + nonce) as hex. Clients compare it with their own computation before sending the key.',
+        'Returns HMAC-SHA256(apiKey, "pairbasket-server-proof:v1:" + nonce) as hex. Clients compare it with their own computation before sending the key. ' +
+        'A phone with its own key (`pbd.<tokenId>.<secret>`) sends its `tokenId`; the HMAC is then keyed with the SHA-256 (hex) of its secret.',
       request: {
         body: {
           content: {
             'application/json': {
-              schema: z.object({ nonce: z.string().regex(/^[A-Za-z0-9_-]{16,128}$/) }),
+              schema: z.object({
+                nonce: z.string().regex(/^[A-Za-z0-9_-]{16,128}$/),
+                tokenId: z.string().max(100).optional(),
+              }),
             },
           },
         },
       },
       responses: {
         200: { description: 'Proof', content: { 'application/json': { schema: z.object({ proof: z.string() }) } } },
+        404: { description: 'That phone key was revoked', content: { 'application/json': { schema: ApiErrorSchema } } },
         409: { description: 'No API key is set', content: { 'application/json': { schema: ApiErrorSchema } } },
       },
     }),
     (c) => {
+      const { nonce, tokenId } = c.req.valid('json');
+      if (tokenId) {
+        const hash = deviceTokens.secretHash(tokenId);
+        if (!hash) {
+          return c.json(jsonError('KEY_REVOKED', 'This phone’s key was revoked. Connect it again.'), 404);
+        }
+        return c.json({ proof: serverProof(hash, nonce) }, 200);
+      }
       const activeKey = getActiveApiKey(sqlite, config.apiKey);
       if (!activeKey) {
         return c.json(jsonError('NO_API_KEY', 'PairBasket has no API key yet. Generate one in Settings › Mobile app & API.'), 409);
       }
-      return c.json({ proof: serverProof(activeKey, c.req.valid('json').nonce) }, 200);
+      return c.json({ proof: serverProof(activeKey, nonce) }, 200);
+    }
+  );
+
+  // Phones' own keys: made when a phone connects, listed and revoked in Settings.
+  const DeviceKeySchema = z.object({
+    id: z.string(),
+    name: z.string(),
+    createdAt: z.string(),
+    lastUsedAt: z.string().nullable(),
+  });
+  /** A phone signed in with its own key can't make, see or revoke keys. */
+  const fromPhoneKey = (c: { req: { header: (name: string) => string | undefined } }) =>
+    /^bearer\s+pbd\./i.test(c.req.header('authorization') ?? '');
+  const phoneKeyForbidden = () =>
+    jsonError('FORBIDDEN', 'Phone keys are managed in the web app, in Settings › Mobile app & API.');
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/auth/devices',
+      tags: ['System'],
+      summary: 'Make a key for one phone',
+      description:
+        'Called by the mobile app when it connects, with the main API key. The returned `token` replaces the main key on that phone, so it can be revoked on its own. It is shown only here.',
+      request: {
+        body: { content: { 'application/json': { schema: z.object({ name: z.string().trim().min(1).max(100) }) } } },
+      },
+      responses: {
+        201: {
+          description: 'The new key',
+          content: { 'application/json': { schema: DeviceKeySchema.extend({ token: z.string() }) } },
+        },
+        403: { description: 'Called with a phone key', content: { 'application/json': { schema: ApiErrorSchema } } },
+      },
+    }),
+    (c) => {
+      if (fromPhoneKey(c)) return c.json(phoneKeyForbidden(), 403);
+      return c.json(deviceTokens.create(c.req.valid('json').name), 201);
+    }
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/auth/devices',
+      tags: ['System'],
+      summary: 'Phones with their own key',
+      responses: {
+        200: { description: 'Connected phones', content: { 'application/json': { schema: z.array(DeviceKeySchema) } } },
+        403: { description: 'Called with a phone key', content: { 'application/json': { schema: ApiErrorSchema } } },
+      },
+    }),
+    (c) => {
+      if (fromPhoneKey(c)) return c.json(phoneKeyForbidden(), 403);
+      return c.json(deviceTokens.list(), 200);
+    }
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/api/v1/auth/devices/{id}',
+      tags: ['System'],
+      summary: 'Revoke one phone’s key',
+      request: { params: z.object({ id: z.string() }) },
+      responses: {
+        200: { description: 'Revoked', content: { 'application/json': { schema: z.object({ ok: z.literal(true) }) } } },
+        403: { description: 'Called with a phone key', content: { 'application/json': { schema: ApiErrorSchema } } },
+        404: { description: 'No such key', content: { 'application/json': { schema: ApiErrorSchema } } },
+      },
+    }),
+    (c) => {
+      if (fromPhoneKey(c)) return c.json(phoneKeyForbidden(), 403);
+      if (!deviceTokens.revoke(c.req.valid('param').id)) return c.json(jsonError('NOT_FOUND', 'No such phone key.'), 404);
+      return c.json({ ok: true as const }, 200);
     }
   );
 

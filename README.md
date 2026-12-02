@@ -155,7 +155,7 @@ The app keeps a copy of your devices, so codes open and copy without the server.
 
 ## API
 
-Interactive docs are at `/api/docs`, and the OpenAPI 3.1 spec at `/api/v1/openapi.json`, so you can generate a typed client from it. Apps authenticate with `Authorization: Bearer <key>`.
+Interactive docs are at `/api/docs`, and the OpenAPI 3.1 spec at `/api/v1/openapi.json`, so you can generate a typed client from it. Apps authenticate with `Authorization: Bearer <key>`. The mobile app trades the main key for a key of its own when it connects; Settings › Mobile app & API lists connected phones and disconnects any one of them.
 
 - **Codes.** Each device has a `codes` array, primary first and never empty. Create a device with `codes: [{ "payload": "MT:…" }]`, where `payload` is a scanned QR payload or typed digits (read by length unless you add `"protocol"`). `PATCH /api/v1/devices/{id}` with `codes` replaces the set: keep a code with `{ "id" }`, add one with `{ "payload" }`. `POST` and `DELETE /api/v1/devices/{id}/codes` add or remove a single code. `POST /api/v1/parse` checks a code without saving it, and `POST /api/v1/devices/merge` folds devices into one.
 - **Sync.** For an app that keeps its own copy: `GET /api/v1/sync/pull?since=<seq>` returns every device, area, category and tag changed after that number, and the ones deleted for good, a page at a time. `POST /api/v1/sync/push` applies the app's changes in order and answers each (`applied`, `merged` into an existing record, `gone`, or `invalid`); a retried push is answered the same way, never applied twice. `GET /api/v1/meta` returns `syncSeq`. The older `GET /api/v1/devices?updatedSince=<time>` still works. `SYNC_TOMBSTONE_MAX` (default 50,000) caps how many deletions are remembered for apps.

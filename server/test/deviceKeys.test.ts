@@ -1,0 +1,115 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createPairBasketServer, type ServerContext } from '../src/app.js';
+import { loadConfig } from '../src/config.js';
+import { SERVER_PROOF_LABEL } from '../src/middleware/auth.js';
+
+const MAIN_KEY = 'main-key-0123456789abcdefghij';
+const tempDirs: string[] = [];
+const contexts: ServerContext[] = [];
+
+function server() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pairbasket-keys-'));
+  tempDirs.push(dir);
+  const ctx = createPairBasketServer(
+    loadConfig({
+      dataDir: dir,
+      dclLookupEnabled: false,
+      autoJsonMirror: false,
+      webDistDir: path.join(dir, 'no-web'),
+      authMode: 'apikey',
+      apiKey: MAIN_KEY,
+    })
+  );
+  contexts.push(ctx);
+  return ctx;
+}
+
+afterEach(() => {
+  while (contexts.length) contexts.pop()!.close();
+  while (tempDirs.length) fs.rmSync(tempDirs.pop()!, { recursive: true, force: true });
+});
+
+async function call(ctx: ServerContext, method: string, url: string, key: string | null, body?: unknown) {
+  const headers: Record<string, string> = {};
+  if (key) headers.Authorization = `Bearer ${key}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await ctx.app.request(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: res.status, body: (await res.json()) as any };
+}
+
+const hmac = (key: string, nonce: string) =>
+  crypto.createHmac('sha256', key).update(`${SERVER_PROOF_LABEL}${nonce}`).digest('hex');
+
+describe('phone keys', () => {
+  it('are made with the main key, work like it, and show in the list', async () => {
+    const ctx = server();
+    const made = await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'iPhone 17 Pro' });
+    expect(made.status).toBe(201);
+    expect(made.body).toMatchObject({ name: 'iPhone 17 Pro', lastUsedAt: null });
+    expect(made.body.token).toMatch(/^pbd\.[0-9a-f-]+\.[A-Za-z0-9_-]{40,}$/);
+
+    expect((await call(ctx, 'GET', '/api/v1/meta', made.body.token)).status).toBe(200);
+    const list = await call(ctx, 'GET', '/api/v1/auth/devices', MAIN_KEY);
+    expect(list.body).toEqual([expect.objectContaining({ id: made.body.id, name: 'iPhone 17 Pro' })]);
+    expect(list.body[0].lastUsedAt).toBeTruthy();
+    // The secret is never stored or shown again.
+    expect(JSON.stringify(list.body)).not.toContain(made.body.token.split('.')[2]);
+  });
+
+  it('can’t make, list or revoke keys themselves', async () => {
+    const ctx = server();
+    const { token } = (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'Phone' })).body;
+    expect((await call(ctx, 'POST', '/api/v1/auth/devices', token, { name: 'Another' })).status).toBe(403);
+    expect((await call(ctx, 'GET', '/api/v1/auth/devices', token)).status).toBe(403);
+  });
+
+  it('stop working once revoked, with a reason the phone can show', async () => {
+    const ctx = server();
+    const keep = (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'Kept' })).body;
+    const lost = (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'Lost' })).body;
+    expect((await call(ctx, 'DELETE', `/api/v1/auth/devices/${lost.id}`, MAIN_KEY)).status).toBe(200);
+    const refused = await call(ctx, 'GET', '/api/v1/meta', lost.token);
+    expect(refused.status).toBe(401);
+    expect(refused.body.error.code).toBe('KEY_REVOKED');
+    // The other phone and the main key are unaffected.
+    expect((await call(ctx, 'GET', '/api/v1/meta', keep.token)).status).toBe(200);
+    expect((await call(ctx, 'GET', '/api/v1/meta', MAIN_KEY)).status).toBe(200);
+    expect((await call(ctx, 'DELETE', `/api/v1/auth/devices/${lost.id}`, MAIN_KEY)).status).toBe(404);
+  });
+
+  it('refuse a right id with a wrong secret', async () => {
+    const ctx = server();
+    const { id } = (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'Phone' })).body;
+    const forged = await call(ctx, 'GET', '/api/v1/meta', `pbd.${id}.${'x'.repeat(43)}`);
+    expect(forged.status).toBe(401);
+    expect(forged.body.error.code).toBe('UNAUTHORIZED');
+  });
+
+  it('get a server proof keyed with the hash of their secret, which the phone can check', async () => {
+    const ctx = server();
+    const { id, token } = (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'Phone' })).body;
+    const nonce = 'abcdefghijklmnop1234';
+    const res = await call(ctx, 'POST', '/api/v1/auth/proof', null, { nonce, tokenId: id });
+    const secretHash = crypto.createHash('sha256').update(token.split('.')[2]).digest('hex');
+    expect(res.body.proof).toBe(hmac(secretHash, nonce));
+    // The main key's proof is unchanged.
+    expect((await call(ctx, 'POST', '/api/v1/auth/proof', null, { nonce })).body.proof).toBe(hmac(MAIN_KEY, nonce));
+
+    await call(ctx, 'DELETE', `/api/v1/auth/devices/${id}`, MAIN_KEY);
+    const gone = await call(ctx, 'POST', '/api/v1/auth/proof', null, { nonce, tokenId: id });
+    expect(gone.status).toBe(404);
+    expect(gone.body.error.code).toBe('KEY_REVOKED');
+  });
+
+  it('survive rotating the main key', async () => {
+    const ctx = server();
+    const { token } = (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'Phone' })).body;
+    ctx.dbHandle.sqlite.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('api_key', 'rotated-key-0123456789abcdef')").run();
+    expect((await call(ctx, 'GET', '/api/v1/meta', MAIN_KEY)).status).toBe(401);
+    expect((await call(ctx, 'GET', '/api/v1/meta', token)).status).toBe(200);
+  });
+});

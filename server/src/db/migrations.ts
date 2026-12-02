@@ -277,6 +277,23 @@ export const MIGRATIONS: Migration[] = [
     name: 'sync',
     up: (sqlite) => addSyncSchema(toSqlDb(sqlite), (sql) => sqlite.exec(sql)),
   },
+  {
+    // A key of its own for each phone, so one can be cut off without changing the key every
+    // other app uses. Only a hash of each key's secret is kept (see services/deviceTokens.ts).
+    version: 7,
+    name: 'device_tokens',
+    up: (sqlite) => {
+      sqlite.exec(`
+        CREATE TABLE device_tokens (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          secret_hash TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          last_used_at TEXT
+        );
+      `);
+    },
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;
