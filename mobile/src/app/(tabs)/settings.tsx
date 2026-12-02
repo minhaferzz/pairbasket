@@ -101,6 +101,37 @@ export default function SettingsScreen() {
           Settings
         </Text>
 
+        <Section title="General">
+          <View style={styles.themeRow}>
+            <Text style={styles.themeLabel}>Theme</Text>
+            <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Theme">
+              {(['system', 'light', 'dark'] as ThemePreference[]).map((p) => (
+                <Pressable
+                  key={p}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: preference === p }}
+                  onPress={() => setPreference(p)}
+                  style={[styles.segment, preference === p && styles.segmentOn]}>
+                  <Text style={[styles.segmentText, preference === p && styles.segmentTextOn]}>
+                    {p === 'system' ? 'System' : p === 'light' ? 'Light' : 'Dark'}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+          <Row label="Look up maker and model" last>
+            <Switch
+              trackColor={{ false: colors.switchOff, true: colors.accent }}
+              thumbColor="#ffffff"
+              value={!!lookup}
+              disabled={lookup === null || lookupBusy || online === false}
+              onValueChange={(v) => void toggleLookup(v)}
+              accessibilityLabel="Look up maker and model"
+              accessibilityHint="For new Matter devices, from the CSA’s public product list"
+            />
+          </Row>
+        </Section>
+
         <Section title="Connection">
           <View style={styles.status}>
             <View style={{ flex: 1, gap: 3 }}>
@@ -140,37 +171,6 @@ export default function SettingsScreen() {
             last={!waiting}
           />
           {waiting ? <Row label="Waiting to sync" value={String(waiting)} last /> : null}
-        </Section>
-
-        <Section title="General">
-          <View style={styles.themeRow}>
-            <Text style={styles.themeLabel}>Theme</Text>
-            <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Theme">
-              {(['system', 'light', 'dark'] as ThemePreference[]).map((p) => (
-                <Pressable
-                  key={p}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: preference === p }}
-                  onPress={() => setPreference(p)}
-                  style={[styles.segment, preference === p && styles.segmentOn]}>
-                  <Text style={[styles.segmentText, preference === p && styles.segmentTextOn]}>
-                    {p === 'system' ? 'System' : p === 'light' ? 'Light' : 'Dark'}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-          <Row label="Look up maker and model" last>
-            <Switch
-              trackColor={{ false: colors.switchOff, true: colors.accent }}
-              thumbColor="#ffffff"
-              value={!!lookup}
-              disabled={lookup === null || lookupBusy || online === false}
-              onValueChange={(v) => void toggleLookup(v)}
-              accessibilityLabel="Look up maker and model"
-              accessibilityHint="For new Matter devices, from the CSA’s public product list"
-            />
-          </Row>
         </Section>
 
         <Section>
