@@ -37,9 +37,11 @@ export interface VaultSnapshot {
   areas: Area[];
   categories: Category[];
   tags: Tag[];
+  /** Devices in this phone's Trash. */
+  trashCount: number;
 }
 
-export const EMPTY_SNAPSHOT: VaultSnapshot = { devices: [], areas: [], categories: [], tags: [] };
+export const EMPTY_SNAPSHOT: VaultSnapshot = { devices: [], areas: [], categories: [], tags: [], trashCount: 0 };
 
 /** The store's refusal, as the same error the server's answer becomes, so screens handle both alike. */
 function asApiError(err: unknown): unknown {
@@ -114,6 +116,7 @@ export class LocalVault {
       areas: this.store.listAreas(),
       categories: this.store.listCategories(),
       tags: this.store.listTags(),
+      trashCount: this.store.listTrash().length,
     };
   }
 

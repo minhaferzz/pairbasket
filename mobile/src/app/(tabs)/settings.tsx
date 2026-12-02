@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -44,7 +44,24 @@ export default function SettingsScreen() {
     revoked,
     phoneLookup,
     setPhoneLookup,
+    listBackups,
   } = useVault();
+  // The server's backups that can be restored from, for the count beside Backups. Fetched
+  // each time Settings shows; none without a server, or while it can't be reached.
+  const [backupCount, setBackupCount] = useState<number | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (mode !== 'server' || revoked) return;
+      let live = true;
+      listBackups().then(
+        (list) => live && setBackupCount(list.filter((b) => b.available).length),
+        () => live && setBackupCount(null),
+      );
+      return () => {
+        live = false;
+      };
+    }, [mode, revoked, listBackups]),
+  );
   const [editing, setEditing] = useState<'home' | 'away' | null>(null);
   const { prefs, setRequireBiometrics } = useLock();
   const { preference, setPreference } = useTheme();
@@ -121,8 +138,12 @@ export default function SettingsScreen() {
             onPress={() => router.push('/lists/categories')}
           />
           <Row label="Tags" value={String(snapshot.tags.length)} onPress={() => router.push('/lists/tags')} />
-          <Row label="Backups" onPress={() => router.push('/backups')} />
-          <Row label="Trash" onPress={() => router.push('/trash')} last />
+          <Row
+            label="Backups"
+            value={mode === 'server' && !revoked && backupCount !== null ? String(backupCount) : undefined}
+            onPress={() => router.push('/backups')}
+          />
+          <Row label="Trash" value={String(snapshot.trashCount)} onPress={() => router.push('/trash')} last />
         </Section>
 
         {mode === 'local' ? (
