@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import * as WebBrowser from 'expo-web-browser';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
@@ -182,8 +183,20 @@ export default function SettingsScreen() {
             onPress={() => router.push('/lists/categories')}
           />
           <Row label="Tags" value={String(snapshot.tags.length)} onPress={() => router.push('/lists/tags')} />
+          <Row label="Backups" onPress={() => router.push('/backups')} />
           <Row label="Trash" onPress={() => router.push('/trash')} last />
         </Section>
+
+        {route ? (
+          <Section footer="Every route, to try out or build on. The OpenAPI spec is at /api/v1/openapi.json.">
+            <Row
+              label="API docs"
+              value={`${route.url.replace(/^https?:\/\//, '')}/api/docs`}
+              onPress={() => void WebBrowser.openBrowserAsync(`${route.url}/api/docs`)}
+              last
+            />
+          </Section>
+        ) : null}
 
         <Section title="Security" footer="Your key is kept in the phone’s secure storage.">
           <Row label={`Require ${Platform.OS === 'ios' ? 'Face ID' : 'unlock'}`} last>

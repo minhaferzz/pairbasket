@@ -15,11 +15,14 @@ import {
   type Connection,
   type CreateDeviceInput,
   type RestoreResult,
+  type BackupLogItem,
+  type ImportSummary,
   type ServerSettings,
   type TrashedDevice,
   type UpdateDeviceInput,
 } from './lib/api';
 import { findServer, type Route } from './lib/route';
+import { downloadAndShare } from './lib/serverFiles';
 import * as store from './lib/storage';
 import {
   EMPTY_SNAPSHOT,
@@ -134,6 +137,12 @@ interface VaultContextValue {
   /** The server-wide settings (Settings › General), and changing them. Need the server. */
   getServerSettings: () => Promise<ServerSettings>;
   updateServerSettings: (changes: { dclLookupEnabled?: boolean }) => Promise<ServerSettings>;
+  /** Settings › Backups: the server's backup log, a backup made now, and restoring a file. */
+  listBackups: () => Promise<BackupLogItem[]>;
+  backUpNow: () => Promise<BackupLogItem>;
+  restoreBackup: (bundle: unknown, opts: { dryRun: boolean; strategy: 'skip' | 'overwrite' }) => Promise<ImportSummary>;
+  /** Downloads a file from the server (a backup or an export) and opens the share sheet. */
+  shareServerFile: (path: string, filename: string, mimeType: string) => Promise<void>;
   removeQueued: (localId: string) => Promise<void>;
   addQueuedToExisting: (localId: string) => Promise<Device | null>;
 }
@@ -589,6 +598,27 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     async (changes: { dclLookupEnabled?: boolean }) => reach(async () => (await ensureApi()).updateSettings(changes)),
     [ensureApi, reach],
   );
+  const listBackups = useCallback(async () => reach(async () => (await ensureApi()).listBackups()), [ensureApi, reach]);
+
+  const backUpNow = useCallback(async () => reach(async () => (await ensureApi()).runBackupNow()), [ensureApi, reach]);
+
+  const restoreBackup = useCallback(
+    async (bundle: unknown, opts: { dryRun: boolean; strategy: 'skip' | 'overwrite' }) => {
+      const summary = await reach(async () => (await ensureApi()).importBundle(bundle, opts));
+      if (!opts.dryRun) await refreshCopy();
+      return summary;
+    },
+    [ensureApi, reach, refreshCopy],
+  );
+
+  const shareServerFile = useCallback(
+    async (path: string, filename: string, mimeType: string) => {
+      const api = await ensureApi();
+      await reach(() => downloadAndShare(api.authorized(path), filename, mimeType));
+    },
+    [ensureApi, reach],
+  );
+
 
 
   const removeQueued = useCallback(
@@ -643,6 +673,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       deleteListItem,
       getServerSettings,
       updateServerSettings,
+      listBackups,
+      backUpNow,
+      restoreBackup,
+      shareServerFile,
       removeQueued,
       addQueuedToExisting,
     }),
@@ -678,6 +712,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       deleteListItem,
       getServerSettings,
       updateServerSettings,
+      listBackups,
+      backUpNow,
+      restoreBackup,
+      shareServerFile,
       removeQueued,
       addQueuedToExisting,
     ],
