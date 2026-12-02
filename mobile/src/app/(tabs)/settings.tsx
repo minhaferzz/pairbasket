@@ -12,11 +12,11 @@ import type { ThemePreference } from '@/lib/storage';
 import { useVault } from '@/vault';
 
 function when(iso: string | null): string {
-  if (!iso) return 'Not yet';
+  if (!iso) return 'not yet';
   const d = new Date(iso);
   const sameDay = d.toDateString() === new Date().toDateString();
   return sameDay
-    ? `Today at ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+    ? `today at ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
     : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
@@ -60,27 +60,34 @@ export default function SettingsScreen() {
           Settings
         </Text>
 
-        <Section title="Server">
+        <Section
+          title="Connection"
+          footer="Home is tried first, then away (such as Tailscale). Codes open without the server, and devices saved offline sync on their own.">
           <View style={styles.status}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={[styles.dot, { backgroundColor: route ? colors.green : colors.amber }]} />
-              <Text style={styles.statusText}>
-                {!route
-                  ? online === false
-                    ? 'Can’t reach PairBasket'
-                    : 'Not connected'
-                  : route.name === 'home'
-                    ? 'Connected at home'
-                    : 'Connected away from home'}
+            <View style={{ flex: 1, gap: 3 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={[styles.dot, { backgroundColor: route ? colors.green : colors.amber }]} />
+                <Text style={styles.statusText}>
+                  {!route
+                    ? online === false
+                      ? 'Can’t reach PairBasket'
+                      : 'Not connected'
+                    : route.name === 'home'
+                      ? 'Connected at home'
+                      : 'Connected away from home'}
+                </Text>
+              </View>
+              <Text style={styles.sub} numberOfLines={2}>
+                {!route && lastSyncError && online !== false ? lastSyncError : `Synced ${when(snapshot.syncedAt)}`}
               </Text>
             </View>
-            {route ? (
-              <Text style={styles.url} selectable>
-                {route.url}
-              </Text>
-            ) : lastSyncError && online !== false ? (
-              <Text style={styles.url}>{lastSyncError}</Text>
-            ) : null}
+            <Button
+              title={syncing ? 'Syncing' : 'Sync now'}
+              busy={syncing}
+              disabled={syncing}
+              style={styles.syncButton}
+              onPress={() => void sync()}
+            />
           </View>
           <Row
             label="Home address"
@@ -91,23 +98,16 @@ export default function SettingsScreen() {
             label="Away address"
             value={connection?.awayUrl ? connection.awayUrl.replace(/^https?:\/\//, '') : 'Add'}
             onPress={() => setEditing('away')}
+            last={!waiting}
           />
-          <Row label="Devices" value={String(snapshot.devices.length)} />
-          <Row label="Waiting to sync" value={String(waiting)} last />
+          {waiting ? <Row label="Waiting to sync" value={String(waiting)} last /> : null}
         </Section>
 
-        <Text style={styles.footnote}>
-          The app tries the home address first, then the away address (such as Tailscale). Either one has to prove it
-          holds your key before the key is sent, so it never goes to another device at the same address.
-        </Text>
-
-        <Section footer="Deleted devices wait in Trash, with their photos, before they’re removed for good.">
+        <Section>
           <Row label="Trash" onPress={() => router.push('/trash')} last />
         </Section>
 
-        <Section
-          title="Security"
-          footer="The API key is kept in this phone’s secure storage (Keychain on iPhone, Keystore on Android).">
+        <Section title="Security" footer="Your key is kept in the phone’s secure storage.">
           <Row label={`Require ${Platform.OS === 'ios' ? 'Face ID' : 'unlock'}`} last>
             <Switch
               value={prefs.requireBiometrics}
@@ -119,32 +119,28 @@ export default function SettingsScreen() {
         </Section>
 
         <Section title="Appearance">
-          <View style={styles.segments} accessibilityRole="radiogroup">
-            {(['system', 'light', 'dark'] as ThemePreference[]).map((p) => (
-              <Pressable
-                key={p}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: preference === p }}
-                onPress={() => setPreference(p)}
-                style={[styles.segment, preference === p && styles.segmentOn]}>
-                <Text style={[styles.segmentText, preference === p && styles.segmentTextOn]}>
-                  {p === 'system' ? 'System' : p === 'light' ? 'Light' : 'Dark'}
-                </Text>
-              </Pressable>
-            ))}
+          <View style={styles.themeRow}>
+            <Text style={styles.themeLabel}>Theme</Text>
+            <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Theme">
+              {(['system', 'light', 'dark'] as ThemePreference[]).map((p) => (
+                <Pressable
+                  key={p}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: preference === p }}
+                  onPress={() => setPreference(p)}
+                  style={[styles.segment, preference === p && styles.segmentOn]}>
+                  <Text style={[styles.segmentText, preference === p && styles.segmentTextOn]}>
+                    {p === 'system' ? 'System' : p === 'light' ? 'Light' : 'Dark'}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
           </View>
         </Section>
 
-        <Section
-          title="Offline copy"
-          footer="Codes and labels open without your server. New devices saved offline wait here and sync on their own. Sticker photos aren’t kept on the phone.">
-          <Row label="Last synced" value={when(snapshot.syncedAt)} />
-          <View style={{ padding: 12 }}>
-            <Button title={syncing ? 'Syncing…' : 'Sync now'} busy={syncing} onPress={() => void sync()} />
-          </View>
+        <Section>
+          <Row label="Disconnect this phone" destructive onPress={confirmDisconnect} last />
         </Section>
-
-        <Button title="Disconnect this phone" tone="destructive" onPress={confirmDisconnect} />
         <AddressSheet
           kind={editing ?? 'away'}
           visible={editing !== null}
@@ -160,24 +156,26 @@ export default function SettingsScreen() {
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-    content: { padding: 16, gap: 20, paddingBottom: 48 },
+    content: { padding: 16, gap: 22, paddingBottom: 48 },
     title: { fontSize: 34, fontWeight: '700', color: colors.text },
-    status: { padding: 14, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+    status: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      padding: 14,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
     dot: { width: 8, height: 8, borderRadius: 4 },
     statusText: { color: colors.text, fontSize: 16, fontWeight: '600' },
-    url: { color: colors.textMuted, fontSize: 14 },
-    footnote: { color: colors.textMuted, fontSize: 13, lineHeight: 18, marginTop: -12, marginHorizontal: 12 },
-    segments: {
-      flexDirection: 'row',
-      gap: 4,
-      padding: 4,
-      margin: 10,
-      borderRadius: 10,
-      backgroundColor: colors.surfaceRaised,
-    },
-    segment: { flex: 1, minHeight: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-    segmentOn: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong },
-    segmentText: { color: colors.textMuted, fontSize: 15, fontWeight: '600' },
-    segmentTextOn: { color: colors.text },
+    sub: { color: colors.textMuted, fontSize: 14 },
+    syncButton: { minHeight: 36, paddingHorizontal: 14 },
+    themeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14, paddingRight: 8, paddingVertical: 8 },
+    themeLabel: { color: colors.text, fontSize: 16 },
+    segments: { flex: 1, flexDirection: 'row', gap: 2, padding: 3, borderRadius: 10, backgroundColor: colors.surfaceRaised },
+    segment: { flex: 1, minHeight: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+    segmentOn: { backgroundColor: colors.accent },
+    segmentText: { color: colors.textMuted, fontSize: 14, fontWeight: '600' },
+    segmentTextOn: { color: '#ffffff' },
     version: { color: colors.textFaint, fontSize: 12, textAlign: 'center' },
   });
