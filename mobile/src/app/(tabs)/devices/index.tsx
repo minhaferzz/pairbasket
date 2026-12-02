@@ -23,6 +23,7 @@ import { onIncompleteReview } from '@/lib/scanSeveral';
 import { idsParam, onSelectionEnded } from '@/lib/selection';
 import type { PendingDevice } from '@/lib/sync';
 import { type Colors, useStyles, useTheme } from '@/theme';
+import { FirstRun } from '@/components/FirstRun';
 import { useVault } from '@/vault';
 
 type Item = { key: string; data: CardData; open: () => void; longPress?: () => void; selected?: boolean };
@@ -341,34 +342,42 @@ export default function DevicesScreen() {
     </View>
   );
 
+  // Nothing saved yet (and nothing waiting to sync): the welcome takes the screen, with no
+  // search, filters or Flip through until there's something to use them on.
+  const firstRun = snapshot.devices.length === 0 && queue.length === 0;
+
   return (
     <>
       <Stack.Screen
         options={{
-          headerSearchBarOptions: {
-            placeholder: 'Search name, area, code',
-            onChangeText: (e) => set('search', e.nativeEvent.text),
-            hideWhenScrolling: false,
-            // Native search bar colors don't follow the app's theme on their own.
-            headerIconColor: colors.accentText,
-            textColor: colors.text,
-            hintTextColor: colors.textMuted,
-            tintColor: colors.accentText,
-            barTintColor: colors.surfaceRaised,
-          },
-          headerRight: () => (
-            <HeaderButton onPress={flipThrough}>
-              <GalleryHorizontalEnd size={18} color={colors.accentText} />
-              <Text style={styles.headerAction}>Flip through</Text>
-            </HeaderButton>
-          ),
+          headerSearchBarOptions: firstRun
+            ? undefined
+            : {
+                placeholder: 'Search name, area, code',
+                onChangeText: (e) => set('search', e.nativeEvent.text),
+                hideWhenScrolling: false,
+                // Native search bar colors don't follow the app's theme on their own.
+                headerIconColor: colors.accentText,
+                textColor: colors.text,
+                hintTextColor: colors.textMuted,
+                tintColor: colors.accentText,
+                barTintColor: colors.surfaceRaised,
+              },
+          headerRight: firstRun
+            ? undefined
+            : () => (
+                <HeaderButton onPress={flipThrough}>
+                  <GalleryHorizontalEnd size={18} color={colors.accentText} />
+                  <Text style={styles.headerAction}>Flip through</Text>
+                </HeaderButton>
+              ),
         }}
       />
       <SectionList
         contentInsetAdjustmentBehavior="automatic"
         sections={sections}
         keyExtractor={(item) => item.key}
-        ListHeaderComponent={header}
+        ListHeaderComponent={firstRun ? undefined : header}
         renderSectionHeader={({ section }) =>
           section.title ? <Text style={styles.sectionTitle}>{section.title}</Text> : null
         }
@@ -387,12 +396,13 @@ export default function DevicesScreen() {
           <RefreshControl refreshing={pulling} onRefresh={() => void pull()} tintColor={colors.textMuted} />
         }
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>{snapshot.devices.length ? 'Nothing matches' : 'No devices yet'}</Text>
-            {snapshot.devices.length ? null : (
-              <Button title="Scan your first code" tone="primary" onPress={() => router.push('/scan')} />
-            )}
-          </View>
+          firstRun ? (
+            <FirstRun />
+          ) : (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>Nothing matches</Text>
+            </View>
+          )
         }
       />
       {selecting ? (
