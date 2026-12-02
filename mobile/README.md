@@ -31,8 +31,10 @@ with the web app.
 
 ## Connecting a server
 
-Settings › Connect a server: scan the QR from the web app's Settings › Mobile app & API, or
-type the address and key. When the phone already has devices, it shows what merging the two
+Settings › Connect a server: scan the QR from the web app's Settings › Phones › Connect a
+phone, or type the address and the code shown under it. The code works once, for 10 minutes;
+the phone checks the server with it, then trades it for a key of its own, which the web app
+can disconnect. When the phone already has devices, it shows what merging the two
 vaults will do before anything is sent (devices added, devices combined because they share
 a code).
 

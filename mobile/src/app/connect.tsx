@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { CircleAlert, Combine, Download, Upload } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -54,8 +54,11 @@ function reviewRows(plan: ConnectPlan): { key: string; Icon: typeof Upload; coun
 }
 
 function explain(err: unknown): string {
+  if (err instanceof ApiClientError && err.code === 'PAIRING_EXPIRED') {
+    return 'That QR has expired or was already used. In the web app, Settings › Phones › Connect a phone shows a new one.';
+  }
   if (err instanceof ApiClientError && err.status === 401) {
-    return 'PairBasket didn’t accept that key. In the web app, Settings › Mobile app & API › Rotate key shows a fresh QR.';
+    return 'PairBasket didn’t accept that key. In the web app, Settings › Phones › Connect a phone shows a new QR.';
   }
   if (err instanceof NetworkError) {
     return Platform.OS === 'ios'
@@ -70,11 +73,19 @@ export default function ConnectScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const router = useRouter();
-  const { prepareConnect, connect, snapshot } = useVault();
+  const { prepareConnect, connect, cancelConnect, snapshot } = useVault();
   // Devices saved on this phone before connecting: they're merged with the server's.
   const onPhone = snapshot.devices.length;
   const [mode, setMode] = useState<'intro' | 'scan' | 'manual' | 'review'>('intro');
   const [plan, setPlan] = useState<ConnectPlan | null>(null);
+  // A plan not yet acted on holds a key made for this phone: revoke it if the screen closes.
+  const pending = useRef<ConnectPlan | null>(null);
+  useEffect(
+    () => () => {
+      if (pending.current) void cancelConnect(pending.current);
+    },
+    [cancelConnect],
+  );
   const [server, setServer] = useState('');
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
@@ -85,6 +96,7 @@ export default function ConnectScreen() {
     setBusy(true);
     setError(null);
     try {
+      pending.current = null;
       await connect(next);
       router.back();
     } catch (err) {
@@ -105,6 +117,7 @@ export default function ConnectScreen() {
         router.back();
         return;
       }
+      pending.current = next;
       setPlan(next);
       setMode('review');
     } catch (err) {
@@ -119,12 +132,12 @@ export default function ConnectScreen() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }}>
         <Scanner
-          hint="Scan the QR in Settings › Mobile app & API"
+          hint="Scan the QR from Connect a phone in the web app’s Settings"
           paused={busy}
           onCode={async (data) => {
             const c = parseConnectionQr(data);
             if (!c) {
-              setError('That isn’t the connection QR. In the web app, open Settings › Mobile app & API.');
+              setError('That isn’t the connection QR. In the web app, open Settings › Phones › Connect a phone.');
               return;
             }
             await attempt(c).catch(() => undefined);
@@ -182,6 +195,8 @@ export default function ConnectScreen() {
                 accessibilityRole="button"
                 disabled={busy}
                 onPress={() => {
+                  if (pending.current) void cancelConnect(pending.current);
+                  pending.current = null;
                   setPlan(null);
                   setMode('intro');
                 }}
@@ -196,7 +211,7 @@ export default function ConnectScreen() {
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>Where’s the QR?</Text>
                 <Text style={styles.cardText}>
-                  Open PairBasket in a browser, then Settings › Mobile app & API.
+                  Open PairBasket in a browser, then Settings › Phones › Connect a phone.
                 </Text>
               </View>
               {onPhone > 0 ? (

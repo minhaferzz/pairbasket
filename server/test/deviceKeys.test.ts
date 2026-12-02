@@ -112,4 +112,53 @@ describe('phone keys', () => {
     expect((await call(ctx, 'GET', '/api/v1/meta', MAIN_KEY)).status).toBe(401);
     expect((await call(ctx, 'GET', '/api/v1/meta', token)).status).toBe(200);
   });
+
+  it('can revoke only themselves', async () => {
+    const ctx = server();
+    const mine = (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'Mine' })).body;
+    const other = (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'Other' })).body;
+    expect((await call(ctx, 'DELETE', `/api/v1/auth/devices/${other.id}`, mine.token)).status).toBe(403);
+    expect((await call(ctx, 'DELETE', `/api/v1/auth/devices/${mine.id}`, mine.token)).status).toBe(200);
+    expect((await call(ctx, 'GET', '/api/v1/meta', other.token)).status).toBe(200);
+  });
+});
+
+describe('pairing codes', () => {
+  it('are traded once for a phone key, and open nothing else', async () => {
+    const ctx = server();
+    const { code, expiresAt } = (await call(ctx, 'POST', '/api/v1/auth/pairing', MAIN_KEY)).body;
+    expect(code).toMatch(/^pbp\./);
+    expect(Date.parse(expiresAt) - Date.now()).toBeGreaterThan(9 * 60 * 1000);
+
+    expect((await call(ctx, 'GET', '/api/v1/meta', code)).status).toBe(401);
+    expect((await call(ctx, 'GET', '/api/v1/devices', code)).status).toBe(401);
+
+    const traded = await call(ctx, 'POST', '/api/v1/auth/devices', code, { name: 'Pixel 9' });
+    expect(traded.status).toBe(201);
+    expect((await call(ctx, 'GET', '/api/v1/meta', traded.body.token)).status).toBe(200);
+
+    const again = await call(ctx, 'POST', '/api/v1/auth/devices', code, { name: 'Second try' });
+    expect(again.status).toBe(401);
+    expect(again.body.error.code).toBe('PAIRING_EXPIRED');
+  });
+
+  it('get a server proof, so the phone checks the server before trading the code', async () => {
+    const ctx = server();
+    const { code } = (await call(ctx, 'POST', '/api/v1/auth/pairing', MAIN_KEY)).body;
+    const [, id, secret] = code.split('.');
+    const nonce = 'abcdefghijklmnop1234';
+    const res = await call(ctx, 'POST', '/api/v1/auth/proof', null, { nonce, tokenId: id });
+    expect(res.body.proof).toBe(hmac(crypto.createHash('sha256').update(secret).digest('hex'), nonce));
+  });
+
+  it('aren’t spoiled by a wrong guess, and can’t be made with a phone key', async () => {
+    const ctx = server();
+    const { code } = (await call(ctx, 'POST', '/api/v1/auth/pairing', MAIN_KEY)).body;
+    const [, id] = code.split('.');
+    expect((await call(ctx, 'POST', '/api/v1/auth/devices', `pbp.${id}.${'x'.repeat(43)}`, { name: 'Guess' })).status).toBe(401);
+    expect((await call(ctx, 'POST', '/api/v1/auth/devices', code, { name: 'Real' })).status).toBe(201);
+
+    const { token } = (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'Phone' })).body;
+    expect((await call(ctx, 'POST', '/api/v1/auth/pairing', token)).status).toBe(403);
+  });
 });

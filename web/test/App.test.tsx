@@ -29,6 +29,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       })),
       listBackups: vi.fn(async () => []),
       listTrash: vi.fn(async () => []),
+      listPhoneKeys: vi.fn(async () => []),
     },
   };
 });

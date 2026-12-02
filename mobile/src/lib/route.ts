@@ -19,16 +19,23 @@ export interface FindResult {
   unrecognized: boolean;
   /** Something answered but has no proof endpoint: a PairBasket server older than this app. */
   outdated: boolean;
-  /** The server said this phone's own key was revoked (Settings › Mobile app & API). */
+  /** The server said this phone's own key was revoked (Settings › Phones). */
   revoked?: boolean;
 }
 
-/** A phone's own key from the server (`pbd.<id>.<secret>`), as opposed to the main API key. */
+/**
+ * A phone's own key (`pbd.<id>.<secret>`) or a one-time pairing code from the web app's QR
+ * (`pbp.<id>.<secret>`), as opposed to the main API key. The server proves itself to either
+ * with the hash of the secret.
+ */
 export function phoneKeyParts(key: string): { id: string; secret: string } | null {
-  if (!key.startsWith('pbd.')) return null;
+  if (!key.startsWith('pbd.') && !key.startsWith('pbp.')) return null;
   const [id, secret] = key.slice(4).split('.');
   return id && secret ? { id, secret } : null;
 }
+
+/** Whether this is a phone's own key already (not a pairing code or the main key). */
+export const isPhoneKey = (key: string) => key.startsWith('pbd.') && phoneKeyParts(key) !== null;
 
 const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 

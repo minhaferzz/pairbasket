@@ -13,6 +13,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       getSettings: vi.fn(),
       listBackups: vi.fn(),
       listTrash: vi.fn(),
+      listPhoneKeys: vi.fn(),
       restoreDevices: vi.fn(),
       purgeTrashedDevice: vi.fn(),
       emptyTrash: vi.fn(),
@@ -48,6 +49,7 @@ beforeEach(() => {
     hasApiKey: false,
   });
   vi.mocked(api.listBackups).mockResolvedValue([]);
+  vi.mocked(api.listPhoneKeys).mockResolvedValue([]);
   vi.mocked(api.listTrash).mockResolvedValue([lamp, plug]);
   confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
@@ -307,15 +309,22 @@ describe('Settings · the page', () => {
       'Tags',
       'Backups',
       'Trash',
-      'Mobile app & API',
+      'Phones',
+      'API key',
     ]);
     // Nothing chosen yet: wider screens show General, but no section is marked as the current page.
     expect(screen.getByRole('heading', { name: 'General' })).toBeTruthy();
     expect(nav().queryByRole('button', { current: 'page' })).toBeNull();
 
-    await user.click(nav().getByRole('button', { name: 'Mobile app & API' }));
-    expect(screen.getByRole('heading', { name: 'Mobile app & API' })).toBeTruthy();
-    expect(nav().getByRole('button', { current: 'page' }).textContent).toBe('Mobile app & API');
+    await user.click(nav().getByRole('button', { name: 'Phones' }));
+    expect(screen.getByRole('heading', { name: 'Phones' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Connect a phone/ })).toBeTruthy();
+    expect(screen.getByText('No phones connected yet.')).toBeTruthy();
+    // The API key is a section of its own; phones don't use it.
+    expect(screen.queryByRole('button', { name: /Generate key/ })).toBeNull();
+
+    await user.click(nav().getByRole('button', { name: 'API key' }));
+    expect(nav().getByRole('button', { current: 'page' }).textContent).toBe('API key');
     expect(screen.getByRole('button', { name: /Generate key/ })).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'All settings' }));

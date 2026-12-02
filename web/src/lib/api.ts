@@ -280,7 +280,10 @@ export const api = {
   runBackupNow: () => request<BackupLogItem>('/api/v1/backups/now', { method: 'POST' }),
 
   getSettings: () => request<SettingsState>('/api/v1/settings'),
-  /** Phones connected with a key of their own (Settings › Mobile app & API). */
+  /** A one-time code for the Connect a phone QR: traded once for a phone key, within minutes. */
+  createPairing: () =>
+    request<{ code: string; expiresAt: string }>('/api/v1/auth/pairing', { method: 'POST' }),
+  /** Phones connected with a key of their own (Settings › Phones). */
   listPhoneKeys: () => request<PhoneKey[]>('/api/v1/auth/devices'),
   revokePhoneKey: (id: string) =>
     request<{ ok: true }>(`/api/v1/auth/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
