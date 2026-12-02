@@ -256,7 +256,9 @@ describe('App · merge', () => {
     await user.click(within(dialog).getByRole('radio', { name: /Kettle Plug/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Merge' }));
     expect(api.mergeDevices).toHaveBeenCalledWith('plug', ['lamp']);
-    expect(await screen.findByText(/Merged into Kettle Plug\. The other device is in Trash as a backup\./)).toBeTruthy();
+    expect(
+      await screen.findByText(/Merged into Kettle Plug\. The other device is in Trash as a backup\./)
+    ).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Merge 2 devices' })).toBeNull();
     expect(screen.queryByText(/selected$/)).toBeNull();
   });

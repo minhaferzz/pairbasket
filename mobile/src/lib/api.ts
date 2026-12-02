@@ -27,7 +27,7 @@ export class ApiClientError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
-    readonly details: Record<string, unknown> = {},
+    readonly details: Record<string, unknown> = {}
   ) {
     super(message);
     this.name = 'ApiClientError';
@@ -125,7 +125,7 @@ export function assertSafeUrl(serverUrl: string): void {
   const url = new URL(serverUrl);
   if (url.protocol === 'http:' && !isPrivateHost(url.hostname)) {
     throw new Error(
-      `${url.host} is outside your home network, so it needs https://. Plain http would send your key unencrypted.`,
+      `${url.host} is outside your home network, so it needs https://. Plain http would send your key unencrypted.`
     );
   }
 }
@@ -297,7 +297,8 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
     syncPush: (body: { clientId: string; ops: SyncOp[] }, dryRun = false) =>
       request<{ results: SyncOpResult[] }>(`/api/v1/sync/push${dryRun ? '?dryRun=true' : ''}`, json('POST', body)),
     /** What changed on the server after `since`, a page at a time. */
-    syncPull: (since: number, limit: number) => request<PullResponse>(`/api/v1/sync/pull?since=${since}&limit=${limit}`),
+    syncPull: (since: number, limit: number) =>
+      request<PullResponse>(`/api/v1/sync/pull?since=${since}&limit=${limit}`),
     /**
      * Asks for a key of this phone's own, with a pairing code from the web app's QR (which it
      * uses up) or the main key, so the phone can be cut off on its own in the web app.
@@ -310,7 +311,9 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
     /** Removes a device's sticker photo on the server. A device it doesn't have is fine. */
     async deletePhoto(deviceId: string): Promise<void> {
       try {
-        await request<{ ok: true }>(`/api/v1/devices/${encodeURIComponent(deviceId)}/images/sticker`, { method: 'DELETE' });
+        await request<{ ok: true }>(`/api/v1/devices/${encodeURIComponent(deviceId)}/images/sticker`, {
+          method: 'DELETE',
+        });
       } catch (err) {
         if (!(err instanceof ApiClientError && err.status === 404)) throw err;
       }

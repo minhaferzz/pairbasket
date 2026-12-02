@@ -159,7 +159,7 @@ export function AddScanModal({
       return;
     }
     if (res.duplicateDeviceId && res.duplicateBlocking) {
-      setError('That code is already saved, so it can\'t be added again.');
+      setError("That code is already saved, so it can't be added again.");
       return;
     }
     setError(null);
@@ -288,14 +288,12 @@ export function AddScanModal({
         className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
-        }}
-      >
+        }}>
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="add-code-title"
-          className="bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
-        >
+          className="bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 id="add-code-title" className="text-base font-semibold">
@@ -310,19 +308,22 @@ export function AddScanModal({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer"
-            >
+              className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer">
               <X className="w-4 h-4" />
             </button>
           </div>
 
           {statusMessage && (
-            <div role="status" className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-600 dark:text-emerald-400">
+            <div
+              role="status"
+              className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-600 dark:text-emerald-400">
               {statusMessage}
             </div>
           )}
           {error && (
-            <div role="alert" className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
+            <div
+              role="alert"
+              className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
               {error}
             </div>
           )}
@@ -355,15 +356,13 @@ export function AddScanModal({
       className="fixed inset-0 z-40 flex items-start sm:items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
-      }}
-    >
+      }}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-device-title"
         ref={dialogRef}
-        className="bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
-      >
+        className="bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 id="add-device-title" className="text-base font-semibold">
@@ -385,8 +384,7 @@ export function AddScanModal({
                     <button
                       type="button"
                       onClick={onReviewIncomplete}
-                      className="font-semibold underline underline-offset-2 hover:no-underline cursor-pointer"
-                    >
+                      className="font-semibold underline underline-offset-2 hover:no-underline cursor-pointer">
                       Review
                     </button>
                   </>
@@ -398,8 +396,7 @@ export function AddScanModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer"
-          >
+            className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -407,8 +404,7 @@ export function AddScanModal({
         {statusMessage && (
           <div
             role="status"
-            className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-600 dark:text-emerald-400 flex items-start gap-2"
-          >
+            className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-600 dark:text-emerald-400 flex items-start gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{statusMessage}</span>
           </div>
@@ -417,8 +413,7 @@ export function AddScanModal({
         {error && (
           <div
             role="alert"
-            className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400"
-          >
+            className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
             {error}
           </div>
         )}
@@ -446,8 +441,8 @@ export function AddScanModal({
                         Scan several devices
                       </div>
                       <p id="scan-several-hint" className="text-slate-500 dark:text-slate-400">
-                        Each code is saved as soon as it's read. Add names later under Incomplete.
-                        Device with two stickers? Scan one, then add the other from the device.
+                        Each code is saved as soon as it's read. Add names later under Incomplete. Device with two
+                        stickers? Scan one, then add the other from the device.
                       </p>
                     </div>
                     <button
@@ -459,8 +454,7 @@ export function AddScanModal({
                       onClick={() => setBatchMode((on) => !on)}
                       className={`relative shrink-0 mt-0.5 w-11 h-6 rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 ${
                         batchMode ? 'bg-brand-600' : 'bg-slate-300 dark:bg-slate-600'
-                      }`}
-                    >
+                      }`}>
                       <span
                         className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
                           batchMode ? 'translate-x-5' : ''
@@ -496,8 +490,7 @@ export function AddScanModal({
                 setError(null);
                 setStep('details');
               }}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
-            >
+              className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               Back to details
             </button>
@@ -521,8 +514,7 @@ export function AddScanModal({
               e.preventDefault();
               void handleSave(false);
             }}
-            className="space-y-3 text-xs"
-          >
+            className="space-y-3 text-xs">
             {/* Step 2: the device's codes, pinned, with a way back and a way to add more. */}
             <div className="space-y-2">
               {codes.length > 1 && (
@@ -542,16 +534,14 @@ export function AddScanModal({
                       <button
                         type="button"
                         onClick={changeCode}
-                        className="px-2 py-2 font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
-                      >
+                        className="px-2 py-2 font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
                         Change
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setCodes((prev) => prev.filter((_, j) => j !== i))}
-                        className="px-2 py-2 font-semibold text-slate-500 dark:text-slate-400 hover:underline cursor-pointer"
-                      >
+                        className="px-2 py-2 font-semibold text-slate-500 dark:text-slate-400 hover:underline cursor-pointer">
                         Remove
                       </button>
                     )
@@ -566,8 +556,7 @@ export function AddScanModal({
                   setStatusMessage(null);
                   setStep('extra');
                 }}
-                className="h-11 w-full rounded-xl border border-dashed border-slate-300 dark:border-night-600 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-brand-500"
-              >
+                className="h-11 w-full rounded-xl border border-dashed border-slate-300 dark:border-night-600 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-brand-500">
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 Add another code
               </button>
@@ -581,8 +570,7 @@ export function AddScanModal({
             {isDuplicate && (
               <div
                 role="alert"
-                className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 flex items-start gap-2"
-              >
+                className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>This code is already saved, so it can't be added again. Change it, or close.</span>
               </div>
@@ -720,15 +708,13 @@ export function AddScanModal({
                 type="button"
                 onClick={() => void handleSave(true)}
                 disabled={saving || isDuplicate}
-                className="h-11 rounded-lg border border-slate-300 dark:border-night-600 bg-slate-50 dark:bg-night-800 font-semibold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-              >
+                className="h-11 rounded-lg border border-slate-300 dark:border-night-600 bg-slate-50 dark:bg-night-800 font-semibold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed">
                 Save &amp; add another
               </button>
               <button
                 type="submit"
                 disabled={saving || isDuplicate}
-                className="h-11 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-              >
+                className="h-11 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed">
                 {saving ? 'Saving…' : 'Save'}
               </button>
             </div>

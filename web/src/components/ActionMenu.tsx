@@ -80,9 +80,7 @@ export function ActionMenu({
   const body = (item: ActionMenuItem) => (
     <>
       <div className="text-xs font-medium text-slate-900 dark:text-slate-100">{item.label}</div>
-      {item.description && (
-        <div className="text-[11px] text-slate-500 dark:text-slate-400">{item.description}</div>
-      )}
+      {item.description && <div className="text-[11px] text-slate-500 dark:text-slate-400">{item.description}</div>}
     </>
   );
 
@@ -93,8 +91,7 @@ export function ActionMenu({
         onClick={() => setOpen((prev) => !prev)}
         className={`${buttonClassName} inline-flex items-center gap-1.5 cursor-pointer`}
         aria-expanded={open}
-        aria-haspopup="menu"
-      >
+        aria-haspopup="menu">
         {icon}
         <span>{label}</span>
         <ChevronDown className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
@@ -105,8 +102,7 @@ export function ActionMenu({
           role="menu"
           className={`absolute ${direction === 'up' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} ${
             side === 'right' ? 'right-0' : 'left-0'
-          } w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-300 dark:border-night-500 bg-white dark:bg-night-750 shadow-2xl shadow-black/50 ring-1 ring-black/5 dark:ring-black/40 py-1 z-20`}
-        >
+          } w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-300 dark:border-night-500 bg-white dark:bg-night-750 shadow-2xl shadow-black/50 ring-1 ring-black/5 dark:ring-black/40 py-1 z-20`}>
           {items.map((item) =>
             item.href ? (
               <a
@@ -114,8 +110,7 @@ export function ActionMenu({
                 role="menuitem"
                 href={item.href}
                 onClick={() => setOpen(false)}
-                className={itemClass(item.separated)}
-              >
+                className={itemClass(item.separated)}>
                 {body(item)}
               </a>
             ) : (
@@ -127,8 +122,7 @@ export function ActionMenu({
                   setOpen(false);
                   item.onSelect?.();
                 }}
-                className={itemClass(item.separated)}
-              >
+                className={itemClass(item.separated)}>
                 {body(item)}
               </button>
             )

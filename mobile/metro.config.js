@@ -24,14 +24,18 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     return context.resolveRequest(context, moduleName, platform);
   } catch (err) {
     const nested = [];
-    for (let dir = path.dirname(context.originModulePath); dir.startsWith(`${appModules}${path.sep}`); dir = path.dirname(dir)) {
+    for (
+      let dir = path.dirname(context.originModulePath);
+      dir.startsWith(`${appModules}${path.sep}`);
+      dir = path.dirname(dir)
+    ) {
       nested.push(path.join(dir, 'node_modules'));
     }
     if (!nested.length) throw err;
     return context.resolveRequest(
       { ...context, nodeModulesPaths: [...nested, ...context.nodeModulesPaths] },
       moduleName,
-      platform,
+      platform
     );
   }
 };

@@ -31,7 +31,9 @@ function named(tmpUri: string, filename: string): File {
 async function downloadOnAndroid(file: File): Promise<void> {
   const permission = await requestPermissionsAsync(true);
   if (!permission.granted) {
-    throw new Error('PairBasket needs permission to add photos to save the image. You can allow it in Settings › Apps.');
+    throw new Error(
+      'PairBasket needs permission to add photos to save the image. You can allow it in Settings › Apps.'
+    );
   }
   const album = await Album.get(ALBUM);
   if (album) {

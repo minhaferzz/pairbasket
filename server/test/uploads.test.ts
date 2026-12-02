@@ -37,7 +37,10 @@ async function json(ctx: ServerContext, method: string, url: string, body?: unkn
 function upload(ctx: ServerContext, deviceId: string) {
   const fd = new FormData();
   fd.append('file', new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' }), 'x.png');
-  return ctx.app.request(`/api/v1/devices/${encodeURIComponent(deviceId)}/images/sticker`, { method: 'POST', body: fd });
+  return ctx.app.request(`/api/v1/devices/${encodeURIComponent(deviceId)}/images/sticker`, {
+    method: 'POST',
+    body: fd,
+  });
 }
 
 describe('ids that look like paths', () => {
@@ -103,7 +106,10 @@ describe('UploadsFolder', () => {
 describe('request sizes', () => {
   it('refuses an oversized request before reading it, with 413', async () => {
     const ctx = server();
-    const res = await json(ctx, 'POST', '/api/v1/devices', { codes: [{ payload: CHIP_QR }], notes: 'x'.repeat(2 * 1024 * 1024) });
+    const res = await json(ctx, 'POST', '/api/v1/devices', {
+      codes: [{ payload: CHIP_QR }],
+      notes: 'x'.repeat(2 * 1024 * 1024),
+    });
     expect(res.status).toBe(413);
     expect(res.body.error.code).toBe('PAYLOAD_TOO_LARGE');
   });

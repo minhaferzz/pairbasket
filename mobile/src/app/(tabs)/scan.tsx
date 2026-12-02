@@ -79,7 +79,7 @@ export default function ScanScreen() {
         setProblem(
           mode === 'server'
             ? 'That’s the connection QR. You’re already connected; scan a device’s sticker instead.'
-            : 'That’s the connection QR. To connect your server, go to Settings › Connect a server.',
+            : 'That’s the connection QR. To connect your server, go to Settings › Connect a server.'
         );
       } else {
         setProblem(err instanceof PairingCodeError || err instanceof Error ? err.message : 'Not a pairing code.');
@@ -118,7 +118,7 @@ export default function ScanScreen() {
         setProblem(
           Platform.OS === 'android'
             ? 'No QR code found in that photo. Try again and crop close around the QR code.'
-            : 'No QR code found in that photo. Make sure the QR code is sharp and not cut off. Printed digits can’t be read from a photo; type them instead.',
+            : 'No QR code found in that photo. Make sure the QR code is sharp and not cut off. Printed digits can’t be read from a photo; type them instead.'
         );
       }
     } catch (err) {
@@ -253,7 +253,13 @@ export default function ScanScreen() {
         />
         <Button
           title="Choose photo"
-          icon={picking ? <ActivityIndicator size="small" color={colors.text} /> : <ImageIcon size={17} color={colors.text} />}
+          icon={
+            picking ? (
+              <ActivityIndicator size="small" color={colors.text} />
+            ) : (
+              <ImageIcon size={17} color={colors.text} />
+            )
+          }
           style={{ flex: 1 }}
           disabled={picking}
           onPress={() => void choosePhoto()}
@@ -281,7 +287,10 @@ export default function ScanScreen() {
         visible={!!photoCodes}
         title="Which code?"
         selected={null}
-        options={(photoCodes ?? []).map((c) => ({ value: c.payload, label: `${PROTOCOL_LABELS[c.protocol]} · ${c.manualCode}` }))}
+        options={(photoCodes ?? []).map((c) => ({
+          value: c.payload,
+          label: `${PROTOCOL_LABELS[c.protocol]} · ${c.manualCode}`,
+        }))}
         onSelect={(payload) => {
           setPhotoCodes(null);
           if (payload) void check(payload, undefined, false, pickedPhoto).catch(() => undefined);
@@ -315,43 +324,43 @@ const SHEET_BOTTOM = 12;
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#000' },
-  sheet: {
-    position: 'absolute',
-    left: 8,
-    right: 8,
-    bottom: SHEET_BOTTOM,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: 22,
-    padding: 14,
-    gap: 10,
-  },
-  sheetTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  code: { color: colors.text, fontSize: 22, fontWeight: '600', fontFamily: fonts.mono },
-  sub: { color: colors.textMuted, fontSize: 14, lineHeight: 19 },
-  row: { flexDirection: 'row', gap: 8 },
-  problem: { color: colors.amber, fontSize: 14, lineHeight: 19 },
-  status: { color: colors.green, fontSize: 14, lineHeight: 19 },
-  modes: { flexDirection: 'row', backgroundColor: colors.surfaceRaised, borderRadius: 12, padding: 3 },
-  mode: { flex: 1, minHeight: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  modeOn: { backgroundColor: colors.accent },
-  modeText: { color: colors.textMuted, fontSize: 15, fontWeight: '600' },
-  modeTextOn: { color: '#ffffff' },
-  // Two lines tall whatever it says, so the panel doesn't jump as stickers are saved.
-  line: { minHeight: 38 },
-  areaButton: {
-    flex: 1,
-    minHeight: 46,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-  },
-  areaLabel: { color: colors.textMuted, fontSize: 14 },
-  areaName: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '600' },
-});
+    screen: { flex: 1, backgroundColor: '#000' },
+    sheet: {
+      position: 'absolute',
+      left: 8,
+      right: 8,
+      bottom: SHEET_BOTTOM,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      borderRadius: 22,
+      padding: 14,
+      gap: 10,
+    },
+    sheetTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    code: { color: colors.text, fontSize: 22, fontWeight: '600', fontFamily: fonts.mono },
+    sub: { color: colors.textMuted, fontSize: 14, lineHeight: 19 },
+    row: { flexDirection: 'row', gap: 8 },
+    problem: { color: colors.amber, fontSize: 14, lineHeight: 19 },
+    status: { color: colors.green, fontSize: 14, lineHeight: 19 },
+    modes: { flexDirection: 'row', backgroundColor: colors.surfaceRaised, borderRadius: 12, padding: 3 },
+    mode: { flex: 1, minHeight: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+    modeOn: { backgroundColor: colors.accent },
+    modeText: { color: colors.textMuted, fontSize: 15, fontWeight: '600' },
+    modeTextOn: { color: '#ffffff' },
+    // Two lines tall whatever it says, so the panel doesn't jump as stickers are saved.
+    line: { minHeight: 38 },
+    areaButton: {
+      flex: 1,
+      minHeight: 46,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+    },
+    areaLabel: { color: colors.textMuted, fontSize: 14 },
+    areaName: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '600' },
+  });

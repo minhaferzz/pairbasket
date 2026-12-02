@@ -21,7 +21,7 @@ function withPrivateRecents(config) {
     source = source.replace(
       onCreate,
       (_match, line, indent) =>
-        `${line}${indent}${MARK}\n${indent}if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)\n`,
+        `${line}${indent}${MARK}\n${indent}if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)\n`
     );
     cfg.modResults.contents = source;
     return cfg;

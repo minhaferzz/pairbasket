@@ -119,9 +119,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
 
   // Read persisted toggles if set
   const getSettingBool = (key: string, fallback: boolean): boolean => {
-    const row = sqlite.prepare('SELECT value FROM settings WHERE key = ?').get(key) as
-      | { value: string }
-      | undefined;
+    const row = sqlite.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined;
     if (!row) return fallback;
     return row.value === 'true';
   };
@@ -136,15 +134,11 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
   // This vault's id, made once: a phone connecting again (after its key was revoked) checks
   // it's the same vault, and then keeps its unsent changes rather than merging afresh.
   sqlite.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('vault_id', ?)").run(crypto.randomUUID());
-  const vaultId = (sqlite.prepare("SELECT value FROM settings WHERE key = 'vault_id'").get() as { value: string }).value;
+  const vaultId = (sqlite.prepare("SELECT value FROM settings WHERE key = 'vault_id'").get() as { value: string })
+    .value;
 
   const mirror = new VaultMirrorService(sqlite, config.mirrorPath, config.appVersion, mirrorEnabled);
-  const backup = new BackupService(
-    sqlite,
-    config.backupsDir,
-    config.appVersion,
-    config.autoBackupRetention
-  );
+  const backup = new BackupService(sqlite, config.backupsDir, config.appVersion, config.autoBackupRetention);
   const dcl = new DclService(sqlite, dclEnabled);
   // Every rule for devices, codes, Trash, merge and lists lives in the shared store, which
   // the mobile app runs too. The routes here translate HTTP to and from it.
@@ -198,10 +192,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     // fragments and table names, and under the default AUTH_MODE=none the caller may be
     // entirely unauthenticated. The opaque errorId is what ties a report back to the log line.
     const errorId = crypto.randomUUID();
-    console.error(
-      `[PairBasket] Unhandled error ${errorId} on ${c.req.method} ${c.req.path}:`,
-      err
-    );
+    console.error(`[PairBasket] Unhandled error ${errorId} on ${c.req.method} ${c.req.path}:`, err);
     return c.json(
       jsonError(
         'INTERNAL_ERROR',
@@ -231,8 +222,10 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
   // else. Anything bigger is refused with 413.
   const MB = 1024 * 1024;
   const bodyLimitFor = (method: string, pathname: string) => {
-    if (method === 'POST' && /^\/api\/v1\/devices\/[^/]+\/images\/[^/]+$/.test(pathname)) return { bytes: 11 * MB, what: 'A photo' };
-    if (pathname === '/api/v1/import' || pathname === '/api/v1/sync/push') return { bytes: 50 * MB, what: 'A restore or sync' };
+    if (method === 'POST' && /^\/api\/v1\/devices\/[^/]+\/images\/[^/]+$/.test(pathname))
+      return { bytes: 11 * MB, what: 'A photo' };
+    if (pathname === '/api/v1/import' || pathname === '/api/v1/sync/push')
+      return { bytes: 50 * MB, what: 'A restore or sync' };
     return { bytes: 1 * MB, what: 'A request' };
   };
   app.use('/api/*', async (c, next) => {
@@ -361,7 +354,10 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
         body: { content: { 'application/json': { schema: z.object({ apiKey: z.string().min(1) }) } } },
       },
       responses: {
-        200: { description: 'Session established', content: { 'application/json': { schema: z.object({ ok: z.literal(true) }) } } },
+        200: {
+          description: 'Session established',
+          content: { 'application/json': { schema: z.object({ ok: z.literal(true) }) } },
+        },
         401: { description: 'Invalid API key', content: { 'application/json': { schema: ApiErrorSchema } } },
         429: { description: 'Too many failed attempts', content: { 'application/json': { schema: ApiErrorSchema } } },
       },
@@ -407,7 +403,10 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       tags: ['System'],
       summary: 'Clear the browser session cookie',
       responses: {
-        200: { description: 'Session cleared', content: { 'application/json': { schema: z.object({ ok: z.literal(true) }) } } },
+        200: {
+          description: 'Session cleared',
+          content: { 'application/json': { schema: z.object({ ok: z.literal(true) }) } },
+        },
       },
     }),
     (c) => {
@@ -457,7 +456,10 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       }
       const activeKey = getActiveApiKey(sqlite, config.apiKey);
       if (!activeKey) {
-        return c.json(jsonError('NO_API_KEY', 'PairBasket has no API key yet. Generate one in Settings › API key.'), 409);
+        return c.json(
+          jsonError('NO_API_KEY', 'PairBasket has no API key yet. Generate one in Settings › API key.'),
+          409
+        );
       }
       return c.json({ proof: serverProof(activeKey, nonce) }, 200);
     }
@@ -607,8 +609,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       const stats = store.stats();
       const lastModified = stats.lastModified;
 
-      const httpsReady =
-        config.autoTls && fs.existsSync(config.tlsCertPath) && fs.existsSync(config.tlsKeyPath);
+      const httpsReady = config.autoTls && fs.existsSync(config.tlsCertPath) && fs.existsSync(config.tlsKeyPath);
 
       return c.json(
         {
@@ -781,7 +782,9 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       // The maker and model come from the DCL when they weren't typed and the codes say who made it.
       const ids = lookupIdsFor(body.codes);
       const lookup =
-        ids && (!body.manufacturer?.trim() || !body.model?.trim()) ? await dcl.lookup(ids.vendorId, ids.productId) : null;
+        ids && (!body.manufacturer?.trim() || !body.model?.trim())
+          ? await dcl.lookup(ids.vendorId, ids.productId)
+          : null;
       const device = store.createDevice(body, { lookup });
       mirror.schedule();
       return c.json(device, 201);
@@ -850,10 +853,19 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
         body: { content: { 'application/json': { schema: PairingCodeInputSchema } } },
       },
       responses: {
-        201: { description: 'The device, with the new code last', content: { 'application/json': { schema: DeviceSchema } } },
+        201: {
+          description: 'The device, with the new code last',
+          content: { 'application/json': { schema: DeviceSchema } },
+        },
         404: { description: 'Not found', content: { 'application/json': { schema: ApiErrorSchema } } },
-        409: { description: 'Another device (or this one) already has this code', content: { 'application/json': { schema: ApiErrorSchema } } },
-        422: { description: 'Not a valid pairing code, or the device already has the maximum number of codes', content: { 'application/json': { schema: ApiErrorSchema } } },
+        409: {
+          description: 'Another device (or this one) already has this code',
+          content: { 'application/json': { schema: ApiErrorSchema } },
+        },
+        422: {
+          description: 'Not a valid pairing code, or the device already has the maximum number of codes',
+          content: { 'application/json': { schema: ApiErrorSchema } },
+        },
       },
     }),
     (c) => {
@@ -871,12 +883,16 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       path: '/api/v1/devices/{id}/codes/{codeId}',
       tags: ['Codes'],
       summary: 'Remove a pairing code from a device',
-      description: "A device keeps at least one code: removing the last one is refused (LAST_CODE). Delete the device instead.",
+      description:
+        'A device keeps at least one code: removing the last one is refused (LAST_CODE). Delete the device instead.',
       request: { params: z.object({ id: z.string(), codeId: z.string() }) },
       responses: {
         200: { description: 'The device without that code', content: { 'application/json': { schema: DeviceSchema } } },
         404: { description: 'Device or code not found', content: { 'application/json': { schema: ApiErrorSchema } } },
-        422: { description: 'That is the device\'s only code', content: { 'application/json': { schema: ApiErrorSchema } } },
+        422: {
+          description: "That is the device's only code",
+          content: { 'application/json': { schema: ApiErrorSchema } },
+        },
       },
     }),
     (c) => {
@@ -899,7 +915,10 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
         'Use POST /api/v1/trash/{id}/restore to undo, or DELETE /api/v1/trash/{id} to purge immediately.',
       request: { params: z.object({ id: z.string() }) },
       responses: {
-        200: { description: 'Moved to Trash', content: { 'application/json': { schema: z.object({ ok: z.literal(true) }) } } },
+        200: {
+          description: 'Moved to Trash',
+          content: { 'application/json': { schema: z.object({ ok: z.literal(true) }) } },
+        },
         404: { description: 'Not found', content: { 'application/json': { schema: ApiErrorSchema } } },
       },
     }),
@@ -1075,7 +1094,10 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
         body: { content: { 'application/json': { schema: PushRequestSchema } } },
       },
       responses: {
-        200: { description: 'One result per operation', content: { 'application/json': { schema: PushResponseSchema } } },
+        200: {
+          description: 'One result per operation',
+          content: { 'application/json': { schema: PushResponseSchema } },
+        },
       },
     }),
     async (c) => {
@@ -1243,9 +1265,10 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
   // photo cache, can see them.
   const imageParams = z.object({
     id: z.string().openapi({ param: { name: 'id', in: 'path' }, description: 'Device ID' }),
-    kind: z
-      .enum(['sticker', 'device'])
-      .openapi({ param: { name: 'kind', in: 'path' }, description: 'Which photo: the pairing sticker or the device itself' }),
+    kind: z.enum(['sticker', 'device']).openapi({
+      param: { name: 'kind', in: 'path' },
+      description: 'Which photo: the pairing sticker or the device itself',
+    }),
   });
   const jsonErr = (description: string) => ({
     description,
@@ -1257,7 +1280,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     tags: ['Images'],
     summary: 'Upload or replace a device photo',
     description:
-      'Multipart upload with a single `file` field (PNG, WebP or JPEG, up to 10 MB). Replaces and deletes any previous photo of the same kind, and bumps the device\'s `updatedAt`.',
+      "Multipart upload with a single `file` field (PNG, WebP or JPEG, up to 10 MB). Replaces and deletes any previous photo of the same kind, and bumps the device's `updatedAt`.",
     request: {
       params: imageParams,
       body: {
@@ -1318,7 +1341,10 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     summary: 'Remove a device photo',
     request: { params: imageParams },
     responses: {
-      200: { description: 'Removed (also when there was no photo)', content: { 'application/json': { schema: z.object({ ok: z.literal(true) }) } } },
+      200: {
+        description: 'Removed (also when there was no photo)',
+        content: { 'application/json': { schema: z.object({ ok: z.literal(true) }) } },
+      },
       400: jsonErr('Bad kind'),
       404: jsonErr('Device not found (or in Trash)'),
     },
@@ -1722,7 +1748,8 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       path: '/api/v1/import',
       tags: ['Backup & Export'],
       summary: 'Import a PairBasket JSON export bundle',
-      description: 'Accepts current exports (schemaVersion 2) and older ones (schemaVersion 1, one Matter code per device).',
+      description:
+        'Accepts current exports (schemaVersion 2) and older ones (schemaVersion 1, one Matter code per device).',
       request: {
         query: z.object({
           dryRun: z.enum(['true', 'false']).optional().default('false'),
@@ -1848,8 +1875,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       return new Response(stream, {
         status: 200,
         headers: {
-          'Content-Type':
-            format === 'json' ? 'application/json; charset=utf-8' : 'application/x-sqlite3',
+          'Content-Type': format === 'json' ? 'application/json; charset=utf-8' : 'application/x-sqlite3',
           'Content-Length': String(stat.size),
           'Content-Disposition': `attachment; filename="${resolved.filename}"`,
         },
@@ -1930,9 +1956,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
 
       if (body.rotateApiKey) {
         const generated = `mv_${crypto.randomBytes(24).toString('base64url')}`;
-        sqlite
-          .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('api_key', ?)")
-          .run(generated);
+        sqlite.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('api_key', ?)").run(generated);
         revealedKey = generated;
       } else if (body.clearApiKey) {
         sqlite.prepare("DELETE FROM settings WHERE key = 'api_key'").run();

@@ -39,8 +39,7 @@ export function CodeLabel({ code, size = 'md' }: CodeLabelProps) {
       <>
         <span
           aria-label={`HomeKit setup code ${code.manualCode}`}
-          className={`font-mono font-semibold leading-[0.95] tracking-wider flex flex-col items-center ${s.digits}`}
-        >
+          className={`font-mono font-semibold leading-[0.95] tracking-wider flex flex-col items-center ${s.digits}`}>
           <span>{digits.slice(0, 4)}</span>
           <span>{digits.slice(4, 8)}</span>
         </span>
@@ -59,7 +58,8 @@ export function CodeLabel({ code, size = 'md' }: CodeLabelProps) {
             {pin}
           </span>
           {size !== 'sm' && (
-            <span className={`font-mono leading-snug ${size === 'lg' ? 'text-[13px]' : 'text-[9.5px]'} text-slate-700 text-center`}>
+            <span
+              className={`font-mono leading-snug ${size === 'lg' ? 'text-[13px]' : 'text-[9.5px]'} text-slate-700 text-center`}>
               <span className="font-bold underline">{groups[0]}</span>-{groups.slice(1, 4).join('-')}
               <br />
               {groups.slice(4).join('-')}
@@ -81,8 +81,7 @@ export function CodeLabel({ code, size = 'md' }: CodeLabelProps) {
     <div
       data-testid="code-label"
       className={`self-center bg-white text-slate-900 rounded-2xl flex flex-col items-center gap-3 ${s.pad}`}
-      style={{ width: s.width }}
-    >
+      style={{ width: s.width }}>
       {body}
       {noQrHint}
     </div>

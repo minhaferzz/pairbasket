@@ -2,7 +2,7 @@ import { getMissingFields, type Device, type Protocol } from '@pairbasket/shared
 import { Check } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { type Colors, fixed, fonts, useStyles , useTheme } from '@/theme';
+import { type Colors, fixed, fonts, useStyles, useTheme } from '@/theme';
 
 import { zwavePin, type LabelCode } from './CodeLabel';
 import { QrCode } from './QrCode';
@@ -57,8 +57,7 @@ export function DeviceCard({
   const styles = useStyles(makeStyles);
   const primary = data.codes[0];
   const protocols = [...new Set(data.codes.map((c) => c.protocol))];
-  const shown =
-    primary?.protocol === 'zwave' ? `PIN ${zwavePin(primary)}` : primary?.manualCode;
+  const shown = primary?.protocol === 'zwave' ? `PIN ${zwavePin(primary)}` : primary?.manualCode;
   const mark = primary ? CODE_ONLY_MARK[primary.protocol] : null;
 
   return (
@@ -121,57 +120,57 @@ export function DeviceCard({
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 18,
-    padding: 14,
-    gap: 12,
-    overflow: 'hidden',
-  },
-  cardSelected: { borderColor: colors.accentBorder, backgroundColor: colors.accentTint },
-  check: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  checkOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  top: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  info: { flex: 1, gap: 5, minWidth: 0 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  title: { fontSize: 17, fontWeight: '600', color: colors.text },
-  subtitle: { fontSize: 13, color: colors.textMuted },
-  thumb: {
-    width: 56,
-    height: 56,
-    backgroundColor: fixed.paper,
-    borderRadius: 10,
+    card: {
+      backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
-    padding: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mark: { width: '100%', height: '100%', borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  markText: { fontSize: 13, fontWeight: '700' },
-  codeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  code: { fontFamily: fonts.mono, fontSize: 15, color: colors.text, flexShrink: 1 },
-  badges: { flexDirection: 'row', gap: 4 },
-});
+      borderRadius: 18,
+      padding: 14,
+      gap: 12,
+      overflow: 'hidden',
+    },
+    cardSelected: { borderColor: colors.accentBorder, backgroundColor: colors.accentTint },
+    check: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      borderWidth: 2,
+      borderColor: colors.borderStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 2,
+    },
+    checkOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    top: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+    info: { flex: 1, gap: 5, minWidth: 0 },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    title: { fontSize: 17, fontWeight: '600', color: colors.text },
+    subtitle: { fontSize: 13, color: colors.textMuted },
+    thumb: {
+      width: 56,
+      height: 56,
+      backgroundColor: fixed.paper,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 5,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    mark: { width: '100%', height: '100%', borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+    markText: { fontSize: 13, fontWeight: '700' },
+    codeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+    },
+    code: { fontFamily: fonts.mono, fontSize: 15, color: colors.text, flexShrink: 1 },
+    badges: { flexDirection: 'row', gap: 4 },
+  });

@@ -36,7 +36,11 @@ describe('label card', () => {
   });
 
   it('escapes names, and grows to fit with no QR', async () => {
-    const withQr = await buildLabelCardSvg({ title: 'A', manualCode: '3497-011-2332', qrPayload: 'MT:Y.K9042C00KA0648G00' });
+    const withQr = await buildLabelCardSvg({
+      title: 'A',
+      manualCode: '3497-011-2332',
+      qrPayload: 'MT:Y.K9042C00KA0648G00',
+    });
     const without = await buildLabelCardSvg({ title: 'Tom & Jerry <lamp>', manualCode: '3497-011-2332' });
     expect(without.svg).toContain('Tom &amp; Jerry &lt;lamp&gt;');
     expect(without.height).toBeLessThan(withQr.height);

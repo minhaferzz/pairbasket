@@ -1,21 +1,6 @@
-import {
-  HOMEKIT_QR_PREFIX,
-  HomeKitParseError,
-  parseHomeKitQr,
-  parseHomeKitSetupCode,
-} from './homekit/setupPayload.js';
-import {
-  MATTER_QR_PREFIX,
-  MatterParseError,
-  parseMatterInput,
-  type DecodedMatterPayload,
-} from './matter/payload.js';
-import type {
-  DecodedHomeKitFields,
-  DecodedMatterFields,
-  DecodedZWaveFields,
-  Protocol,
-} from './schemas.js';
+import { HOMEKIT_QR_PREFIX, HomeKitParseError, parseHomeKitQr, parseHomeKitSetupCode } from './homekit/setupPayload.js';
+import { MATTER_QR_PREFIX, MatterParseError, parseMatterInput, type DecodedMatterPayload } from './matter/payload.js';
+import type { DecodedHomeKitFields, DecodedMatterFields, DecodedZWaveFields, Protocol } from './schemas.js';
 import { ZWaveParseError, looksLikeZWaveQr, parseZWaveDsk, parseZWaveQr } from './zwave/smartStart.js';
 
 /**
@@ -81,9 +66,7 @@ export function detectProtocol(raw: string): Protocol | null {
 /** True for codes that identify their protocol themselves (QR payloads). */
 export function isSelfDescribingCode(raw: string): boolean {
   const upper = raw.trim().toUpperCase();
-  return (
-    upper.startsWith(MATTER_QR_PREFIX) || upper.startsWith(HOMEKIT_QR_PREFIX) || looksLikeZWaveQr(raw)
-  );
+  return upper.startsWith(MATTER_QR_PREFIX) || upper.startsWith(HOMEKIT_QR_PREFIX) || looksLikeZWaveQr(raw);
 }
 
 function matterDecoded(primary: DecodedMatterPayload, count: number): DecodedMatterFields {

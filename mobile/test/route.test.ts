@@ -38,19 +38,28 @@ describe('hmacSha256Hex', () => {
 describe('findServer', () => {
   it('uses the home address when the vault answers there', async () => {
     const { fetchImpl } = network({ [HOME]: KEY, [AWAY]: KEY });
-    const result = await findServer({ serverUrl: HOME, apiKey: KEY, awayUrl: AWAY }, { fetchImpl, sha256, randomBytes });
+    const result = await findServer(
+      { serverUrl: HOME, apiKey: KEY, awayUrl: AWAY },
+      { fetchImpl, sha256, randomBytes }
+    );
     expect(result.route).toEqual({ name: 'home', url: HOME });
   });
 
   it('falls back to the away address when home can’t be reached', async () => {
     const { fetchImpl } = network({ [HOME]: 'down', [AWAY]: KEY });
-    const result = await findServer({ serverUrl: HOME, apiKey: KEY, awayUrl: AWAY }, { fetchImpl, sha256, randomBytes });
+    const result = await findServer(
+      { serverUrl: HOME, apiKey: KEY, awayUrl: AWAY },
+      { fetchImpl, sha256, randomBytes }
+    );
     expect(result.route).toEqual({ name: 'away', url: AWAY });
   });
 
   it('skips a stranger’s device at the home address and never sends it the key', async () => {
     const { fetchImpl, calls } = network({ [HOME]: null, [AWAY]: KEY });
-    const result = await findServer({ serverUrl: HOME, apiKey: KEY, awayUrl: AWAY }, { fetchImpl, sha256, randomBytes });
+    const result = await findServer(
+      { serverUrl: HOME, apiKey: KEY, awayUrl: AWAY },
+      { fetchImpl, sha256, randomBytes }
+    );
     expect(result).toEqual({ route: { name: 'away', url: AWAY }, unrecognized: true, outdated: false });
     for (const call of calls) {
       expect(JSON.stringify(call)).not.toContain(KEY);
@@ -66,7 +75,10 @@ describe('findServer', () => {
 
   it('reports nothing reachable as offline', async () => {
     const { fetchImpl } = network({});
-    const result = await findServer({ serverUrl: HOME, apiKey: KEY, awayUrl: AWAY }, { fetchImpl, sha256, randomBytes });
+    const result = await findServer(
+      { serverUrl: HOME, apiKey: KEY, awayUrl: AWAY },
+      { fetchImpl, sha256, randomBytes }
+    );
     expect(result).toEqual({ route: null, unrecognized: false, outdated: false });
   });
 
@@ -107,7 +119,10 @@ describe('findServer with a phone’s own key', () => {
 
   it('sends the key’s id, never its secret, and checks the proof against the secret’s hash', async () => {
     const net = phoneServer('known');
-    const found = await findServer({ serverUrl: HOME, apiKey: token }, { fetchImpl: net.fetchImpl, sha256, randomBytes });
+    const found = await findServer(
+      { serverUrl: HOME, apiKey: token },
+      { fetchImpl: net.fetchImpl, sha256, randomBytes }
+    );
     expect(found.route).toEqual({ name: 'home', url: HOME });
     expect(net.bodies[0]).toMatchObject({ tokenId: 'key-1' });
     expect(JSON.stringify(net.bodies)).not.toContain(secret);
@@ -115,7 +130,10 @@ describe('findServer with a phone’s own key', () => {
 
   it('says when the key was revoked, rather than taking it for another server', async () => {
     const net = phoneServer('revoked');
-    const found = await findServer({ serverUrl: HOME, apiKey: token }, { fetchImpl: net.fetchImpl, sha256, randomBytes });
+    const found = await findServer(
+      { serverUrl: HOME, apiKey: token },
+      { fetchImpl: net.fetchImpl, sha256, randomBytes }
+    );
     expect(found).toMatchObject({ route: null, revoked: true, outdated: false, unrecognized: false });
   });
 });
@@ -140,7 +158,7 @@ describe('findServer asks home and away at once', () => {
             const proof = crypto.createHmac('sha256', KEY).update(`${SERVER_PROOF_LABEL}${nonce}`).digest('hex');
             resolve(new Response(JSON.stringify({ proof }), { status: 200 }));
           }, delay);
-        }),
+        })
     );
     return { fetchImpl: fetchImpl as unknown as typeof fetch, cancelled };
   }

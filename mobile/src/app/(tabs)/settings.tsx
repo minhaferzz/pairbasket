@@ -55,12 +55,12 @@ export default function SettingsScreen() {
       let live = true;
       listBackups().then(
         (list) => live && setBackupCount(list.filter((b) => b.available).length),
-        () => live && setBackupCount(null),
+        () => live && setBackupCount(null)
       );
       return () => {
         live = false;
       };
-    }, [mode, revoked, listBackups]),
+    }, [mode, revoked, listBackups])
   );
   const [editing, setEditing] = useState<'home' | 'away' | null>(null);
   const { prefs, setRequireBiometrics } = useLock();
@@ -87,7 +87,7 @@ export default function SettingsScreen() {
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Stop syncing', style: 'destructive', onPress: () => void disconnect() },
-      ],
+      ]
     );
 
   return (
@@ -98,9 +98,7 @@ export default function SettingsScreen() {
           Settings
         </Text>
 
-        <Section
-          title="General"
-          footer="Matter devices only. The code itself is never sent.">
+        <Section title="General" footer="Matter devices only. The code itself is never sent.">
           <View style={styles.themeRow}>
             <Text style={styles.themeLabel}>Theme</Text>
             <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Theme">
@@ -171,12 +169,12 @@ export default function SettingsScreen() {
                     {revoked
                       ? 'Disconnected'
                       : !route
-                      ? online === false
-                        ? 'Can’t reach PairBasket'
-                        : 'Not connected'
-                      : route.name === 'home'
-                        ? 'Connected at home'
-                        : 'Connected away from home'}
+                        ? online === false
+                          ? 'Can’t reach PairBasket'
+                          : 'Not connected'
+                        : route.name === 'home'
+                          ? 'Connected at home'
+                          : 'Connected away from home'}
                   </Text>
                 </View>
                 <Text style={styles.sub} numberOfLines={4}>
@@ -284,7 +282,14 @@ const makeStyles = (colors: Colors) =>
       borderBottomColor: colors.border,
     },
     themeLabel: { color: colors.text, fontSize: 16 },
-    segments: { flex: 1, flexDirection: 'row', gap: 2, padding: 3, borderRadius: 10, backgroundColor: colors.surfaceRaised },
+    segments: {
+      flex: 1,
+      flexDirection: 'row',
+      gap: 2,
+      padding: 3,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceRaised,
+    },
     segment: { flex: 1, minHeight: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
     segmentOn: { backgroundColor: colors.accent },
     segmentText: { color: colors.textMuted, fontSize: 14, fontWeight: '600' },

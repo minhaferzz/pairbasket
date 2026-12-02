@@ -221,7 +221,11 @@ describe('AddScanModal · step 2, Details', () => {
     expect(screen.getByLabelText('Pairing code')).toHaveProperty('value', '');
 
     vi.mocked(api.parsePayload).mockResolvedValue(
-      parseResult({ inputType: 'qr', qrPayload: QR, dcl: { vendorName: 'Acme', productName: 'Smart Plug', deviceType: null, source: 'live' } })
+      parseResult({
+        inputType: 'qr',
+        qrPayload: QR,
+        dcl: { vendorName: 'Acme', productName: 'Smart Plug', deviceType: null, source: 'live' },
+      })
     );
     await typeAndContinue(user, QR);
     expect(screen.getByText('Matter · QR code')).toBeTruthy();

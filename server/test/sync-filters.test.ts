@@ -7,12 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createPairBasketServer, type ServerContext } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { runMigrations } from '../src/db/migrations.js';
-import {
-  DCL_HIT_TTL_MS,
-  DCL_MISS_TTL_MS,
-  DCL_UNREACHABLE_BACKOFF_MS,
-  DclService,
-} from '../src/services/dcl.js';
+import { DCL_HIT_TTL_MS, DCL_MISS_TTL_MS, DCL_UNREACHABLE_BACKOFF_MS, DclService } from '../src/services/dcl.js';
 
 const tempDirs: string[] = [];
 const activeContexts: ServerContext[] = [];
@@ -42,7 +37,8 @@ async function post<T = any>(ctx: ServerContext, url: string, body: unknown): Pr
   expect(res.status, `${url} ${await res.clone().text()}`).toBeLessThan(300);
   return (await res.json()) as T;
 }
-const get = async <T = any>(ctx: ServerContext, url: string): Promise<T> => (await (await ctx.app.request(url)).json()) as T;
+const get = async <T = any>(ctx: ServerContext, url: string): Promise<T> =>
+  (await (await ctx.app.request(url)).json()) as T;
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
 /** A complete version 1 export device row (the import path for older files); tests override only what they care about. */
@@ -108,7 +104,11 @@ describe('DCL lookup caching (MV-10)', () => {
 
     t.advance(DCL_MISS_TTL_MS + 1);
     t.setResponder(found);
-    expect(await t.dcl.lookup(4660, 1)).toMatchObject({ vendorName: 'Acme', productName: 'Smart Plug', source: 'live' });
+    expect(await t.dcl.lookup(4660, 1)).toMatchObject({
+      vendorName: 'Acme',
+      productName: 'Smart Plug',
+      source: 'live',
+    });
     expect(t.calls).toHaveLength(4);
     t.close();
   });
@@ -174,7 +174,13 @@ describe('Import matches areas and categories by name (MV-05)', () => {
       categories: [{ id: 'other-lighting', name: 'lighting', icon: null, color: null }],
       tags: [],
       devices: [
-        exportDevice({ id: 'imp-1', name: 'Toaster', manualCode: nextCode(), roomId: 'other-kitchen', categoryId: 'other-lighting' }),
+        exportDevice({
+          id: 'imp-1',
+          name: 'Toaster',
+          manualCode: nextCode(),
+          roomId: 'other-kitchen',
+          categoryId: 'other-lighting',
+        }),
         exportDevice({ id: 'imp-2', name: 'Door', manualCode: nextCode(), roomId: 'other-garage-2' }),
       ],
     };
@@ -231,7 +237,7 @@ describe('Sync signals cover taxonomy changes (MV-06)', () => {
     expect(byId.has(untouched.id)).toBe(false);
   });
 
-  it('shows newly imported devices to delta sync even when the file\'s timestamps are old', async () => {
+  it("shows newly imported devices to delta sync even when the file's timestamps are old", async () => {
     const ctx = createTestServer();
     const since = new Date().toISOString();
     await tick();
@@ -264,9 +270,7 @@ describe('Tag hydration (MV-09)', () => {
     const { sqlite } = ctx.dbHandle;
     const now = new Date().toISOString();
     sqlite.prepare("INSERT INTO tags (id, name) VALUES ('t-even', 'Even'), ('t-odd', 'Odd'), ('t-all', 'All')").run();
-    const insertDevice = sqlite.prepare(
-      'INSERT INTO devices (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)'
-    );
+    const insertDevice = sqlite.prepare('INSERT INTO devices (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)');
     const link = sqlite.prepare('INSERT INTO device_tags (device_id, tag_id) VALUES (?, ?)');
     sqlite.transaction(() => {
       for (let i = 0; i < 620; i++) {
@@ -310,7 +314,22 @@ describe('Server filters agree with the web client (MV-14)', () => {
     const cats = new Map((await get<any[]>(ctx, '/api/v1/categories')).map((c) => [c.id, c.name]));
     const ids = (list: Device[]) => list.map((d) => d.id).sort();
 
-    for (const q of ['küche', 'KÜCHE', 'thread', 'home assistant', 'lighting', '100%', '_', 'plug_a', 'tv', 'acme', 'x-100', 'light küche', 'zzz', '%']) {
+    for (const q of [
+      'küche',
+      'KÜCHE',
+      'thread',
+      'home assistant',
+      'lighting',
+      '100%',
+      '_',
+      'plug_a',
+      'tv',
+      'acme',
+      'x-100',
+      'light küche',
+      'zzz',
+      '%',
+    ]) {
       const server = await get<Device[]>(ctx, `/api/v1/devices?q=${encodeURIComponent(q)}`);
       const local = all.filter((d) =>
         matchesSearch(d, q, {

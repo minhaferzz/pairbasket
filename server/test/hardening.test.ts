@@ -207,7 +207,9 @@ describe('browser security headers', () => {
   it('FRAME_ANCESTORS with junk that could inject into the header stops the server starting', () => {
     process.env.FRAME_ANCESTORS = 'http://homeassistant.local:8123, *, https://x.com;sandbox, javascript:alert(1)';
     try {
-      expect(() => createTestServer()).toThrow(/FRAME_ANCESTORS has entries that aren't origins: \*, https:\/\/x\.com;sandbox, javascript:alert\(1\)/);
+      expect(() => createTestServer()).toThrow(
+        /FRAME_ANCESTORS has entries that aren't origins: \*, https:\/\/x\.com;sandbox, javascript:alert\(1\)/
+      );
     } finally {
       delete process.env.FRAME_ANCESTORS;
     }

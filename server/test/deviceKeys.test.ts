@@ -37,7 +37,11 @@ async function call(ctx: ServerContext, method: string, url: string, key: string
   const headers: Record<string, string> = {};
   if (key) headers.Authorization = `Bearer ${key}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const res = await ctx.app.request(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await ctx.app.request(url, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   return { status: res.status, body: (await res.json()) as any };
 }
 
@@ -108,7 +112,9 @@ describe('phone keys', () => {
   it('survive rotating the main key', async () => {
     const ctx = server();
     const { token } = (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'Phone' })).body;
-    ctx.dbHandle.sqlite.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('api_key', 'rotated-key-0123456789abcdef')").run();
+    ctx.dbHandle.sqlite
+      .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('api_key', 'rotated-key-0123456789abcdef')")
+      .run();
     expect((await call(ctx, 'GET', '/api/v1/meta', MAIN_KEY)).status).toBe(401);
     expect((await call(ctx, 'GET', '/api/v1/meta', token)).status).toBe(200);
   });
@@ -174,7 +180,9 @@ describe('pairing codes', () => {
     const ctx = server();
     const { code } = (await call(ctx, 'POST', '/api/v1/auth/pairing', MAIN_KEY)).body;
     const [, id] = code.split('.');
-    expect((await call(ctx, 'POST', '/api/v1/auth/devices', `pbp.${id}.${'x'.repeat(43)}`, { name: 'Guess' })).status).toBe(401);
+    expect(
+      (await call(ctx, 'POST', '/api/v1/auth/devices', `pbp.${id}.${'x'.repeat(43)}`, { name: 'Guess' })).status
+    ).toBe(401);
     expect((await call(ctx, 'POST', '/api/v1/auth/devices', code, { name: 'Real' })).status).toBe(201);
 
     const { token } = (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'Phone' })).body;
@@ -191,7 +199,14 @@ describe('the vault id', () => {
     ctx.close();
     contexts.pop();
     const again = createPairBasketServer(
-      loadConfig({ dataDir, dclLookupEnabled: false, autoJsonMirror: false, webDistDir: path.join(dataDir, 'no-web'), authMode: 'apikey', apiKey: MAIN_KEY })
+      loadConfig({
+        dataDir,
+        dclLookupEnabled: false,
+        autoJsonMirror: false,
+        webDistDir: path.join(dataDir, 'no-web'),
+        authMode: 'apikey',
+        apiKey: MAIN_KEY,
+      })
     );
     contexts.push(again);
     expect((await call(again, 'GET', '/api/v1/meta', MAIN_KEY)).body.vaultId).toBe(first);
@@ -238,7 +253,9 @@ describe('a phone key', () => {
     expect(made.status).toBe(200);
     const id = made.body.id;
     const download = (format: string, key: string) =>
-      ctx.app.request(`/api/v1/backups/${id}/download?format=${format}`, { headers: { Authorization: `Bearer ${key}` } });
+      ctx.app.request(`/api/v1/backups/${id}/download?format=${format}`, {
+        headers: { Authorization: `Bearer ${key}` },
+      });
     expect((await download('json', token)).status).toBe(200);
     const db = await download('db', token);
     expect(db.status).toBe(403);

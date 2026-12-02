@@ -150,8 +150,7 @@ export function BackupsSection({
           type="button"
           disabled={busy}
           onClick={() => void backUpNow()}
-          className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-        >
+          className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer">
           <HardDrive className="w-3.5 h-3.5" /> {busy ? 'Backing up…' : 'Back up now'}
         </button>
 
@@ -207,8 +206,7 @@ export function BackupsSection({
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="font-medium text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
-          >
+            className="font-medium text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
             {showAll ? 'Show fewer' : `Show all ${listed.length}`}
           </button>
         )}
@@ -221,8 +219,7 @@ export function BackupsSection({
             <li key={d.href}>
               <a
                 href={d.href}
-                className="h-full flex flex-col gap-1 p-3 rounded-xl border border-slate-200 dark:border-night-700 hover:border-brand-500 hover:bg-brand-500/5"
-              >
+                className="h-full flex flex-col gap-1 p-3 rounded-xl border border-slate-200 dark:border-night-700 hover:border-brand-500 hover:bg-brand-500/5">
                 <span className="flex items-center gap-2 text-sm font-medium">
                   <span className="text-brand-600 dark:text-brand-400">{d.icon}</span>
                   {d.title}
@@ -306,15 +303,13 @@ export function BackupsSection({
                 type="button"
                 disabled={!preview}
                 onClick={() => void runImport()}
-                className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold cursor-pointer"
-              >
+                className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold cursor-pointer">
                 Restore
               </button>
               <button
                 type="button"
                 onClick={cancelImport}
-                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-night-700 font-medium cursor-pointer"
-              >
+                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-night-700 font-medium cursor-pointer">
                 Cancel
               </button>
             </div>

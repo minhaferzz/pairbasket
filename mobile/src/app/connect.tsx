@@ -25,7 +25,9 @@ type ReviewTone = 'accent' | 'amber';
 const devices = (n: number, one: string, many: string) => `${n === 1 ? 'device' : 'devices'} ${n === 1 ? one : many}`;
 
 /** One line of the merge review: what happens to how many devices. Lines with none are left out. */
-function reviewRows(plan: ConnectPlan): { key: string; Icon: typeof Upload; count: number; label: string; tone: ReviewTone }[] {
+function reviewRows(
+  plan: ConnectPlan
+): { key: string; Icon: typeof Upload; count: number; label: string; tone: ReviewTone }[] {
   const merge = plan.merge!;
   // The server's devices, less the ones this phone already has (or is combining into).
   const toPhone = Math.max(0, plan.serverDevices - merge.combined);
@@ -94,7 +96,7 @@ export default function ConnectScreen() {
   const fromLink = params.server !== undefined || params.code !== undefined;
   const linked = useMemo(
     () => parseConnectionLink({ server: params.server, code: params.code }),
-    [params.server, params.code],
+    [params.server, params.code]
   );
   const [mode, setMode] = useState<'intro' | 'link' | 'scan' | 'manual' | 'review'>(fromLink ? 'link' : 'intro');
   // A link that arrives while this screen is already open.
@@ -111,7 +113,7 @@ export default function ConnectScreen() {
     () => () => {
       if (pending.current) void cancelConnect(pending.current);
     },
-    [cancelConnect],
+    [cancelConnect]
   );
   const [server, setServer] = useState('');
   const [key, setKey] = useState('');
@@ -183,192 +185,199 @@ export default function ConnectScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <FormScroll contentContainerStyle={styles.content}>
-          <View style={styles.hero}>
-            <View style={styles.icon}>
-              <BrandMark size={48} color="#ffffff" />
-            </View>
-            <Text style={styles.title} accessibilityRole="header">
-              {mode === 'review'
-                ? 'Ready to merge'
-                : mode === 'link'
-                  ? connection
-                    ? 'Already connected'
-                    : 'Connect to this server?'
-                  : revoked
-                    ? 'Connect again'
-                    : 'Connect a server'}
-            </Text>
-            {mode === 'review' || mode === 'link' ? null : revoked ? (
-              <Text style={styles.lead}>
-                This phone was disconnected in the web app. Scan a new QR to connect it again; changes made on this phone
-                since then are kept and sync.
-              </Text>
-            ) : (
-              <Text style={styles.lead}>
-                If you run PairBasket on your own server, link this phone to it to use the same vault as the web app. The
-                codes stay with you, even offline.
-              </Text>
-            )}
+        <View style={styles.hero}>
+          <View style={styles.icon}>
+            <BrandMark size={48} color="#ffffff" />
           </View>
-
-          {mode === 'link' ? (
-            <View style={{ gap: 12 }}>
-              {connection ? (
-                <View style={styles.card}>
-                  <Text style={styles.cardText}>
-                    This phone already syncs with {shownAddress(connection.serverUrl)}. To use another server, choose Stop
-                    syncing in Settings first.
-                  </Text>
-                </View>
-              ) : linked ? (
-                <>
-                  <View style={[styles.card, styles.serverRow]} accessible accessibilityLabel={`Server ${shownAddress(linked.serverUrl)}`}>
-                    <View style={styles.reviewIcon}>
-                      <Server size={18} color={colors.accentText} />
-                    </View>
-                    <Text style={styles.serverText} selectable>
-                      {shownAddress(linked.serverUrl)}
-                    </Text>
-                  </View>
-                  <Text style={styles.note}>
-                    A web page opened this link. Continue only if it was your own PairBasket, at this address.
-                  </Text>
-                  <Button
-                    title="Continue"
-                    tone="primary"
-                    busy={busy}
-                    onPress={() => void attempt(linked).catch(() => undefined)}
-                  />
-                </>
-              ) : (
-                <View style={styles.card}>
-                  <Text style={styles.cardText}>
-                    That link isn’t a PairBasket connection link. In the web app, open Settings › Phones › Connect a phone
-                    for a new one.
-                  </Text>
-                </View>
-              )}
-              <Pressable
-                accessibilityRole="button"
-                disabled={busy}
-                onPress={() => router.back()}
-                style={{ alignSelf: 'center', padding: 8 }}>
-                <Text style={{ color: colors.accentText, fontSize: 16 }}>Not now</Text>
-              </Pressable>
-            </View>
-          ) : mode === 'review' && plan ? (
-            <View style={{ gap: 12 }}>
-              <Text style={styles.reviewServer}>with {shownAddress(plan.connection.serverUrl)}</Text>
-              <View style={[styles.card, styles.review]}>
-                {reviewRows(plan).map(({ key, Icon, count, label, tone }) => (
-                  <View
-                    key={key}
-                    style={styles.reviewRow}
-                    accessible
-                    accessibilityLabel={`${count} ${label}`}>
-                    <View style={[styles.reviewIcon, tone === 'amber' && { backgroundColor: colors.amberTint }]}>
-                      <Icon size={18} color={tone === 'amber' ? colors.amber : colors.accentText} />
-                    </View>
-                    <Text style={styles.reviewCount}>{count}</Text>
-                    <Text style={styles.reviewLabel}>{label}</Text>
-                  </View>
-                ))}
-              </View>
-              <Text style={styles.reviewNote}>Matching areas and tags become one. After that, everything stays in sync.</Text>
-              <Button title="Connect and merge" tone="primary" busy={busy} onPress={() => void finish(plan)} />
-              <Pressable
-                accessibilityRole="button"
-                disabled={busy}
-                onPress={() => {
-                  if (pending.current) void cancelConnect(pending.current);
-                  pending.current = null;
-                  setPlan(null);
-                  setMode('intro');
-                }}
-                style={{ alignSelf: 'center', padding: 8 }}>
-                <Text style={{ color: colors.accentText, fontSize: 16 }}>Cancel</Text>
-              </Pressable>
-            </View>
-          ) : mode === 'intro' ? (
-            <View style={{ gap: 12 }}>
-              <Button title="Scan connection QR" tone="primary" onPress={() => setMode('scan')} />
-              <Button title="Enter address and key" onPress={() => setMode('manual')} />
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>Where’s the QR?</Text>
-                <Text style={styles.cardText}>
-                  Open PairBasket in a browser, then Settings › Phones › Connect a phone.
-                </Text>
-              </View>
-              {onPhone > 0 && !revoked ? (
-                <Text style={styles.note}>
-                  The {onPhone === 1 ? 'device' : `${onPhone} devices`} on this phone will be merged with your server’s.
-                  You’ll see what that does before anything is sent.
-                </Text>
-              ) : null}
-              {Platform.OS === 'ios' ? (
-                <Text style={styles.note}>
-                  Your iPhone will ask to find devices on your local network. Allow it so the app can reach your server.
-                </Text>
-              ) : null}
-              <Pressable accessibilityRole="button" onPress={() => router.back()} style={{ alignSelf: 'center', padding: 8 }}>
-                <Text style={{ color: colors.accentText, fontSize: 16 }}>Not now</Text>
-              </Pressable>
-            </View>
+          <Text style={styles.title} accessibilityRole="header">
+            {mode === 'review'
+              ? 'Ready to merge'
+              : mode === 'link'
+                ? connection
+                  ? 'Already connected'
+                  : 'Connect to this server?'
+                : revoked
+                  ? 'Connect again'
+                  : 'Connect a server'}
+          </Text>
+          {mode === 'review' || mode === 'link' ? null : revoked ? (
+            <Text style={styles.lead}>
+              This phone was disconnected in the web app. Scan a new QR to connect it again; changes made on this phone
+              since then are kept and sync.
+            </Text>
           ) : (
-            <View style={{ gap: 12 }}>
-              <TextInput
-                value={server}
-                onChangeText={setServer}
-                placeholder="192.168.1.20:8484"
-                placeholderTextColor={colors.textFaint}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="url"
-                textContentType="URL"
-                autoComplete="off"
-                style={styles.input}
-                accessibilityLabel="Server address"
-              />
-              <TextInput
-                // Empty while connecting: iOS offers to save a hidden field's text as a password
-                // when the screen closes with text still in it. A failed attempt shows it again.
-                value={busy ? '' : key}
-                onChangeText={setKey}
-                editable={!busy}
-                placeholder="API key"
-                placeholderTextColor={colors.textFaint}
-                autoCapitalize="none"
-                autoCorrect={false}
-                secureTextEntry
-                textContentType="none"
-                autoComplete="off"
-                importantForAutofill="no"
-                style={styles.input}
-                accessibilityLabel="API key"
-              />
-              <Button
-                title="Connect"
-                tone="primary"
-                busy={busy}
-                disabled={!server.trim() || !key.trim()}
-                onPress={() => {
-                  let serverUrl: string;
-                  try {
-                    serverUrl = normalizeServerUrl(server);
-                  } catch {
-                    setError('That address doesn’t look right. Try something like 192.168.1.20:8484.');
-                    return;
-                  }
-                  void attempt({ serverUrl, apiKey: key.trim() }).catch(() => undefined);
-                }}
-              />
-              <Pressable accessibilityRole="button" onPress={() => setMode('intro')} style={{ alignSelf: 'center', padding: 8 }}>
-                <Text style={{ color: colors.accentText, fontSize: 16 }}>Back</Text>
-              </Pressable>
-            </View>
+            <Text style={styles.lead}>
+              If you run PairBasket on your own server, link this phone to it to use the same vault as the web app. The
+              codes stay with you, even offline.
+            </Text>
           )}
-          {error && mode !== 'intro' ? <Text style={styles.error}>{error}</Text> : null}
-          <Text style={styles.footer}>Nothing is sent anywhere but your own server.</Text>
+        </View>
+
+        {mode === 'link' ? (
+          <View style={{ gap: 12 }}>
+            {connection ? (
+              <View style={styles.card}>
+                <Text style={styles.cardText}>
+                  This phone already syncs with {shownAddress(connection.serverUrl)}. To use another server, choose Stop
+                  syncing in Settings first.
+                </Text>
+              </View>
+            ) : linked ? (
+              <>
+                <View
+                  style={[styles.card, styles.serverRow]}
+                  accessible
+                  accessibilityLabel={`Server ${shownAddress(linked.serverUrl)}`}>
+                  <View style={styles.reviewIcon}>
+                    <Server size={18} color={colors.accentText} />
+                  </View>
+                  <Text style={styles.serverText} selectable>
+                    {shownAddress(linked.serverUrl)}
+                  </Text>
+                </View>
+                <Text style={styles.note}>
+                  A web page opened this link. Continue only if it was your own PairBasket, at this address.
+                </Text>
+                <Button
+                  title="Continue"
+                  tone="primary"
+                  busy={busy}
+                  onPress={() => void attempt(linked).catch(() => undefined)}
+                />
+              </>
+            ) : (
+              <View style={styles.card}>
+                <Text style={styles.cardText}>
+                  That link isn’t a PairBasket connection link. In the web app, open Settings › Phones › Connect a phone
+                  for a new one.
+                </Text>
+              </View>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              disabled={busy}
+              onPress={() => router.back()}
+              style={{ alignSelf: 'center', padding: 8 }}>
+              <Text style={{ color: colors.accentText, fontSize: 16 }}>Not now</Text>
+            </Pressable>
+          </View>
+        ) : mode === 'review' && plan ? (
+          <View style={{ gap: 12 }}>
+            <Text style={styles.reviewServer}>with {shownAddress(plan.connection.serverUrl)}</Text>
+            <View style={[styles.card, styles.review]}>
+              {reviewRows(plan).map(({ key, Icon, count, label, tone }) => (
+                <View key={key} style={styles.reviewRow} accessible accessibilityLabel={`${count} ${label}`}>
+                  <View style={[styles.reviewIcon, tone === 'amber' && { backgroundColor: colors.amberTint }]}>
+                    <Icon size={18} color={tone === 'amber' ? colors.amber : colors.accentText} />
+                  </View>
+                  <Text style={styles.reviewCount}>{count}</Text>
+                  <Text style={styles.reviewLabel}>{label}</Text>
+                </View>
+              ))}
+            </View>
+            <Text style={styles.reviewNote}>
+              Matching areas and tags become one. After that, everything stays in sync.
+            </Text>
+            <Button title="Connect and merge" tone="primary" busy={busy} onPress={() => void finish(plan)} />
+            <Pressable
+              accessibilityRole="button"
+              disabled={busy}
+              onPress={() => {
+                if (pending.current) void cancelConnect(pending.current);
+                pending.current = null;
+                setPlan(null);
+                setMode('intro');
+              }}
+              style={{ alignSelf: 'center', padding: 8 }}>
+              <Text style={{ color: colors.accentText, fontSize: 16 }}>Cancel</Text>
+            </Pressable>
+          </View>
+        ) : mode === 'intro' ? (
+          <View style={{ gap: 12 }}>
+            <Button title="Scan connection QR" tone="primary" onPress={() => setMode('scan')} />
+            <Button title="Enter address and key" onPress={() => setMode('manual')} />
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Where’s the QR?</Text>
+              <Text style={styles.cardText}>
+                Open PairBasket in a browser, then Settings › Phones › Connect a phone.
+              </Text>
+            </View>
+            {onPhone > 0 && !revoked ? (
+              <Text style={styles.note}>
+                The {onPhone === 1 ? 'device' : `${onPhone} devices`} on this phone will be merged with your server’s.
+                You’ll see what that does before anything is sent.
+              </Text>
+            ) : null}
+            {Platform.OS === 'ios' ? (
+              <Text style={styles.note}>
+                Your iPhone will ask to find devices on your local network. Allow it so the app can reach your server.
+              </Text>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.back()}
+              style={{ alignSelf: 'center', padding: 8 }}>
+              <Text style={{ color: colors.accentText, fontSize: 16 }}>Not now</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={{ gap: 12 }}>
+            <TextInput
+              value={server}
+              onChangeText={setServer}
+              placeholder="192.168.1.20:8484"
+              placeholderTextColor={colors.textFaint}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              textContentType="URL"
+              autoComplete="off"
+              style={styles.input}
+              accessibilityLabel="Server address"
+            />
+            <TextInput
+              // Empty while connecting: iOS offers to save a hidden field's text as a password
+              // when the screen closes with text still in it. A failed attempt shows it again.
+              value={busy ? '' : key}
+              onChangeText={setKey}
+              editable={!busy}
+              placeholder="API key"
+              placeholderTextColor={colors.textFaint}
+              autoCapitalize="none"
+              autoCorrect={false}
+              secureTextEntry
+              textContentType="none"
+              autoComplete="off"
+              importantForAutofill="no"
+              style={styles.input}
+              accessibilityLabel="API key"
+            />
+            <Button
+              title="Connect"
+              tone="primary"
+              busy={busy}
+              disabled={!server.trim() || !key.trim()}
+              onPress={() => {
+                let serverUrl: string;
+                try {
+                  serverUrl = normalizeServerUrl(server);
+                } catch {
+                  setError('That address doesn’t look right. Try something like 192.168.1.20:8484.');
+                  return;
+                }
+                void attempt({ serverUrl, apiKey: key.trim() }).catch(() => undefined);
+              }}
+            />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setMode('intro')}
+              style={{ alignSelf: 'center', padding: 8 }}>
+              <Text style={{ color: colors.accentText, fontSize: 16 }}>Back</Text>
+            </Pressable>
+          </View>
+        )}
+        {error && mode !== 'intro' ? <Text style={styles.error}>{error}</Text> : null}
+        <Text style={styles.footer}>Nothing is sent anywhere but your own server.</Text>
       </FormScroll>
     </SafeAreaView>
   );
@@ -376,53 +385,67 @@ export default function ConnectScreen() {
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-  content: { padding: 24, paddingTop: 48, gap: 28, flexGrow: 1 },
-  hero: { alignItems: 'center', gap: 14 },
-  icon: { width: 72, height: 72, borderRadius: 18, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  title: { color: colors.text, fontSize: 28, fontWeight: '700', textAlign: 'center' },
-  lead: { color: colors.textMuted, fontSize: 15, lineHeight: 22, textAlign: 'center' },
-  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 16, gap: 6 },
-  cardTitle: { color: colors.textSoft, fontSize: 14, fontWeight: '600' },
-  cardText: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
-  review: { gap: 14, paddingVertical: 18 },
-  reviewRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  reviewIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: colors.accentTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  reviewCount: { color: colors.text, fontSize: 22, fontWeight: '700', minWidth: 32, fontVariant: ['tabular-nums'] },
-  reviewLabel: { flex: 1, color: colors.textSoft, fontSize: 15, lineHeight: 20 },
-  reviewServer: { color: colors.textMuted, fontSize: 15, textAlign: 'center', marginTop: -16 },
-  serverRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  serverText: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '600' },
-  reviewNote: { color: colors.textMuted, fontSize: 13, lineHeight: 19, textAlign: 'center', paddingHorizontal: 8 },
-  note: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
-  input: {
-    minHeight: 50,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 14,
-    color: colors.text,
-    fontSize: 16,
-  },
-  error: { color: colors.amber, fontSize: 14, lineHeight: 20 },
-  footer: { color: colors.textFaint, fontSize: 13, textAlign: 'center', marginTop: 'auto' },
-  sheet: {
-    position: 'absolute',
-    left: 8,
-    right: 8,
-    bottom: 24,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: 22,
-    padding: 12,
-    gap: 10,
-  },
-});
+    content: { padding: 24, paddingTop: 48, gap: 28, flexGrow: 1 },
+    hero: { alignItems: 'center', gap: 14 },
+    icon: {
+      width: 72,
+      height: 72,
+      borderRadius: 18,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    title: { color: colors.text, fontSize: 28, fontWeight: '700', textAlign: 'center' },
+    lead: { color: colors.textMuted, fontSize: 15, lineHeight: 22, textAlign: 'center' },
+    card: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 16,
+      padding: 16,
+      gap: 6,
+    },
+    cardTitle: { color: colors.textSoft, fontSize: 14, fontWeight: '600' },
+    cardText: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
+    review: { gap: 14, paddingVertical: 18 },
+    reviewRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    reviewIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: colors.accentTint,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    reviewCount: { color: colors.text, fontSize: 22, fontWeight: '700', minWidth: 32, fontVariant: ['tabular-nums'] },
+    reviewLabel: { flex: 1, color: colors.textSoft, fontSize: 15, lineHeight: 20 },
+    reviewServer: { color: colors.textMuted, fontSize: 15, textAlign: 'center', marginTop: -16 },
+    serverRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    serverText: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '600' },
+    reviewNote: { color: colors.textMuted, fontSize: 13, lineHeight: 19, textAlign: 'center', paddingHorizontal: 8 },
+    note: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
+    input: {
+      minHeight: 50,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 14,
+      color: colors.text,
+      fontSize: 16,
+    },
+    error: { color: colors.amber, fontSize: 14, lineHeight: 20 },
+    footer: { color: colors.textFaint, fontSize: 13, textAlign: 'center', marginTop: 'auto' },
+    sheet: {
+      position: 'absolute',
+      left: 8,
+      right: 8,
+      bottom: 24,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      borderRadius: 22,
+      padding: 12,
+      gap: 10,
+    },
+  });

@@ -344,10 +344,7 @@ export function runMigrations(
   if (options.backupsDir && hasExistingSchema(sqlite)) {
     fs.mkdirSync(options.backupsDir, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    snapshotPath = path.join(
-      options.backupsDir,
-      `pre-migration-v${fromVersion}-to-v${latest}-${stamp}.db`
-    );
+    snapshotPath = path.join(options.backupsDir, `pre-migration-v${fromVersion}-to-v${latest}-${stamp}.db`);
     sqlite.prepare('VACUUM INTO ?').run(snapshotPath);
   }
 

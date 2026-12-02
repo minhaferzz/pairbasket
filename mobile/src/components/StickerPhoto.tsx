@@ -96,9 +96,16 @@ export function StickerPhoto({ deviceId, title }: { deviceId: string; title: str
           style={styles.card}>
           <View style={styles.titleRow}>
             <Text style={styles.title}>Sticker photo</Text>
-            {busy ? <ActivityIndicator size="small" color={colors.textMuted} accessibilityLabel="Saving the photo" /> : null}
+            {busy ? (
+              <ActivityIndicator size="small" color={colors.textMuted} accessibilityLabel="Saving the photo" />
+            ) : null}
           </View>
-          <Image source={{ uri }} style={[styles.photo, busy && { opacity: 0.5 }]} contentFit="contain" transition={150} />
+          <Image
+            source={{ uri }}
+            style={[styles.photo, busy && { opacity: 0.5 }]}
+            contentFit="contain"
+            transition={150}
+          />
         </Pressable>
       ) : (
         <Pressable

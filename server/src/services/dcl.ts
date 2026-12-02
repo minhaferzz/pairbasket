@@ -116,7 +116,14 @@ export class DclService {
             `INSERT OR REPLACE INTO dcl_cache (vendor_id, product_id, vendor_name, product_name, device_type, fetched_at)
              VALUES (?, ?, ?, ?, ?, ?)`
           )
-          .run(vendorId, productId, live.vendorName, live.productName, live.deviceType, new Date(this.now()).toISOString());
+          .run(
+            vendorId,
+            productId,
+            live.vendorName,
+            live.productName,
+            live.deviceType,
+            new Date(this.now()).toISOString()
+          );
         return live.vendorName || live.productName ? { ...live, source: 'live' as const } : NONE;
       })
       .finally(() => this.inFlight.delete(key));

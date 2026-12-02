@@ -186,8 +186,12 @@ export function encodeZWaveQr(params: {
   const rest =
     String(keys).padStart(3, '0') +
     dskDigits +
-    '00' + String(productTypeValue.length).padStart(2, '0') + productTypeValue +
-    '02' + String(productIdValue.length).padStart(2, '0') + productIdValue;
+    '00' +
+    String(productTypeValue.length).padStart(2, '0') +
+    productTypeValue +
+    '02' +
+    String(productIdValue.length).padStart(2, '0') +
+    productIdValue;
   const head = '90' + (params.smartStart === false ? '00' : '01');
   const withoutChecksum = head + '00000' + rest;
   return head + p5(zwaveQrChecksum(withoutChecksum)) + rest;

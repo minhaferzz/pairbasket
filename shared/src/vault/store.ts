@@ -214,7 +214,10 @@ export class VaultStore {
     for (let i = 0; i < ids.length; i += IN_LIST_MAX) {
       const chunk = ids.slice(i, i + IN_LIST_MAX);
       rows.push(
-        ...this.db.all<DeviceRow>(`SELECT ${DEVICE_COLUMNS} FROM devices d WHERE d.id IN (${placeholders(chunk.length)})`, ...chunk)
+        ...this.db.all<DeviceRow>(
+          `SELECT ${DEVICE_COLUMNS} FROM devices d WHERE d.id IN (${placeholders(chunk.length)})`,
+          ...chunk
+        )
       );
     }
     return this.hydrate(rows);
@@ -324,7 +327,11 @@ export class VaultStore {
           ...ids
         )
       : this.db.all<{ deviceId: string } & Tag>(`${tagSelect} ORDER BY t.name ASC`);
-    const tagsByDevice = groupBy(tagRows, (r) => r.deviceId, (r) => ({ id: r.id, name: r.name }));
+    const tagsByDevice = groupBy(
+      tagRows,
+      (r) => r.deviceId,
+      (r) => ({ id: r.id, name: r.name })
+    );
 
     const codeSelect = `SELECT id, device_id AS deviceId, protocol, qr_payload AS qrPayload,
          manual_code AS manualCode, created_at AS createdAt FROM pairing_codes`;
@@ -689,7 +696,10 @@ export class VaultStore {
     const newCodes = codes.slice(target.codes.length);
 
     const fillRow = (id: string) =>
-      this.db.get<Record<string, string | null>>(`SELECT ${MERGE_FILL_COLUMNS.join(', ')} FROM devices WHERE id = ?`, id)!;
+      this.db.get<Record<string, string | null>>(
+        `SELECT ${MERGE_FILL_COLUMNS.join(', ')} FROM devices WHERE id = ?`,
+        id
+      )!;
     const targetRow = fillRow(target.id);
     const sourceRows = others.map((s) => fillRow(s.id));
     const fills: Record<string, string> = {};
@@ -844,7 +854,9 @@ export class VaultStore {
   // ---------------------------------------------------------------- areas, categories, tags
 
   listAreas(): Area[] {
-    return this.db.all<Area>('SELECT id, name, floor, icon, sort_order AS sortOrder FROM areas ORDER BY sort_order ASC, name ASC');
+    return this.db.all<Area>(
+      'SELECT id, name, floor, icon, sort_order AS sortOrder FROM areas ORDER BY sort_order ASC, name ASC'
+    );
   }
 
   createArea(input: CreateAreaInput, opts: { id?: string } = {}): Area {
@@ -874,7 +886,10 @@ export class VaultStore {
   }
 
   updateArea(id: string, input: UpdateAreaInput): Area {
-    const existing = this.db.get<Area>('SELECT id, name, floor, icon, sort_order AS sortOrder FROM areas WHERE id = ?', id);
+    const existing = this.db.get<Area>(
+      'SELECT id, name, floor, icon, sort_order AS sortOrder FROM areas WHERE id = ?',
+      id
+    );
     if (!existing) throw new VaultError('NOT_FOUND', 'Area not found');
     const body = UpdateAreaSchema.parse(input);
     const name = body.name ?? existing.name;
@@ -1000,7 +1015,11 @@ export class VaultStore {
   renameTag(id: string, input: { name: string }): Tag & { merged: boolean } {
     const { name } = CreateTagSchema.parse(input);
     if (!this.db.get('SELECT id FROM tags WHERE id = ?', id)) throw new VaultError('NOT_FOUND', 'Tag not found');
-    const target = this.db.get<Tag>('SELECT id, name FROM tags WHERE LOWER(name) = LOWER(?) AND id != ? LIMIT 1', name, id);
+    const target = this.db.get<Tag>(
+      'SELECT id, name FROM tags WHERE LOWER(name) = LOWER(?) AND id != ? LIMIT 1',
+      name,
+      id
+    );
     this.db.transaction(() => {
       // The devices' tag list changes either way, so delta sync must hand them out again.
       this.db.run(
@@ -1326,7 +1345,10 @@ export class VaultStore {
   }
 
   /** The device a file entry refers to: the same id, else a device holding one of its codes. Live wins over Trash. */
-  private findImportMatch(id: string, codes: ParsedPairingCode[]): { id: string; deletedAt: string | null } | undefined {
+  private findImportMatch(
+    id: string,
+    codes: ParsedPairingCode[]
+  ): { id: string; deletedAt: string | null } | undefined {
     const byId = this.db.get<{ id: string; deletedAt: string | null }>(
       'SELECT id, deleted_at AS deletedAt FROM devices WHERE id = ?',
       id

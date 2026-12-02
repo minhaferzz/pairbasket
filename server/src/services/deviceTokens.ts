@@ -89,9 +89,11 @@ export class DeviceTokenService {
   /** The stored hash of a phone key's secret. Pairing codes aren't in here: they aren't keys. */
   private phoneKeyHash(id: string): string | null {
     return (
-      (this.sqlite.prepare('SELECT secret_hash AS hash FROM device_tokens WHERE id = ?').get(id) as
-        | { hash: string }
-        | undefined)?.hash ?? null
+      (
+        this.sqlite.prepare('SELECT secret_hash AS hash FROM device_tokens WHERE id = ?').get(id) as
+          | { hash: string }
+          | undefined
+      )?.hash ?? null
     );
   }
 

@@ -164,7 +164,7 @@ export function formatNotices(title, packages) {
   const parts = [
     title,
     '',
-    'This software includes the following third-party packages. Each one\'s license and',
+    "This software includes the following third-party packages. Each one's license and",
     'notice texts follow.',
     '',
   ];

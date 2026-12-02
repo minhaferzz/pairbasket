@@ -146,10 +146,7 @@ export class BackupService {
     }));
   }
 
-  resolveSnapshotFile(
-    id: string,
-    format: 'db' | 'json'
-  ): { fullPath: string; filename: string } | null {
+  resolveSnapshotFile(id: string, format: 'db' | 'json'): { fullPath: string; filename: string } | null {
     const row = this.sqlite
       .prepare(
         `SELECT file_path AS filePath, status

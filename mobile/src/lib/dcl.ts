@@ -46,7 +46,7 @@ export async function lookupDcl(
   vendorId: number,
   productId: number,
   fetchImpl: FetchLike = (url, init) => fetch(url, init),
-  now = Date.now(),
+  now = Date.now()
 ): Promise<DclNames> {
   if (isTestVendor(vendorId)) {
     return { vendorName: `Matter Test Vendor (0x${vendorId.toString(16).toUpperCase()})`, productName: null };

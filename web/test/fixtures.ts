@@ -9,7 +9,11 @@ export function matterCode(manualCode: string, id = `code-${manualCode}`): Pairi
 }
 
 /** A saved HomeKit setup code. */
-export function homekitCode(manualCode: string, qrPayload: string | null = null, id = `code-${manualCode}`): PairingCode {
+export function homekitCode(
+  manualCode: string,
+  qrPayload: string | null = null,
+  id = `code-${manualCode}`
+): PairingCode {
   return { id, protocol: 'homekit', qrPayload, manualCode, decoded: null, createdAt: '2026-11-01T00:00:00.000Z' };
 }
 

@@ -1,10 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  canSwitchToHttps,
-  consumeScanParam,
-  httpsScanUrl,
-  probeHttpsTrusted,
-} from '../src/lib/secureScan.js';
+import { canSwitchToHttps, consumeScanParam, httpsScanUrl, probeHttpsTrusted } from '../src/lib/secureScan.js';
 
 function setSecureContext(value: boolean) {
   Object.defineProperty(window, 'isSecureContext', { value, configurable: true });
@@ -43,7 +38,10 @@ describe('secureScan', () => {
   });
 
   it('carries a device and its dialog across the switch, for adding a code', () => {
-    const url = httpsScanUrl(8443, { hostname: 'tower.local', pathname: '/' }, null, { deviceId: 'dev 1', from: 'edit' });
+    const url = httpsScanUrl(8443, { hostname: 'tower.local', pathname: '/' }, null, {
+      deviceId: 'dev 1',
+      from: 'edit',
+    });
     expect(url).toBe('https://tower.local:8443/?scan=camera&device=dev%201&from=edit');
 
     window.history.replaceState(null, '', '/?scan=camera&device=dev%201&from=edit&theme=dark');

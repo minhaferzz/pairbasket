@@ -145,7 +145,9 @@ describe('Trash / soft delete (MV-03)', () => {
     expect(JSON.parse(fs.readFileSync(ctx.config.mirrorPath, 'utf8')).devices).toHaveLength(0);
 
     // Writes treat it as gone.
-    expect((await ctx.app.request(`/api/v1/devices/${d.id}`, { method: 'PATCH', ...json({ name: 'x' }) })).status).toBe(404);
+    expect((await ctx.app.request(`/api/v1/devices/${d.id}`, { method: 'PATCH', ...json({ name: 'x' }) })).status).toBe(
+      404
+    );
     expect((await ctx.app.request(`/api/v1/devices/${d.id}`, { method: 'DELETE' })).status).toBe(404);
 
     const meta = (await (await ctx.app.request('/api/v1/meta')).json()) as any;
@@ -188,7 +190,10 @@ describe('Trash / soft delete (MV-03)', () => {
     const a = await createDevice(ctx, { codes: [{ payload: CHIP_MANUAL }] });
     const b = await createDevice(ctx, { codes: [{ payload: OTHER_MANUAL }] });
 
-    const del = await ctx.app.request('/api/v1/devices/bulk-delete', { method: 'POST', ...json({ ids: [a.id, b.id] }) });
+    const del = await ctx.app.request('/api/v1/devices/bulk-delete', {
+      method: 'POST',
+      ...json({ ids: [a.id, b.id] }),
+    });
     expect(await del.json()).toEqual({ deleted: 2 });
 
     // Bulk edit must not touch trashed rows.
@@ -228,7 +233,9 @@ describe('Trash / soft delete (MV-03)', () => {
     const d = await createDevice(ctx, { codes: [{ payload: CHIP_MANUAL }] });
     const fd = new FormData();
     fd.append('file', new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' }), 'x.jpg');
-    const up = (await (await ctx.app.request(`/api/v1/devices/${d.id}/images/sticker`, { method: 'POST', body: fd })).json()) as any;
+    const up = (await (
+      await ctx.app.request(`/api/v1/devices/${d.id}/images/sticker`, { method: 'POST', body: fd })
+    ).json()) as any;
     const photo = path.join(ctx.config.uploadsDir, up.path);
 
     await ctx.app.request(`/api/v1/devices/${d.id}`, { method: 'DELETE' });
@@ -305,7 +312,12 @@ describe('Unique live pairing codes (MV-15)', () => {
     insert(v2, { id: 'man-fav', name: 'Fav', manual: OTHER_MANUAL, fav: 1, updated: '2026-01-05T00:00:00.000Z' });
     insert(v2, { id: 'man-plain', name: 'Plain', manual: OTHER_MANUAL, updated: '2026-04-01T00:00:00.000Z' });
     // Already in Trash and sharing a live code: left exactly as it was.
-    insert(v2, { id: 'trashed', manual: OTHER_MANUAL, updated: '2026-01-02T00:00:00.000Z', deleted: '2026-01-03T00:00:00.000Z' });
+    insert(v2, {
+      id: 'trashed',
+      manual: OTHER_MANUAL,
+      updated: '2026-01-02T00:00:00.000Z',
+      deleted: '2026-01-03T00:00:00.000Z',
+    });
     v2.close();
 
     const ctx = createTestServer(dataDir);
@@ -326,7 +338,9 @@ describe('Unique live pairing codes (MV-15)', () => {
 
     // Every device kept its code through migration 4, trashed ones included.
     const codes = sqlite
-      .prepare('SELECT device_id AS d, qr_payload AS qr, manual_code AS m, device_deleted_at AS del FROM pairing_codes ORDER BY device_id')
+      .prepare(
+        'SELECT device_id AS d, qr_payload AS qr, manual_code AS m, device_deleted_at AS del FROM pairing_codes ORDER BY device_id'
+      )
       .all() as { d: string; qr: string | null; m: string; del: string | null }[];
     expect(codes.map((c) => c.d)).toEqual(['man-fav', 'man-plain', 'qr-new', 'qr-old', 'trashed']);
     expect(codes.find((c) => c.d === 'qr-new')).toMatchObject({ qr: CHIP_QR, m: CHIP_MANUAL, del: null });
@@ -372,13 +386,17 @@ describe('Unique live pairing codes (MV-15)', () => {
     expect(() => addCode(addDevice(), 'homekit', '031-45-154', 'X-HM://0023ISYWYTEST')).toThrow(/UNIQUE/);
   });
 
-  it('keeps each code\'s copy of deleted_at in step with its device', async () => {
+  it("keeps each code's copy of deleted_at in step with its device", async () => {
     const ctx = createTestServer();
     const d = await createDevice(ctx, { codes: [{ payload: CHIP_MANUAL }, { payload: '48291357' }] });
     const state = () =>
-      (ctx.dbHandle.sqlite.prepare('SELECT device_deleted_at AS del FROM pairing_codes WHERE device_id = ?').all(d.id) as {
-        del: string | null;
-      }[]).map((r) => r.del === null);
+      (
+        ctx.dbHandle.sqlite
+          .prepare('SELECT device_deleted_at AS del FROM pairing_codes WHERE device_id = ?')
+          .all(d.id) as {
+          del: string | null;
+        }[]
+      ).map((r) => r.del === null);
     expect(state()).toEqual([true, true]);
     await ctx.app.request(`/api/v1/devices/${d.id}`, { method: 'DELETE' });
     expect(state()).toEqual([false, false]);
@@ -386,7 +404,7 @@ describe('Unique live pairing codes (MV-15)', () => {
     expect(state()).toEqual([true, true]);
   });
 
-  it('editing a device onto another device\'s code returns 409, not a 500', async () => {
+  it("editing a device onto another device's code returns 409, not a 500", async () => {
     const ctx = createTestServer();
     const a = await createDevice(ctx, { codes: [{ payload: CHIP_MANUAL }] });
     const b = await createDevice(ctx, { codes: [{ payload: OTHER_MANUAL }] });
@@ -425,7 +443,10 @@ describe('Unique live pairing codes (MV-15)', () => {
     const third = deriveManualCodeFromQr({ discriminator: 2048, passcode: 55667788 });
     bundle.devices.push({ ...bundle.devices[0], id: 'brand-new', name: 'C', codes: matter(third) });
 
-    const res = await ctx.app.request('/api/v1/import?dryRun=false&strategy=overwrite', { method: 'POST', ...json(bundle) });
+    const res = await ctx.app.request('/api/v1/import?dryRun=false&strategy=overwrite', {
+      method: 'POST',
+      ...json(bundle),
+    });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ added: 1, updated: 1, skipped: 1 });
     const after = (await (await ctx.app.request('/api/v1/devices')).json()) as any[];

@@ -38,9 +38,19 @@ function findChrome() {
   const installed = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   if (fs.existsSync(installed)) return installed;
   const cache = path.join(os.homedir(), 'Library/Caches/ms-playwright');
-  const builds = fs.existsSync(cache) ? fs.readdirSync(cache).filter((d) => d.startsWith('chromium-')).sort().reverse() : [];
+  const builds = fs.existsSync(cache)
+    ? fs
+        .readdirSync(cache)
+        .filter((d) => d.startsWith('chromium-'))
+        .sort()
+        .reverse()
+    : [];
   for (const b of builds) {
-    const app = path.join(cache, b, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
+    const app = path.join(
+      cache,
+      b,
+      'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'
+    );
     if (fs.existsSync(app)) return app;
   }
   throw new Error('No Chrome or Chromium found. Set CHROME to one.');
@@ -74,7 +84,7 @@ function render(chrome, file, size, height, background) {
         `--screenshot=${shot}`,
         `file://${page}`,
       ],
-      { stdio: 'ignore' },
+      { stdio: 'ignore' }
     );
     fs.copyFileSync(shot, file);
   } finally {

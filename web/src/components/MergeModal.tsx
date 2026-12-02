@@ -13,13 +13,13 @@ interface MergeModalProps {
   onMerged: (device: Device, removed: number) => void;
 }
 
-const titleOf = (d: Device) => d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
+const titleOf = (d: Device) =>
+  d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
 
 /** How much a device already has filled in: the best one to keep by default. */
 const completeness = (d: Device) =>
   [d.name?.trim(), d.areaId, d.categoryId, d.manufacturer, d.model, d.notes, d.stickerImagePath].filter(Boolean)
-    .length +
-  d.tags.length;
+    .length + d.tags.length;
 
 /**
  * Merge several devices into one: for a device scanned once per sticker (Matter and HomeKit,
@@ -27,9 +27,7 @@ const completeness = (d: Device) =>
  * it's missing; the others go to Trash as a backup.
  */
 export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProps) {
-  const [keepId, setKeepId] = useState(
-    () => [...devices].sort((a, b) => completeness(b) - completeness(a))[0]!.id
-  );
+  const [keepId, setKeepId] = useState(() => [...devices].sort((a, b) => completeness(b) - completeness(a))[0]!.id);
   const [merging, setMerging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,14 +58,12 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
-      }}
-    >
+      }}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="merge-title"
-        className="bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto text-xs"
-      >
+        className="bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto text-xs">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 id="merge-title" className="text-base font-semibold">
@@ -81,14 +77,15 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer"
-          >
+            className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {error && (
-          <div role="alert" className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400">
+          <div
+            role="alert"
+            className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400">
             {error}
           </div>
         )}
@@ -102,8 +99,7 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
                 d.id === keepId
                   ? 'border-brand-500 bg-brand-500/10'
                   : 'border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800'
-              }`}
-            >
+              }`}>
               <input
                 type="radio"
                 name="merge-keep"
@@ -128,8 +124,8 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
             {protocols.map((p) => PROTOCOL_LABELS[p]).join(', ')})
           </div>
           <p className="text-slate-500 dark:text-slate-400">
-            Details it's missing come from the {others.length === 1 ? 'other device' : 'others'}, and notes and tags
-            are combined. The {others.length === 1 ? 'other device goes' : `other ${others.length} go`} to Trash as a
+            Details it's missing come from the {others.length === 1 ? 'other device' : 'others'}, and notes and tags are
+            combined. The {others.length === 1 ? 'other device goes' : `other ${others.length} go`} to Trash as a
             backup.
           </p>
           {tooMany && (
@@ -143,16 +139,14 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
           <button
             type="button"
             onClick={onClose}
-            className="h-11 rounded-lg border border-slate-300 dark:border-night-600 bg-slate-50 dark:bg-night-800 font-semibold cursor-pointer"
-          >
+            className="h-11 rounded-lg border border-slate-300 dark:border-night-600 bg-slate-50 dark:bg-night-800 font-semibold cursor-pointer">
             Cancel
           </button>
           <button
             type="button"
             onClick={() => void merge()}
             disabled={merging || tooMany}
-            className="h-11 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-          >
+            className="h-11 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed">
             <Merge className="w-4 h-4" aria-hidden="true" />
             {merging ? 'Merging…' : 'Merge'}
           </button>

@@ -95,7 +95,13 @@ beforeEach(() => {
 describe('Typed codes: the protocol choice', () => {
   function renderAdd() {
     render(
-      <AddScanModal areas={AREAS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
+      <AddScanModal
+        areas={AREAS}
+        categories={CATEGORIES}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+        onTaxonomyChanged={vi.fn()}
+      />
     );
     return userEvent.setup();
   }
@@ -155,7 +161,13 @@ describe('Add: a second code on the same device', () => {
     vi.mocked(api.createDevice).mockResolvedValue(makeDevice());
     const onClose = vi.fn();
     render(
-      <AddScanModal areas={AREAS} categories={CATEGORIES} onClose={onClose} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
+      <AddScanModal
+        areas={AREAS}
+        categories={CATEGORIES}
+        onClose={onClose}
+        onSaved={vi.fn()}
+        onTaxonomyChanged={vi.fn()}
+      />
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
@@ -183,7 +195,13 @@ describe('Add: a second code on the same device', () => {
 
   it('refuses a second code already saved, and the same code twice', async () => {
     render(
-      <AddScanModal areas={AREAS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
+      <AddScanModal
+        areas={AREAS}
+        categories={CATEGORIES}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+        onTaxonomyChanged={vi.fn()}
+      />
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
@@ -211,7 +229,13 @@ describe('Add: a second code on the same device', () => {
       parsed('homekit', HOMEKIT, { duplicateDeviceId: 'other', duplicateBlocking: false })
     );
     render(
-      <AddScanModal areas={AREAS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
+      <AddScanModal
+        areas={AREAS}
+        categories={CATEGORIES}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+        onTaxonomyChanged={vi.fn()}
+      />
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
@@ -226,7 +250,13 @@ describe('Add: a second code on the same device', () => {
 describe('Another code uses the full-size scanner, not an inline panel', () => {
   it('Add: the details give way to the scanner, and Back returns with what was typed', async () => {
     render(
-      <AddScanModal areas={AREAS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} onTaxonomyChanged={vi.fn()} />
+      <AddScanModal
+        areas={AREAS}
+        categories={CATEGORIES}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+        onTaxonomyChanged={vi.fn()}
+      />
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
@@ -267,7 +297,11 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
     await user.click(screen.getByRole('button', { name: 'Add another code' }));
     const dialog = screen.getByRole('dialog', { name: 'Add another code' });
     expect(within(dialog).getByText('For Eve Energy · saved when you press Save')).toBeTruthy();
-    expect(within(dialog).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Camera', 'Photo', 'Type code']);
+    expect(
+      within(dialog)
+        .getAllByRole('tab')
+        .map((t) => t.textContent)
+    ).toEqual(['Camera', 'Photo', 'Type code']);
     // Adding to a device: no "Scan several devices", no details step.
     expect(within(dialog).queryByRole('switch')).toBeNull();
 
@@ -298,7 +332,6 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
     expect(within(dialog).getByText('That code is already on this device.')).toBeTruthy();
     expect(screen.queryByText('NEW', { selector: 'form *' })).toBeNull();
   });
-
 });
 
 describe('Edit: pairing codes', () => {
@@ -351,7 +384,10 @@ describe('Edit: pairing codes', () => {
 
   it('removing a saved code sends the set without it; an untouched set sends no codes', async () => {
     vi.mocked(api.updateDevice).mockResolvedValue(makeDevice());
-    const device = makeDevice({ id: 'eve', codes: [matterCode(MATTER, 'c-matter'), homekitCode(HOMEKIT, null, 'c-hk')] });
+    const device = makeDevice({
+      id: 'eve',
+      codes: [matterCode(MATTER, 'c-matter'), homekitCode(HOMEKIT, null, 'c-hk')],
+    });
     const { user } = renderEdit(device);
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(vi.mocked(api.updateDevice).mock.calls[0]![1]).not.toHaveProperty('codes');
@@ -397,7 +433,15 @@ describe('Re-pair with several codes', () => {
   it('keeps decoded fields under a collapsed "Technical details", spelled out and explained', async () => {
     const matter = {
       ...matterCode(MATTER),
-      decoded: { kind: 'qr', vendorId: 65521, productId: 32768, discriminator: 3840, shortDiscriminator: 15, passcode: 20202021, payloadCount: 1 },
+      decoded: {
+        kind: 'qr',
+        vendorId: 65521,
+        productId: 32768,
+        discriminator: 3840,
+        shortDiscriminator: 15,
+        passcode: 20202021,
+        payloadCount: 1,
+      },
     } as Device['codes'][number];
     const { user } = renderRepair(makeDevice({ codes: [matter], serialNumber: 'SN123' }));
     const details = screen.getByText('Technical details').closest('details')!;
@@ -406,7 +450,9 @@ describe('Re-pair with several codes', () => {
 
     await user.click(screen.getByText('Technical details'));
     expect(details.open).toBe(true);
-    const terms = within(details).getAllByRole('term').map((t) => t.textContent);
+    const terms = within(details)
+      .getAllByRole('term')
+      .map((t) => t.textContent);
     expect(terms).toEqual(['Vendor ID', 'Product ID', 'Discriminator', 'Serial number']);
     expect(within(details).getByText('65521 (0xFFF1)')).toBeTruthy();
     expect(within(details).getByText(/find this device among others waiting to pair/)).toBeTruthy();
@@ -453,16 +499,12 @@ describe('Re-pair with several codes', () => {
     expect(screen.getByRole('button', { name: 'Copy PIN' })).toBeTruthy();
     expect(within(screen.getByTestId('code-label')).getByText('18234', { selector: '.underline' })).toBeTruthy();
   });
-
 });
 
 describe('Device card', () => {
   it('shows a badge per protocol and the primary code', () => {
     render(
-      <DeviceCard
-        device={makeDevice({ codes: [matterCode(MATTER), homekitCode(HOMEKIT)] })}
-        onActivate={vi.fn()}
-      />
+      <DeviceCard device={makeDevice({ codes: [matterCode(MATTER), homekitCode(HOMEKIT)] })} onActivate={vi.fn()} />
     );
     expect(screen.getByText('Matter')).toBeTruthy();
     expect(screen.getByText('HomeKit')).toBeTruthy();
@@ -554,9 +596,7 @@ describe('Copying from the label', () => {
   } as Device['codes'][number];
 
   function renderWith(codes: Device['codes']) {
-    render(
-      <RepairModal device={makeDevice({ codes })} onClose={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />
-    );
+    render(<RepairModal device={makeDevice({ codes })} onClose={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />);
     return userEvent.setup();
   }
 

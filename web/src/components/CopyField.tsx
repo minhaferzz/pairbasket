@@ -24,8 +24,7 @@ export function CopyField({ label, value }: { label: string; value: string }) {
         type="button"
         aria-label={`Copy ${label.toLowerCase()}`}
         onClick={async () => setState((await copyText(value)) ? 'copied' : 'failed')}
-        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 font-medium inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-      >
+        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 font-medium inline-flex items-center gap-1.5 cursor-pointer shrink-0">
         {state === 'copied' ? <Check className="w-3.5 h-3.5 text-brand-600" /> : <Copy className="w-3.5 h-3.5" />}
         <span aria-live="polite">{state === 'copied' ? 'Copied' : state === 'failed' ? 'Couldn’t copy' : 'Copy'}</span>
       </button>

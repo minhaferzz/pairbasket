@@ -1,14 +1,7 @@
 import type { Device } from '@pairbasket/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FormScroll } from '@/components/FormScroll';
 import { PickerSheet } from '@/components/PickerSheet';
@@ -45,7 +38,14 @@ export default function BulkEditScreen() {
   const [picker, setPicker] = useState<'area' | 'category' | 'status' | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const addTags = [...new Set(tags.split(',').map((t) => t.trim()).filter(Boolean))];
+  const addTags = [
+    ...new Set(
+      tags
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean)
+    ),
+  ];
   const changes: BulkUpdateInput = {
     ...(areaId !== UNCHANGED ? { areaId } : {}),
     ...(categoryId !== UNCHANGED ? { categoryId } : {}),
@@ -72,7 +72,6 @@ export default function BulkEditScreen() {
       setSaving(false);
     }
   };
-
 
   return (
     <>
@@ -101,33 +100,29 @@ export default function BulkEditScreen() {
         }}
       />
       <FormScroll contentContainerStyle={styles.content}>
-          <Section footer="Only what you change is saved. Everything else stays as it is on each device.">
-            <Row label="Area" value={label(areaId, snapshot.areas)} onPress={() => setPicker('area')} />
-            <Row
-              label="Category"
-              value={label(categoryId, snapshot.categories)}
-              onPress={() => setPicker('category')}
+        <Section footer="Only what you change is saved. Everything else stays as it is on each device.">
+          <Row label="Area" value={label(areaId, snapshot.areas)} onPress={() => setPicker('area')} />
+          <Row label="Category" value={label(categoryId, snapshot.categories)} onPress={() => setPicker('category')} />
+          <Row
+            label="Status"
+            value={status === UNCHANGED ? 'Keep unchanged' : STATUS_LABELS[status as Device['status']]}
+            onPress={() => setPicker('status')}
+            last
+          />
+        </Section>
+        <Section title="Add tags" footer="Separate tags with commas. They’re added; existing tags are kept.">
+          <View style={styles.field}>
+            <TextInput
+              value={tags}
+              onChangeText={setTags}
+              placeholder="Thread, Apple Home"
+              placeholderTextColor={colors.textFaint}
+              autoCorrect={false}
+              accessibilityLabel="Add tags"
+              style={styles.input}
             />
-            <Row
-              label="Status"
-              value={status === UNCHANGED ? 'Keep unchanged' : STATUS_LABELS[status as Device['status']]}
-              onPress={() => setPicker('status')}
-              last
-            />
-          </Section>
-          <Section title="Add tags" footer="Separate tags with commas. They’re added; existing tags are kept.">
-            <View style={styles.field}>
-              <TextInput
-                value={tags}
-                onChangeText={setTags}
-                placeholder="Thread, Apple Home"
-                placeholderTextColor={colors.textFaint}
-                autoCorrect={false}
-                accessibilityLabel="Add tags"
-                style={styles.input}
-              />
-            </View>
-          </Section>
+          </View>
+        </Section>
       </FormScroll>
 
       <PickerSheet

@@ -176,8 +176,7 @@ export const api = {
   removeCode: (deviceId: string, codeId: string) =>
     request<Device>(`/api/v1/devices/${deviceId}/codes/${codeId}`, { method: 'DELETE' }),
 
-  deleteDevice: (id: string) =>
-    request<{ ok: true }>(`/api/v1/devices/${id}`, { method: 'DELETE' }),
+  deleteDevice: (id: string) => request<{ ok: true }>(`/api/v1/devices/${id}`, { method: 'DELETE' }),
 
   bulkUpdateDevices: (data: {
     ids: string[];
@@ -201,16 +200,12 @@ export const api = {
 
   listTrash: () => request<TrashedDevice[]>('/api/v1/trash'),
   restoreDevices: (ids: string[]) =>
-    request<{ restored: string[]; conflicts: { id: string; existingDeviceId: string }[] }>(
-      '/api/v1/trash/restore',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids }),
-      }
-    ),
-  purgeTrashedDevice: (id: string) =>
-    request<{ ok: true }>(`/api/v1/trash/${id}`, { method: 'DELETE' }),
+    request<{ restored: string[]; conflicts: { id: string; existingDeviceId: string }[] }>('/api/v1/trash/restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids }),
+    }),
+  purgeTrashedDevice: (id: string) => request<{ ok: true }>(`/api/v1/trash/${id}`, { method: 'DELETE' }),
   emptyTrash: () => request<{ purged: number }>('/api/v1/trash', { method: 'DELETE' }),
 
   uploadDeviceImage: async (id: string, kind: 'sticker' | 'device', blob: Blob, filename: string) => {
@@ -253,8 +248,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     }),
-  deleteCategory: (id: string) =>
-    request<{ ok: true }>(`/api/v1/categories/${id}`, { method: 'DELETE' }),
+  deleteCategory: (id: string) => request<{ ok: true }>(`/api/v1/categories/${id}`, { method: 'DELETE' }),
 
   listTags: () => request<Tag[]>('/api/v1/tags'),
   /** Renames a tag; onto another tag's name (any case) it merges into that one (`merged`). */
@@ -267,22 +261,18 @@ export const api = {
   deleteTag: (id: string) => request<{ ok: true }>(`/api/v1/tags/${id}`, { method: 'DELETE' }),
 
   importBundle: (bundle: ExportBundle, opts: { dryRun: boolean; strategy: 'skip' | 'overwrite' }) =>
-    request<ImportSummary>(
-      `/api/v1/import?dryRun=${opts.dryRun}&strategy=${opts.strategy}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(bundle),
-      }
-    ),
+    request<ImportSummary>(`/api/v1/import?dryRun=${opts.dryRun}&strategy=${opts.strategy}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bundle),
+    }),
 
   listBackups: () => request<BackupLogItem[]>('/api/v1/backups'),
   runBackupNow: () => request<BackupLogItem>('/api/v1/backups/now', { method: 'POST' }),
 
   getSettings: () => request<SettingsState>('/api/v1/settings'),
   /** A one-time code for the Connect a phone QR: traded once for a phone key, within minutes. */
-  createPairing: () =>
-    request<{ code: string; expiresAt: string }>('/api/v1/auth/pairing', { method: 'POST' }),
+  createPairing: () => request<{ code: string; expiresAt: string }>('/api/v1/auth/pairing', { method: 'POST' }),
   /**
    * Ends a pairing code before it's used (the QR was cancelled or closed). `keepalive` lets it
    * go out while the tab is closing.
@@ -296,11 +286,7 @@ export const api = {
   listPhoneKeys: () => request<PhoneKey[]>('/api/v1/auth/devices'),
   revokePhoneKey: (id: string) =>
     request<{ ok: true }>(`/api/v1/auth/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  updateSettings: (data: {
-    dclLookupEnabled?: boolean;
-    rotateApiKey?: boolean;
-    clearApiKey?: boolean;
-  }) =>
+  updateSettings: (data: { dclLookupEnabled?: boolean; rotateApiKey?: boolean; clearApiKey?: boolean }) =>
     request<SettingsState>('/api/v1/settings', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },

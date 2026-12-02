@@ -59,8 +59,7 @@ let store: VaultStore;
 let sync: SyncService;
 let opCount = 0;
 const op = <T extends Omit<SyncOp, 'opId'>>(o: T) => ({ ...o, opId: `op-${++opCount}` }) as SyncOp;
-const push = (ops: SyncOp[], clientId = 'phone-a', dryRun = false) =>
-  sync.push({ clientId, ops }, { dryRun }).results;
+const push = (ops: SyncOp[], clientId = 'phone-a', dryRun = false) => sync.push({ clientId, ops }, { dryRun }).results;
 const seqOf = (table: string, id: string) =>
   (sqlite.prepare(`SELECT seq FROM ${table} WHERE id = ?`).get(id) as { seq: number }).seq;
 
@@ -186,7 +185,12 @@ describe('push', () => {
     const results = push([
       op({ kind: 'area', op: 'upsert', id: areaId, fields: { name: 'Kitchen' } }),
       op({ kind: 'tag', op: 'upsert', id: tagId, fields: { name: 'Thread' } }),
-      op({ kind: 'device', op: 'upsert', id: deviceId, fields: { name: 'Lamp', codes: [code(M1!)], areaId, tagIds: [tagId] } }),
+      op({
+        kind: 'device',
+        op: 'upsert',
+        id: deviceId,
+        fields: { name: 'Lamp', codes: [code(M1!)], areaId, tagIds: [tagId] },
+      }),
     ]);
     expect(results.map((r) => [r.status, r.id])).toEqual([
       ['applied', areaId],
@@ -195,7 +199,9 @@ describe('push', () => {
     ]);
     // A new device says so; an edit to one the server has doesn't.
     expect(results[2]!.created).toBe(true);
-    expect(push([op({ kind: 'device', op: 'upsert', id: deviceId, fields: { notes: 'Again' } })])[0]!.created).toBeUndefined();
+    expect(
+      push([op({ kind: 'device', op: 'upsert', id: deviceId, fields: { notes: 'Again' } })])[0]!.created
+    ).toBeUndefined();
     expect(store.getDevice(deviceId)).toMatchObject({ name: 'Lamp', areaId, tags: [{ id: tagId, name: 'Thread' }] });
   });
 
@@ -238,7 +244,9 @@ describe('push', () => {
   it('folds a typed code into the device that has the same code from its QR sticker', () => {
     const saved = store.createDevice({ codes: [{ payload: CHIP_QR }] });
     const typed = { protocol: 'matter' as const, qrPayload: null, manualCode: '3497-011-2332' };
-    const [result] = push([op({ kind: 'device', op: 'upsert', id: newId(), fields: { name: 'Desk lamp', codes: [typed] } })]);
+    const [result] = push([
+      op({ kind: 'device', op: 'upsert', id: newId(), fields: { name: 'Desk lamp', codes: [typed] } }),
+    ]);
     expect(result).toMatchObject({ status: 'merged', id: saved.id });
     expect(store.getDevice(saved.id)).toMatchObject({ name: 'Desk lamp', codes: [{ qrPayload: CHIP_QR }] });
 
@@ -295,7 +303,12 @@ describe('push', () => {
 
   it('refuses invalid ops with the reason, and carries on with the rest', () => {
     const results = push([
-      op({ kind: 'device', op: 'upsert', id: newId(), fields: { codes: [{ protocol: 'matter', qrPayload: null, manualCode: '12345' }] } }),
+      op({
+        kind: 'device',
+        op: 'upsert',
+        id: newId(),
+        fields: { codes: [{ protocol: 'matter', qrPayload: null, manualCode: '12345' }] },
+      }),
       op({ kind: 'device', op: 'upsert', id: newId(), fields: { name: 'No code' } }),
       op({ kind: 'device', op: 'upsert', id: newId(), fields: { codes: [code(M1!)] } }),
     ]);
@@ -321,7 +334,11 @@ describe('push', () => {
 
   it('previews without keeping anything', () => {
     const seq = sync.currentSeq();
-    const results = push([op({ kind: 'device', op: 'upsert', id: newId(), fields: { codes: [code(M1!)] } })], 'phone-a', true);
+    const results = push(
+      [op({ kind: 'device', op: 'upsert', id: newId(), fields: { codes: [code(M1!)] } })],
+      'phone-a',
+      true
+    );
     expect(results[0]!.status).toBe('applied');
     expect(store.listDevices()).toHaveLength(0);
     expect(sync.currentSeq()).toBe(seq);
@@ -333,7 +350,11 @@ describe('push', () => {
     store.softDelete([a.id]);
     const b = store.createDevice({ codes: [{ payload: M1! }] });
     const [restore] = push([op({ kind: 'device', op: 'restore', id: a.id })]);
-    expect(restore).toMatchObject({ status: 'invalid', code: 'DUPLICATE_PAYLOAD', details: { existingDeviceId: b.id } });
+    expect(restore).toMatchObject({
+      status: 'invalid',
+      code: 'DUPLICATE_PAYLOAD',
+      details: { existingDeviceId: b.id },
+    });
 
     const c = store.createDevice({ codes: [{ payload: M2! }] });
     const [merge] = push([op({ kind: 'device', op: 'merge', id: b.id, sourceIds: [c.id] })]);

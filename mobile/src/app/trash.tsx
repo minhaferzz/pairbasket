@@ -78,7 +78,7 @@ export default function TrashScreen() {
                   onPress: () => router.push({ pathname: '/devices/[id]', params: { id: existing.id } }),
                 },
               ]
-            : undefined,
+            : undefined
         );
       } else {
         Alert.alert('Couldn’t restore', err instanceof Error ? err.message : 'Try again.');
@@ -110,7 +110,7 @@ export default function TrashScreen() {
             }
           },
         },
-      ],
+      ]
     );
 
   const confirmEmpty = () => {
@@ -136,7 +136,7 @@ export default function TrashScreen() {
             }
           },
         },
-      ],
+      ]
     );
   };
 

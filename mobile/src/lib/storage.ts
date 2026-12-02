@@ -52,7 +52,9 @@ async function readJson<T>(key: string, fallback: T): Promise<T> {
 export async function loadQueue(): Promise<{ input: CreateDeviceInput }[]> {
   try {
     const raw = await Storage.getItem(OLD_QUEUE_KEY);
-    return raw ? (JSON.parse(raw) as { input: CreateDeviceInput; state?: string }[]).filter((q) => q.state !== 'invalid') : [];
+    return raw
+      ? (JSON.parse(raw) as { input: CreateDeviceInput; state?: string }[]).filter((q) => q.state !== 'invalid')
+      : [];
   } catch {
     return [];
   }

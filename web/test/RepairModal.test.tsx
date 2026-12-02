@@ -35,17 +35,9 @@ const device = {
 
 function setup() {
   const onClose = vi.fn();
-  render(
-    <RepairModal
-      device={device}
-      onClose={onClose}
-      onEdit={vi.fn()}
-      onDelete={vi.fn()}
-    />
-  );
+  render(<RepairModal device={device} onClose={onClose} onEdit={vi.fn()} onDelete={vi.fn()} />);
   return { onClose, user: userEvent.setup() };
 }
-
 
 describe('RepairModal download menu', () => {
   it('Escape closes the menu, returns focus to its button, and leaves the modal open', async () => {

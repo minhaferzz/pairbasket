@@ -271,23 +271,29 @@ export class SyncService {
       type Change = { kind: SyncKind | 'tombstone'; id: string; seq: number; tombstoneKind?: SyncKind };
       const changes: Change[] = [
         ...this.db
-          .all<{ id: string; seq: number }>('SELECT id, seq FROM devices WHERE seq > ? ORDER BY seq LIMIT ?', since, take)
+          .all<{
+            id: string;
+            seq: number;
+          }>('SELECT id, seq FROM devices WHERE seq > ? ORDER BY seq LIMIT ?', since, take)
           .map((r) => ({ kind: 'device' as const, ...r })),
         ...this.db
           .all<{ id: string; seq: number }>('SELECT id, seq FROM areas WHERE seq > ? ORDER BY seq LIMIT ?', since, take)
           .map((r) => ({ kind: 'area' as const, ...r })),
         ...this.db
-          .all<{ id: string; seq: number }>('SELECT id, seq FROM categories WHERE seq > ? ORDER BY seq LIMIT ?', since, take)
+          .all<{
+            id: string;
+            seq: number;
+          }>('SELECT id, seq FROM categories WHERE seq > ? ORDER BY seq LIMIT ?', since, take)
           .map((r) => ({ kind: 'category' as const, ...r })),
         ...this.db
           .all<{ id: string; seq: number }>('SELECT id, seq FROM tags WHERE seq > ? ORDER BY seq LIMIT ?', since, take)
           .map((r) => ({ kind: 'tag' as const, ...r })),
         ...this.db
-          .all<{ kind: SyncKind; id: string; seq: number }>(
-            'SELECT kind, id, seq FROM sync_tombstones WHERE seq > ? ORDER BY seq LIMIT ?',
-            since,
-            take
-          )
+          .all<{
+            kind: SyncKind;
+            id: string;
+            seq: number;
+          }>('SELECT kind, id, seq FROM sync_tombstones WHERE seq > ? ORDER BY seq LIMIT ?', since, take)
           .map((r) => ({ kind: 'tombstone' as const, id: r.id, seq: r.seq, tombstoneKind: r.kind })),
       ].sort((a, b) => a.seq - b.seq);
 

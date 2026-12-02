@@ -23,8 +23,14 @@ function contents(store: VaultStore) {
   const byId = <T extends { id: string }>(a: T, b: T) => a.id.localeCompare(b.id);
   return {
     devices: [...store.listDevices(), ...store.listTrash()].map(device).sort(byId),
-    areas: store.listAreas().map(({ id, name }) => ({ id, name })).sort(byId),
-    categories: store.listCategories().map(({ id, name }) => ({ id, name })).sort(byId),
+    areas: store
+      .listAreas()
+      .map(({ id, name }) => ({ id, name }))
+      .sort(byId),
+    categories: store
+      .listCategories()
+      .map(({ id, name }) => ({ id, name }))
+      .sort(byId),
     tags: store.listTags().sort(byId),
   };
 }
@@ -187,7 +193,12 @@ describe('connecting a phone that already has a vault', () => {
     fresh.sync.begin(fresh.store, true);
     await fresh.sync.run(server.transport);
     expect(contents(fresh.store)).toEqual(contents(server.store));
-    expect(server.store.listDevices().map((d) => d.name).sort()).toEqual(['Phone only', 'Server name', 'Server only']);
+    expect(
+      server.store
+        .listDevices()
+        .map((d) => d.name)
+        .sort()
+    ).toEqual(['Phone only', 'Server name', 'Server only']);
     expect(server.store.listAreas()).toHaveLength(1);
     expect(fresh.store.getDevice(both.id)).toBeTruthy();
     // A phone that already has the server's devices (synced before) isn't adding them again.
@@ -202,7 +213,10 @@ describe('connecting a phone that already has a vault', () => {
 
   it('leaves the server’s device alone when the phone’s copy of it was in Trash', async () => {
     const fresh = makePhone();
-    const lamp = await fresh.createDevice({ name: 'Desk lamp', codes: [{ payload: '3497-011-2332', protocol: 'matter' }] });
+    const lamp = await fresh.createDevice({
+      name: 'Desk lamp',
+      codes: [{ payload: '3497-011-2332', protocol: 'matter' }],
+    });
     await fresh.deleteDevices([lamp.id]);
     const live = server.store.createDevice({ codes: [{ payload: CHIP_QR }] });
 

@@ -47,7 +47,10 @@ export default function NewDeviceScreen() {
     if (!code) return;
     setSaving(true);
     try {
-      const device = await saveNewDevice({ ...fieldsFromValues(values), codes: [{ payload: params.payload, protocol }] });
+      const device = await saveNewDevice({
+        ...fieldsFromValues(values),
+        codes: [{ payload: params.payload, protocol }],
+      });
       if (params.photo && keepPhoto) await setStickerPhoto(device.id, params.photo).catch(() => undefined);
       router.dismissTo({ pathname: '/devices/[id]', params: { id: device.id } });
     } catch (err) {
@@ -82,21 +85,21 @@ export default function NewDeviceScreen() {
         }}
       />
       <FormScroll contentContainerStyle={styles.content}>
-          {code ? <CodeLabel code={code} /> : <Text style={styles.error}>This code couldn’t be read.</Text>}
-          {params.photo ? (
-            <View style={styles.photoCard}>
-              <Image source={{ uri: params.photo }} style={styles.photo} contentFit="cover" />
-              <Text style={styles.photoLabel}>Save the sticker photo with the device</Text>
-              <Switch
-                trackColor={{ false: colors.switchOff, true: colors.accent }}
-                thumbColor="#ffffff"
-                value={keepPhoto}
-                onValueChange={setKeepPhoto}
-                accessibilityLabel="Save the sticker photo with the device"
-              />
-            </View>
-          ) : null}
-          <DeviceForm values={values} onChange={setValues} />
+        {code ? <CodeLabel code={code} /> : <Text style={styles.error}>This code couldn’t be read.</Text>}
+        {params.photo ? (
+          <View style={styles.photoCard}>
+            <Image source={{ uri: params.photo }} style={styles.photo} contentFit="cover" />
+            <Text style={styles.photoLabel}>Save the sticker photo with the device</Text>
+            <Switch
+              trackColor={{ false: colors.switchOff, true: colors.accent }}
+              thumbColor="#ffffff"
+              value={keepPhoto}
+              onValueChange={setKeepPhoto}
+              accessibilityLabel="Save the sticker photo with the device"
+            />
+          </View>
+        ) : null}
+        <DeviceForm values={values} onChange={setValues} />
       </FormScroll>
     </>
   );

@@ -17,8 +17,7 @@ import { sha1 } from '../src/zwave/sha1.js';
 const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 // A published SmartStart example (also used by Z-Wave JS's own tests).
-const ZWAVE_QR =
-  '900132782003515253545541424344453132333435212223242500100435301537022065520001000000300578';
+const ZWAVE_QR = '900132782003515253545541424344453132333435212223242500100435301537022065520001000000300578';
 const DSK = '51525-35455-41424-34445-31323-33435-21222-32425';
 
 describe('sha1', () => {

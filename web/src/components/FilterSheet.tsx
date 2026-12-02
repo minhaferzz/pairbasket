@@ -1,9 +1,4 @@
-import {
-  NO_CRITERIA,
-  type Criteria,
-  type FilterChoices,
-  type FilterOption,
-} from '@pairbasket/shared';
+import { NO_CRITERIA, type Criteria, type FilterChoices, type FilterOption } from '@pairbasket/shared';
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -83,8 +78,7 @@ export function FilterSheet({ criteria, choices, countFor, onApply, onClose }: F
               type="button"
               onClick={() => setExpanded((e) => [...e, key])}
               aria-label={`Show all ${options.length} ${title.toLowerCase()}, including ${hidden} with no devices`}
-              className="px-2 py-1.5 text-xs font-medium text-brand-600 dark:text-brand-400 cursor-pointer"
-            >
+              className="px-2 py-1.5 text-xs font-medium text-brand-600 dark:text-brand-400 cursor-pointer">
               Show all {options.length}
             </button>
           )}
@@ -98,16 +92,14 @@ export function FilterSheet({ criteria, choices, countFor, onApply, onClose }: F
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
-      }}
-    >
+      }}>
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="filter-sheet-title"
         tabIndex={-1}
-        className="w-full sm:max-w-lg max-h-[85dvh] flex flex-col bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-t-2xl sm:rounded-2xl shadow-2xl focus:outline-none"
-      >
+        className="w-full sm:max-w-lg max-h-[85dvh] flex flex-col bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-t-2xl sm:rounded-2xl shadow-2xl focus:outline-none">
         <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
           <h3 id="filter-sheet-title" className="text-base font-semibold">
             Filters
@@ -116,8 +108,7 @@ export function FilterSheet({ criteria, choices, countFor, onApply, onClose }: F
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer"
-          >
+            className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -161,8 +152,7 @@ export function FilterSheet({ criteria, choices, countFor, onApply, onClose }: F
             type="button"
             // The search box isn't in the sheet, so Reset leaves it alone.
             onClick={() => setDraft((d) => ({ ...NO_CRITERIA, search: d.search }))}
-            className="px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-200 cursor-pointer"
-          >
+            className="px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-200 cursor-pointer">
             Reset
           </button>
           <button
@@ -171,8 +161,7 @@ export function FilterSheet({ criteria, choices, countFor, onApply, onClose }: F
               onApply(draft);
               onClose();
             }}
-            className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white cursor-pointer"
-          >
+            className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white cursor-pointer">
             {count === 0 ? 'No devices match' : `Show ${count} ${count === 1 ? 'device' : 'devices'}`}
           </button>
         </div>
@@ -207,12 +196,9 @@ function Pill({
         selected
           ? on
           : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-300'
-      }`}
-    >
+      }`}>
       <span>{label}</span>
-      {count !== undefined && (
-        <span className={`tabular-nums ${selected ? '' : 'text-slate-400'}`}>{count}</span>
-      )}
+      {count !== undefined && <span className={`tabular-nums ${selected ? '' : 'text-slate-400'}`}>{count}</span>}
     </button>
   );
 }

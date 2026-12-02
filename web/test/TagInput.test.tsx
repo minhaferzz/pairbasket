@@ -21,8 +21,7 @@ function setup(initial: string[] = [], onSubmit = vi.fn()) {
         onSubmit={(e) => {
           e.preventDefault();
           onSubmit(tags);
-        }}
-      >
+        }}>
         <label htmlFor="tags">Tags</label>
         <TagInput
           id="tags"
@@ -39,11 +38,15 @@ function setup(initial: string[] = [], onSubmit = vi.fn()) {
   }
   render(<Field />);
   const input = screen.getByLabelText('Tags');
-  const chips = () => screen.queryAllByRole('button', { name: /^Remove / }).map((b) => b.getAttribute('aria-label')!.slice(7));
+  const chips = () =>
+    screen.queryAllByRole('button', { name: /^Remove / }).map((b) => b.getAttribute('aria-label')!.slice(7));
   return { user: userEvent.setup(), input, chips, seen, onSubmit };
 }
 
-const options = () => within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent);
+const options = () =>
+  within(screen.getByRole('listbox'))
+    .getAllByRole('option')
+    .map((o) => o.textContent);
 
 describe('TagInput', () => {
   it('suggests the most-used tags on focus, without the ones already added', async () => {

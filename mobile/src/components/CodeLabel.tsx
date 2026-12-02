@@ -78,7 +78,9 @@ export function CodeLabel({ code, size = 'md' }: { code: LabelCode; size?: keyof
     body = (
       <>
         {qr}
-        <Text style={[styles.mono, { fontSize: s.code, fontWeight: '700', letterSpacing: 0.8 }]}>{code.manualCode}</Text>
+        <Text style={[styles.mono, { fontSize: s.code, fontWeight: '700', letterSpacing: 0.8 }]}>
+          {code.manualCode}
+        </Text>
       </>
     );
   }
@@ -93,16 +95,16 @@ export function CodeLabel({ code, size = 'md' }: { code: LabelCode; size?: keyof
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-  label: {
-    alignSelf: 'center',
-    backgroundColor: fixed.paper,
-    borderRadius: 20,
-    alignItems: 'center',
-    gap: 12,
-  },
-  center: { alignItems: 'center' },
-  mono: { fontFamily: fonts.mono, color: fixed.ink },
-  pinLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: '#475569' },
-  dsk: { color: '#334155', textAlign: 'center' },
-  hint: { fontSize: 11, lineHeight: 15, color: '#64748b', textAlign: 'center' },
-});
+    label: {
+      alignSelf: 'center',
+      backgroundColor: fixed.paper,
+      borderRadius: 20,
+      alignItems: 'center',
+      gap: 12,
+    },
+    center: { alignItems: 'center' },
+    mono: { fontFamily: fonts.mono, color: fixed.ink },
+    pinLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: '#475569' },
+    dsk: { color: '#334155', textAlign: 'center' },
+    hint: { fontSize: 11, lineHeight: 15, color: '#64748b', textAlign: 'center' },
+  });

@@ -14,7 +14,6 @@ import { useVault } from '@/vault';
 
 const colors = palettes.dark;
 
-
 interface Step {
   key: string;
   device: Device;
@@ -80,7 +79,9 @@ export default function FlipScreen() {
   };
 
   const area = step?.device.areaId ? snapshot.areas.find((a) => a.id === step.device.areaId) : undefined;
-  const title = step ? step.device.name?.trim() || step.device.model || step.device.manufacturer || 'Unnamed device' : '';
+  const title = step
+    ? step.device.name?.trim() || step.device.model || step.device.manufacturer || 'Unnamed device'
+    : '';
   const maker = step ? [step.device.manufacturer, step.device.model].filter(Boolean).join(' · ') : '';
 
   return (
@@ -95,7 +96,11 @@ export default function FlipScreen() {
             {scope || 'All devices'}
           </Text>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => router.back()} style={styles.close}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          onPress={() => router.back()}
+          style={styles.close}>
           <Text style={styles.closeText}>✕</Text>
         </Pressable>
       </View>
@@ -113,10 +118,7 @@ export default function FlipScreen() {
         </View>
       ) : null}
 
-      <View
-        style={styles.middle}
-        onTouchStart={(e) => (touchX.current = e.nativeEvent.pageX)}
-        onTouchEnd={onTouchEnd}>
+      <View style={styles.middle} onTouchStart={(e) => (touchX.current = e.nativeEvent.pageX)} onTouchEnd={onTouchEnd}>
         {step ? (
           <>
             <CodeLabel key={step.key} code={step.code} size="lg" />
@@ -154,7 +156,9 @@ export default function FlipScreen() {
             accessibilityState={{ selected: isPaired }}
             onPress={togglePaired}
             style={[styles.mark, isPaired && styles.markOn]}>
-            <Text style={[styles.markText, isPaired && { color: colors.green }]}>{isPaired ? '✓ Paired' : 'Mark paired'}</Text>
+            <Text style={[styles.markText, isPaired && { color: colors.green }]}>
+              {isPaired ? '✓ Paired' : 'Mark paired'}
+            </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -172,61 +176,68 @@ export default function FlipScreen() {
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.backgroundDeep },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
-  count: { color: colors.text, fontSize: 16, fontWeight: '700' },
-  scope: { color: colors.textMuted, fontSize: 13 },
-  close: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeText: { color: colors.textMuted, fontSize: 18 },
-  progress: { flexDirection: 'row', gap: 4, paddingHorizontal: 16 },
-  segment: { flex: 1, height: 4, borderRadius: 4 },
-  middle: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 16 },
-  title: { color: colors.text, fontSize: 20, fontWeight: '700', textAlign: 'center' },
-  maker: { color: colors.textMuted, fontSize: 13, textAlign: 'center' },
-  copy: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.menu,
-    justifyContent: 'center',
-  },
-  copyText: { color: colors.text, fontWeight: '600', fontSize: 15 },
-  bar: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
-  arrow: {
-    width: 56,
-    height: 54,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.menu,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  next: { backgroundColor: colors.accent, borderColor: colors.accent },
-  arrowText: { color: colors.text, fontSize: 30, lineHeight: 32 },
-  mark: {
-    flex: 1,
-    height: 54,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.menu,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  markOn: { borderColor: colors.green, backgroundColor: colors.greenTint },
-  markText: { color: colors.text, fontWeight: '600', fontSize: 16 },
-});
+    screen: { flex: 1, backgroundColor: colors.backgroundDeep },
+    top: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingHorizontal: 16,
+      paddingTop: 8,
+      paddingBottom: 10,
+    },
+    count: { color: colors.text, fontSize: 16, fontWeight: '700' },
+    scope: { color: colors.textMuted, fontSize: 13 },
+    close: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    closeText: { color: colors.textMuted, fontSize: 18 },
+    progress: { flexDirection: 'row', gap: 4, paddingHorizontal: 16 },
+    segment: { flex: 1, height: 4, borderRadius: 4 },
+    middle: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 16 },
+    title: { color: colors.text, fontSize: 20, fontWeight: '700', textAlign: 'center' },
+    maker: { color: colors.textMuted, fontSize: 13, textAlign: 'center' },
+    copy: {
+      minHeight: 44,
+      paddingHorizontal: 16,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      backgroundColor: colors.menu,
+      justifyContent: 'center',
+    },
+    copyText: { color: colors.text, fontWeight: '600', fontSize: 15 },
+    bar: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
+    arrow: {
+      width: 56,
+      height: 54,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      backgroundColor: colors.menu,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    next: { backgroundColor: colors.accent, borderColor: colors.accent },
+    arrowText: { color: colors.text, fontSize: 30, lineHeight: 32 },
+    mark: {
+      flex: 1,
+      height: 54,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      backgroundColor: colors.menu,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    markOn: { borderColor: colors.green, backgroundColor: colors.greenTint },
+    markText: { color: colors.text, fontWeight: '600', fontSize: 16 },
+  });
 
 const styles = makeStyles(colors);
