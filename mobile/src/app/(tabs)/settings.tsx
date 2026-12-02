@@ -26,6 +26,7 @@ export default function SettingsScreen() {
   const styles = useStyles(makeStyles);
   const router = useRouter();
   const {
+    mode,
     connection,
     route,
     online,
@@ -46,13 +47,14 @@ export default function SettingsScreen() {
   useFocusEffect(
     useCallback(() => {
       let live = true;
+      if (mode === 'local') return;
       getServerSettings()
         .then((s) => live && setLookup(s.dclLookupEnabled))
         .catch(() => undefined);
       return () => {
         live = false;
       };
-    }, [getServerSettings]),
+    }, [getServerSettings, mode]),
   );
 
   const toggleLookup = async (on: boolean) => {
@@ -87,7 +89,7 @@ export default function SettingsScreen() {
       'Disconnect this phone?',
       waiting
         ? `The key, the offline copy and ${waiting} device${waiting === 1 ? '' : 's'} waiting to sync will be removed from this phone.`
-        : 'The key and the offline copy will be removed from this phone. Nothing on the server is affected.',
+        : 'The key and the server’s offline copy will be removed from this phone. Nothing on the server is affected. The devices saved on this phone itself show again.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Disconnect', style: 'destructive', onPress: () => void disconnect() },
@@ -119,17 +121,19 @@ export default function SettingsScreen() {
               ))}
             </View>
           </View>
-          <Row label="Look up maker and model" last>
-            <Switch
-              trackColor={{ false: colors.switchOff, true: colors.accent }}
-              thumbColor="#ffffff"
-              value={!!lookup}
-              disabled={lookup === null || lookupBusy || online === false}
-              onValueChange={(v) => void toggleLookup(v)}
-              accessibilityLabel="Look up maker and model"
-              accessibilityHint="For new Matter devices, from the CSA’s public product list"
-            />
-          </Row>
+          {mode === 'server' ? (
+            <Row label="Look up maker and model" last>
+              <Switch
+                trackColor={{ false: colors.switchOff, true: colors.accent }}
+                thumbColor="#ffffff"
+                value={!!lookup}
+                disabled={lookup === null || lookupBusy || online === false}
+                onValueChange={(v) => void toggleLookup(v)}
+                accessibilityLabel="Look up maker and model"
+                accessibilityHint="For new Matter devices, from the CSA’s public product list"
+              />
+            </Row>
+          ) : null}
         </Section>
 
         <Section title="Data">
@@ -144,52 +148,71 @@ export default function SettingsScreen() {
           <Row label="Trash" onPress={() => router.push('/trash')} last />
         </Section>
 
-        <Section title="Connection">
-          <View style={styles.status}>
-            <View style={{ flex: 1, gap: 3 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <View style={[styles.dot, { backgroundColor: route ? colors.green : colors.amber }]} />
-                <Text style={styles.statusText}>
-                  {!route
-                    ? online === false
-                      ? 'Can’t reach PairBasket'
-                      : 'Not connected'
-                    : route.name === 'home'
-                      ? 'Connected at home'
-                      : 'Connected away from home'}
+        {mode === 'local' ? (
+          <Section
+            title="Server"
+            footer="Optional. If you run PairBasket on your own server, connect it to use the same vault as the web app.">
+            <View style={styles.status}>
+              <View style={{ flex: 1, gap: 3 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={[styles.dot, { backgroundColor: colors.green }]} />
+                  <Text style={styles.statusText}>On this phone</Text>
+                </View>
+                <Text style={styles.sub}>Your codes are saved on this phone only.</Text>
+              </View>
+            </View>
+            <Row label="Connect a server" onPress={() => router.push('/connect')} last />
+          </Section>
+        ) : (
+          <Section title="Connection">
+            <View style={styles.status}>
+              <View style={{ flex: 1, gap: 3 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={[styles.dot, { backgroundColor: route ? colors.green : colors.amber }]} />
+                  <Text style={styles.statusText}>
+                    {!route
+                      ? online === false
+                        ? 'Can’t reach PairBasket'
+                        : 'Not connected'
+                      : route.name === 'home'
+                        ? 'Connected at home'
+                        : 'Connected away from home'}
+                  </Text>
+                </View>
+                <Text style={styles.sub} numberOfLines={2}>
+                  {!route && lastSyncError && online !== false ? lastSyncError : `Synced ${when(snapshot.syncedAt)}`}
                 </Text>
               </View>
-              <Text style={styles.sub} numberOfLines={2}>
-                {!route && lastSyncError && online !== false ? lastSyncError : `Synced ${when(snapshot.syncedAt)}`}
-              </Text>
+              <Button
+                title={syncing ? 'Syncing' : 'Sync now'}
+                busy={syncing}
+                disabled={syncing}
+                style={styles.syncButton}
+                onPress={() => void sync()}
+              />
             </View>
-            <Button
-              title={syncing ? 'Syncing' : 'Sync now'}
-              busy={syncing}
-              disabled={syncing}
-              style={styles.syncButton}
-              onPress={() => void sync()}
+            <Row
+              label="Home address"
+              value={connection?.serverUrl.replace(/^https?:\/\//, '')}
+              onPress={() => setEditing('home')}
             />
-          </View>
-          <Row
-            label="Home address"
-            value={connection?.serverUrl.replace(/^https?:\/\//, '')}
-            onPress={() => setEditing('home')}
-          />
-          <Row
-            label="Away address"
-            value={connection?.awayUrl ? connection.awayUrl.replace(/^https?:\/\//, '') : 'Add'}
-            onPress={() => setEditing('away')}
-          />
-          {waiting ? <Row label="Waiting to sync" value={String(waiting)} /> : null}
-          <Row
-            label="API docs"
-            onPress={() => void WebBrowser.openBrowserAsync(`${route?.url ?? connection?.serverUrl}/api/docs`)}
-            last
-          />
-        </Section>
+            <Row
+              label="Away address"
+              value={connection?.awayUrl ? connection.awayUrl.replace(/^https?:\/\//, '') : 'Add'}
+              onPress={() => setEditing('away')}
+            />
+            {waiting ? <Row label="Waiting to sync" value={String(waiting)} /> : null}
+            <Row
+              label="API docs"
+              onPress={() => void WebBrowser.openBrowserAsync(`${route?.url ?? connection?.serverUrl}/api/docs`)}
+              last
+            />
+          </Section>
+        )}
 
-        <Section title="Security" footer="Your key is kept in the phone’s secure storage.">
+        <Section
+          title="Security"
+          footer={mode === 'server' ? 'Your key is kept in the phone’s secure storage.' : undefined}>
           <Row label={`Require ${Platform.OS === 'ios' ? 'Face ID' : 'unlock'}`} last>
             <Switch
               trackColor={{ false: colors.switchOff, true: colors.accent }}
@@ -202,9 +225,11 @@ export default function SettingsScreen() {
           </Row>
         </Section>
 
-        <Section>
-          <Row label="Disconnect this phone" destructive onPress={confirmDisconnect} last />
-        </Section>
+        {mode === 'server' ? (
+          <Section>
+            <Row label="Disconnect this phone" destructive onPress={confirmDisconnect} last />
+          </Section>
+        ) : null}
         <AddressSheet
           kind={editing ?? 'away'}
           visible={editing !== null}
