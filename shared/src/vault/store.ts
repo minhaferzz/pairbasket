@@ -186,6 +186,16 @@ export class VaultStore {
     this.now = options.now ?? (() => new Date().toISOString());
   }
 
+  /**
+   * Now, or a millisecond after `previous` when the clock hasn't moved past it. Delta sync
+   * (`updatedSince`) has to see every change, so a device's updated_at only goes forward,
+   * even for two edits within one millisecond.
+   */
+  private after(previous: string): string {
+    const now = this.now();
+    return now > previous ? now : new Date(Date.parse(previous) + 1).toISOString();
+  }
+
   // ---------------------------------------------------------------- reading devices
 
   /** Live devices only, unless includeDeleted: a trashed device is "not found" to every write. */
@@ -487,7 +497,7 @@ export class VaultStore {
 
     const pick = <K extends keyof typeof body>(key: K, current: unknown) =>
       body[key] !== undefined ? body[key] : current;
-    const now = this.now();
+    const now = this.after(existing.updatedAt);
     this.guardDuplicates(newCodes, id, () => {
       this.db.run(
         `UPDATE devices SET
@@ -536,7 +546,7 @@ export class VaultStore {
     const owner = this.findCodeOwner(code);
     if (owner?.blocking || (owner && owner.deviceId === id)) throw duplicateError(owner.deviceId);
 
-    const now = this.now();
+    const now = this.after(existing.updatedAt);
     this.guardDuplicates([code], undefined, () => {
       this.insertCodes(id, [code], existing.codes.length, now);
       if (existing.vendorId == null && code.protocol === 'matter') {
@@ -557,7 +567,7 @@ export class VaultStore {
     if (existing.codes.length === 1) {
       throw new VaultError('LAST_CODE', 'A device needs at least one code. Delete the device instead.');
     }
-    const now = this.now();
+    const now = this.after(existing.updatedAt);
     this.db.transaction(() => {
       this.db.run('DELETE FROM pairing_codes WHERE id = ? AND device_id = ?', codeId, id);
       const { vendorId, productId } = matterIdentity(existing.codes.filter((c) => c.id !== codeId).map(reparse));
@@ -576,7 +586,7 @@ export class VaultStore {
   setPhotoPath(id: string, kind: 'sticker' | 'device', path: string | null): string | null {
     const existing = this.requireDevice(id);
     const col = kind === 'sticker' ? 'sticker_image_path' : 'device_image_path';
-    this.db.run(`UPDATE devices SET ${col} = ?, updated_at = ? WHERE id = ?`, path, this.now(), id);
+    this.db.run(`UPDATE devices SET ${col} = ?, updated_at = ? WHERE id = ?`, path, this.after(existing.updatedAt), id);
     return kind === 'sticker' ? existing.stickerImagePath : existing.deviceImagePath;
   }
 
@@ -699,7 +709,7 @@ export class VaultStore {
     }
 
     const { vendorId, productId } = matterIdentity(codes.map(reparse));
-    const now = this.now();
+    const now = this.after(target.updatedAt);
     this.db.transaction(() => {
       // Trash first: a live code may belong to one device only, so the others must let go of
       // their codes (the trigger marks them trashed) before the kept device takes copies.

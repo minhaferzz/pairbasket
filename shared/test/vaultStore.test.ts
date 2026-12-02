@@ -181,6 +181,20 @@ describe('VaultStore devices', () => {
     expect(refusal(() => store.removeCode(device.id, back.codes[0]!.id)).code).toBe('LAST_CODE');
   });
 
+  it('moves updatedAt forward on every edit, even within one millisecond', () => {
+    const frozen = new VaultStore(openMemoryDb(), {
+      newId: () => uuidv7((n) => new Uint8Array(crypto.randomBytes(n))),
+      now: () => '2026-12-01T00:00:00.000Z',
+    });
+    const created = frozen.createDevice({ codes: [{ payload: M1! }] });
+    const edited = frozen.updateDevice(created.id, { name: 'Lamp' });
+    const withCode = frozen.addCode(created.id, { payload: M2! });
+    const without = frozen.removeCode(created.id, withCode.codes[1]!.id);
+    const stamps = [created, edited, withCode, without].map((d) => d.updatedAt);
+    expect(stamps).toEqual([...stamps].sort());
+    expect(new Set(stamps).size).toBe(4);
+  });
+
   it('lists with filters and the shared search', () => {
     const kitchen = store.createArea({ name: 'Kitchen' });
     store.createDevice({ name: 'Lamp', codes: [{ payload: M1! }], areaId: kitchen.id, categoryId: 'cat_lighting' });
