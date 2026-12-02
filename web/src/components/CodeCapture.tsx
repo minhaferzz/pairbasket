@@ -10,7 +10,8 @@ import { Camera, Check, Flashlight, Keyboard, Lock, RefreshCw, Upload } from 'lu
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../lib/api.js';
 import { PROTOCOL_LABELS, manualCodeName } from '../lib/codes.js';
-import { decodeQrFromFile, decodeQrFromImageData } from '../lib/qrScanner.js';
+import { cameraErrorMessage, createFrameReader, stopStream } from '../lib/cameraScan.js';
+import { decodeQrFromFile, warmUpDecoder } from '../lib/qrScanner.js';
 import { canSwitchToHttps, httpsScanUrl, type ScanTarget } from '../lib/secureScan.js';
 
 export type TabMode = 'camera' | 'photo' | 'type';
@@ -139,14 +140,36 @@ export function CodeCapture({
   const switchPort = canSwitchToHttps(httpsPort) ? httpsPort : null;
   const hasGetUserMedia = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia);
 
+  // Read when the camera stops, so the torch can be turned off first (see stopStream).
+  const torchOnRef = useRef(false);
+  torchOnRef.current = torchOn;
+
   const stopCamera = useCallback(() => {
-    if (streamRef.current) {
-      for (const track of streamRef.current.getTracks()) track.stop();
-      streamRef.current = null;
-    }
+    const stream = streamRef.current;
+    streamRef.current = null;
+    if (stream) void stopStream(stream, torchOnRef.current);
     setTorchOn(false);
     setHasTorch(false);
   }, []);
+
+  // The camera is released while the page is hidden (another tab, the phone locked) and
+  // started again when it's back, so it isn't left running, or held from other apps.
+  const [pageVisible, setPageVisible] = useState(
+    () => typeof document === 'undefined' || document.visibilityState !== 'hidden'
+  );
+  useEffect(() => {
+    if (!active) return;
+    const update = () => setPageVisible(document.visibilityState !== 'hidden');
+    const hide = () => setPageVisible(false);
+    document.addEventListener('visibilitychange', update);
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', update);
+    return () => {
+      document.removeEventListener('visibilitychange', update);
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', update);
+    };
+  }, [active]);
 
   // A scanned or photographed code: check it locally, then with the server.
   const handleDetected = useCallback(
@@ -180,24 +203,24 @@ export function CodeCapture({
   rawInputRef.current = rawInput;
 
   useEffect(() => {
-    if (!active || tab !== 'camera' || !isSecure || !hasGetUserMedia) {
+    if (!active || tab !== 'camera' || !isSecure || !hasGetUserMedia || !pageVisible) {
       stopCamera();
       return;
     }
     let cancelled = false;
     let scanTimer: number | null = null;
     let busy = false;
-    const canvas = document.createElement('canvas');
 
     const start = async () => {
       setCameraError(null);
+      warmUpDecoder();
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false,
         });
         if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
+          void stopStream(stream, false);
           return;
         }
         streamRef.current = stream;
@@ -209,28 +232,26 @@ export function CodeCapture({
         const caps = track?.getCapabilities?.() as { torch?: boolean } | undefined;
         setHasTorch(Boolean(caps?.torch));
 
+        const reader = await createFrameReader();
+        if (cancelled) return;
+        // About 7 frames a second, timed rather than on every animation frame: decoding each
+        // displayed frame (60-120 a second) adds nothing and can crash a phone's browser tab.
+        // A frame is skipped while the one before it is still being read.
         scanTimer = window.setInterval(async () => {
-          if (busy || !videoRef.current || videoRef.current.readyState < 2) return;
+          const video = videoRef.current;
+          if (busy || !video || video.readyState < 2) return;
           busy = true;
           try {
-            const vw = videoRef.current.videoWidth;
-            const vh = videoRef.current.videoHeight;
-            if (!vw || !vh) return;
-            canvas.width = vw;
-            canvas.height = vh;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) return;
-            ctx.drawImage(videoRef.current, 0, 0, vw, vh);
-            const hit = await decodeQrFromImageData(ctx.getImageData(0, 0, vw, vh));
+            const hit = await reader.read(video);
             if (hit && hit !== rawInputRef.current) await handleDetectedRef.current(hit);
           } catch {
             // ignore transient frame errors
           } finally {
             busy = false;
           }
-        }, 280);
+        }, 150);
       } catch (err) {
-        setCameraError(err instanceof Error ? err.message : 'Camera permission denied or unavailable on this device.');
+        setCameraError(cameraErrorMessage(err));
       }
     };
 
@@ -240,7 +261,7 @@ export function CodeCapture({
       if (scanTimer !== null) window.clearInterval(scanTimer);
       stopCamera();
     };
-  }, [active, tab, facingMode, isSecure, hasGetUserMedia, stopCamera]);
+  }, [active, tab, facingMode, isSecure, hasGetUserMedia, pageVisible, stopCamera]);
 
   const toggleTorch = async () => {
     const track = streamRef.current?.getVideoTracks()[0];

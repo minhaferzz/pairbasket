@@ -1,20 +1,92 @@
-import { prepareZXingModule, readBarcodes, type ReaderOptions } from 'zxing-wasm/reader';
 import { isSelfDescribingCode } from '@pairbasket/shared';
-import zxingWasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
+import type { DecodeReply, DecodeRequest } from './qrWorker.js';
+import type { ReaderOptions } from './qrZxing.js';
 
-let modulePrepared = false;
+/*
+ * Decoding happens in a worker (qrWorker.ts), so the camera preview and the page stay smooth.
+ * Where a worker can't start (old browsers, tests), it falls back to the page itself.
+ */
+let worker: Worker | null = null;
+let workerBroken = typeof Worker === 'undefined';
+let nextId = 1;
+const pending = new Map<number, { resolve: (texts: string[]) => void; reject: (err: Error) => void }>();
+const WORKER_TIMEOUT_MS = 15_000;
 
-function ensureZXing(): void {
-  if (modulePrepared) return;
-  prepareZXingModule({
-    overrides: {
-      locateFile: (filePath: string, prefix: string) => {
-        if (filePath.endsWith('.wasm')) return zxingWasmUrl;
-        return prefix + filePath;
-      },
-    },
-  });
-  modulePrepared = true;
+function failWorker(reason: string): void {
+  workerBroken = true;
+  worker?.terminate();
+  worker = null;
+  for (const p of pending.values()) p.reject(new Error(reason));
+  pending.clear();
+}
+
+function getWorker(): Worker | null {
+  if (workerBroken) return null;
+  if (worker) return worker;
+  try {
+    worker = new Worker(new URL('./qrWorker.ts', import.meta.url), { type: 'module' });
+  } catch {
+    failWorker('QR worker unavailable');
+    return null;
+  }
+  worker.onmessage = (event: MessageEvent<DecodeReply>) => {
+    const reply = event.data;
+    const p = pending.get(reply.id);
+    if (!p) return;
+    pending.delete(reply.id);
+    if ('error' in reply) p.reject(new Error(reply.error));
+    else p.resolve(reply.texts);
+  };
+  worker.onerror = () => failWorker('QR worker failed');
+  return worker;
+}
+
+async function readOnPage(imageData: ImageData, options?: ReaderOptions): Promise<string[]> {
+  const { zxingReadCodes } = await import('./qrZxing.js');
+  return zxingReadCodes(imageData, options);
+}
+
+/** Every QR code in the image: in the worker when it's running, otherwise on the page. */
+async function readImageDataCodes(imageData: ImageData, options?: ReaderOptions): Promise<string[]> {
+  const w = getWorker();
+  if (!w) return readOnPage(imageData, options);
+  const id = nextId++;
+  try {
+    return await new Promise<string[]>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error('timeout'));
+      }, WORKER_TIMEOUT_MS);
+      pending.set(id, {
+        resolve: (t) => {
+          clearTimeout(timer);
+          resolve(t);
+        },
+        reject: (e) => {
+          clearTimeout(timer);
+          reject(e);
+        },
+      });
+      // The pixels are handed over rather than copied; the caller doesn't reuse them.
+      w.postMessage({ id, imageData, options } satisfies DecodeRequest, [imageData.data.buffer]);
+    });
+  } catch (err) {
+    // A worker that times out or dies is abandoned for the rest of the session. The pixels
+    // went with it, so this frame is skipped; the next one is decoded on the page.
+    if (err instanceof Error && (err.message === 'timeout' || err.message.startsWith('QR worker'))) {
+      failWorker(err.message);
+      return [];
+    }
+    throw err;
+  }
+}
+
+/** Starts the worker and its decoder early, so the first camera frame decodes at once. */
+export function warmUpDecoder(): void {
+  const w = getWorker();
+  if (!w) return;
+  const blank = new ImageData(8, 8);
+  void readImageDataCodes(blank).catch(() => undefined);
 }
 
 export interface DecodeFileResult {
@@ -27,26 +99,8 @@ export interface DecodeFileResult {
 /** Matter (MT:), HomeKit (X-HM://) or Z-Wave (90…) pairing QR codes. */
 const isPairingQrText = (text: string): boolean => isSelfDescribingCode(text);
 
-async function readImageDataCodes(
-  imageData: ImageData,
-  extraOptions?: ReaderOptions
-): Promise<string[]> {
-  ensureZXing();
-  const results = await readBarcodes(imageData, {
-    formats: ['QRCode'],
-    tryHarder: true,
-    tryRotate: true,
-    tryInvert: true,
-    tryDownscale: true,
-    downscaleThreshold: 800,
-    maxNumberOfSymbols: 8,
-    ...extraOptions,
-  });
-  return results.map((r) => r.text.trim()).filter(Boolean);
-}
-
 /**
- * Decodes QR code(s) from a video frame or ImageData using zxing-wasm.
+ * Decodes QR code(s) from a video frame or ImageData with zxing.
  */
 export async function decodeQrFromImageData(
   imageData: ImageData,
@@ -65,7 +119,14 @@ async function loadImageElement(file: Blob): Promise<HTMLImageElement> {
     img.src = url;
     await new Promise<void>((resolve, reject) => {
       img.onload = () => resolve();
-      img.onerror = () => reject(new Error('Could not decode image'));
+      img.onerror = () =>
+        reject(
+          new Error(
+            /hei[cf]/i.test(file.type) || (file instanceof File && /\.hei[cf]$/i.test(file.name))
+              ? 'This browser can’t open HEIC photos. Take a screenshot of the photo, or set the iPhone camera to Most Compatible (Settings › Camera › Formats).'
+              : 'Couldn’t open this image. Try a JPEG or PNG.'
+          )
+        );
     });
     return img;
   } finally {
@@ -95,7 +156,6 @@ function renderCropToImageData(
  * remembers any other QR found so the UI can report what was actually scanned.
  */
 export async function decodeQrFromFile(file: Blob): Promise<DecodeFileResult | null> {
-  ensureZXing();
   const img = await loadImageElement(file);
   const w = img.naturalWidth;
   const h = img.naturalHeight;
