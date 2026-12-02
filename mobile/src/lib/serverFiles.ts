@@ -1,5 +1,7 @@
-import { File, Paths } from 'expo-file-system';
+import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+
+import { exportFile } from './exportFiles';
 
 /**
  * Files to and from the server, for Settings › Backups. Downloads land in the cache and open
@@ -12,7 +14,7 @@ export async function downloadAndShare(
 ): Promise<void> {
   let file: File;
   try {
-    file = await File.downloadFileAsync(source.url, new File(Paths.cache, filename), {
+    file = await File.downloadFileAsync(source.url, exportFile(filename), {
       headers: source.headers,
       idempotent: true,
     });
@@ -26,8 +28,7 @@ export async function downloadAndShare(
 
 /** Writes a file made on the phone (a copy of its vault) to the cache and opens the share sheet. */
 export async function shareTextFile(text: string, filename: string, mimeType: string): Promise<void> {
-  const file = new File(Paths.cache, filename);
-  if (file.exists) file.delete();
+  const file = exportFile(filename);
   file.create();
   file.write(text);
   if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing isn’t available on this phone.');
@@ -52,5 +53,13 @@ export async function chooseBackupFile(): Promise<{ name: string; text: string }
   });
   const asset = picked.canceled ? null : picked.assets[0];
   if (!asset) return null;
-  return { name: asset.name, text: await new File(asset.uri).text() };
+  // The picker's copy has codes in it, and once read it isn't needed.
+  const copy = new File(asset.uri);
+  const text = await copy.text();
+  try {
+    copy.delete();
+  } catch {
+    // The cache is cleared by the system in time.
+  }
+  return { name: asset.name, text };
 }

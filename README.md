@@ -122,13 +122,13 @@ Areas and categories are matched by name on import, so importing from another Pa
 
 ## Configuration
 
-All settings are environment variables, and the defaults suit most installs.
+All settings are environment variables, and the defaults suit most installs. If a value can't be read (a misspelt `AUTH_MODE`, a port that isn't a number, a `false` written `flase`), PairBasket won't start, and the container log lists each one to fix. It never guesses, because a misspelt `AUTH_MODE` treated as `none` would leave the vault open.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `AUTH_MODE` | `none` | `none`, `apikey` or `proxy`. See [Access and security](#access-and-security) |
 | `API_KEY` | | A fixed API key. You can also generate one in Settings |
-| `TRUSTED_PROXY_IPS` | | Your reverse proxy's IPs or IPv4 ranges, comma-separated (e.g. `172.16.0.0/12`). Required for `proxy` mode |
+| `TRUSTED_PROXY_IPS` | | Your reverse proxy's IPs or IPv4 ranges, separated by commas or spaces (e.g. `172.16.0.0/12`). IPv6 ranges aren't supported; list IPv6 addresses singly. Required for `proxy` mode |
 | `ALLOWED_HOSTS` | | `none` mode only: extra hostnames you open PairBasket by (`pairbasket.example.com`, `*.example.com`) |
 | `FRAME_ANCESTORS` | | Sites allowed to show PairBasket in a frame, such as `http://homeassistant.local:8123` |
 | `AUTO_TLS` | `false` (`true` in compose and Unraid) | Serves HTTPS with a generated certificate |

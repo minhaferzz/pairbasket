@@ -99,3 +99,46 @@ describe('UploadsFolder', () => {
     expect(folder.newName('sticker', '.jpg')).not.toBe(folder.newName('sticker', '.jpg'));
   });
 });
+
+describe('request sizes', () => {
+  it('refuses an oversized request before reading it, with 413', async () => {
+    const ctx = server();
+    const res = await json(ctx, 'POST', '/api/v1/devices', { codes: [{ payload: CHIP_QR }], notes: 'x'.repeat(2 * 1024 * 1024) });
+    expect(res.status).toBe(413);
+    expect(res.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+
+  it('refuses a photo over the limit, and a file that isn’t a JPEG, PNG or WebP', async () => {
+    const ctx = server();
+    const device = (await json(ctx, 'POST', '/api/v1/devices', { codes: [{ payload: CHIP_QR }] })).body;
+    const send = (bytes: Uint8Array, type: string) => {
+      const fd = new FormData();
+      fd.append('file', new Blob([bytes], { type }), 'x');
+      return ctx.app.request(`/api/v1/devices/${device.id}/images/sticker`, { method: 'POST', body: fd });
+    };
+    const huge = new Uint8Array(12 * 1024 * 1024);
+    huge.set([0xff, 0xd8, 0xff]);
+    expect((await send(huge, 'image/jpeg')).status).toBe(413);
+    // Says it's a PNG; it's a script.
+    const notImage = await send(new TextEncoder().encode('<script>alert(1)</script>'), 'image/png');
+    expect(notImage.status).toBe(415);
+    expect(fs.readdirSync(ctx.config.uploadsDir)).toEqual([]);
+  });
+
+  it('names a photo by what its bytes are, not what it was sent as', async () => {
+    const ctx = server();
+    const device = (await json(ctx, 'POST', '/api/v1/devices', { codes: [{ payload: CHIP_QR }] })).body;
+    const fd = new FormData();
+    fd.append('file', new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/png' }), 'x.png');
+    const res = await ctx.app.request(`/api/v1/devices/${device.id}/images/sticker`, { method: 'POST', body: fd });
+    expect(((await res.json()) as { path: string }).path).toMatch(/\.jpg$/);
+  });
+
+  it('lets a restore be much larger than an ordinary request', async () => {
+    const ctx = server();
+    const bundle = (await json(ctx, 'GET', '/api/v1/export')).body;
+    bundle.padding = 'x'.repeat(3 * 1024 * 1024);
+    const res = await json(ctx, 'POST', '/api/v1/import?dryRun=true', bundle);
+    expect(res.status).not.toBe(413);
+  });
+});
