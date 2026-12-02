@@ -100,7 +100,7 @@ export default function SettingsScreen() {
 
         <Section
           title="General"
-          footer="Look up maker and model sends only the maker and product numbers from a Matter code to the CSA’s public product list, never the code itself.">
+          footer="Matter devices only. The code itself is never sent.">
           <View style={styles.themeRow}>
             <Text style={styles.themeLabel}>Theme</Text>
             <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Theme">
