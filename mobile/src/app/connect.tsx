@@ -114,17 +114,25 @@ export default function ConnectScreen() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="url"
+                textContentType="URL"
+                autoComplete="off"
                 style={styles.input}
                 accessibilityLabel="Server address"
               />
               <TextInput
-                value={key}
+                // Empty while connecting: iOS offers to save a hidden field's text as a password
+                // when the screen closes with text still in it. A failed attempt shows it again.
+                value={busy ? '' : key}
                 onChangeText={setKey}
+                editable={!busy}
                 placeholder="API key"
                 placeholderTextColor={colors.textFaint}
                 autoCapitalize="none"
                 autoCorrect={false}
                 secureTextEntry
+                textContentType="none"
+                autoComplete="off"
+                importantForAutofill="no"
                 style={styles.input}
                 accessibilityLabel="API key"
               />

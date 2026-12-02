@@ -48,7 +48,11 @@ function RootStack() {
       <Stack.Screen name="index" />
       <Stack.Protected guard={ready}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="flip" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+        {/* Flip through is always on black, so its status bar is light in either theme. */}
+        <Stack.Screen
+          name="flip"
+          options={{ presentation: 'fullScreenModal', animation: 'fade', statusBarStyle: 'light' }}
+        />
         <Stack.Screen name="new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="edit/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="bulk-edit" options={{ presentation: 'modal' }} />

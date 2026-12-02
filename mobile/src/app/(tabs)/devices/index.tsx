@@ -42,6 +42,18 @@ export default function DevicesScreen() {
   const [criteria, setCriteria] = useState<Criteria>(NO_CRITERIA);
   const [sortBy, setSortBy] = useState<SortBy>('updated');
   const [sheetOpen, setSheetOpen] = useState(false);
+  // The spinner shows only for a pull. Background syncs (launch, return to the app) leave it
+  // alone: on iOS, a refresh started from code under the large title can leave the list
+  // stuck pulled down.
+  const [pulling, setPulling] = useState(false);
+  const pull = useCallback(async () => {
+    setPulling(true);
+    try {
+      await sync();
+    } finally {
+      setPulling(false);
+    }
+  }, [sync]);
   const [sortOpen, setSortOpen] = useState(false);
   // Selecting several devices: Select in the toolbar, or press and hold a device.
   const [selecting, setSelecting] = useState(false);
@@ -371,7 +383,7 @@ export default function DevicesScreen() {
         stickySectionHeadersEnabled={false}
         contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl refreshing={syncing} onRefresh={() => void sync()} tintColor={colors.textMuted} />
+          <RefreshControl refreshing={pulling} onRefresh={() => void pull()} tintColor={colors.textMuted} />
         }
         ListEmptyComponent={
           <View style={styles.empty}>
