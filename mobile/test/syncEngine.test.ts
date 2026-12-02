@@ -263,6 +263,19 @@ describe('connecting a phone that already has a vault', () => {
     expect(fresh.store.getDevice(both.id)).toBeTruthy();
   });
 
+  it('leaves the server’s device alone when the phone’s copy of it was in Trash', async () => {
+    const fresh = makePhone();
+    const lamp = await fresh.createDevice({ name: 'Desk lamp', codes: [{ payload: '3497-011-2332', protocol: 'matter' }] });
+    await fresh.deleteDevices([lamp.id]);
+    const live = server.store.createDevice({ codes: [{ payload: CHIP_QR }] });
+
+    fresh.sync.begin(fresh.store, true);
+    await fresh.sync.run(server.transport);
+    expect(server.store.getDevice(live.id)).toMatchObject({ name: 'Desk lamp' });
+    expect(fresh.store.getDevice(live.id)).toBeTruthy();
+    expect(contents(fresh.store)).toEqual(contents(server.store));
+  });
+
   it('records nothing until a server is connected, and nothing after stopping', async () => {
     const offline = makePhone();
     await offline.createDevice({ codes: [{ payload: CHIP_QR }] });

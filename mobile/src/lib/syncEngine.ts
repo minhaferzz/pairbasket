@@ -300,8 +300,14 @@ export class SyncEngine {
   /** A record the server merged into another: the phone follows, and so do later ops. */
   private rewriteId(kind: SyncOp['kind'], from: string, to: string): void {
     if (kind === 'device') {
-      // The merged device arrives with the pull.
+      // The merged device arrives with the pull. Deleting, restoring or purging the device
+      // that was folded in must not reach the device it became part of, so those ops go.
       this.removeLocal('device', from);
+      this.db.run(
+        `DELETE FROM pending_ops WHERE kind = 'device' AND record_id = ?
+           AND json_extract(body, '$.op') IN ('delete', 'restore', 'purge')`,
+        from,
+      );
     } else if (kind === 'area') {
       this.db.run('UPDATE devices SET area_id = ? WHERE area_id = ?', to, from);
       this.db.run('DELETE FROM areas WHERE id = ?', from);

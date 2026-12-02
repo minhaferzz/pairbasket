@@ -28,16 +28,28 @@ export function toPairingCode(row: StoredCodeRow): PairingCode {
   return { ...base, protocol: row.protocol, decoded: null } as PairingCode;
 }
 
-/** `protocol:payload`, the key two codes share when they are the same code. */
+/** `protocol:payload`: a code's QR text, or its digits when it has none. */
 export const codeKey = (code: CodeIdentity) => `${code.protocol}:${code.qrPayload ?? code.manualCode}`;
 
+const digits = (s: string) => s.replace(/\D/g, '');
+
+/**
+ * Whether two codes are the same code, as the duplicate check sees it: the same protocol and
+ * the same QR text, or the same digits. A sticker scanned once and typed once is one code,
+ * though only one of the two has QR text.
+ */
+export function sameCode(a: CodeIdentity, b: CodeIdentity): boolean {
+  if (a.protocol !== b.protocol) return false;
+  if (a.qrPayload && b.qrPayload) return a.qrPayload === b.qrPayload;
+  return digits(a.manualCode) === digits(b.manualCode);
+}
+
 export function assertDistinct(codes: CodeIdentity[]): void {
-  const seen = new Set<string>();
-  for (const code of codes) {
-    const key = codeKey(code);
-    if (seen.has(key)) throw new PairingCodeError('The same code is listed twice', code.protocol);
-    seen.add(key);
-  }
+  codes.forEach((code, i) => {
+    if (codes.slice(0, i).some((earlier) => sameCode(earlier, code))) {
+      throw new PairingCodeError('The same code is listed twice', code.protocol);
+    }
+  });
 }
 
 /**
