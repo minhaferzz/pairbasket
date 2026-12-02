@@ -1,6 +1,7 @@
-import { KeyRound, QrCode } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { api, ApiClientError } from '../lib/api.js';
+import { BrandMark } from './BrandMark.js';
 
 interface UnlockScreenProps {
   onUnlocked: () => void;
@@ -40,8 +41,8 @@ export function UnlockScreen({ onUnlocked }: UnlockScreenProps) {
         className="w-full max-w-sm bg-white dark:bg-[#121826] border border-slate-200 dark:border-[#263148] rounded-2xl p-6 shadow-xl space-y-4"
       >
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-xs bg-gradient-to-br from-blue-600 to-cyan-500">
-            <QrCode className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-xs bg-green-600">
+            <BrandMark className="w-6 h-6" />
           </div>
           <div>
             <h1 className="font-semibold text-sm leading-tight tracking-tight">PairBasket</h1>

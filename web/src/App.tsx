@@ -39,6 +39,7 @@ import { MergeModal } from './components/MergeModal.js';
 import { MultiSelectDropdown } from './components/MultiSelectDropdown.js';
 import { FilterSheet } from './components/FilterSheet.js';
 import { FlipThrough } from './components/FlipThrough.js';
+import { BrandMark } from './components/BrandMark.js';
 import { PrintSheet } from './components/PrintSheet.js';
 import { RepairModal } from './components/RepairModal.js';
 import { SettingsPage } from './components/SettingsPage.js';
@@ -594,8 +595,8 @@ export function App() {
       <header className="no-print sticky top-0 z-20 border-b border-slate-200 dark:border-[#263148] bg-white/85 dark:bg-[#121826]/85 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-white shadow-xs bg-gradient-to-br from-blue-600 to-cyan-500">
-              <QrCode className="w-5 h-5" />
+            <div className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-white shadow-xs bg-green-600">
+              <BrandMark className="w-6 h-6" />
             </div>
             <div className="min-w-0">
               <div className="font-semibold text-sm leading-tight tracking-tight truncate">PairBasket</div>
