@@ -4,15 +4,13 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
+import { FormScroll } from '@/components/FormScroll';
 import { DeviceForm, fieldsFromValues, valuesFromDevice, type FormValues } from '@/components/DeviceForm';
 import { Button, HeaderButton, ProtocolBadge, Section } from '@/components/ui';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
@@ -79,8 +77,7 @@ export default function EditDeviceScreen() {
             ),
         }}
       />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <FormScroll contentContainerStyle={styles.content}>
           <Section title="Pairing codes" footer={kept.length === 1 ? 'A device keeps at least one code.' : undefined}>
             {kept.map((c, i) => (
               <View key={c.id} style={[styles.code, i < kept.length - 1 && styles.divider]}>
@@ -105,8 +102,7 @@ export default function EditDeviceScreen() {
             onPress={() => router.push({ pathname: '/add-code/[id]', params: { id: device.id } })}
           />
           <DeviceForm values={values} onChange={setValues} />
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </FormScroll>
     </>
   );
 }

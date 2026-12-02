@@ -1,9 +1,10 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CircleAlert, Combine, Download, Server, Upload } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FormScroll } from '@/components/FormScroll';
 import { BrandMark } from '@/components/BrandMark';
 import { Scanner } from '@/components/Scanner';
 import { Button } from '@/components/ui';
@@ -181,8 +182,7 @@ export default function ConnectScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <FormScroll contentContainerStyle={styles.content}>
           <View style={styles.hero}>
             <View style={styles.icon}>
               <BrandMark size={48} color="#ffffff" />
@@ -369,8 +369,7 @@ export default function ConnectScreen() {
           )}
           {error && mode !== 'intro' ? <Text style={styles.error}>{error}</Text> : null}
           <Text style={styles.footer}>Nothing is sent anywhere but your own server.</Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </FormScroll>
     </SafeAreaView>
   );
 }

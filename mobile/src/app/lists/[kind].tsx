@@ -165,8 +165,11 @@ export default function ListScreen() {
   return (
     <>
       <Stack.Screen options={{ title: copy.title }} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* iOS: the list's own keyboard insets (padding misjudges the keyboard here). Android
+          draws edge to edge, so the window isn't resized for the keyboard: padding instead. */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? undefined : 'padding'}>
         <FlatList
+          automaticallyAdjustKeyboardInsets
           contentInsetAdjustmentBehavior="automatic"
           data={items}
           keyExtractor={(item) => item.id}

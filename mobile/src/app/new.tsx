@@ -2,8 +2,9 @@ import { parsePairingInput, type Protocol } from '@pairbasket/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Image } from 'expo-image';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { FormScroll } from '@/components/FormScroll';
 import { CodeLabel } from '@/components/CodeLabel';
 import { DeviceForm, EMPTY_VALUES, fieldsFromValues, type FormValues } from '@/components/DeviceForm';
 import { type Colors, useStyles, useTheme } from '@/theme';
@@ -80,8 +81,7 @@ export default function NewDeviceScreen() {
             ),
         }}
       />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <FormScroll contentContainerStyle={styles.content}>
           {code ? <CodeLabel code={code} /> : <Text style={styles.error}>This code couldn’t be read.</Text>}
           {params.photo ? (
             <View style={styles.photoCard}>
@@ -97,8 +97,7 @@ export default function NewDeviceScreen() {
             </View>
           ) : null}
           <DeviceForm values={values} onChange={setValues} />
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </FormScroll>
     </>
   );
 }
