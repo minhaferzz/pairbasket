@@ -471,6 +471,17 @@ describe('Settings · Phones', () => {
     return out;
   }
 
+  it('copies the address and the code for typing into the app', async () => {
+    const { user } = await showQr();
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await user.click(screen.getByRole('button', { name: 'Copy address' }));
+    expect(writeText).toHaveBeenLastCalledWith(window.location.origin);
+    await user.click(screen.getByRole('button', { name: 'Copy code' }));
+    expect(writeText).toHaveBeenLastCalledWith(CODE);
+    expect(screen.getByRole('button', { name: 'Copy code' }).textContent).toBe('Copied');
+  });
+
   it('Cancel closes the QR and ends its code on the server', async () => {
     const { user } = await showQr();
     expect(api.endPairing).not.toHaveBeenCalled();

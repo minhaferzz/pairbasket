@@ -29,6 +29,7 @@ import {
 import type { ThemePreference } from '../hooks/useTheme.js';
 import type { SettingsSection } from '../lib/settingsRoute.js';
 import { BackupsSection } from './BackupsSection.js';
+import { CopyField } from './CopyField.js';
 import { Switch } from './Switch.js';
 import { QrDisplay } from './QrDisplay.js';
 
@@ -941,15 +942,13 @@ export function SettingsPage({
                     <QrDisplay value={pairingQr} size={180} />
                     <div className="text-[11px] text-slate-600">Waiting for the phone…</div>
                   </div>
-                  <div className="text-slate-500 dark:text-slate-400 space-y-1">
-                    <div>
-                      No camera? In the app, choose Enter address and key, and type the address{' '}
-                      <code className="font-mono select-all">{window.location.origin}</code> and the
-                      code:
+                  <div className="space-y-1.5">
+                    <div className="text-slate-500 dark:text-slate-400">
+                      No camera? In the app, choose <strong>Enter address and key</strong>, and
+                      enter these:
                     </div>
-                    <code className="block font-mono text-[11px] break-all select-all text-slate-700 dark:text-slate-300">
-                      {pairing.code}
-                    </code>
+                    <CopyField label="Address" value={window.location.origin} />
+                    <CopyField label="Code" value={pairing.code} />
                   </div>
                   <button
                     type="button"
@@ -1048,9 +1047,7 @@ export function SettingsPage({
                   <div className="text-slate-500 dark:text-slate-400">
                     Copy it now: it isn’t shown again.
                   </div>
-                  <code className="block font-mono text-[11px] break-all select-all p-2 rounded-lg bg-slate-50 dark:bg-night-800 border border-slate-200 dark:border-night-700">
-                    {revealedKey}
-                  </code>
+                  <CopyField label="API key" value={revealedKey} />
                 </div>
               ) : settings?.hasApiKey ? (
                 <div className="text-slate-500 dark:text-slate-400">
