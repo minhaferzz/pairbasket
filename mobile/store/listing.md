@@ -2,7 +2,7 @@
 
 Draft text for the App Store and Google Play. Each field's limit is noted beside it;
 all are within it (subtitle 24, short description 79, keywords 94, promotional text 101,
-description about 1,960).
+description about 2,200).
 
 ## Name
 
@@ -28,7 +28,7 @@ Scan a box of new devices in one go: each sticker is saved the moment it's read,
 
 PairBasket keeps the pairing codes from your smart-home devices, so they're there when you need them: after a factory reset, a move to a new hub, or long after the sticker and box are gone.
 
-It's the app for PairBasket, the free, open-source server you run at home (Docker or Unraid). Your codes live on your own server, and a copy stays on your phone so they open even offline.
+Everything works on your phone: no account, and no server needed. If you run PairBasket, the free, open-source server for your home (Docker or Unraid), you can connect it to use the same codes in the web app.
 
 SCAN ONCE
 • Scan the QR sticker with the camera, choose a photo of it, or type the code.
@@ -47,18 +47,19 @@ STAY ORGANIZED
 • Filters for devices still missing a name, area or category.
 • Edit, merge or delete several devices at once, with a Trash that keeps them for 30 days.
 
-WORKS OFFLINE
-• Codes open and copy without the server.
-• Devices added offline wait on the phone and sync when you're back.
-• Home and away addresses: it tries your home network first, then Tailscale or another address you add.
+WORKS ON ITS OWN
+• Your codes are saved on your phone, and open and copy with no connection at all.
+• Optional: connect your own PairBasket server. Home and away addresses: it tries your home network first, then Tailscale or another address you add.
 
 PRIVATE BY DESIGN
-• No account, no ads, no analytics. The app only talks to your own server.
+• No account, no ads, no analytics.
+• Your codes never leave your phone, unless you connect your own server.
+• To fill in a Matter device's maker and model, only its maker and product numbers are looked up in the CSA's public product list. You can turn this off.
 • Your server key is kept in the phone's secure storage, and only sent to a server that first proves it already holds it.
 • Optional Face ID or fingerprint lock.
-• Backups, restore and export (JSON, ZIP, CSV) from Settings.
+• Save a backup or a spreadsheet of your codes to Files or a cloud drive, and restore from a backup.
 
-You'll need a PairBasket server to connect to. Setup takes a few minutes: see github.com/minhaferzz/pairbasket.
+PairBasket is free and open source (Apache 2.0): github.com/minhaferzz/pairbasket
 
 ## Category
 
@@ -67,14 +68,26 @@ You'll need a PairBasket server to connect to. Setup takes a few minutes: see gi
 
 ## Privacy
 
-Nothing is collected by the developer. The app has no analytics, crash reporting, ads or
-third-party services. It only connects to the server address the user enters.
+Nothing is collected by the developer: no analytics, crash reporting, ads or accounts.
+The vault stays on the phone unless the user connects their own server. What leaves the
+phone:
 
-- **App Store › App Privacy:** Data Not Collected.
-- **Google Play › Data safety:** no data collected or shared. Check this answer against
-  Google's current guidance before submitting: data sent to a server the user runs
-  themselves may still need declaring as "collected", marked as encrypted in transit
-  (https) and not shared.
+- **Maker and model lookup (both platforms, can be turned off):** for a Matter device, its
+  vendor and product numbers (which say what model it is, not which device) go to the
+  CSA's public DCL at `on.dcl.csa-iot.org`. No codes, no identifiers.
+- **Google ML Kit (Android only):** `expo-camera` reads barcodes on Android with ML Kit,
+  which Google documents as sending usage and performance metrics to Google and downloading
+  model updates (it pulls in Firebase's data transport). See Google's ML Kit data
+  disclosure page, and declare what it lists in Play's Data safety form. iOS reads
+  barcodes on the phone with Apple's frameworks and ZXing, with nothing sent.
+- **The user's own server,** when they connect one.
+
+- **App Store › App Privacy:** Data Not Collected. The DCL request carries product numbers
+  only, nothing about the user.
+- **Google Play › Data safety:** no data collected by the app itself, plus what Google's
+  ML Kit data disclosure says to declare for ML Kit. Check both against Google's current
+  guidance before submitting: data sent to a server the user runs themselves may still need
+  declaring as "collected", marked as encrypted in transit (https) and not shared.
 - **Privacy policy URL:** both stores require one, even for apps that collect nothing.
   A short page saying the above is enough; it could live in the repo or on GitHub Pages.
 
@@ -86,16 +99,16 @@ third-party services. It only connects to the server address the user enters.
 | Photos (read, chosen photo only) | Reads a QR code from a photo you choose |
 | Photos (save) | Saves label and QR images you download |
 | Face ID / biometrics | Optional app lock |
-| Local network (iOS) | Connects to your PairBasket server at home |
+| Local network (iOS) | Connects to your PairBasket server at home, only if you add one |
 
 ## Notes for app review
 
-The app does nothing without a PairBasket server. Reviewers need one to reach, with
-sample devices in it:
+The app works entirely on the phone, so reviewers need no account or server:
 
-- Run a demo server reachable over https, filled with sample devices (the screenshots
-  were taken against one), and give its address and API key in the review notes.
-- Explain that PairBasket is self-hosted and the server is free and open source.
+> PairBasket stores smart-home pairing codes on the device. To try it, tap Type a code on
+> the first screen and enter the Matter test code 3497-011-2332, then Save. Every feature
+> works without a server. Connecting a self-hosted PairBasket server (Settings › Connect a
+> server) is optional, for people who run the free, open-source server at home.
 
 ## Before submitting
 
@@ -105,3 +118,6 @@ sample devices in it:
 - **Screenshots:** `screenshots/android/` and `screenshots/ios/` (6.9", 1320 × 2868);
   see `README.md`.
 - **Version:** 1.0.0, from `app.json`.
+- **Open-source notices:** Settings › About › Open source licenses comes from
+  `src/generated/licenses.json`. Run `npm run licenses` after any dependency change (the
+  app's tests fail until you do), and before each store build.
