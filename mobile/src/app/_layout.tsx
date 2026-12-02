@@ -64,6 +64,10 @@ function RootStack() {
       <Stack.Screen name="trash" options={{ headerShown: true, title: 'Trash' }} />
       <Stack.Screen name="lists/[kind]" options={{ headerShown: true, title: '', headerBackTitle: 'Settings' }} />
       <Stack.Screen name="backups" options={{ headerShown: true, title: 'Backups', headerBackTitle: 'Settings' }} />
+      <Stack.Screen
+        name="licenses"
+        options={{ headerShown: true, title: 'Open source licenses', headerBackTitle: 'Settings' }}
+      />
       {/* Opened from Settings: the app works without a server, so this is never in the way. */}
       <Stack.Screen name="connect" options={{ presentation: 'modal' }} />
     </Stack>

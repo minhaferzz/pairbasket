@@ -65,7 +65,8 @@
     "ios": "expo run:ios",
     "lint": "expo lint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "licenses": "node scripts/licenses.mjs"
   },
   "private": true
 }

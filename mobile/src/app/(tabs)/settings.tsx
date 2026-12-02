@@ -12,6 +12,9 @@ import { type Colors, useStyles, useTheme } from '@/theme';
 import type { ThemePreference } from '@/lib/storage';
 import { useVault } from '@/vault';
 
+/** Where PairBasket's source lives (also in the web app, README and store listing). */
+const SOURCE_URL = 'https://github.com/minhaferzz/pairbasket';
+
 function when(iso: string | null): string {
   if (!iso) return 'not yet';
   const d = new Date(iso);
@@ -100,7 +103,8 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      {/* Automatic insets keep the end of the list clear of the floating iOS 26 tab bar. */}
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
         <Text style={styles.title} accessibilityRole="header">
           Settings
         </Text>
@@ -256,7 +260,11 @@ export default function SettingsScreen() {
           onClose={() => setEditing(null)}
           onSave={(url) => setAddress(editing ?? 'away', url)}
         />
-        <Text style={styles.version}>PairBasket {Constants.expoConfig?.version ?? ''}</Text>
+        <Section title="About" footer="PairBasket is free and open source, under the Apache License 2.0.">
+          <Row label="Version" value={Constants.expoConfig?.version ?? ''} />
+          <Row label="Source code" onPress={() => void WebBrowser.openBrowserAsync(SOURCE_URL)} />
+          <Row label="Open source licenses" onPress={() => router.push('/licenses')} last />
+        </Section>
       </ScrollView>
     </SafeAreaView>
   );
@@ -294,5 +302,4 @@ const makeStyles = (colors: Colors) =>
     segmentOn: { backgroundColor: colors.accent },
     segmentText: { color: colors.textMuted, fontSize: 14, fontWeight: '600' },
     segmentTextOn: { color: '#ffffff' },
-    version: { color: colors.textFaint, fontSize: 12, textAlign: 'center' },
   });
