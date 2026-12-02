@@ -148,6 +148,12 @@ export function parseConnectionQr(data: string): Connection | null {
   }
 }
 
+/** The server-wide settings the phone shows, as in the web app's Settings (a subset of the response). */
+export interface ServerSettings {
+  dclLookupEnabled: boolean;
+  hasApiKey: boolean;
+}
+
 export function createApi(connection: Connection, fetchImpl: typeof fetch = fetch) {
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const controller = new AbortController();
@@ -217,6 +223,18 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
       request<Device>('/api/v1/devices/merge', json('POST', { targetId, sourceIds })),
     createArea: (name: string) => request<Area>('/api/v1/areas', json('POST', { name })),
     createCategory: (name: string) => request<Category>('/api/v1/categories', json('POST', { name })),
+    renameArea: (id: string, name: string) => request<Area>(`/api/v1/areas/${id}`, json('PATCH', { name })),
+    deleteArea: (id: string) => request<{ ok: true }>(`/api/v1/areas/${id}`, { method: 'DELETE' }),
+    renameCategory: (id: string, name: string) =>
+      request<Category>(`/api/v1/categories/${id}`, json('PATCH', { name })),
+    deleteCategory: (id: string) => request<{ ok: true }>(`/api/v1/categories/${id}`, { method: 'DELETE' }),
+    /** Renaming onto another tag's name merges the two; `merged` says which happened. */
+    renameTag: (id: string, name: string) =>
+      request<Tag & { merged: boolean }>(`/api/v1/tags/${id}`, json('PATCH', { name })),
+    deleteTag: (id: string) => request<{ ok: true }>(`/api/v1/tags/${id}`, { method: 'DELETE' }),
+    getSettings: () => request<ServerSettings>('/api/v1/settings'),
+    updateSettings: (changes: { dclLookupEnabled?: boolean }) =>
+      request<ServerSettings>('/api/v1/settings', json('PATCH', changes)),
   };
 }
 

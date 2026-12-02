@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -24,8 +24,48 @@ export default function SettingsScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const router = useRouter();
-  const { connection, route, online, snapshot, queue, syncing, sync, disconnect, setAddress, lastSyncError } =
-    useVault();
+  const {
+    connection,
+    route,
+    online,
+    snapshot,
+    queue,
+    syncing,
+    sync,
+    disconnect,
+    setAddress,
+    lastSyncError,
+    getServerSettings,
+    updateServerSettings,
+  } = useVault();
+  // Server-wide settings (the same switches as the web app's Settings › General); null until read.
+  const [lookup, setLookup] = useState<boolean | null>(null);
+  const [lookupBusy, setLookupBusy] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      getServerSettings()
+        .then((s) => live && setLookup(s.dclLookupEnabled))
+        .catch(() => undefined);
+      return () => {
+        live = false;
+      };
+    }, [getServerSettings]),
+  );
+
+  const toggleLookup = async (on: boolean) => {
+    setLookupBusy(true);
+    setLookup(on);
+    try {
+      setLookup((await updateServerSettings({ dclLookupEnabled: on })).dclLookupEnabled);
+    } catch (err) {
+      setLookup(!on);
+      Alert.alert('Couldn’t change the lookup', err instanceof Error ? err.message : 'Try again.');
+    } finally {
+      setLookupBusy(false);
+    }
+  };
   const [editing, setEditing] = useState<'home' | 'away' | null>(null);
   const { prefs, setRequireBiometrics } = useLock();
   const { preference, setPreference } = useTheme();
@@ -103,22 +143,7 @@ export default function SettingsScreen() {
           {waiting ? <Row label="Waiting to sync" value={String(waiting)} last /> : null}
         </Section>
 
-        <Section>
-          <Row label="Trash" onPress={() => router.push('/trash')} last />
-        </Section>
-
-        <Section title="Security" footer="Your key is kept in the phone’s secure storage.">
-          <Row label={`Require ${Platform.OS === 'ios' ? 'Face ID' : 'unlock'}`} last>
-            <Switch
-              value={prefs.requireBiometrics}
-              disabled={lockBusy}
-              onValueChange={(v) => void toggleLock(v)}
-              accessibilityLabel={`Require ${biometricName}`}
-            />
-          </Row>
-        </Section>
-
-        <Section title="Appearance">
+        <Section title="General" footer="The lookup applies to everyone using this PairBasket, on the web too.">
           <View style={styles.themeRow}>
             <Text style={styles.themeLabel}>Theme</Text>
             <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Theme">
@@ -136,6 +161,41 @@ export default function SettingsScreen() {
               ))}
             </View>
           </View>
+          <Row label="Look up maker and model" last>
+            <Switch
+              trackColor={{ false: colors.switchOff, true: colors.accent }}
+              thumbColor="#ffffff"
+              value={!!lookup}
+              disabled={lookup === null || lookupBusy || online === false}
+              onValueChange={(v) => void toggleLookup(v)}
+              accessibilityLabel="Look up maker and model"
+              accessibilityHint="For new Matter devices, from the CSA’s public product list"
+            />
+          </Row>
+        </Section>
+
+        <Section>
+          <Row label="Areas" value={String(snapshot.areas.length)} onPress={() => router.push('/lists/areas')} />
+          <Row
+            label="Categories"
+            value={String(snapshot.categories.length)}
+            onPress={() => router.push('/lists/categories')}
+          />
+          <Row label="Tags" value={String(snapshot.tags.length)} onPress={() => router.push('/lists/tags')} />
+          <Row label="Trash" onPress={() => router.push('/trash')} last />
+        </Section>
+
+        <Section title="Security" footer="Your key is kept in the phone’s secure storage.">
+          <Row label={`Require ${Platform.OS === 'ios' ? 'Face ID' : 'unlock'}`} last>
+            <Switch
+              trackColor={{ false: colors.switchOff, true: colors.accent }}
+              thumbColor="#ffffff"
+              value={prefs.requireBiometrics}
+              disabled={lockBusy}
+              onValueChange={(v) => void toggleLock(v)}
+              accessibilityLabel={`Require ${biometricName}`}
+            />
+          </Row>
         </Section>
 
         <Section>
@@ -170,7 +230,16 @@ const makeStyles = (colors: Colors) =>
     statusText: { color: colors.text, fontSize: 16, fontWeight: '600' },
     sub: { color: colors.textMuted, fontSize: 14 },
     syncButton: { minHeight: 36, paddingHorizontal: 14 },
-    themeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14, paddingRight: 8, paddingVertical: 8 },
+    themeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingLeft: 14,
+      paddingRight: 8,
+      paddingVertical: 8,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
     themeLabel: { color: colors.text, fontSize: 16 },
     segments: { flex: 1, flexDirection: 'row', gap: 2, padding: 3, borderRadius: 10, backgroundColor: colors.surfaceRaised },
     segment: { flex: 1, minHeight: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },

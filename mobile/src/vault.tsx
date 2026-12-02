@@ -15,6 +15,7 @@ import {
   type Connection,
   type CreateDeviceInput,
   type RestoreResult,
+  type ServerSettings,
   type TrashedDevice,
   type UpdateDeviceInput,
 } from './lib/api';
@@ -126,9 +127,19 @@ interface VaultContextValue {
   mergeDevices: (targetId: string, sourceIds: string[]) => Promise<Device>;
   createArea: (name: string) => Promise<string>;
   createCategory: (name: string) => Promise<string>;
+  /** Renames an area, category or tag. A tag renamed onto another's name merges into it. Needs the server. */
+  renameListItem: (kind: ListKind, id: string, name: string) => Promise<{ name: string; merged: boolean }>;
+  /** Deletes an area, category or tag; devices keep everything else. Needs the server. */
+  deleteListItem: (kind: ListKind, id: string) => Promise<void>;
+  /** The server-wide settings (Settings › General), and changing them. Need the server. */
+  getServerSettings: () => Promise<ServerSettings>;
+  updateServerSettings: (changes: { dclLookupEnabled?: boolean }) => Promise<ServerSettings>;
   removeQueued: (localId: string) => Promise<void>;
   addQueuedToExisting: (localId: string) => Promise<Device | null>;
 }
+
+/** The lists managed in Settings, as on the web app. */
+export type ListKind = 'areas' | 'categories' | 'tags';
 
 const VaultContext = createContext<VaultContextValue | null>(null);
 
@@ -541,6 +552,44 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     },
     [ensureApi, reach, commitSnapshot],
   );
+  const renameListItem = useCallback(
+    async (kind: ListKind, id: string, name: string) => {
+      const result = await reach(async () => {
+        const api = await ensureApi();
+        if (kind === 'areas') return { ...(await api.renameArea(id, name)), merged: false };
+        if (kind === 'categories') return { ...(await api.renameCategory(id, name)), merged: false };
+        return api.renameTag(id, name);
+      });
+      // Devices carry tag names, and a merge moves devices: re-read what changed.
+      await refreshCopy();
+      return { name: result.name, merged: result.merged };
+    },
+    [ensureApi, reach, refreshCopy],
+  );
+
+  const deleteListItem = useCallback(
+    async (kind: ListKind, id: string) => {
+      await reach(async () => {
+        const api = await ensureApi();
+        if (kind === 'areas') return api.deleteArea(id);
+        if (kind === 'categories') return api.deleteCategory(id);
+        return api.deleteTag(id);
+      });
+      await refreshCopy();
+    },
+    [ensureApi, reach, refreshCopy],
+  );
+
+  const getServerSettings = useCallback(
+    async () => reach(async () => (await ensureApi()).getSettings()),
+    [ensureApi, reach],
+  );
+
+  const updateServerSettings = useCallback(
+    async (changes: { dclLookupEnabled?: boolean }) => reach(async () => (await ensureApi()).updateSettings(changes)),
+    [ensureApi, reach],
+  );
+
 
   const removeQueued = useCallback(
     async (localId: string) => {
@@ -590,6 +639,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       mergeDevices,
       createArea,
       createCategory,
+      renameListItem,
+      deleteListItem,
+      getServerSettings,
+      updateServerSettings,
       removeQueued,
       addQueuedToExisting,
     }),
@@ -621,6 +674,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       mergeDevices,
       createArea,
       createCategory,
+      renameListItem,
+      deleteListItem,
+      getServerSettings,
+      updateServerSettings,
       removeQueued,
       addQueuedToExisting,
     ],
