@@ -1,13 +1,16 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, type StyleProp, type ViewStyle } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+
+/** Space kept between the field being typed in and the top of the keyboard. */
+export const KEYBOARD_GAP = 24;
 
 /**
- * A scrolling form that keeps the field being typed in clear of the keyboard.
- *
- * iOS: the scroll view's own keyboard insets. These forms open as sheets, where a
- * KeyboardAvoidingView misjudges how far the keyboard reaches and leaves the lower fields
- * under it. Android: the app draws edge to edge, so the window isn't resized for the
- * keyboard; padding makes room instead.
+ * A scrolling form that keeps the field being typed in clear of the keyboard, on both
+ * platforms. React Native's own KeyboardAvoidingView misjudges the keyboard in two places
+ * here: inside iOS sheets, and on Android, where the app draws edge to edge and the keyboard
+ * events it gets are off by the status and navigation bars. react-native-keyboard-controller
+ * reads the real keyboard size from the system and scrolls the focused field into view.
  */
 export function FormScroll({
   contentContainerStyle,
@@ -16,19 +19,13 @@ export function FormScroll({
   contentContainerStyle?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
-  const scroll = (
-    <ScrollView
-      contentContainerStyle={contentContainerStyle}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-      automaticallyAdjustKeyboardInsets>
-      {children}
-    </ScrollView>
-  );
-  if (Platform.OS === 'ios') return scroll;
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      {scroll}
-    </KeyboardAvoidingView>
+    <KeyboardAwareScrollView
+      contentContainerStyle={contentContainerStyle}
+      bottomOffset={KEYBOARD_GAP}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive">
+      {children}
+    </KeyboardAwareScrollView>
   );
 }

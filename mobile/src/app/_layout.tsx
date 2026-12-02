@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationTheme } from
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, type ReactNode } from 'react';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { AppLock } from '@/components/AppLock';
 import { ThemeProvider, useTheme } from '@/theme';
@@ -76,14 +77,17 @@ function RootStack() {
 
 export default function RootLayout() {
   return (
-    <ThemeProvider>
-      <NavigationChrome>
-        <VaultProvider>
-          <AppLock>
-            <RootStack />
-          </AppLock>
-        </VaultProvider>
-      </NavigationChrome>
-    </ThemeProvider>
+    // Keeps typed-in fields clear of the keyboard (see FormScroll).
+    <KeyboardProvider>
+      <ThemeProvider>
+        <NavigationChrome>
+          <VaultProvider>
+            <AppLock>
+              <RootStack />
+            </AppLock>
+          </VaultProvider>
+        </NavigationChrome>
+      </ThemeProvider>
+    </KeyboardProvider>
   );
 }
