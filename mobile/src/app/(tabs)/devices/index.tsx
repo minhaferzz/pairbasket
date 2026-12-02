@@ -21,7 +21,6 @@ import {
 } from '@/lib/filters';
 import { onIncompleteReview } from '@/lib/scanSeveral';
 import { idsParam, onSelectionEnded } from '@/lib/selection';
-import type { PendingDevice } from '@/lib/sync';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { FirstRun } from '@/components/FirstRun';
 import { useVault } from '@/vault';
@@ -30,16 +29,12 @@ type Item = { key: string; data: CardData; open: () => void; longPress?: () => v
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-function timeLabel(iso: string | null): string {
-  if (!iso) return 'never';
-  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-}
 
 export default function DevicesScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const router = useRouter();
-  const { snapshot, queue, online, syncing, sync, lastSyncError, bulkDelete, restoreDevices } = useVault();
+  const { snapshot, syncing, sync, lastSyncError, bulkDelete, restoreDevices } = useVault();
   const [criteria, setCriteria] = useState<Criteria>(NO_CRITERIA);
   const [sortBy, setSortBy] = useState<SortBy>('updated');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -146,24 +141,8 @@ export default function DevicesScreen() {
     selected: selecting ? selectedIds.has(d.id) : undefined,
   });
 
-  const pendingItem = (q: PendingDevice): Item => ({
-    key: q.localId,
-    data: {
-      title: q.input.name?.trim() || q.codes[0]?.manualCode || 'New device',
-      subtitle: null,
-      areaName: q.input.areaId ? (areaName.get(q.input.areaId) ?? null) : null,
-      categoryName: null,
-      missing: null,
-      codes: q.codes,
-      pendingNote: q.state === 'waiting' ? 'Waiting to sync' : q.state === 'duplicate' ? 'Already saved' : 'Not saved',
-    },
-    open: () => router.push({ pathname: '/devices/[id]', params: { id: q.localId } }),
-  });
-
   const sections = useMemo(() => {
     const out: { title: string | null; data: Item[] }[] = [];
-    // Devices waiting to sync aren't on the server yet, so they can't be edited or deleted in bulk.
-    if (queue.length && !selecting) out.push({ title: 'Waiting to sync', data: queue.map(pendingItem) });
     if (sortBy === 'area') {
       // Already sorted by area, then name: cut into one section per area.
       let current: { title: string; data: Item[] } | null = null;
@@ -176,12 +155,12 @@ export default function DevicesScreen() {
         current.data.push(toItem(d));
       }
     } else if (visible.length) {
-      out.push({ title: queue.length && !selecting ? 'Saved' : null, data: visible.map(toItem) });
+      out.push({ title: null, data: visible.map(toItem) });
     }
     // No sections at all, so SectionList shows its empty state ("No devices yet" or "Nothing matches").
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, queue, sortBy, areaName, categoryName, selecting, selectedIds]);
+  }, [visible, sortBy, areaName, categoryName, selecting, selectedIds]);
 
   const flipThrough = () => {
     const ids = visible.map((d) => d.id);
@@ -200,15 +179,6 @@ export default function DevicesScreen() {
       pathname: '/flip',
       params: { ids: ids.join(','), scope: scope || 'All devices', protocol: criteria.protocols.join(',') },
     });
-  };
-
-  const offline = online === false;
-
-  /** Bulk changes need the server, as single edits do. Says so and returns true when offline. */
-  const blockedOffline = () => {
-    if (!offline) return false;
-    Alert.alert('You’re offline', 'Connect to your server to change several devices at once.');
-    return true;
   };
 
   const describe = (d: Device) => d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
@@ -231,7 +201,7 @@ export default function DevicesScreen() {
   };
 
   const confirmDelete = () => {
-    if (!selected.length || blockedOffline()) return;
+    if (!selected.length) return;
     const ids = selected.map((d) => d.id);
     const names = selected.slice(0, 5).map((d) => `• ${describe(d)}`);
     const more = selected.length > names.length ? `\n…and ${selected.length - names.length} more` : '';
@@ -261,7 +231,6 @@ export default function DevicesScreen() {
   };
 
   const openBulk = (pathname: '/bulk-edit' | '/merge') => {
-    if (blockedOffline()) return;
     router.push({ pathname, params: { ids: idsParam(selected.map((d) => d.id)) } });
   };
   const filtering = hasActiveFilters(criteria);
@@ -332,19 +301,17 @@ export default function DevicesScreen() {
           </Pressable>
         </View>
       ) : null}
-      {offline ? (
+      {lastSyncError && !syncing ? (
         <Text style={styles.offline} accessibilityLiveRegion="polite">
-          Offline · showing your copy from {timeLabel(snapshot.syncedAt)}
+          {lastSyncError}
         </Text>
-      ) : lastSyncError && !syncing ? (
-        <Text style={styles.offline}>{lastSyncError}</Text>
       ) : null}
     </View>
   );
 
-  // Nothing saved yet (and nothing waiting to sync): the welcome takes the screen, with no
+  // Nothing saved yet: the welcome takes the screen, with no
   // search, filters or Flip through until there's something to use them on.
-  const firstRun = snapshot.devices.length === 0 && queue.length === 0;
+  const firstRun = snapshot.devices.length === 0;
 
   return (
     <>

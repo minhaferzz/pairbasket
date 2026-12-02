@@ -21,8 +21,6 @@ export interface CardData {
   categoryName: string | null;
   missing: string | null;
   codes: LabelCode[];
-  /** For a device waiting in the offline queue. */
-  pendingNote?: string | null;
 }
 
 export function cardFromDevice(d: Device, areaName: string | null, categoryName: string | null): CardData {
@@ -82,10 +80,9 @@ export function DeviceCard({
         ) : null}
         <View style={styles.info}>
           <View style={styles.chips}>
-            {data.pendingNote ? <Chip label={data.pendingNote} tone="warning" /> : null}
             {data.areaName ? <Chip label={data.areaName} tone="area" /> : null}
             {data.categoryName ? <Chip label={data.categoryName} /> : null}
-            {!data.pendingNote && data.missing ? <Chip label={data.missing} tone="warning" /> : null}
+            {data.missing ? <Chip label={data.missing} tone="warning" /> : null}
           </View>
           <Text style={styles.title} numberOfLines={2}>
             {data.title}

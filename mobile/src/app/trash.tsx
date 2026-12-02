@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { Button, HeaderButton, ProtocolChip } from '@/components/ui';
-import { ApiClientError, NetworkError, type TrashedDevice } from '@/lib/api';
+import { ApiClientError, type TrashedDevice } from '@/lib/api';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
 
@@ -20,7 +20,7 @@ function day(iso: string): string {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** The server's Trash, as in the web app's Settings › Trash: restore, delete for good, or empty it. */
+/** Trash, as in the web app's Settings › Trash: restore, delete for good, or empty it. Synced with a server. */
 export default function TrashScreen() {
   const { colors, scheme } = useTheme();
   const styles = useStyles(makeStyles);
@@ -40,13 +40,7 @@ export default function TrashScreen() {
       setRetentionDays(result.retentionDays);
       setError(null);
     } catch (err) {
-      setError(
-        err instanceof NetworkError
-          ? 'Trash lives on your server, and it can’t be reached right now.'
-          : err instanceof Error
-            ? err.message
-            : 'Couldn’t load Trash.',
-      );
+      setError(err instanceof Error ? err.message : 'Couldn’t load Trash.');
     }
   }, [listTrash]);
 

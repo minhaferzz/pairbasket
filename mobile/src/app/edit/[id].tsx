@@ -49,7 +49,7 @@ export default function EditDeviceScreen() {
       });
       router.back();
     } catch (err) {
-      Alert.alert('Couldn’t save', err instanceof Error ? err.message : 'Try again when you’re online.');
+      Alert.alert('Couldn’t save', err instanceof Error ? err.message : 'Try again.');
     } finally {
       setSaving(false);
     }

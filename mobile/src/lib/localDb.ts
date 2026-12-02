@@ -7,7 +7,35 @@ import type { SQLiteDatabase } from 'expo-sqlite';
  */
 const MIGRATIONS: { version: number; up: (db: SQLiteDatabase) => void }[] = [
   { version: 1, up: (db) => db.execSync(VAULT_SCHEMA_SQL) },
+  { version: 2, up: (db) => db.execSync(SYNC_TABLES_SQL) },
 ];
+
+/**
+ * Sync with a server (see syncEngine.ts): the changes made here and not yet sent, in order,
+ * and the sync state (cursor, client id).
+ *
+ * The unique live-code indexes go: while pulling, the server is the authority, and a record
+ * it sends may briefly share a code with a change here that hasn't been pushed yet. The next
+ * push resolves it (the server merges the two). Every change made on the phone still goes
+ * through the store's duplicate checks.
+ */
+export const SYNC_TABLES_SQL = `
+  CREATE TABLE pending_ops (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    op_id TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL,
+    record_id TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_pending_ops_record ON pending_ops(kind, record_id);
+  CREATE TABLE sync_state (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  DROP INDEX IF EXISTS idx_pairing_codes_live_qr;
+  DROP INDEX IF EXISTS idx_pairing_codes_live_manual;
+`;
 
 export function migrate(db: SQLiteDatabase): void {
   db.execSync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');

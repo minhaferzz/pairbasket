@@ -36,7 +36,7 @@ export default function BulkEditScreen() {
   const styles = useStyles(makeStyles);
   const router = useRouter();
   const { ids: idsParam } = useLocalSearchParams<{ ids: string }>();
-  const { snapshot, online, bulkUpdate, createArea, createCategory } = useVault();
+  const { snapshot, bulkUpdate, createArea, createCategory } = useVault();
   const ids = idsFromParam(idsParam);
   const count = snapshot.devices.filter((d) => ids.includes(d.id)).length;
 
@@ -70,12 +70,11 @@ export default function BulkEditScreen() {
       endSelection();
       router.back();
     } catch (err) {
-      Alert.alert('Couldn’t save', err instanceof Error ? err.message : 'Try again when you’re online.');
+      Alert.alert('Couldn’t save', err instanceof Error ? err.message : 'Try again.');
       setSaving(false);
     }
   };
 
-  const canCreate = online !== false;
 
   return (
     <>
@@ -143,7 +142,7 @@ export default function BulkEditScreen() {
         onSelect={setAreaId}
         onClose={() => setPicker(null)}
         createLabel="New area"
-        onCreate={canCreate ? async (name) => setAreaId(await createArea(name)) : undefined}
+        onCreate={async (name) => setAreaId(await createArea(name))}
       />
       <PickerSheet
         visible={picker === 'category'}
@@ -157,7 +156,7 @@ export default function BulkEditScreen() {
         onSelect={setCategoryId}
         onClose={() => setPicker(null)}
         createLabel="New category"
-        onCreate={canCreate ? async (name) => setCategoryId(await createCategory(name)) : undefined}
+        onCreate={async (name) => setCategoryId(await createCategory(name))}
       />
       <PickerSheet
         visible={picker === 'status'}

@@ -43,12 +43,11 @@ export default function ListScreen() {
   const { kind: rawKind } = useLocalSearchParams<{ kind: string }>();
   const kind: ListKind = rawKind === 'categories' || rawKind === 'tags' ? rawKind : 'areas';
   const copy = COPY[kind];
-  const { snapshot, online, createArea, createCategory, renameListItem, deleteListItem } = useVault();
+  const { snapshot, createArea, createCategory, renameListItem, deleteListItem } = useVault();
   const [adding, setAdding] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const offline = online === false;
 
   const items = useMemo<Item[]>(() => {
     const source = kind === 'areas' ? snapshot.areas : kind === 'categories' ? snapshot.categories : snapshot.tags;
@@ -138,7 +137,6 @@ export default function ListScreen() {
   const header = (
     <View style={{ gap: 12, marginBottom: 12 }}>
       {copy.intro ? <Text style={styles.note}>{copy.intro}</Text> : null}
-      {offline ? <Text style={styles.warning}>Offline. Changes need PairBasket to be reachable.</Text> : null}
       {copy.placeholder ? (
         <View style={styles.addRow}>
           <TextInput
@@ -149,14 +147,13 @@ export default function ListScreen() {
             style={styles.input}
             returnKeyType="done"
             onSubmitEditing={add}
-            editable={!offline}
             accessibilityLabel={copy.placeholder}
           />
           <Button
             title="Add"
             tone="primary"
             busy={busy === 'add'}
-            disabled={offline || !adding.trim() || busy === 'add'}
+            disabled={!adding.trim() || busy === 'add'}
             onPress={add}
           />
         </View>
@@ -225,7 +222,6 @@ export default function ListScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Rename ${item.name}`}
                   accessibilityHint={plural(item.count, 'device')}
-                  disabled={offline}
                   onPress={() => setEditing({ id: item.id, name: item.name })}
                   style={styles.rowMain}>
                   <Text style={styles.name} numberOfLines={1}>
@@ -240,9 +236,8 @@ export default function ListScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Delete ${item.name}`}
                     hitSlop={8}
-                    disabled={offline}
-                    onPress={() => remove(item)}
-                    style={[styles.icon, offline && { opacity: 0.4 }]}>
+                      onPress={() => remove(item)}
+                    style={styles.icon}>
                     <Trash2 size={18} color={colors.red} />
                   </Pressable>
                 )}
@@ -262,7 +257,6 @@ const makeStyles = (colors: Colors) =>
   StyleSheet.create({
     content: { padding: 16, paddingBottom: 48 },
     note: { color: colors.textMuted, fontSize: 14, lineHeight: 19 },
-    warning: { color: colors.amber, fontSize: 14, lineHeight: 19 },
     message: { color: colors.green, fontSize: 14, lineHeight: 19 },
     addRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
     input: {

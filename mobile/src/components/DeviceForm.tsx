@@ -80,12 +80,11 @@ const STATUS_OPTIONS = [
 export function DeviceForm({ values, onChange }: { values: FormValues; onChange: (v: FormValues) => void }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const { snapshot, online, createArea, createCategory } = useVault();
+  const { snapshot, createArea, createCategory } = useVault();
   const [picker, setPicker] = useState<'area' | 'category' | 'status' | null>(null);
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) => onChange({ ...values, [key]: value });
   const area = snapshot.areas.find((a) => a.id === values.areaId);
   const category = snapshot.categories.find((c) => c.id === values.categoryId);
-  const canCreate = online !== false;
 
   return (
     <View style={{ gap: 20 }}>
@@ -122,7 +121,7 @@ export function DeviceForm({ values, onChange }: { values: FormValues; onChange:
         onSelect={(v) => set('areaId', v)}
         onClose={() => setPicker(null)}
         createLabel="New area"
-        onCreate={canCreate ? async (name) => set('areaId', await createArea(name)) : undefined}
+        onCreate={async (name) => set('areaId', await createArea(name))}
       />
       <PickerSheet
         visible={picker === 'category'}
@@ -132,7 +131,7 @@ export function DeviceForm({ values, onChange }: { values: FormValues; onChange:
         onSelect={(v) => set('categoryId', v)}
         onClose={() => setPicker(null)}
         createLabel="New category"
-        onCreate={canCreate ? async (name) => set('categoryId', await createCategory(name)) : undefined}
+        onCreate={async (name) => set('categoryId', await createCategory(name))}
       />
       <PickerSheet
         visible={picker === 'status'}

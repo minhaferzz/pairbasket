@@ -1,16 +1,16 @@
 import * as SecureStore from 'expo-secure-store';
 import Storage from 'expo-sqlite/kv-store';
 
-import { parseConnectionQr, type Connection } from './api';
-import { EMPTY_SNAPSHOT, type PendingDevice, type VaultSnapshot } from './sync';
+import { parseConnectionQr, type Connection, type CreateDeviceInput } from './api';
 
 /**
- * The API key lives in the iPhone Keychain or the Android Keystore. The vault copy and the
- * offline queue live in the app's own SQLite store, which only this app can read.
+ * The API key lives in the iPhone Keychain or the Android Keystore. The vault itself is the
+ * app's SQLite database (localDb.ts); this keeps the connection and the app's preferences.
  */
 const CONNECTION_KEY = 'pairbasket.connection';
-const SNAPSHOT_KEY = 'vault.snapshot';
-const QUEUE_KEY = 'vault.queue';
+/** Before the vault moved to the phone: a copy of the server's vault, and devices queued offline. */
+const OLD_SNAPSHOT_KEY = 'vault.snapshot';
+const OLD_QUEUE_KEY = 'vault.queue';
 const PREFS_KEY = 'app.prefs';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -20,8 +20,8 @@ export interface Prefs {
   requireBiometrics: boolean;
   theme: ThemePreference;
   /**
-   * With the vault on the phone: fill in maker and model for new Matter devices from the CSA's
-   * public list. (With a server connected, the server's own setting decides.)
+   * Fill in maker and model for new Matter devices from the CSA's public list. The app's own
+   * preference: a connected server's setting only covers the server and the web app.
    */
   lookupMakerModel: boolean;
 }
@@ -48,18 +48,21 @@ async function readJson<T>(key: string, fallback: T): Promise<T> {
   }
 }
 
-export const loadSnapshot = () => readJson<VaultSnapshot>(SNAPSHOT_KEY, EMPTY_SNAPSHOT);
-export const saveSnapshot = (s: VaultSnapshot) => Storage.setItem(SNAPSHOT_KEY, JSON.stringify(s));
-
-export async function loadQueue(): Promise<PendingDevice[]> {
+/** Devices saved offline by an older version of the app, still waiting to be sent. */
+export async function loadQueue(): Promise<{ input: CreateDeviceInput }[]> {
   try {
-    const raw = await Storage.getItem(QUEUE_KEY);
-    return raw ? (JSON.parse(raw) as PendingDevice[]) : [];
+    const raw = await Storage.getItem(OLD_QUEUE_KEY);
+    return raw ? (JSON.parse(raw) as { input: CreateDeviceInput; state?: string }[]).filter((q) => q.state !== 'invalid') : [];
   } catch {
     return [];
   }
 }
-export const saveQueue = (q: PendingDevice[]) => Storage.setItem(QUEUE_KEY, JSON.stringify(q));
+
+/** Removes the older version's copy and queue, once their devices are in the vault. */
+export async function clearOldCopy(): Promise<void> {
+  await Storage.removeItem(OLD_SNAPSHOT_KEY);
+  await Storage.removeItem(OLD_QUEUE_KEY);
+}
 
 export const loadPrefs = () => readJson<Prefs>(PREFS_KEY, DEFAULT_PREFS);
 /** Saves some preferences, keeping the others as they are. */
@@ -69,9 +72,7 @@ export async function savePrefs(change: Partial<Prefs>): Promise<Prefs> {
   return next;
 }
 
-/** Disconnect: the key, the copy and the queue all leave the phone. */
-export async function clearAll(): Promise<void> {
+/** Stop syncing: the key leaves the phone. The vault stays. */
+export async function clearConnection(): Promise<void> {
   await SecureStore.deleteItemAsync(CONNECTION_KEY);
-  await Storage.removeItem(SNAPSHOT_KEY);
-  await Storage.removeItem(QUEUE_KEY);
 }
