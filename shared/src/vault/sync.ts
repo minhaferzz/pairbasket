@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { parsePairingInput, type ParsedPairingCode } from '../codes.js';
 import { DeviceStatusSchema, MAX_CODES_PER_DEVICE, ProtocolSchema, type Device } from '../schemas.js';
-import { codeKey, type CodeIdentity } from './codeRules.js';
+import { sameCode, type CodeIdentity } from './codeRules.js';
 import { VaultError } from './errors.js';
 import { placeholders, type SqlDb } from './sql.js';
 import type { CopyPhoto, PurgedDevice, VaultStore } from './store.js';
@@ -389,6 +389,14 @@ export class SyncService {
           continue;
         }
         let result: SyncOpResult;
+        // A device folded into another in this push has no record of its own any more:
+        // deleting, restoring or purging it must not reach the device it was folded into.
+        if (op.kind === 'device' && op.op !== 'upsert' && op.op !== 'merge' && idMap.has(op.id)) {
+          result = { opId: op.opId, status: 'gone', id: op.id };
+          if (!options.dryRun) this.remember(clientId, op.opId, result);
+          results.push(result);
+          continue;
+        }
         try {
           result = this.db.transaction(() => {
             const applied = this.apply(remap(op, idMap), options, purged);
@@ -581,11 +589,11 @@ export class SyncService {
   private updateInput(existing: Device, fields: DeviceFields) {
     const input: Parameters<VaultStore['updateDevice']>[1] = scalarFields(fields);
     if (fields.codes) {
-      // Codes already on the device keep their ids (and created dates); new ones are added.
-      const byKey = new Map(existing.codes.map((c) => [codeKey(c), c.id]));
+      // Codes already on the device keep their ids (and created dates); new ones are added. A
+      // code sent with QR text replaces the same code saved without it.
       input.codes = parseSyncCodes(fields.codes).map((c) => {
-        const id = byKey.get(codeKey(c));
-        return id ? { id } : codeInput(c);
+        const same = existing.codes.find((e) => sameCode(e, c));
+        return same && (same.qrPayload || !c.qrPayload) ? { id: same.id } : codeInput(c);
       });
     }
     if (fields.tagIds) input.tagNames = this.tagNames(fields.tagIds);
@@ -598,9 +606,8 @@ export class SyncService {
    */
   private mergeInto(ownerId: string, fields: DeviceFields, codes: ParsedPairingCode[]): void {
     const owner = this.store.getDevice(ownerId)!;
-    const have = new Set(owner.codes.map(codeKey));
     const extra = codes
-      .filter((c) => !have.has(codeKey(c)) && !this.store.findBlockingOwner([c], ownerId))
+      .filter((c) => !owner.codes.some((o) => sameCode(o, c)) && !this.store.findBlockingOwner([c], ownerId))
       .slice(0, Math.max(0, MAX_CODES_PER_DEVICE - owner.codes.length));
 
     const input: Parameters<VaultStore['updateDevice']>[1] = {};

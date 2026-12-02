@@ -30,27 +30,29 @@ with the web app.
 ## Connecting a server
 
 Settings › Connect a server: scan the QR from the web app's Settings › Mobile app & API, or
-type the address and key.
+type the address and key. When the phone already has devices, it shows what merging the two
+vaults will do before anything is sent (devices added, devices combined because they share
+a code).
 
+- The phone's vault stays the one the app uses. Each change is recorded with the fields it
+  touched and synced on launch, on return to the app, when the network comes back, on pull
+  to refresh, and a moment after the change. Everything works offline; changes wait on the
+  phone. See `src/lib/syncEngine.ts` and the server's `/api/v1/sync/*`.
 - The key is kept in the Keychain or Keystore, and is only sent to a server that first
   proves it holds the key (`POST /api/v1/auth/proof`).
 - Plain `http://` is only allowed for home-network addresses (private IPs, Tailscale,
   `.local`, single-label names). If the web app was opened on its self-signed HTTPS port,
   open it over plain HTTP on your LAN before showing the QR, or type the address.
 - An **away address** (such as Tailscale) is tried when the home address can't be reached.
-- While connected, the app shows the server's vault with an offline copy, and queues new
-  devices saved offline. Edits need the server.
-
-**Not yet:** two-way sync. Devices saved on the phone stay hidden while a server is
-connected, and show again after Disconnect.
+- **Stop syncing** removes the key; the devices stay on the phone.
 
 ## Layout
 
 | Path | What's there |
 |---|---|
 | `src/app/` | Screens (Expo Router). `(tabs)` holds Devices, Scan and Settings. |
-| `src/vault.tsx` | What the screens use. Sends each change to the phone's vault, or to the server when one is connected. |
-| `src/lib/` | The phone's database (`localDb.ts`, `localVault.ts`), API client, sync, lookup and file sharing. |
+| `src/vault.tsx` | What the screens use: each change goes to the phone's vault and, with a server, syncs. |
+| `src/lib/` | The phone's database (`localDb.ts`, `localVault.ts`), sync (`syncEngine.ts`), API client, lookup and file sharing. |
 | `src/components/` | Labels, cards, the scanner and form pieces. |
 | `metro.config.js` | Bundles `../shared` straight from the repo. |
 

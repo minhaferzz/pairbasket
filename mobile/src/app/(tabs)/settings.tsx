@@ -34,7 +34,8 @@ export default function SettingsScreen() {
     route,
     online,
     snapshot,
-    queue,
+    pendingChanges,
+    lastSyncedAt,
     syncing,
     sync,
     disconnect,
@@ -79,7 +80,6 @@ export default function SettingsScreen() {
   const { preference, setPreference } = useTheme();
   const [lockBusy, setLockBusy] = useState(false);
   const biometricName = Platform.OS === 'ios' ? 'Face ID' : 'fingerprint or face unlock';
-  const waiting = queue.filter((q) => q.state === 'waiting').length;
 
   const toggleLock = async (on: boolean) => {
     setLockBusy(true);
@@ -91,13 +91,15 @@ export default function SettingsScreen() {
 
   const confirmDisconnect = () =>
     Alert.alert(
-      'Disconnect this phone?',
-      waiting
-        ? `The key, the offline copy and ${waiting} device${waiting === 1 ? '' : 's'} waiting to sync will be removed from this phone.`
-        : 'The key and the server’s offline copy will be removed from this phone. Nothing on the server is affected. The devices saved on this phone itself show again.',
+      'Stop syncing?',
+      `Your devices stay on this phone and on PairBasket; they just stop syncing, and the key is removed from this phone.${
+        pendingChanges
+          ? ` ${pendingChanges === 1 ? '1 change hasn’t' : `${pendingChanges} changes haven’t`} reached PairBasket yet and will stay only on this phone.`
+          : ''
+      }`,
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Disconnect', style: 'destructive', onPress: () => void disconnect() },
+        { text: 'Stop syncing', style: 'destructive', onPress: () => void disconnect() },
       ],
     );
 
@@ -112,9 +114,9 @@ export default function SettingsScreen() {
         <Section
           title="General"
           footer={
-            mode === 'local'
-              ? 'Look up maker and model sends only the maker and product numbers from a Matter code to the CSA’s public product list, never the code itself.'
-              : undefined
+            mode === 'server'
+              ? 'Look up maker and model sends only the maker and product numbers from a Matter code to the CSA’s public product list, never the code itself. The server’s switch is for the server and the web app.'
+              : 'Look up maker and model sends only the maker and product numbers from a Matter code to the CSA’s public product list, never the code itself.'
           }>
           <View style={styles.themeRow}>
             <Text style={styles.themeLabel}>Theme</Text>
@@ -133,30 +135,29 @@ export default function SettingsScreen() {
               ))}
             </View>
           </View>
+          <Row label="Look up maker and model" last={mode === 'local'}>
+            <Switch
+              trackColor={{ false: colors.switchOff, true: colors.accent }}
+              thumbColor="#ffffff"
+              value={phoneLookup}
+              onValueChange={(v) => void setPhoneLookup(v)}
+              accessibilityLabel="Look up maker and model"
+              accessibilityHint="For new Matter devices added on this phone, from the CSA’s public product list"
+            />
+          </Row>
           {mode === 'server' ? (
-            <Row label="Look up maker and model" last>
+            <Row label="Server’s lookup" last>
               <Switch
                 trackColor={{ false: colors.switchOff, true: colors.accent }}
                 thumbColor="#ffffff"
                 value={!!lookup}
                 disabled={lookup === null || lookupBusy || online === false}
                 onValueChange={(v) => void toggleLookup(v)}
-                accessibilityLabel="Look up maker and model"
-                accessibilityHint="For new Matter devices, from the CSA’s public product list"
+                accessibilityLabel="Server’s maker and model lookup"
+                accessibilityHint="For devices added on the server and in the web app"
               />
             </Row>
-          ) : (
-            <Row label="Look up maker and model" last>
-              <Switch
-                trackColor={{ false: colors.switchOff, true: colors.accent }}
-                thumbColor="#ffffff"
-                value={phoneLookup}
-                onValueChange={(v) => void setPhoneLookup(v)}
-                accessibilityLabel="Look up maker and model"
-                accessibilityHint="For new Matter devices, from the CSA’s public product list"
-              />
-            </Row>
-          )}
+          ) : null}
         </Section>
 
         <Section title="Data">
@@ -174,7 +175,7 @@ export default function SettingsScreen() {
         {mode === 'local' ? (
           <Section
             title="Server"
-            footer="Optional. If you run PairBasket on your own server, connect it to use the same vault as the web app.">
+            footer="Optional. If you run PairBasket on your own server, connect it to sync this phone’s codes with it and the web app.">
             <View style={styles.status}>
               <View style={{ flex: 1, gap: 3 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -202,8 +203,8 @@ export default function SettingsScreen() {
                         : 'Connected away from home'}
                   </Text>
                 </View>
-                <Text style={styles.sub} numberOfLines={2}>
-                  {!route && lastSyncError && online !== false ? lastSyncError : `Synced ${when(snapshot.syncedAt)}`}
+                <Text style={styles.sub} numberOfLines={3}>
+                  {lastSyncError && !syncing ? lastSyncError : `Synced ${when(lastSyncedAt)}`}
                 </Text>
               </View>
               <Button
@@ -224,7 +225,7 @@ export default function SettingsScreen() {
               value={connection?.awayUrl ? connection.awayUrl.replace(/^https?:\/\//, '') : 'Add'}
               onPress={() => setEditing('away')}
             />
-            {waiting ? <Row label="Waiting to sync" value={String(waiting)} /> : null}
+            {pendingChanges ? <Row label="Changes waiting to sync" value={String(pendingChanges)} /> : null}
             <Row
               label="API docs"
               onPress={() => void WebBrowser.openBrowserAsync(`${route?.url ?? connection?.serverUrl}/api/docs`)}
@@ -250,7 +251,7 @@ export default function SettingsScreen() {
 
         {mode === 'server' ? (
           <Section>
-            <Row label="Disconnect this phone" destructive onPress={confirmDisconnect} last />
+            <Row label="Stop syncing" destructive onPress={confirmDisconnect} last />
           </Section>
         ) : null}
         <AddressSheet

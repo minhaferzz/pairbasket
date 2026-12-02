@@ -7,6 +7,9 @@ import type {
   PairingCodeUpdate,
   ParseResponse,
   Protocol,
+  PullResponse,
+  SyncOp,
+  SyncOpResult,
   Tag,
 } from '@pairbasket/shared';
 
@@ -273,6 +276,11 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
     }),
     updateSettings: (changes: { dclLookupEnabled?: boolean }) =>
       request<ServerSettings>('/api/v1/settings', json('PATCH', changes)),
+    /** Sends the phone's changes; each gets an answer. `dryRun` keeps nothing (the connect preview). */
+    syncPush: (body: { clientId: string; ops: SyncOp[] }, dryRun = false) =>
+      request<{ results: SyncOpResult[] }>(`/api/v1/sync/push${dryRun ? '?dryRun=true' : ''}`, json('POST', body)),
+    /** What changed on the server after `since`, a page at a time. */
+    syncPull: (since: number, limit: number) => request<PullResponse>(`/api/v1/sync/pull?since=${since}&limit=${limit}`),
   };
 }
 

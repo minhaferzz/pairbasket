@@ -217,6 +217,34 @@ describe('push', () => {
     expect(store.getDevice(first)!.codes).toHaveLength(2);
   });
 
+  it('never trashes the device another one was folded into', () => {
+    const live = store.createDevice({ name: 'Live on the server', codes: [{ payload: CHIP_QR }] });
+    const phoneId = newId();
+    // A phone's device in its Trash, sent on connecting: created, then deleted.
+    const results = push([
+      op({ kind: 'device', op: 'upsert', id: phoneId, fields: { codes: [code('3497-011-2332')] } }),
+      op({ kind: 'device', op: 'delete', id: phoneId }),
+    ]);
+    expect(results.map((r) => [r.status, r.id])).toEqual([
+      ['merged', live.id],
+      ['gone', phoneId],
+    ]);
+    expect(store.getDevice(live.id)).toBeTruthy();
+  });
+
+  it('folds a typed code into the device that has the same code from its QR sticker', () => {
+    const saved = store.createDevice({ codes: [{ payload: CHIP_QR }] });
+    const typed = { protocol: 'matter' as const, qrPayload: null, manualCode: '3497-011-2332' };
+    const [result] = push([op({ kind: 'device', op: 'upsert', id: newId(), fields: { name: 'Desk lamp', codes: [typed] } })]);
+    expect(result).toMatchObject({ status: 'merged', id: saved.id });
+    expect(store.getDevice(saved.id)).toMatchObject({ name: 'Desk lamp', codes: [{ qrPayload: CHIP_QR }] });
+
+    // The other way round: an edit that sends the QR text for a code saved typed upgrades it.
+    const plain = store.createDevice({ codes: [{ payload: M1! }] });
+    push([op({ kind: 'device', op: 'upsert', id: plain.id, fields: { codes: [code(M1!)] } })]);
+    expect(store.getDevice(plain.id)!.codes).toHaveLength(1);
+  });
+
   it('matches areas and tags by name, and later ops in the push use the existing id', () => {
     const kitchen = store.createArea({ name: 'Kitchen' });
     const phoneArea = newId();

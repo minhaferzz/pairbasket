@@ -5,18 +5,17 @@ import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, S
 
 import { CodeLabel } from '@/components/CodeLabel';
 import { DeviceForm, EMPTY_VALUES, fieldsFromValues, type FormValues } from '@/components/DeviceForm';
-import type { PendingCode } from '@/lib/sync';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { HeaderButton } from '@/components/ui';
 import { useVault } from '@/vault';
 
-/** Saving a scanned or typed code as a new device. Offline, it waits in the queue. */
+/** Saving a scanned or typed code as a new device, on the phone (and the server at the next sync). */
 export default function NewDeviceScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const router = useRouter();
   const params = useLocalSearchParams<{ payload: string; protocol?: string; name?: string; manufacturer?: string }>();
-  const { saveNewDevice, online } = useVault();
+  const { saveNewDevice } = useVault();
   const [values, setValues] = useState<FormValues>({
     ...EMPTY_VALUES,
     name: params.name ?? '',
@@ -25,7 +24,7 @@ export default function NewDeviceScreen() {
   const [saving, setSaving] = useState(false);
 
   const protocol = (params.protocol || undefined) as Protocol | undefined;
-  const code = useMemo<PendingCode | null>(() => {
+  const code = useMemo(() => {
     try {
       const parsed = parsePairingInput(params.payload, protocol);
       return { protocol: parsed.protocol, manualCode: parsed.manualCode, qrPayload: parsed.qrPayload };
@@ -38,19 +37,8 @@ export default function NewDeviceScreen() {
     if (!code) return;
     setSaving(true);
     try {
-      const result = await saveNewDevice(
-        { ...fieldsFromValues(values), codes: [{ payload: params.payload, protocol }] },
-        [code],
-      );
-      if (result.kind === 'saved') {
-        router.dismissTo({ pathname: '/devices/[id]', params: { id: result.device.id } });
-      } else {
-        Alert.alert(
-          'Saved on this phone',
-          'PairBasket couldn’t be reached. This device will be added the next time it can.',
-        );
-        router.dismissTo('/devices');
-      }
+      const device = await saveNewDevice({ ...fieldsFromValues(values), codes: [{ payload: params.payload, protocol }] });
+      router.dismissTo({ pathname: '/devices/[id]', params: { id: device.id } });
     } catch (err) {
       Alert.alert('Couldn’t save', err instanceof Error ? err.message : 'Try again.');
     } finally {
@@ -85,9 +73,6 @@ export default function NewDeviceScreen() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {code ? <CodeLabel code={code} /> : <Text style={styles.error}>This code couldn’t be read.</Text>}
-          {online === false ? (
-            <Text style={styles.offline}>Offline. Saving keeps it on this phone until PairBasket can be reached.</Text>
-          ) : null}
           <DeviceForm values={values} onChange={setValues} />
         </ScrollView>
       </KeyboardAvoidingView>
@@ -100,6 +85,5 @@ const makeStyles = (colors: Colors) =>
     content: { padding: 16, gap: 18, paddingBottom: 48 },
     action: { color: colors.accentText, fontSize: 17, paddingHorizontal: 4 },
     bold: { fontWeight: '600' },
-    offline: { color: colors.amber, fontSize: 14, lineHeight: 19 },
     error: { color: colors.red, fontSize: 15 },
   });

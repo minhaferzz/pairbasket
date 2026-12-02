@@ -24,7 +24,7 @@ import {
 } from '../schemas.js';
 import {
   assertDistinct,
-  codeKey,
+  sameCode,
   isDuplicateCodeError,
   isForeignKeyError,
   matterIdentity,
@@ -672,12 +672,11 @@ export class VaultStore {
     }
     const others = sources as Device[];
 
+    // Each code once: a sticker scanned on one device and typed on another is one code.
     const codes: CodeIdentity[] = [];
-    const seen = new Set<string>();
     for (const d of [target, ...others]) {
       for (const c of d.codes) {
-        if (seen.has(codeKey(c))) continue;
-        seen.add(codeKey(c));
+        if (codes.some((kept) => sameCode(kept, c))) continue;
         codes.push({ protocol: c.protocol, qrPayload: c.qrPayload, manualCode: c.manualCode });
       }
     }

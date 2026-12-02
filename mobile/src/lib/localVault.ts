@@ -3,11 +3,15 @@ import {
   buildCodesCsv,
   VaultStore,
   uuidv7,
+  type Area,
+  type Category,
   type Device,
+  type DeviceFields,
   type ImportSummary,
   type PairingCodeInput,
   type RandomBytes,
   type SqlDb,
+  type Tag,
 } from '@pairbasket/shared';
 
 import {
@@ -18,7 +22,7 @@ import {
   type TrashedDevice,
   type UpdateDeviceInput,
 } from './api';
-import type { VaultSnapshot } from './sync';
+import { ALL_DEVICE_FIELDS, SyncEngine, deviceFields, type NewOp } from './syncEngine';
 
 /** Days a deleted device stays in this phone's Trash, as on the server by default. */
 export const LOCAL_TRASH_RETENTION_DAYS = 30;
@@ -26,22 +30,73 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type ListKind = 'areas' | 'categories' | 'tags';
 
+/** What the screens show: the vault's devices and lists. */
+export interface VaultSnapshot {
+  devices: Device[];
+  areas: Area[];
+  categories: Category[];
+  tags: Tag[];
+}
+
+export const EMPTY_SNAPSHOT: VaultSnapshot = { devices: [], areas: [], categories: [], tags: [] };
+
 /** The store's refusal, as the same error the server's answer becomes, so screens handle both alike. */
 function asApiError(err: unknown): unknown {
   if (err instanceof VaultError) return new ApiClientError(err.status, err.code, err.message, err.details ?? {});
   return err;
 }
 
-/** The vault on this phone: every change is saved here first, and works with no server. */
+/** The device fields an edit touched, in sync's names. */
+function touched(input: UpdateDeviceInput | BulkUpdateInput): (keyof DeviceFields)[] {
+  const keys: (keyof DeviceFields)[] = [];
+  for (const key of Object.keys(input)) {
+    if (key === 'tagNames' || key === 'addTags') keys.push('tagIds');
+    else if ((ALL_DEVICE_FIELDS as readonly string[]).includes(key)) keys.push(key as keyof DeviceFields);
+  }
+  return [...new Set(keys)];
+}
+
+/**
+ * The vault on this phone: every change is saved here first, with or without a server. While
+ * a server is connected, each change is also recorded for the next sync, in the same
+ * transaction, with only the fields it touched.
+ */
 export class LocalVault {
   readonly store: VaultStore;
+  readonly sync: SyncEngine;
+  private readonly db: SqlDb;
 
-  constructor(db: SqlDb, randomBytes: RandomBytes) {
-    this.store = new VaultStore(db, { newId: () => uuidv7(randomBytes) });
+  constructor(db: SqlDb, randomBytes: RandomBytes, exec: (sql: string) => void) {
+    const newId = () => uuidv7(randomBytes);
+    this.db = db;
+    this.store = new VaultStore(db, { newId });
+    this.sync = new SyncEngine(db, exec, newId);
   }
 
-  /** Runs a store call, turning its refusals into ApiClientError. */
-  private act<T>(work: () => T): Promise<T> {
+  /**
+   * Runs a change and records its ops, together. Tags a change created on the way (a new
+   * tag name typed on a device) are recorded first, so the server has them when the device
+   * arrives. The store's refusals become ApiClientError.
+   */
+  private change<T>(work: () => { value: T; ops: NewOp[] }): Promise<T> {
+    try {
+      const value = this.db.transaction(() => {
+        const tagsBefore = new Set(this.store.listTags().map((t) => t.id));
+        const { value, ops } = work();
+        const newTags: NewOp[] = this.store
+          .listTags()
+          .filter((t) => !tagsBefore.has(t.id))
+          .map((t) => ({ kind: 'tag', op: 'upsert', id: t.id, fields: { name: t.name } }));
+        this.sync.record([...newTags, ...ops]);
+        return value;
+      });
+      return Promise.resolve(value);
+    } catch (err) {
+      return Promise.reject(asApiError(err));
+    }
+  }
+
+  private read<T>(work: () => T): Promise<T> {
     try {
       return Promise.resolve(work());
     } catch (err) {
@@ -56,34 +111,54 @@ export class LocalVault {
       areas: this.store.listAreas(),
       categories: this.store.listCategories(),
       tags: this.store.listTags(),
-      syncedAt: null,
     };
   }
 
-  /** Clears devices out of Trash once their retention has passed. Returns how many went. */
+  /**
+   * Clears devices out of Trash once their retention has passed. Returns how many went. With
+   * a server, the server empties its Trash on its own schedule and the deletions come back
+   * with the next sync, so the phone leaves it alone.
+   */
   purgeExpired(now = Date.now()): number {
+    if (this.sync.recording) return 0;
     const olderThan = new Date(now - LOCAL_TRASH_RETENTION_DAYS * DAY_MS).toISOString();
     return this.store.purge({ olderThan }).length;
   }
 
+  private deviceOp(device: Device, keys: readonly (keyof DeviceFields)[]): NewOp {
+    return { kind: 'device', op: 'upsert', id: device.id, fields: deviceFields(device, keys) };
+  }
+
   createDevice(input: CreateDeviceInput, lookup?: { vendorName: string | null; productName: string | null } | null) {
-    return this.act(() => this.store.createDevice(input, { lookup }));
+    return this.change(() => {
+      const device = this.store.createDevice(input, { lookup });
+      return { value: device, ops: [this.deviceOp(device, ALL_DEVICE_FIELDS)] };
+    });
   }
 
   updateDevice(id: string, input: UpdateDeviceInput) {
-    return this.act(() => this.store.updateDevice(id, input));
+    return this.change(() => {
+      const device = this.store.updateDevice(id, input);
+      return { value: device, ops: [this.deviceOp(device, touched(input))] };
+    });
   }
 
   addCode(id: string, input: PairingCodeInput) {
-    return this.act(() => this.store.addCode(id, input));
+    return this.change(() => {
+      const device = this.store.addCode(id, input);
+      return { value: device, ops: [this.deviceOp(device, ['codes'])] };
+    });
   }
 
   deleteDevices(ids: string[]) {
-    return this.act(() => this.store.softDelete(ids).length);
+    return this.change(() => {
+      const moved = this.store.softDelete(ids);
+      return { value: moved.length, ops: moved.map((id): NewOp => ({ kind: 'device', op: 'delete', id })) };
+    });
   }
 
   listTrash(): Promise<{ items: TrashedDevice[]; retentionDays: number }> {
-    return this.act(() => ({
+    return this.read(() => ({
       items: this.store.listTrash().map((d) => ({
         ...d,
         deletedAt: d.deletedAt!,
@@ -95,9 +170,9 @@ export class LocalVault {
 
   /** Brings a device back. Refused (DUPLICATE_PAYLOAD) while a live device has its code. */
   restoreDevice(id: string): Promise<Device> {
-    return this.act(() => {
+    return this.change(() => {
       const result = this.store.restore(id);
-      if (result.ok) return this.store.getDevice(id)!;
+      if (result.ok) return { value: this.store.getDevice(id)!, ops: [{ kind: 'device', op: 'restore', id }] };
       if (result.reason === 'duplicate') {
         throw new VaultError(
           'DUPLICATE_PAYLOAD',
@@ -110,56 +185,101 @@ export class LocalVault {
   }
 
   restoreDevices(ids: string[]): Promise<RestoreResult> {
-    return this.act(() => this.store.restoreMany(ids));
+    return this.change(() => {
+      const result = this.store.restoreMany(ids);
+      return { value: result, ops: result.restored.map((id): NewOp => ({ kind: 'device', op: 'restore', id })) };
+    });
   }
 
   purgeDevice(id: string) {
-    return this.act(() => {
+    return this.change(() => {
       if (this.store.purge({ ids: [id] }).length === 0) throw new VaultError('NOT_FOUND', 'Device is not in Trash');
+      return { value: undefined, ops: [{ kind: 'device', op: 'purge', id }] };
     });
   }
 
   emptyTrash() {
-    return this.act(() => this.store.purge().length);
+    return this.change(() => {
+      const purged = this.store.purge();
+      return { value: purged.length, ops: purged.map((p): NewOp => ({ kind: 'device', op: 'purge', id: p.id })) };
+    });
   }
 
   bulkUpdate(ids: string[], changes: BulkUpdateInput) {
-    return this.act(() => this.store.bulkUpdate(ids, changes));
+    return this.change(() => {
+      const updated = this.store.bulkUpdate(ids, changes);
+      const keys = touched(changes);
+      const ops = ids
+        .map((id) => this.store.getDevice(id))
+        .filter((d): d is Device => Boolean(d))
+        .map((d) => this.deviceOp(d, keys));
+      return { value: updated, ops };
+    });
   }
 
-  /** Photos aren't kept on the phone yet, so a merge copies none. */
+  /** Photos aren't kept on the phone yet, so a merge copies none (the server copies its own). */
   mergeDevices(targetId: string, sourceIds: string[]) {
-    return this.act(() => this.store.mergeDevices(targetId, sourceIds));
+    return this.change(() => {
+      const merged = this.store.mergeDevices(targetId, sourceIds);
+      return { value: merged, ops: [{ kind: 'device', op: 'merge', id: targetId, sourceIds }] };
+    });
   }
 
   createArea(name: string) {
-    return this.act(() => this.store.createArea({ name }).id);
+    return this.change(() => {
+      const area = this.store.createArea({ name });
+      return {
+        value: area.id,
+        ops: [{ kind: 'area', op: 'upsert', id: area.id, fields: { name: area.name, floor: null, icon: null, sortOrder: area.sortOrder } }],
+      };
+    });
   }
 
   createCategory(name: string) {
-    return this.act(() => this.store.createCategory({ name }).id);
+    return this.change(() => {
+      const category = this.store.createCategory({ name });
+      return {
+        value: category.id,
+        ops: [{ kind: 'category', op: 'upsert', id: category.id, fields: { name: category.name, icon: null, color: null } }],
+      };
+    });
   }
 
   renameListItem(kind: ListKind, id: string, name: string) {
-    return this.act(() => {
-      if (kind === 'areas') return { name: this.store.updateArea(id, { name }).name, merged: false };
-      if (kind === 'categories') return { name: this.store.updateCategory(id, { name }).name, merged: false };
+    return this.change(() => {
+      if (kind === 'areas') {
+        const area = this.store.updateArea(id, { name });
+        return { value: { name: area.name, merged: false }, ops: [{ kind: 'area', op: 'upsert', id, fields: { name: area.name } }] };
+      }
+      if (kind === 'categories') {
+        const category = this.store.updateCategory(id, { name });
+        return {
+          value: { name: category.name, merged: false },
+          ops: [{ kind: 'category', op: 'upsert', id, fields: { name: category.name } }],
+        };
+      }
+      // Renaming onto another tag's name merges them; the server does the same with this op.
       const tag = this.store.renameTag(id, { name });
-      return { name: tag.name, merged: tag.merged };
+      return { value: { name: tag.name, merged: tag.merged }, ops: [{ kind: 'tag', op: 'upsert', id, fields: { name } }] };
     });
   }
 
   deleteListItem(kind: ListKind, id: string) {
-    return this.act(() => {
+    return this.change(() => {
       if (kind === 'areas') this.store.deleteArea(id);
       else if (kind === 'categories') this.store.deleteCategory(id);
       else this.store.deleteTag(id);
+      const syncKind = kind === 'areas' ? 'area' : kind === 'categories' ? 'category' : 'tag';
+      return { value: undefined, ops: [{ kind: syncKind, op: 'delete', id }] };
     });
   }
 
-  /** Restores a backup file into this phone's vault. Throws for a file that isn't an export. */
+  /**
+   * Restores a backup file into this phone's vault. Throws for a file that isn't an export.
+   * (With a server connected, the app restores on the server and pulls everything instead.)
+   */
   importBundle(bundle: unknown, opts: { dryRun: boolean; strategy: 'skip' | 'overwrite' }): Promise<ImportSummary> {
-    return this.act(() => {
+    return this.read(() => {
       try {
         return this.store.importBundle(bundle, opts);
       } catch (err) {

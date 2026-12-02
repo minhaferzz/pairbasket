@@ -9,7 +9,29 @@ import { Scanner } from '@/components/Scanner';
 import { Button } from '@/components/ui';
 import { ApiClientError, NetworkError, normalizeServerUrl, parseConnectionQr, type Connection } from '@/lib/api';
 import { type Colors, useStyles, useTheme } from '@/theme';
-import { useVault } from '@/vault';
+import { useVault, type ConnectPlan } from '@/vault';
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** What merging the phone's vault with the server's will do, in a few sentences. */
+function describePlan(plan: ConnectPlan): string[] {
+  const merge = plan.merge!;
+  const lines = [];
+  if (merge.added) lines.push(`${plural(merge.added, 'device')} from this phone will be added to your server.`);
+  if (merge.combined) {
+    lines.push(
+      `${plural(merge.combined, 'device')} ${merge.combined === 1 ? 'is' : 'are'} already on your server (the same code) and will be combined into one, keeping both sides’ details.`,
+    );
+  }
+  if (merge.refused) {
+    lines.push(`${plural(merge.refused, 'device')} can’t go to the server and will stay only on this phone.`);
+  }
+  if (plan.serverDevices) {
+    lines.push(`Your server’s ${plural(plan.serverDevices, 'device')} will be added to this phone.`);
+  }
+  lines.push('Areas, categories and tags with the same name become one. From then on, changes on either side sync.');
+  return lines;
+}
 
 function explain(err: unknown): string {
   if (err instanceof ApiClientError && err.status === 401) {
@@ -28,21 +50,43 @@ export default function ConnectScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const router = useRouter();
-  const { connect, snapshot } = useVault();
-  // Devices saved on this phone before connecting; they stay here (see the note below).
+  const { prepareConnect, connect, snapshot } = useVault();
+  // Devices saved on this phone before connecting: they're merged with the server's.
   const onPhone = snapshot.devices.length;
-  const [mode, setMode] = useState<'intro' | 'scan' | 'manual'>('intro');
+  const [mode, setMode] = useState<'intro' | 'scan' | 'manual' | 'review'>('intro');
+  const [plan, setPlan] = useState<ConnectPlan | null>(null);
   const [server, setServer] = useState('');
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** Connects from a plan: sends the phone's vault (if any), syncs, and closes. */
+  const finish = async (next: ConnectPlan) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await connect(next);
+      router.back();
+    } catch (err) {
+      setError(explain(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Checks the server; with devices on this phone, shows what merging would do first. */
   const attempt = async (c: Connection) => {
     setBusy(true);
     setError(null);
     try {
-      await connect(c);
-      router.back();
+      const next = await prepareConnect(c);
+      if (!next.merge) {
+        await connect(next);
+        router.back();
+        return;
+      }
+      setPlan(next);
+      setMode('review');
     } catch (err) {
       setError(explain(err));
       throw err;
@@ -93,7 +137,29 @@ export default function ConnectScreen() {
             </Text>
           </View>
 
-          {mode === 'intro' ? (
+          {mode === 'review' && plan ? (
+            <View style={{ gap: 12 }}>
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Merge this phone with your server</Text>
+                {describePlan(plan).map((line) => (
+                  <Text key={line} style={styles.cardText}>
+                    {line}
+                  </Text>
+                ))}
+              </View>
+              <Button title="Connect and merge" tone="primary" busy={busy} onPress={() => void finish(plan)} />
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={() => {
+                  setPlan(null);
+                  setMode('intro');
+                }}
+                style={{ alignSelf: 'center', padding: 8 }}>
+                <Text style={{ color: colors.accentText, fontSize: 16 }}>Cancel</Text>
+              </Pressable>
+            </View>
+          ) : mode === 'intro' ? (
             <View style={{ gap: 12 }}>
               <Button title="Scan connection QR" tone="primary" onPress={() => setMode('scan')} />
               <Button title="Enter address and key" onPress={() => setMode('manual')} />
@@ -105,8 +171,8 @@ export default function ConnectScreen() {
               </View>
               {onPhone > 0 ? (
                 <Text style={styles.note}>
-                  While connected, the app shows the server’s devices. The {onPhone === 1 ? 'device' : `${onPhone} devices`}{' '}
-                  saved on this phone stay here and come back if you disconnect.
+                  The {onPhone === 1 ? 'device' : `${onPhone} devices`} on this phone will be merged with your server’s.
+                  You’ll see what that does before anything is sent.
                 </Text>
               ) : null}
               {Platform.OS === 'ios' ? (

@@ -12,7 +12,7 @@ import { Scanner } from '@/components/Scanner';
 import { TypeCodeSheet } from '@/components/TypeCodeSheet';
 import { Button, ProtocolBadge } from '@/components/ui';
 import { pairingCodesIn, type PhotoCode } from '@/lib/photoCodes';
-import { inQueue, pendingCodeOf, quickSaveInput, requestIncompleteReview, savedLine } from '@/lib/scanSeveral';
+import { quickSaveInput, requestIncompleteReview, savedLine } from '@/lib/scanSeveral';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
 import { useVault, type CheckedCode } from '@/vault';
 
@@ -21,7 +21,7 @@ export default function ScanScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const focused = useIsFocused();
-  const { checkCode, snapshot, queue, online, saveNewDevice, createArea } = useVault();
+  const { checkCode, snapshot, mode, saveNewDevice, createArea } = useVault();
   const [found, setFound] = useState<CheckedCode | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
@@ -47,20 +47,16 @@ export default function ScanScreen() {
   // An area deleted elsewhere since it was chosen counts as none.
   const area = snapshot.areas.find((a) => a.id === areaId) ?? null;
 
-  /** Saves a code straight away (Scan several). A code already saved, or already waiting to sync, is skipped. */
+  /** Saves a code straight away (Scan several). A code already saved is skipped. */
   const quickSave = async (code: CheckedCode) => {
     if (code.duplicateDeviceId && code.duplicateBlocking) {
       const owner = snapshot.devices.find((d) => d.id === code.duplicateDeviceId);
       setStatus(`Already saved${owner?.name?.trim() ? ` as ${owner.name.trim()}` : ''} (skipped).`);
       return;
     }
-    if (inQueue(queue, code)) {
-      setStatus('Already waiting to sync (skipped).');
-      return;
-    }
-    const result = await saveNewDevice(quickSaveInput(code, area?.id ?? null), [pendingCodeOf(code)]);
+    await saveNewDevice(quickSaveInput(code, area?.id ?? null));
     setSavedCount((n) => n + 1);
-    setStatus(savedLine(code, area?.name ?? null, result.kind === 'queued'));
+    setStatus(savedLine(code, area?.name ?? null));
   };
 
   /** Checks a code. A typed code always opens the found sheet; scanned and photo codes are saved straight away when scanning several. */
@@ -76,7 +72,11 @@ export default function ScanScreen() {
       }
     } catch (err) {
       if (payload.trim().startsWith('{') && payload.includes('apiKey')) {
-        setProblem('That’s the connection QR. You’re already connected; scan a device’s sticker instead.');
+        setProblem(
+          mode === 'server'
+            ? 'That’s the connection QR. You’re already connected; scan a device’s sticker instead.'
+            : 'That’s the connection QR. To connect your server, go to Settings › Connect a server.',
+        );
       } else {
         setProblem(err instanceof PairingCodeError || err instanceof Error ? err.message : 'Not a pairing code.');
       }
@@ -128,7 +128,6 @@ export default function ScanScreen() {
     <View style={styles.sheet} onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height + SHEET_BOTTOM)}>
       <View style={styles.sheetTop}>
         <ProtocolBadge protocol={found.protocol} />
-        <Text style={styles.source}>{found.checkedOnline ? 'Checked with PairBasket' : 'Read on this phone'}</Text>
       </View>
       <View style={{ gap: 3 }}>
         <Text style={styles.code} selectable>
@@ -288,7 +287,7 @@ export default function ScanScreen() {
         onSelect={(v) => setAreaId(v)}
         onClose={() => setAreaPicker(false)}
         createLabel="New area"
-        onCreate={online !== false ? async (name) => setAreaId(await createArea(name)) : undefined}
+        onCreate={async (name) => setAreaId(await createArea(name))}
       />
       <TypeCodeSheet
         visible={typing}
@@ -321,7 +320,6 @@ const makeStyles = (colors: Colors) =>
     gap: 10,
   },
   sheetTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  source: { color: colors.textMuted, fontSize: 13 },
   code: { color: colors.text, fontSize: 22, fontWeight: '600', fontFamily: fonts.mono },
   sub: { color: colors.textMuted, fontSize: 14, lineHeight: 19 },
   row: { flexDirection: 'row', gap: 8 },

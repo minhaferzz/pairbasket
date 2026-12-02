@@ -32,7 +32,7 @@ describe('localDb', () => {
   it('migrates once, records the version and seeds the default categories', () => {
     const db = fakeExpoDb();
     const sql = prepareVaultDb(db);
-    expect(db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version).toBe(1);
+    expect(db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version).toBe(2);
     expect(sql.get<{ n: number }>('SELECT COUNT(*) AS n FROM categories')?.n).toBe(9);
     // Opening again changes nothing.
     migrate(db);
@@ -69,7 +69,10 @@ describe('localDb', () => {
 });
 
 describe('LocalVault', () => {
-  const open = () => new LocalVault(prepareVaultDb(fakeExpoDb()), randomBytes);
+  const open = () => {
+    const db = fakeExpoDb();
+    return new LocalVault(prepareVaultDb(db), randomBytes, (sql) => db.execSync(sql));
+  };
 
   it('saves, edits and shows devices with no server', async () => {
     const vault = open();

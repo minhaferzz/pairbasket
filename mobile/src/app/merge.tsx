@@ -61,7 +61,7 @@ export default function MergeScreen() {
         `The ${others.length === 1 ? 'other device is' : `other ${others.length} are`} in Settings › Trash as a backup.`,
       );
     } catch (err) {
-      Alert.alert('Couldn’t merge', err instanceof Error ? err.message : 'Try again when you’re online.');
+      Alert.alert('Couldn’t merge', err instanceof Error ? err.message : 'Try again.');
       setMerging(false);
     }
   };

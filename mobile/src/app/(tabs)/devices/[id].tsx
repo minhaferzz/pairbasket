@@ -8,8 +8,7 @@ import { CodeTray } from '@/components/CodeTray';
 import { LabelExport, type LabelExportHandle } from '@/components/LabelExport';
 import { PickerSheet } from '@/components/PickerSheet';
 import { deliverPng, sanitizeFilename } from '@/lib/exportLabel';
-import { Button, Chip, HeaderButton, ProtocolChip } from '@/components/ui';
-import type { PendingDevice } from '@/lib/sync';
+import { Chip, HeaderButton, ProtocolChip } from '@/components/ui';
 import { technicalDetails } from '@/lib/technical';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
@@ -17,15 +16,13 @@ import { useVault } from '@/vault';
 export default function DeviceScreen() {
   const styles = useStyles(makeStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { snapshot, queue } = useVault();
-  const pending = queue.find((q) => q.localId === id);
-  if (pending) return <PendingDeviceView item={pending} />;
+  const { snapshot } = useVault();
   const device = snapshot.devices.find((d) => d.id === id);
   if (!device) {
     return (
       <View style={styles.missing}>
         <Stack.Screen options={{ title: 'Not found' }} />
-        <Text style={styles.muted}>This device isn’t in PairBasket anymore.</Text>
+        <Text style={styles.muted}>This device isn’t saved anymore.</Text>
       </View>
     );
   }
@@ -36,7 +33,7 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const router = useRouter();
-  const { snapshot, online, deleteDevice } = useVault();
+  const { snapshot, deleteDevice } = useVault();
   const [deleting, setDeleting] = useState(false);
   const [shown, setShown] = useState<Device['codes'][number] | null>(null);
   const [moreMenu, setMoreMenu] = useState(false);
@@ -47,14 +44,9 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
   const title = device.name?.trim() || device.model || device.manufacturer || 'Unnamed device';
   const maker = [device.manufacturer, device.model].filter(Boolean).join(' · ');
   const missing = device.status === 'retired' ? [] : getMissingFields(device);
-  const offline = online === false;
   const protocols = [...new Set(device.codes.map((c) => c.protocol))];
 
   const edit = () => {
-    if (offline) {
-      Alert.alert('You’re offline', 'Connect to your server to edit. Your codes are still here to view and copy.');
-      return;
-    }
     router.push({ pathname: '/edit/[id]', params: { id: device.id } });
   };
 
@@ -75,10 +67,6 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
   };
 
   const confirmDelete = () => {
-    if (offline) {
-      Alert.alert('You’re offline', 'Connect to your server to delete this device.');
-      return;
-    }
     Alert.alert(`Move ${title} to Trash?`, 'You can restore it from Settings › Trash.', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -90,7 +78,7 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
             await deleteDevice(device.id);
             router.back();
           } catch (err) {
-            Alert.alert('Couldn’t delete', err instanceof Error ? err.message : 'Try again when you’re online.');
+            Alert.alert('Couldn’t delete', err instanceof Error ? err.message : 'Try again.');
           } finally {
             setDeleting(false);
           }
@@ -106,8 +94,8 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
           headerRight: () => (
             <View style={styles.headerButtons}>
               <HeaderButton onPress={edit}>
-                <Pencil size={17} color={offline ? colors.textFaint : colors.accentText} />
-                <Text style={[styles.headerAction, offline && { color: colors.textFaint }]}>Edit</Text>
+                <Pencil size={17} color={colors.accentText} />
+                <Text style={styles.headerAction}>Edit</Text>
               </HeaderButton>
               <HeaderButton accessibilityLabel="More" onPress={() => setMoreMenu(true)} disabled={deleting}>
                 {Platform.OS === 'android' ? (
@@ -216,102 +204,6 @@ function TechnicalDetails({ code, device }: { code: Device['codes'][number]; dev
           ))
         : null}
     </View>
-  );
-}
-
-function PendingDeviceView({ item }: { item: PendingDevice }) {
-  const styles = useStyles(makeStyles);
-  const router = useRouter();
-  const { removeQueued, addQueuedToExisting, snapshot, online } = useVault();
-  const [busy, setBusy] = useState(false);
-  const existing = item.existingDeviceId ? snapshot.devices.find((d) => d.id === item.existingDeviceId) : null;
-  const existingName = existing?.name?.trim() || existing?.model || 'a saved device';
-  const title = item.input.name?.trim() || 'New device';
-
-  const message =
-    item.state === 'waiting'
-      ? 'Saved on this phone. It goes to PairBasket the next time your server can be reached.'
-      : item.state === 'duplicate'
-        ? `This code is already saved, on ${existingName}.`
-        : (item.message ?? 'The server didn’t accept this device.');
-
-  const remove = () =>
-    Alert.alert('Remove from the queue?', 'This device hasn’t been saved to PairBasket yet.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          await removeQueued(item.localId);
-          router.back();
-        },
-      },
-    ]);
-
-  const addToExisting = async () => {
-    setBusy(true);
-    try {
-      const device = await addQueuedToExisting(item.localId);
-      if (device)
-        router.replace({
-          pathname: '/devices/[id]',
-          params: { id: device.id },
-        });
-      else router.back();
-    } catch (err) {
-      Alert.alert('Couldn’t add the codes', err instanceof Error ? err.message : 'Try again when you’re online.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <>
-      <Stack.Screen options={{ title: '' }} />
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
-        <View style={{ gap: 6 }}>
-          <View style={styles.chips}>
-            <Chip
-              label={
-                item.state === 'waiting'
-                  ? 'Waiting to sync'
-                  : item.state === 'duplicate'
-                    ? 'Already saved'
-                    : 'Not saved'
-              }
-              tone="warning"
-            />
-          </View>
-          <Text style={styles.title} accessibilityRole="header">
-            {title}
-          </Text>
-          <Text style={styles.muted}>{message}</Text>
-        </View>
-        <CodeTray codes={item.codes} />
-        {item.state === 'duplicate' && existing ? (
-          <View style={{ gap: 8 }}>
-            <Button
-              title={`Open ${existingName}`}
-              onPress={() =>
-                router.replace({
-                  pathname: '/devices/[id]',
-                  params: { id: existing.id },
-                })
-              }
-            />
-            {item.codes.length > 1 ? (
-              <Button
-                title={`Add its other codes to ${existingName}`}
-                busy={busy}
-                disabled={online === false}
-                onPress={() => void addToExisting()}
-              />
-            ) : null}
-          </View>
-        ) : null}
-        <Button title="Remove from the queue" tone="destructive" onPress={remove} />
-      </ScrollView>
-    </>
   );
 }
 
