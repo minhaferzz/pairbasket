@@ -105,6 +105,14 @@ export type PairingCode = z.infer<typeof PairingCodeSchema>;
  * A code to add: a scanned QR payload or a typed code. `protocol` only matters for typed
  * digits; a QR payload names its own protocol.
  */
+/**
+ * A record's id, as a backup or an app may supply it: letters, digits, "-" and "_" (the UUIDs
+ * PairBasket makes, and the built-in category ids such as `cat_lighting`). Never a path.
+ */
+export const RecordIdSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{1,100}$/, 'An id is 1 to 100 letters, digits, "-" or "_"');
+
 export const PairingCodeInputSchema = z.object({
   payload: z.string().trim().min(1).max(4096),
   protocol: ProtocolSchema.optional(),
@@ -121,7 +129,7 @@ export type PairingCodeUpdate = z.infer<typeof PairingCodeUpdateSchema>;
 export const MAX_CODES_PER_DEVICE = 10;
 
 export const AreaSchema = z.object({
-  id: z.string(),
+  id: RecordIdSchema,
   name: z.string().min(1).max(100),
   floor: z.string().max(100).nullable().optional(),
   icon: z.string().max(50).nullable().optional(),
@@ -139,7 +147,7 @@ export const CreateAreaSchema = z.object({
 export const UpdateAreaSchema = CreateAreaSchema.partial();
 
 export const CategorySchema = z.object({
-  id: z.string(),
+  id: RecordIdSchema,
   name: z.string().min(1).max(100),
   icon: z.string().max(50).nullable().optional(),
   color: z.string().max(32).nullable().optional(),
@@ -155,7 +163,7 @@ export const CreateCategorySchema = z.object({
 export const UpdateCategorySchema = CreateCategorySchema.partial();
 
 export const TagSchema = z.object({
-  id: z.string(),
+  id: RecordIdSchema,
   name: z.string().min(1).max(60),
 });
 export type Tag = z.infer<typeof TagSchema>;
@@ -306,7 +314,7 @@ export const ExportCodeSchema = z.object({
 });
 
 export const ExportDeviceSchema = z.object({
-  id: z.string(),
+  id: RecordIdSchema,
   name: z.string().nullable(),
   codes: z.array(ExportCodeSchema).min(1),
   vendorId: z.number().int().nullable(),

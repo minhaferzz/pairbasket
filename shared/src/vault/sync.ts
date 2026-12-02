@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parsePairingInput, type ParsedPairingCode } from '../codes.js';
-import { DeviceStatusSchema, MAX_CODES_PER_DEVICE, ProtocolSchema, type Device } from '../schemas.js';
+import { DeviceStatusSchema, MAX_CODES_PER_DEVICE, ProtocolSchema, RecordIdSchema, type Device } from '../schemas.js';
 import { sameCode, type CodeIdentity } from './codeRules.js';
 import { VaultError } from './errors.js';
 import { placeholders, type SqlDb } from './sql.js';
@@ -122,7 +122,8 @@ export const DeviceFieldsSchema = z
   .partial();
 export type DeviceFields = z.infer<typeof DeviceFieldsSchema>;
 
-const opBase = { opId: z.string().min(1).max(100), id: z.string().min(1).max(100) };
+// The id an app chose for the record: never a path (see RecordIdSchema).
+const opBase = { opId: z.string().min(1).max(100), id: RecordIdSchema };
 
 export const SyncOpSchema = z.union([
   z.object({ ...opBase, kind: z.literal('device'), op: z.literal('upsert'), fields: DeviceFieldsSchema }),

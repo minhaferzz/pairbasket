@@ -3,7 +3,12 @@ import net from 'node:net';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import type Database from 'better-sqlite3';
 import type { Context, MiddlewareHandler } from 'hono';
-import { DEVICE_TOKEN_PREFIX, PAIRING_CODE_PREFIX, type DeviceTokenService } from '../services/deviceTokens.js';
+import {
+  DEVICE_TOKEN_PREFIX,
+  PAIRING_CODE_PREFIX,
+  parseDeviceToken,
+  type DeviceTokenService,
+} from '../services/deviceTokens.js';
 import { getCookie } from 'hono/cookie';
 
 export type AuthMode = 'none' | 'proxy' | 'apikey';
@@ -238,6 +243,16 @@ export function isAllowedHost(hostHeader: string | undefined, allowedHosts: stri
   });
 }
 
+declare module 'hono' {
+  interface ContextVariableMap {
+    /**
+     * Set when the request came with a phone's own key: that key's id. Phones sync and
+     * manage the vault; keys, server settings and the database copy stay with the main key.
+     */
+    phoneKeyId: string;
+  }
+}
+
 const unauthorized = (c: Context, message: string) =>
   c.json({ error: { code: 'UNAUTHORIZED', message } }, 401);
 
@@ -293,6 +308,7 @@ export function createAuthMiddleware(options: {
       if (options.deviceTokens && token.startsWith(DEVICE_TOKEN_PREFIX)) {
         const result = options.deviceTokens.verify(token);
         if (result === 'ok') {
+          c.set('phoneKeyId', parseDeviceToken(token)!.id);
           await next();
           return;
         }

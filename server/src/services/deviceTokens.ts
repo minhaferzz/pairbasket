@@ -83,8 +83,11 @@ export class DeviceTokenService {
    * that phone is keyed with.
    */
   secretHash(id: string): string | null {
-    const pairing = this.livePairing(id);
-    if (pairing) return pairing.secretHash;
+    return this.livePairing(id)?.secretHash ?? this.phoneKeyHash(id);
+  }
+
+  /** The stored hash of a phone key's secret. Pairing codes aren't in here: they aren't keys. */
+  private phoneKeyHash(id: string): string | null {
     return (
       (this.sqlite.prepare('SELECT secret_hash AS hash FROM device_tokens WHERE id = ?').get(id) as
         | { hash: string }
@@ -138,7 +141,8 @@ export class DeviceTokenService {
   verify(token: string): 'ok' | 'revoked' | 'invalid' {
     const parsed = parseDeviceToken(token);
     if (!parsed) return 'invalid';
-    const hash = this.secretHash(parsed.id);
+    // Only phone keys: a pairing code given a phone key's prefix must not pass as one.
+    const hash = this.phoneKeyHash(parsed.id);
     if (!hash) return 'revoked';
     if (!timingSafeEqualHex(sha256Hex(parsed.secret), hash)) return 'invalid';
     const now = this.now();

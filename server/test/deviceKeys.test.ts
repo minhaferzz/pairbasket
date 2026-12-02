@@ -199,3 +199,50 @@ describe('the vault id', () => {
     expect((await call(server(), 'GET', '/api/v1/meta', MAIN_KEY)).body.vaultId).not.toBe(first);
   });
 });
+
+describe('a pairing code given a phone key’s prefix', () => {
+  it('opens nothing, and still works once for what it’s for', async () => {
+    const ctx = server();
+    const { code } = (await call(ctx, 'POST', '/api/v1/auth/pairing', MAIN_KEY)).body;
+    const disguised = code.replace(/^pbp\./, 'pbd.');
+    for (const url of ['/api/v1/meta', '/api/v1/devices', '/api/v1/export']) {
+      expect((await call(ctx, 'GET', url, disguised)).status).toBe(401);
+    }
+    expect((await call(ctx, 'POST', '/api/v1/auth/devices', disguised, { name: 'Sneaky' })).status).toBe(401);
+    // The real code is unaffected.
+    expect((await call(ctx, 'POST', '/api/v1/auth/devices', code, { name: 'Phone' })).status).toBe(201);
+  });
+});
+
+describe('a phone key', () => {
+  it('can’t rotate, clear or change anything in server settings, but can read them', async () => {
+    const ctx = server();
+    const { token } = (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'Phone' })).body;
+    for (const body of [{ rotateApiKey: true }, { clearApiKey: true }, { dclLookupEnabled: true }]) {
+      const res = await call(ctx, 'PATCH', '/api/v1/settings', token, body);
+      expect(res.status).toBe(403);
+      expect(res.body.apiKey).toBeUndefined();
+    }
+    // The main key still works, unchanged.
+    expect((await call(ctx, 'GET', '/api/v1/meta', MAIN_KEY)).status).toBe(200);
+    const read = await call(ctx, 'GET', '/api/v1/settings', token);
+    expect(read.status).toBe(200);
+    expect(read.body).toMatchObject({ hasApiKey: true });
+    expect(read.body.apiKey).toBeUndefined();
+  });
+
+  it('can download a backup’s vault (.json) but not the database copy, which holds the main key', async () => {
+    const ctx = server();
+    const { token } = (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'Phone' })).body;
+    const made = await call(ctx, 'POST', '/api/v1/backups/now', token);
+    expect(made.status).toBe(200);
+    const id = made.body.id;
+    const download = (format: string, key: string) =>
+      ctx.app.request(`/api/v1/backups/${id}/download?format=${format}`, { headers: { Authorization: `Bearer ${key}` } });
+    expect((await download('json', token)).status).toBe(200);
+    const db = await download('db', token);
+    expect(db.status).toBe(403);
+    expect(((await db.json()) as any).error.code).toBe('FORBIDDEN');
+    expect((await download('db', MAIN_KEY)).status).toBe(200);
+  });
+});

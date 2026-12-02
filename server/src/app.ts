@@ -6,6 +6,7 @@ import { Readable } from 'node:stream';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { Scalar } from '@scalar/hono-api-reference';
+import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { deleteCookie, setCookie } from 'hono/cookie';
 import {
@@ -60,6 +61,7 @@ import { DclService } from './services/dcl.js';
 import { VaultMirrorService } from './services/mirror.js';
 import { DeviceTokenService } from './services/deviceTokens.js';
 import { TrashService } from './services/trash.js';
+import { UploadsFolder } from './services/uploads.js';
 
 export interface ServerContext {
   config: AppConfig;
@@ -144,16 +146,18 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
   // Every rule for devices, codes, Trash, merge and lists lives in the shared store, which
   // the mobile app runs too. The routes here translate HTTP to and from it.
   const store = createVaultStore(sqlite);
-  const trash = new TrashService(store, config.uploadsDir, config.trashRetentionDays);
+  // Every photo file is reached through this: random names, and paths checked to stay inside.
+  const uploads = new UploadsFolder(config.uploadsDir);
+  const trash = new TrashService(store, uploads, config.trashRetentionDays);
   const sync = new SyncService(store, store.db);
   sync.capTombstones(config.syncTombstoneMax);
 
   /** A merge copies a photo the kept device lacks: copied, not moved, as the other keeps its own. */
   const copyPhoto = (from: string, id: string, kind: 'sticker' | 'device') => {
-    const src = path.join(config.uploadsDir, path.basename(from));
-    if (!fs.existsSync(src)) return null;
-    const filename = `${id}-${kind}-${Date.now()}${path.extname(from)}`;
-    fs.copyFileSync(src, path.join(config.uploadsDir, filename));
+    const src = uploads.tryFile(from);
+    if (!src || !fs.existsSync(src)) return null;
+    const filename = uploads.newName(kind, path.extname(from));
+    fs.copyFileSync(src, uploads.file(filename));
     return filename;
   };
 
@@ -445,9 +449,13 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     createdAt: z.string(),
     lastUsedAt: z.string().nullable(),
   });
-  /** A phone signed in with its own key can't make, see or revoke keys. */
-  const fromPhoneKey = (c: { req: { header: (name: string) => string | undefined } }) =>
-    /^bearer\s+pbd\./i.test(c.req.header('authorization') ?? '');
+  /**
+   * The id of the phone key a request came with (set by the auth middleware), if it came with
+   * one. A phone can't make, see or revoke other keys, change server settings, or download the
+   * database copy, which holds the main key.
+   */
+  const phoneKeyIdOf = (c: Context): string | undefined => c.get('phoneKeyId');
+  const fromPhoneKey = (c: Context) => phoneKeyIdOf(c) !== undefined;
   const phoneKeyForbidden = () =>
     jsonError('FORBIDDEN', 'Phone keys are managed in the web app, in Settings › Phones.');
 
@@ -509,7 +517,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     (c) => {
       const { id } = c.req.valid('param');
       // A phone may revoke its own key (connecting, then cancelling), and no other.
-      if (fromPhoneKey(c) && !(c.req.header('authorization') ?? '').includes(`pbd.${id}.`)) {
+      if (fromPhoneKey(c) && phoneKeyIdOf(c) !== id) {
         return c.json(phoneKeyForbidden(), 403);
       }
       if (!deviceTokens.revoke(id)) return c.json(jsonError('NOT_FOUND', 'No such phone key.'), 404);
@@ -1057,7 +1065,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
         // device pointing at a missing file.
         for (const row of purged) {
           for (const rel of [row.sticker, row.device]) {
-            if (rel) await fsp.unlink(path.join(config.uploadsDir, path.basename(rel))).catch(() => {});
+            await uploads.remove(rel);
           }
         }
         if (results.some((r) => r.status === 'applied' || r.status === 'merged')) mirror.schedule();
@@ -1315,13 +1323,14 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     }
 
     const ext =
-      file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
-    const filename = `${id}-${kind}-${Date.now()}.${ext}`;
-    await fsp.writeFile(path.join(config.uploadsDir, filename), buf);
+      file.type === 'image/png' ? '.png' : file.type === 'image/webp' ? '.webp' : '.jpg';
+    // A random name: the device id comes from the client (sync lets an app choose it).
+    const filename = uploads.newName(kind, ext);
+    await fsp.writeFile(uploads.file(filename), buf);
 
     const prevPath = store.setPhotoPath(id, kind, filename);
     if (prevPath) {
-      await fsp.unlink(path.join(config.uploadsDir, path.basename(prevPath))).catch(() => {});
+      await uploads.remove(prevPath);
     }
 
     mirror.schedule();
@@ -1338,8 +1347,8 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     const relPath = kind === 'sticker' ? existing?.stickerImagePath : existing?.deviceImagePath;
     if (!existing || !relPath) return c.json(jsonError('NOT_FOUND', 'Image not found'), 404);
 
-    const fullPath = path.join(config.uploadsDir, path.basename(relPath));
-    if (!fs.existsSync(fullPath)) return c.json(jsonError('NOT_FOUND', 'Image file missing'), 404);
+    const fullPath = uploads.tryFile(relPath);
+    if (!fullPath || !fs.existsSync(fullPath)) return c.json(jsonError('NOT_FOUND', 'Image file missing'), 404);
 
     const data = await fsp.readFile(fullPath);
     const etag = `"${crypto.createHash('sha1').update(data).digest('hex')}"`;
@@ -1368,9 +1377,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     const existing = getDeviceById(id);
     if (!existing) return c.json(jsonError('NOT_FOUND', 'Device not found'), 404);
     const relPath = store.setPhotoPath(id, kind, null);
-    if (relPath) {
-      await fsp.unlink(path.join(config.uploadsDir, path.basename(relPath))).catch(() => {});
-    }
+    await uploads.remove(relPath);
     mirror.schedule();
     return c.json({ ok: true }, 200);
   });
@@ -1670,8 +1677,8 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     for (const row of imageRows) {
       for (const rel of [row.sticker, row.device]) {
         if (!rel) continue;
-        const imgPath = path.join(config.uploadsDir, path.basename(rel));
-        if (fs.existsSync(imgPath)) {
+        const imgPath = uploads.tryFile(rel);
+        if (imgPath && fs.existsSync(imgPath)) {
           entries[`uploads/${path.basename(rel)}`] = new Uint8Array(await fsp.readFile(imgPath));
         }
       }
@@ -1785,6 +1792,10 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       },
       responses: {
         200: { description: 'Snapshot file attachment' },
+        403: {
+          description: 'The database copy, asked for with a phone key',
+          content: { 'application/json': { schema: ApiErrorSchema } },
+        },
         404: {
           description: 'Snapshot file not found',
           content: { 'application/json': { schema: ApiErrorSchema } },
@@ -1794,6 +1805,14 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     async (c) => {
       const { id } = c.req.valid('param');
       const { format } = c.req.valid('query');
+      // The database copy holds the main API key, so it isn't a phone's to take. The .json
+      // backup has only the vault (devices and lists).
+      if (format === 'db' && fromPhoneKey(c)) {
+        return c.json(
+          jsonError('FORBIDDEN', 'The database copy holds the server’s API key, so it downloads only in the web app.'),
+          403
+        );
+      }
       const resolved = backup.resolveSnapshotFile(id, format);
       if (!resolved) {
         return c.json(jsonError('NOT_FOUND', 'Snapshot file not found'), 404);
@@ -1866,9 +1885,15 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       },
       responses: {
         200: { description: 'Updated settings', content: { 'application/json': { schema: SettingsResponseSchema } } },
+        403: { description: 'Called with a phone key', content: { 'application/json': { schema: ApiErrorSchema } } },
       },
     }),
     async (c) => {
+      // The main key and server settings are the web app's: a phone's key, which can be
+      // revoked on its own, must not be able to rotate, read or clear the key behind it.
+      if (fromPhoneKey(c)) {
+        return c.json(jsonError('FORBIDDEN', 'Server settings change only in the web app.'), 403);
+      }
       const body = c.req.valid('json');
       let revealedKey: string | null | undefined;
 
