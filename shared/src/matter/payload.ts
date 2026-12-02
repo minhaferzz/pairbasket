@@ -87,17 +87,32 @@ export function formatManualCode(digits: string): string {
 }
 
 /**
- * Strictly one-way derivation of the 11-digit manual setup code from QR parameters.
- * Note: A manual code cannot be reversed back into a QR payload because it lacks
- * the full 12-bit discriminator, VID, PID, and discovery capability flags.
+ * The manual pairing code for a QR payload's values (Matter spec 5.1.4.1). One-way: a manual
+ * code can't be turned back into a QR payload, as it lacks the full 12-bit discriminator and
+ * the discovery flags.
+ *
+ * Standard-flow devices get the 11-digit code. Any other commissioning flow gets the 21-digit
+ * code with the vendor and product IDs: the spec requires them for the custom flow, so the
+ * controller can find the setup steps, and a long code is valid for every flow.
  */
-export function deriveManualCodeFromQr(params: { discriminator: number; passcode: number }): string {
+export function deriveManualCodeFromQr(params: {
+  discriminator: number;
+  passcode: number;
+  /** 0 standard, 1 user action required, 2 custom. Omitted: standard. */
+  commissioningFlow?: number;
+  vendorId?: number;
+  productId?: number;
+}): string {
   const shortDiscriminator = (params.discriminator >>> 8) & 0x0f;
-  const chunk1 = (shortDiscriminator >>> 2) & 0x03;
+  const long = (params.commissioningFlow ?? 0) !== 0;
+  const chunk1 = (long ? 1 << 2 : 0) | ((shortDiscriminator >>> 2) & 0x03);
   const chunk2 = ((shortDiscriminator & 0x03) << 14) | (params.passcode & 0x3fff);
   const chunk3 = (params.passcode >>> 14) & 0x1fff;
 
-  const body = String(chunk1) + String(chunk2).padStart(5, '0') + String(chunk3).padStart(4, '0');
+  let body = String(chunk1) + String(chunk2).padStart(5, '0') + String(chunk3).padStart(4, '0');
+  if (long) {
+    body += String(params.vendorId ?? 0).padStart(5, '0') + String(params.productId ?? 0).padStart(5, '0');
+  }
   const fullDigits = body + computeVerhoeff(body);
   return formatManualCode(fullDigits);
 }
@@ -147,7 +162,7 @@ export function parseSingleQrPayload(raw: string): DecodedMatterQr {
   }
 
   const shortDiscriminator = (discriminator >>> 8) & 0x0f;
-  const manualCode = deriveManualCodeFromQr({ discriminator, passcode });
+  const manualCode = deriveManualCodeFromQr({ discriminator, passcode, commissioningFlow, vendorId, productId });
   const tlv = bytes.length > 11 ? parseOptionalTlv(bytes.subarray(11)) : {};
 
   return {
@@ -204,6 +219,15 @@ export function parseManualCode(raw: string): DecodedMatterManual {
   const chunk1 = Number(digits.slice(0, 1));
   const chunk2 = Number(digits.slice(1, 6));
   const chunk3 = Number(digits.slice(6, 10));
+
+  // The first digit holds three bits (VID/PID flag and two discriminator bits), so 8 and 9 are
+  // reserved. The next five hold 16 bits: above 65535, two codes would mean the same passcode.
+  if (chunk1 > 7) {
+    throw new MatterParseError('Invalid manual pairing code: the first digit must be 0 to 7');
+  }
+  if (chunk2 > 0xffff) {
+    throw new MatterParseError('Invalid manual pairing code: digits 2 to 6 are out of range');
+  }
 
   const hasVidPid = ((chunk1 >>> 2) & 1) === 1;
   const isLong = digits.length === 21;
