@@ -210,7 +210,7 @@ export function FlipThrough({
                 paired.has(s.key)
                   ? "bg-emerald-400"
                   : i === index
-                    ? "bg-blue-400"
+                    ? "bg-brand-400"
                     : "bg-[#263148]"
               }`}
             />
@@ -226,7 +226,7 @@ export function FlipThrough({
               <div className="text-lg sm:text-[22px] font-bold">{title}</div>
               <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs">
                 {area && (
-                  <span className="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 font-semibold">
+                  <span className="px-2 py-0.5 rounded-full bg-brand-500/15 text-brand-400 font-semibold">
                     {area}
                   </span>
                 )}
@@ -289,7 +289,7 @@ export function FlipThrough({
               onClick={() => go(1)}
               disabled={atEnd}
               aria-label="Next code"
-              className="hidden sm:flex absolute right-7 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 items-center justify-center disabled:opacity-30 cursor-pointer disabled:cursor-default"
+              className="hidden sm:flex absolute right-7 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-brand-600 hover:bg-brand-700 items-center justify-center disabled:opacity-30 cursor-pointer disabled:cursor-default"
             >
               <ChevronRight className="w-6 h-6" />
             </button>
@@ -322,7 +322,7 @@ export function FlipThrough({
             onClick={() => go(1)}
             disabled={atEnd}
             aria-label="Next code"
-            className="h-12 rounded-xl bg-blue-600 text-white flex items-center justify-center disabled:opacity-35"
+            className="h-12 rounded-xl bg-brand-600 text-white flex items-center justify-center disabled:opacity-35"
           >
             <ChevronRight className="w-5 h-5" />
           </button>

@@ -83,7 +83,7 @@ export function TagInput({ id, value, onChange, suggestions, placeholder }: TagI
   return (
     <div className="space-y-1">
       <div
-        className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] focus-within:ring-2 focus-within:ring-blue-500/40 cursor-text"
+        className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] focus-within:ring-2 focus-within:ring-brand-500/40 cursor-text"
         onClick={() => inputRef.current?.focus()}
       >
         {value.map((name) => (
@@ -190,7 +190,7 @@ export function TagInput({ id, value, onChange, suggestions, placeholder }: TagI
               }}
               onMouseEnter={() => setActive(i)}
               className={`px-3 py-1.5 flex items-center justify-between gap-3 cursor-pointer ${
-                i === active ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300' : ''
+                i === active ? 'bg-brand-500/10 text-brand-700 dark:text-brand-300' : ''
               }`}
             >
               {o.kind === 'tag' ? (

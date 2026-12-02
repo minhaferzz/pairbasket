@@ -203,7 +203,7 @@ export function EditDeviceModal({
               setError(null);
               setAddingCode(true);
             }}
-            className="h-11 w-full rounded-xl border border-dashed border-slate-300 dark:border-[#334155] text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-blue-500"
+            className="h-11 w-full rounded-xl border border-dashed border-slate-300 dark:border-[#334155] text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-brand-500"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             Add another code
@@ -352,7 +352,7 @@ export function EditDeviceModal({
           <button
             type="submit"
             disabled={saving}
-            className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+            className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-50 cursor-pointer"
           >
             {saving ? 'Saving...' : 'Save changes'}
           </button>

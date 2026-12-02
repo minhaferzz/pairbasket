@@ -35,7 +35,7 @@ export function PrintSheet({ devices, areas, categories, onBack }: PrintSheetPro
           <button
             type="button"
             onClick={() => window.print()}
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 flex items-center gap-1.5 cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Print / save PDF</span>

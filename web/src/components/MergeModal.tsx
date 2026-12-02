@@ -100,7 +100,7 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
               key={d.id}
               className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer ${
                 d.id === keepId
-                  ? 'border-blue-500 bg-blue-500/10'
+                  ? 'border-brand-500 bg-brand-500/10'
                   : 'border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234]'
               }`}
             >
@@ -109,7 +109,7 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
                 name="merge-keep"
                 checked={d.id === keepId}
                 onChange={() => setKeepId(d.id)}
-                className="accent-blue-600"
+                className="accent-brand-600"
               />
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold text-sm truncate">{titleOf(d)}</span>
@@ -151,7 +151,7 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
             type="button"
             onClick={() => void merge()}
             disabled={merging || tooMany}
-            className="h-11 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+            className="h-11 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
           >
             <Merge className="w-4 h-4" aria-hidden="true" />
             {merging ? 'Merging…' : 'Merge'}

@@ -103,7 +103,7 @@ export function MultiSelectDropdown({
         onClick={() => setOpen((o) => !o)}
         className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
           hasSelected
-            ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
+            ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
             : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'
         }`}
       >
@@ -150,7 +150,7 @@ export function MultiSelectDropdown({
                       <span
                         className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
                           checked
-                            ? 'bg-blue-600 border-blue-600 text-white'
+                            ? 'bg-brand-600 border-brand-600 text-white'
                             : 'border-slate-300 dark:border-slate-600'
                         }`}
                       >
@@ -174,7 +174,7 @@ export function MultiSelectDropdown({
               <button
                 type="button"
                 onClick={() => onChange([])}
-                className="text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                className="text-[11px] font-medium text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
               >
                 Clear {label.toLowerCase()}
               </button>

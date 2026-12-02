@@ -264,7 +264,7 @@ export function AddScanModal({
   };
 
   const field =
-    'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] hover:border-slate-300 dark:hover:border-[#33405c] focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500';
+    'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] hover:border-slate-300 dark:hover:border-[#33405c] focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500';
   const isDuplicate = codes.some((c) => c.duplicateDeviceId && c.duplicateBlocking);
 
   if (targetDevice) {
@@ -457,8 +457,8 @@ export function AddScanModal({
                       aria-labelledby="scan-several-label"
                       aria-describedby="scan-several-hint"
                       onClick={() => setBatchMode((on) => !on)}
-                      className={`relative shrink-0 mt-0.5 w-11 h-6 rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
-                        batchMode ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-600'
+                      className={`relative shrink-0 mt-0.5 w-11 h-6 rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 ${
+                        batchMode ? 'bg-brand-600' : 'bg-slate-300 dark:bg-slate-600'
                       }`}
                     >
                       <span
@@ -496,7 +496,7 @@ export function AddScanModal({
                 setError(null);
                 setStep('details');
               }}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               Back to details
@@ -542,7 +542,7 @@ export function AddScanModal({
                       <button
                         type="button"
                         onClick={changeCode}
-                        className="px-2 py-2 font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                        className="px-2 py-2 font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
                       >
                         Change
                       </button>
@@ -566,7 +566,7 @@ export function AddScanModal({
                   setStatusMessage(null);
                   setStep('extra');
                 }}
-                className="h-11 w-full rounded-xl border border-dashed border-slate-300 dark:border-[#334155] text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-blue-500"
+                className="h-11 w-full rounded-xl border border-dashed border-slate-300 dark:border-[#334155] text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-brand-500"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 Add another code
@@ -709,7 +709,7 @@ export function AddScanModal({
                   type="checkbox"
                   checked={attachImage}
                   onChange={(e) => setAttachImage(e.target.checked)}
-                  className="accent-blue-600"
+                  className="accent-brand-600"
                 />
                 <span>Save the sticker photo with the device</span>
               </label>
@@ -727,7 +727,7 @@ export function AddScanModal({
               <button
                 type="submit"
                 disabled={saving || isDuplicate}
-                className="h-11 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                className="h-11 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
               >
                 {saving ? 'Saving…' : 'Save'}
               </button>

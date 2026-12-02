@@ -405,7 +405,7 @@ export function CodeCapture({
   };
 
   const field =
-    'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] hover:border-slate-300 dark:hover:border-[#33405c] focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500';
+    'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] hover:border-slate-300 dark:hover:border-[#33405c] focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500';
   // Typed digits can be read as another protocol; QR text names its own.
   const canChooseProtocol = isDigits(rawInput) && !isSelfDescribingCode(rawInput);
   const shownProtocol = canChooseProtocol ? effectiveProtocol(rawInput, protocolChoice) : undefined;
@@ -414,7 +414,7 @@ export function CodeCapture({
       <button
         type="button"
         onClick={() => setChooserOpen(true)}
-        className="font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+        className="font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
       >
         {shownProtocol ? `Not ${PROTOCOL_LABELS[shownProtocol]}?` : 'Which kind of code is this?'}
       </button>
@@ -457,7 +457,7 @@ export function CodeCapture({
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                   <div
                     data-testid="scan-reticle"
-                    className="h-[68%] aspect-square rounded-2xl border-2 border-blue-400/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.32)]"
+                    className="h-[68%] aspect-square rounded-2xl border-2 border-brand-400/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.32)]"
                   />
                 </div>
               </div>
@@ -507,7 +507,7 @@ export function CodeCapture({
                     : 'Take a photo of the sticker, which works right here. For live scanning, open PairBasket over HTTPS (for example through Tailscale Serve or your reverse proxy).'}
               </p>
               <div className={`grid gap-2 ${switchPort ? 'sm:grid-cols-2' : ''}`}>
-                <label className="h-11 w-full px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold inline-flex items-center justify-center gap-2 cursor-pointer focus-within:ring-2 focus-within:ring-blue-400">
+                <label className="h-11 w-full px-4 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center justify-center gap-2 cursor-pointer focus-within:ring-2 focus-within:ring-brand-400">
                   <Camera className="w-4 h-4 shrink-0" />
                   <span>Take photo</span>
                   <input
@@ -571,7 +571,7 @@ export function CodeCapture({
               const file = e.dataTransfer.files?.[0];
               if (file) void processFile(file);
             }}
-            className="block rounded-xl border-2 border-dashed border-slate-300 dark:border-[#334155] bg-slate-50 dark:bg-[#1a2234] p-8 text-center space-y-2 cursor-pointer hover:border-blue-500 focus-within:ring-2 focus-within:ring-blue-400"
+            className="block rounded-xl border-2 border-dashed border-slate-300 dark:border-[#334155] bg-slate-50 dark:bg-[#1a2234] p-8 text-center space-y-2 cursor-pointer hover:border-brand-500 focus-within:ring-2 focus-within:ring-brand-400"
           >
             <Upload className="w-7 h-7 mx-auto text-slate-400" />
             <div className="text-xs font-semibold">Take or choose a photo of the sticker</div>
@@ -595,7 +595,7 @@ export function CodeCapture({
                 type="checkbox"
                 checked={attachImage ?? false}
                 onChange={(e) => onAttachImageChange(e.target.checked)}
-                className="accent-blue-600"
+                className="accent-brand-600"
               />
               <span>Save the sticker photo with the device</span>
             </label>
@@ -667,7 +667,7 @@ export function CodeCapture({
                     onClick={() => pickProtocol(p)}
                     className={`h-9 rounded-lg border font-semibold cursor-pointer ${
                       shownProtocol === p
-                        ? 'border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300'
+                        ? 'border-brand-500 bg-brand-500/10 text-brand-700 dark:text-brand-300'
                         : 'border-slate-200 dark:border-[#263148] bg-slate-50 dark:bg-[#1a2234] text-slate-600 dark:text-slate-300'
                     }`}
                   >
@@ -686,7 +686,7 @@ export function CodeCapture({
             type="button"
             onClick={() => void handleContinue()}
             disabled={!rawInput.trim() || Boolean(parseError) || checking}
-            className="h-11 w-full rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer disabled:cursor-not-allowed"
+            className="h-11 w-full rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer disabled:cursor-not-allowed"
           >
             {checking ? 'Checking…' : continueLabel}
           </button>

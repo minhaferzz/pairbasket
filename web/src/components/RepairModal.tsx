@@ -179,7 +179,7 @@ export function RepairModal({
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
               {/* How it's organized: area, category, then tags. The subtitle says what it is. */}
               {area && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-500/15 text-blue-600 dark:text-blue-400">
+                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-brand-500/15 text-brand-600 dark:text-brand-400">
                   {area.name}
                 </span>
               )}
@@ -265,7 +265,7 @@ export function RepairModal({
               <button
                 type="button"
                 onClick={() => void copy('code')}
-                className="h-9 rounded-lg font-semibold text-white bg-blue-600 hover:bg-blue-700 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="h-9 rounded-lg font-semibold text-white bg-brand-600 hover:bg-brand-700 inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 {copyState?.what === 'code' && copyState.ok ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copyLabel('code', code.protocol === 'zwave' ? 'Copy PIN' : 'Copy code')}</span>
@@ -408,7 +408,7 @@ export function RepairModal({
             <button
               type="button"
               onClick={() => onEdit(device)}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 flex items-center gap-1.5 cursor-pointer"
             >
               <Pencil className="w-3.5 h-3.5" />
               <span>Edit</span>

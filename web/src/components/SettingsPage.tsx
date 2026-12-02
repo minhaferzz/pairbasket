@@ -358,7 +358,7 @@ export function SettingsPage({
                     className={`w-full flex items-center gap-3 px-4 py-3 md:px-3 md:py-2 md:rounded-lg text-sm text-left cursor-pointer ${
                       active
                         ? // On a phone's list nothing is chosen yet, so only wider screens mark it.
-                          `${section ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400' : ''} md:bg-blue-500/10 md:text-blue-600 md:dark:text-blue-400 font-medium`
+                          `${section ? 'bg-brand-500/10 text-brand-600 dark:text-brand-400' : ''} md:bg-brand-500/10 md:text-brand-600 md:dark:text-brand-400 font-medium`
                         : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1a2234]'
                     }`}
                   >
@@ -382,7 +382,7 @@ export function SettingsPage({
           <button
             type="button"
             onClick={() => go(null)}
-            className="md:hidden -ml-1 px-1 py-1 text-sm font-medium text-blue-600 dark:text-blue-400 inline-flex items-center gap-1 cursor-pointer"
+            className="md:hidden -ml-1 px-1 py-1 text-sm font-medium text-brand-600 dark:text-brand-400 inline-flex items-center gap-1 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>All settings</span>
@@ -416,7 +416,7 @@ export function SettingsPage({
                 />
                 <button
                   type="submit"
-                  className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-medium flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-brand-600 text-white font-medium flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add
                 </button>
@@ -426,7 +426,7 @@ export function SettingsPage({
                   editingArea?.id === r.id ? (
                     <div
                       key={r.id}
-                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-blue-500"
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-brand-500"
                     >
                       <input
                         type="text"
@@ -487,7 +487,7 @@ export function SettingsPage({
                         <button
                           type="button"
                           onClick={() => setEditingArea({ id: r.id, name: r.name })}
-                          className="p-2 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-500/10 cursor-pointer"
+                          className="p-2 rounded-lg text-slate-400 hover:text-brand-500 hover:bg-brand-500/10 cursor-pointer"
                           title="Rename area"
                         >
                           <Pencil className="w-4 h-4" />
@@ -520,7 +520,7 @@ export function SettingsPage({
                 />
                 <button
                   type="submit"
-                  className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-medium flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-brand-600 text-white font-medium flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add
                 </button>
@@ -530,7 +530,7 @@ export function SettingsPage({
                   editingCategory?.id === c.id ? (
                     <div
                       key={c.id}
-                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-blue-500"
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-brand-500"
                     >
                       <input
                         type="text"
@@ -599,7 +599,7 @@ export function SettingsPage({
                         <button
                           type="button"
                           onClick={() => setEditingCategory({ id: c.id, name: c.name })}
-                          className="p-2 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-500/10 cursor-pointer"
+                          className="p-2 rounded-lg text-slate-400 hover:text-brand-500 hover:bg-brand-500/10 cursor-pointer"
                           title="Rename category"
                         >
                           <Pencil className="w-4 h-4" />
@@ -635,7 +635,7 @@ export function SettingsPage({
                         <li
                           key={t.id}
                           className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border ${
-                            editing ? 'border-blue-500' : 'border-slate-200 dark:border-[#263148]'
+                            editing ? 'border-brand-500' : 'border-slate-200 dark:border-[#263148]'
                           }`}
                         >
                           {editing ? (
@@ -684,7 +684,7 @@ export function SettingsPage({
                                 <button
                                   type="button"
                                   onClick={() => setEditingTag({ id: t.id, name: t.name })}
-                                  className="p-2 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-500/10 cursor-pointer"
+                                  className="p-2 rounded-lg text-slate-400 hover:text-brand-500 hover:bg-brand-500/10 cursor-pointer"
                                   title="Rename tag"
                                   aria-label={`Rename tag ${t.name}`}
                                 >
@@ -761,7 +761,7 @@ export function SettingsPage({
                       <button
                         type="button"
                         onClick={() => void handleRestore(item)}
-                        className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" /> Restore
                       </button>
@@ -788,7 +788,7 @@ export function SettingsPage({
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <div className="font-semibold text-sm flex items-center gap-1.5">
-                    <Smartphone className="w-4 h-4 text-blue-500" />
+                    <Smartphone className="w-4 h-4 text-brand-500" />
                     Connect a mobile app (bearer API key)
                   </div>
                   <div className="text-slate-500 dark:text-slate-400">
@@ -805,7 +805,7 @@ export function SettingsPage({
                       setRevealedKey(next.apiKey ?? null);
                     })
                   }
-                  className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="px-3 py-1.5 rounded-lg bg-brand-600 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <KeyRound className="w-3.5 h-3.5" />
                   <span>{settings?.hasApiKey ? 'Rotate key' : 'Generate key'}</span>
@@ -859,7 +859,7 @@ export function SettingsPage({
             <div className="p-3.5 rounded-xl bg-slate-100 dark:bg-[#1a2234] border border-slate-200 dark:border-[#263148] flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="font-semibold text-sm flex items-center gap-1.5">
-                  <BookOpen className="w-4 h-4 text-blue-500" />
+                  <BookOpen className="w-4 h-4 text-brand-500" />
                   OpenAPI 3.1 Documentation
                 </div>
                 <div className="text-slate-500 dark:text-slate-400">
@@ -872,7 +872,7 @@ export function SettingsPage({
                   href="/api/docs"
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold"
+                  className="px-3 py-1.5 rounded-lg bg-brand-600 text-white font-semibold"
                 >
                   Open /api/docs
                 </a>

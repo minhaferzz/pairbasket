@@ -1,6 +1,24 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * The main colour: PairBasket green, one step darker than Tailwind's green so white text on
+ * a filled button stays readable (brand-600 is #15803d). brand-500 is the logo's #16A34A.
+ * Success messages keep Tailwind's emerald, and the Matter badge keeps its own green.
+ */
+@theme {
+  --color-brand-50: #dcfce7;
+  --color-brand-100: #bbf7d0;
+  --color-brand-200: #86efac;
+  --color-brand-300: #4ade80;
+  --color-brand-400: #22c55e;
+  --color-brand-500: #16a34a;
+  --color-brand-600: #15803d;
+  --color-brand-700: #166534;
+  --color-brand-800: #14532d;
+  --color-brand-900: #052e16;
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;

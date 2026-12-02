@@ -150,7 +150,7 @@ export function BackupsSection({
           type="button"
           disabled={busy}
           onClick={() => void backUpNow()}
-          className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
         >
           <HardDrive className="w-3.5 h-3.5" /> {busy ? 'Backing up…' : 'Back up now'}
         </button>
@@ -207,7 +207,7 @@ export function BackupsSection({
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+            className="font-medium text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
           >
             {showAll ? 'Show fewer' : `Show all ${listed.length}`}
           </button>
@@ -221,10 +221,10 @@ export function BackupsSection({
             <li key={d.href}>
               <a
                 href={d.href}
-                className="h-full flex flex-col gap-1 p-3 rounded-xl border border-slate-200 dark:border-[#263148] hover:border-blue-500 hover:bg-blue-500/5"
+                className="h-full flex flex-col gap-1 p-3 rounded-xl border border-slate-200 dark:border-[#263148] hover:border-brand-500 hover:bg-brand-500/5"
               >
                 <span className="flex items-center gap-2 text-sm font-medium">
-                  <span className="text-blue-600 dark:text-blue-400">{d.icon}</span>
+                  <span className="text-brand-600 dark:text-brand-400">{d.icon}</span>
                   {d.title}
                   <span className="font-normal text-slate-400">{d.type}</span>
                 </span>
@@ -285,7 +285,7 @@ export function BackupsSection({
                       name="import-strategy"
                       checked={strategy === value}
                       onChange={() => changeStrategy(value)}
-                      className="accent-blue-600"
+                      className="accent-brand-600"
                     />
                     <span>{label}</span>
                   </label>
@@ -294,7 +294,7 @@ export function BackupsSection({
             )}
 
             {preview && (
-              <ul className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 space-y-1 list-disc pl-7">
+              <ul className="p-3 rounded-xl bg-brand-500/10 border border-brand-500/30 space-y-1 list-disc pl-7">
                 {describeImport(preview).map((line) => (
                   <li key={line}>{line}</li>
                 ))}
@@ -306,7 +306,7 @@ export function BackupsSection({
                 type="button"
                 disabled={!preview}
                 onClick={() => void runImport()}
-                className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold cursor-pointer"
+                className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold cursor-pointer"
               >
                 Restore
               </button>

@@ -580,7 +580,7 @@ export function App() {
               setLoading(true);
               void refreshAll();
             }}
-            className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 cursor-pointer"
+            className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 cursor-pointer"
           >
             Retry
           </button>
@@ -595,7 +595,7 @@ export function App() {
       <header className="no-print sticky top-0 z-20 border-b border-slate-200 dark:border-[#263148] bg-white/85 dark:bg-[#121826]/85 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-white shadow-xs bg-green-600">
+            <div className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-white shadow-xs bg-brand-600">
               <BrandMark className="w-6 h-6" />
             </div>
             <div className="min-w-0">
@@ -618,7 +618,7 @@ export function App() {
                 if (settingsView) navigateSettings(null);
               }}
               placeholder="Search devices, areas, manual codes, notes..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234] focus:outline-none focus:ring-2 focus:ring-brand-500/40"
             />
           </div>
 
@@ -661,7 +661,7 @@ export function App() {
               aria-pressed={Boolean(settingsView)}
               className={`p-2 rounded-lg border hover:opacity-90 cursor-pointer ${
                 settingsView
-                  ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
+                  ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
                   : 'border-slate-200 dark:border-[#263148] bg-slate-100 dark:bg-[#1a2234]'
               }`}
               title="Settings: areas, backups, Trash, the mobile app, appearance"
@@ -673,7 +673,7 @@ export function App() {
             <button
               type="button"
               onClick={openAddModal}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 flex items-center gap-1.5 shadow-xs cursor-pointer"
+              className="px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add</span>
@@ -720,7 +720,7 @@ export function App() {
                   onClick={() => setShowFilterSheet(true)}
                   className={`sm:hidden shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border inline-flex items-center gap-1.5 cursor-pointer ${
                     activeFilterCount(criteria) > 0
-                      ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
+                      ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
                       : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-700 dark:text-slate-200'
                   }`}
                 >
@@ -739,7 +739,7 @@ export function App() {
                   }}
                   className={`hidden sm:block shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                     !incompleteOnly && selectedAreaIds.length === 0
-                      ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
+                      ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
                       : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-600 dark:text-slate-400'
                   }`}
                 >
@@ -804,7 +804,7 @@ export function App() {
                       onClick={() => setShowRetired((prev) => !prev)}
                       className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                         showRetired
-                          ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
+                          ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
                           : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-600 dark:text-slate-400'
                       }`}
                     >
@@ -842,7 +842,7 @@ export function App() {
                   }
                   className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                     selectMode
-                      ? 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400'
+                      ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
                       : 'bg-white dark:bg-[#121826] border-slate-200 dark:border-[#263148] text-slate-700 dark:text-slate-200'
                   }`}
                 >
@@ -868,7 +868,7 @@ export function App() {
                     key={rid}
                     type="button"
                     onClick={() => setSelectedAreaIds((prev) => prev.filter((id) => id !== rid))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/30 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30 cursor-pointer"
                   >
                     <span>
                       Area: {rid === '__unassigned__' ? 'Unassigned' : (areaMap.get(rid)?.name ?? rid)}
@@ -883,7 +883,7 @@ export function App() {
                     onClick={() =>
                       setSelectedCategoryIds((prev) => prev.filter((id) => id !== cid))
                     }
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/30 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30 cursor-pointer"
                   >
                     <span>Category: {catMap.get(cid)?.name ?? cid}</span>
                     <X className="w-3 h-3" />
@@ -894,7 +894,7 @@ export function App() {
                     key={tname}
                     type="button"
                     onClick={() => setSelectedTagNames((prev) => prev.filter((t) => t !== tname))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/30 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30 cursor-pointer"
                   >
                     <span>Tag: {tname}</span>
                     <X className="w-3 h-3" />
@@ -905,7 +905,7 @@ export function App() {
                     key={p}
                     type="button"
                     onClick={() => setSelectedProtocols((prev) => prev.filter((x) => x !== p))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/30 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30 cursor-pointer"
                   >
                     <span>Protocol: {PROTOCOL_LABELS[p as Protocol]}</span>
                     <X className="w-3 h-3" />
@@ -952,7 +952,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={openAddModal}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 cursor-pointer"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 cursor-pointer"
                 >
                   Scan your first code
                 </button>
@@ -990,7 +990,7 @@ export function App() {
                               return next;
                             })
                           }
-                          className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                          className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
                         >
                           Select area
                         </button>
@@ -1048,8 +1048,8 @@ export function App() {
       )}
       {selectMode && !printMode && !settingsView && (
         <div className="no-print fixed bottom-[max(1rem,env(safe-area-inset-bottom))] inset-x-4 max-w-2xl mx-auto z-30">
-          {/* A raised panel (lighter than the cards, blue-edged like a selected card). */}
-          <div className="bg-white dark:bg-[#1c2538] border border-blue-500/60 dark:border-blue-400/50 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/60 ring-1 ring-black/5 dark:ring-black/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs">
+          {/* A raised panel (lighter than the cards, edged like a selected card). */}
+          <div className="bg-white dark:bg-[#1c2538] border border-brand-500/60 dark:border-brand-400/50 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/60 ring-1 ring-black/5 dark:ring-black/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs">
             <div className="flex items-center gap-3 min-h-7">
               <span className="text-sm font-semibold" aria-live="polite">
                 {selectedDevices.length > 0
@@ -1062,7 +1062,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setSelectedIds(new Set(filteredDevices.map((d) => d.id)))}
-                  className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  className="text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
                 >
                   Select all ({filteredDevices.length})
                 </button>
@@ -1084,7 +1084,7 @@ export function App() {
                 type="button"
                 disabled={selectedDevices.length === 0}
                 onClick={() => setShowBulkEditModal(true)}
-                className="px-3 py-2 sm:py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+                className="px-3 py-2 sm:py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-40 text-white font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed"
               >
                 <Pencil className="w-3.5 h-3.5" />
                 <span>Edit</span>
@@ -1239,7 +1239,7 @@ export function App() {
             <button
               type="button"
               onClick={() => void handleUndoDelete(notice.undoIds!)}
-              className="shrink-0 font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+              className="shrink-0 font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer"
             >
               Undo
             </button>

@@ -83,7 +83,7 @@ export function FilterSheet({ criteria, choices, countFor, onApply, onClose }: F
               type="button"
               onClick={() => setExpanded((e) => [...e, key])}
               aria-label={`Show all ${options.length} ${title.toLowerCase()}, including ${hidden} with no devices`}
-              className="px-2 py-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 cursor-pointer"
+              className="px-2 py-1.5 text-xs font-medium text-brand-600 dark:text-brand-400 cursor-pointer"
             >
               Show all {options.length}
             </button>
@@ -171,7 +171,7 @@ export function FilterSheet({ criteria, choices, countFor, onApply, onClose }: F
               onApply(draft);
               onClose();
             }}
-            className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
+            className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white cursor-pointer"
           >
             {count === 0 ? 'No devices match' : `Show ${count} ${count === 1 ? 'device' : 'devices'}`}
           </button>
@@ -197,7 +197,7 @@ function Pill({
   const on =
     tone === 'warning'
       ? 'bg-amber-500/15 border-amber-500 text-amber-600 dark:text-amber-400 font-semibold'
-      : 'bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400 font-semibold';
+      : 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400 font-semibold';
   return (
     <button
       type="button"
