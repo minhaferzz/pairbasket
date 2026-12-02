@@ -1,9 +1,9 @@
 import { PROTOCOL_LABELS, PairingCodeError, type Protocol } from '@pairbasket/shared';
 import { scanFromURLAsync } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
-import { useIsFocused, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronRight, ImageIcon, Keyboard } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -25,6 +25,14 @@ export default function ScanScreen() {
   const [found, setFound] = useState<CheckedCode | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
+  // `?type=1` (from the first-run screen's "Type a code") opens the code sheet straight away.
+  const { type } = useLocalSearchParams<{ type?: string }>();
+  useEffect(() => {
+    if (type !== '1' || !focused) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- opening the sheet is the point of the param
+    setTyping(true);
+    router.setParams({ type: undefined });
+  }, [type, focused, router]);
   // Choosing a photo: the live scanner pauses meanwhile, so it can't read a code behind the picker.
   const [picking, setPicking] = useState(false);
   const [photoCodes, setPhotoCodes] = useState<PhotoCode[] | null>(null);
@@ -247,7 +255,9 @@ export default function ScanScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    // The bottom edge too: on iOS 26 the tab bar floats over the screen, and its height is part of
+    // the bottom safe area, so the panel's buttons sit above it instead of under it.
+    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       {focused ? (
         <Scanner
           hint="Point at the QR on the sticker or box"

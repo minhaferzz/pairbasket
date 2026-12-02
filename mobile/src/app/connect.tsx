@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,11 +23,14 @@ function explain(err: unknown): string {
   return err instanceof Error ? err.message : 'Couldn’t connect.';
 }
 
-/** First run: link this phone to PairBasket, by the web app's QR or by typing. */
+/** Optional: link this phone to a PairBasket server, by the web app's QR or by typing. */
 export default function ConnectScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const { connect } = useVault();
+  const router = useRouter();
+  const { connect, snapshot } = useVault();
+  // Devices saved on this phone before connecting; they stay here (see the note below).
+  const onPhone = snapshot.devices.length;
   const [mode, setMode] = useState<'intro' | 'scan' | 'manual'>('intro');
   const [server, setServer] = useState('');
   const [key, setKey] = useState('');
@@ -38,6 +42,7 @@ export default function ConnectScreen() {
     setError(null);
     try {
       await connect(c);
+      router.back();
     } catch (err) {
       setError(explain(err));
       throw err;
@@ -80,11 +85,11 @@ export default function ConnectScreen() {
               <BrandMark size={48} color="#ffffff" />
             </View>
             <Text style={styles.title} accessibilityRole="header">
-              Connect to PairBasket
+              Connect a server
             </Text>
             <Text style={styles.lead}>
-              PairBasket keeps your pairing codes on your own server. Link this phone once and the codes stay with you,
-              even offline.
+              If you run PairBasket on your own server, link this phone to it to use the same vault as the web app. The
+              codes stay with you, even offline.
             </Text>
           </View>
 
@@ -98,11 +103,20 @@ export default function ConnectScreen() {
                   Open PairBasket in a browser, then Settings › Mobile app & API.
                 </Text>
               </View>
+              {onPhone > 0 ? (
+                <Text style={styles.note}>
+                  While connected, the app shows the server’s devices. The {onPhone === 1 ? 'device' : `${onPhone} devices`}{' '}
+                  saved on this phone stay here and come back if you disconnect.
+                </Text>
+              ) : null}
               {Platform.OS === 'ios' ? (
                 <Text style={styles.note}>
                   Your iPhone will ask to find devices on your local network. Allow it so the app can reach your server.
                 </Text>
               ) : null}
+              <Pressable accessibilityRole="button" onPress={() => router.back()} style={{ alignSelf: 'center', padding: 8 }}>
+                <Text style={{ color: colors.accentText, fontSize: 16 }}>Not now</Text>
+              </Pressable>
             </View>
           ) : (
             <View style={{ gap: 12 }}>

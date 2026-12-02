@@ -42,29 +42,30 @@ function RootStack() {
   }, [status]);
   if (status === 'loading') return null;
 
-  const ready = status === 'ready';
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
       <Stack.Screen name="index" />
-      <Stack.Protected guard={ready}>
-        <Stack.Screen name="(tabs)" />
-        {/* Flip through is always on black, so its status bar is light in either theme. */}
-        <Stack.Screen
-          name="flip"
-          options={{ presentation: 'fullScreenModal', animation: 'fade', statusBarStyle: 'light' }}
-        />
-        <Stack.Screen name="new" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="edit/[id]" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="bulk-edit" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="merge" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="add-code/[id]" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="trash" options={{ headerShown: true, title: 'Trash' }} />
-        <Stack.Screen name="lists/[kind]" options={{ headerShown: true, title: '' }} />
-        <Stack.Screen name="backups" options={{ headerShown: true, title: 'Backups' }} />
-      </Stack.Protected>
-      <Stack.Protected guard={!ready}>
-        <Stack.Screen name="connect" />
-      </Stack.Protected>
+      <Stack.Screen name="(tabs)" />
+      {/* Flip through is always on black, so its status bar is light in either theme. */}
+      <Stack.Screen
+        name="flip"
+        options={{ presentation: 'fullScreenModal', animation: 'fade', statusBarStyle: 'light' }}
+      />
+      {/*
+        Form sheets with Cancel and Save in their header. On iOS the header must be on from the
+        start: a modal that turns its header on from inside the screen (as these do, to add their
+        buttons) gets none, and react-native-screens warns it would remount the screen.
+      */}
+      <Stack.Screen name="new" options={{ presentation: 'modal', headerShown: true }} />
+      <Stack.Screen name="edit/[id]" options={{ presentation: 'modal', headerShown: true }} />
+      <Stack.Screen name="bulk-edit" options={{ presentation: 'modal', headerShown: true }} />
+      <Stack.Screen name="merge" options={{ presentation: 'modal', headerShown: true }} />
+      <Stack.Screen name="add-code/[id]" options={{ presentation: 'modal', headerShown: true }} />
+      <Stack.Screen name="trash" options={{ headerShown: true, title: 'Trash' }} />
+      <Stack.Screen name="lists/[kind]" options={{ headerShown: true, title: '', headerBackTitle: 'Settings' }} />
+      <Stack.Screen name="backups" options={{ headerShown: true, title: 'Backups', headerBackTitle: 'Settings' }} />
+      {/* Opened from Settings: the app works without a server, so this is never in the way. */}
+      <Stack.Screen name="connect" options={{ presentation: 'modal' }} />
     </Stack>
   );
 }

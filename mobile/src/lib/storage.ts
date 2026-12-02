@@ -19,9 +19,14 @@ export interface Prefs {
   /** Ask for Face ID / fingerprint when the app opens or returns after a minute away. */
   requireBiometrics: boolean;
   theme: ThemePreference;
+  /**
+   * With the vault on the phone: fill in maker and model for new Matter devices from the CSA's
+   * public list. (With a server connected, the server's own setting decides.)
+   */
+  lookupMakerModel: boolean;
 }
 
-const DEFAULT_PREFS: Prefs = { requireBiometrics: false, theme: 'system' };
+const DEFAULT_PREFS: Prefs = { requireBiometrics: false, theme: 'system', lookupMakerModel: true };
 
 export async function loadConnection(): Promise<Connection | null> {
   const raw = await SecureStore.getItemAsync(CONNECTION_KEY);

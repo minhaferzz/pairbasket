@@ -5,12 +5,18 @@
 # PairBasket mobile
 
 The iPhone and Android app for PairBasket, built with Expo (React Native, TypeScript).
-It talks to your PairBasket server with the API key from the web app, keeps a copy of
-your devices on the phone so codes open offline, and queues devices added while offline.
+It works on its own: the vault is kept in a SQLite database on the phone, and every
+feature works with no server. Connecting a PairBasket server is optional, to use the same
+vault as the web app.
 
 ## What it does
 
-- **Connect:** scan the QR from the web app's Settings › Mobile app & API, or
+- **On the phone:** with no server connected, devices, codes, areas, categories, tags and
+  Trash live in the phone's own database (`vault.db`), run by the same rules as the server:
+  the shared `VaultStore` in `../shared/src/vault/`. First launch opens on Devices, with a
+  welcome that offers Scan a sticker, Type a code, Restore from a backup and Connect your
+  PairBasket server.
+- **Connect a server (optional):** Settings › Connect a server. Scan the QR from the web app's Settings › Mobile app & API, or
   type the address and key. The key is kept in the Keychain (iOS) or Keystore (Android).
   Plain `http://` is only accepted for home-network addresses (private IPs, Tailscale,
   single-label names, `.local`); anything else needs `https://`.
@@ -30,15 +36,22 @@ your devices on the phone so codes open offline, and queues devices added while 
   the share sheet on iPhone) and deletes.
 - **Select several:** Select in the toolbar, or press and hold a device. Then Edit (area,
   category, status, add tags), Merge (one device saved twice) or Delete (to Trash, with
-  Undo), as in the web app. Needs the server; devices waiting to sync can't be selected.
+  Undo), as in the web app. With a server, devices waiting to sync can't be selected.
 - **Trash:** Settings › Trash lists deleted devices with Restore, Delete permanently and
-  Empty, as in the web app. It needs the server; nothing in Trash is kept on the phone.
-- **Settings** matches the web app's: General (theme, and the server-wide maker and model
-  lookup), Areas, Categories and Tags (add, rename, delete; renaming a tag onto another
-  merges them), Backups (Back up now, download a backup or a copy through the share sheet,
-  and Restore from a backup .json with a preview first), Trash, and a link to the API docs.
-  These need the server. Restore uses `expo-document-picker`, so it needs a build made
-  after it was added (`npm run android:fresh`).
+  Empty, as in the web app. On the phone, devices stay in Trash for 30 days; with a server,
+  for the server's retention.
+- **Settings** matches the web app's: General (theme, and the maker and model lookup),
+  Areas, Categories and Tags (add, rename, delete; renaming a tag onto another merges them),
+  Backups, Trash, and Server (On this phone, or the connection and a link to the API docs).
+- **Backups:** on the phone, Backup .json and Spreadsheet .csv are made on the phone and
+  go out through the share sheet, with a reminder to keep a copy off the phone. With a
+  server, its automatic backups are listed too, with Back up now. Either way, Restore from
+  a backup .json shows a preview first. Restore uses `expo-document-picker`, so it needs a
+  build made after it was added (`npm run android:fresh`).
+- **Maker and model:** new Matter devices get their maker and model from the CSA's public
+  product list (DCL). On the phone the app asks it directly, sending only the vendor and
+  product numbers; hits are cached for 30 days, misses for a day, and Settings has a switch
+  to turn it off. With a server, the server's own lookup and setting apply.
 - **Scan:** the native camera with torch and, on iPhone, the close-up (ultra-wide) lens.
   Codes are decoded on the phone with `../shared`, so scanning works offline. **Choose
   photo** reads the QR from a photo already on the phone (a sticker photographed before the
@@ -46,25 +59,32 @@ your devices on the phone so codes open offline, and queues devices added while 
   Only QR codes can be read from a photo; printed digits go in Type code.
 - **Scan several devices:** choose **Several** at the top of the Scan tab for a box of new
   devices. Each sticker (camera or Choose photo) is saved as soon as it's read, without a
-  name, into the area picked with **Put in …**; the maker and model come from the server's
-  lookup when it can be reached. Codes already saved, or already waiting to sync, are
+  name, into the area picked with **Put in …**, with the maker and model looked up when
+  possible. Codes already saved, or already waiting to sync, are
   skipped. **N saved · Review** opens Devices showing Incomplete, where they wait for names.
   Typed codes still go to the New device screen. Offline, each one joins the queue.
-- **Offline:** the copy refreshes on launch, when the app returns to the front, when the
-  network comes back and on pull to refresh (only changed devices are fetched). Offline,
-  everything can be viewed and copied; editing needs the server. New devices saved
-  offline wait in a queue and sync on their own. A code already saved is never
-  saved twice: the item is marked "Already saved" to open or remove.
+- **With a server, offline:** the app keeps a copy of the server's vault, refreshed on
+  launch, when the app returns to the front, when the network comes back and on pull to
+  refresh (only changed devices are fetched). Offline, everything can be viewed and copied;
+  editing needs the server. New devices saved offline wait in a queue and sync on their
+  own. A code already saved is never saved twice: the item is marked "Already saved" to
+  open or remove.
+- **Not yet:** two-way sync. While a server is connected, the app shows the server's vault;
+  devices saved on the phone itself stay there and show again after Disconnect. Merging the
+  two, and editing offline with a server, come with sync.
 - **Flip through:** one code at a time, full screen, with Mark paired (this session only).
 - **Lock:** optional Face ID / fingerprint at launch and after a minute in the background.
 
 ## Layout
 
 - `src/app/`: screens (Expo Router). `(tabs)` holds Devices, Scan and Settings;
-  `flip`, `new`, `edit/[id]` and `add-code/[id]` are modals; `connect` is first run;
-  `lists/[kind]`, `backups` and `trash` open from Settings.
-- `src/vault.tsx`: connection, offline copy, queue and every server call.
-- `src/lib/`: the API client, sync logic (pure, unit-tested), storage and file downloads.
+  `flip`, `new`, `edit/[id]`, `bulk-edit`, `merge`, `add-code/[id]` and `connect` are
+  modals; `lists/[kind]`, `backups` and `trash` open from Settings.
+- `src/vault.tsx`: what the screens use. Each change goes to the phone's vault
+  (`src/lib/localVault.ts`) when no server is connected, else to the server, with its
+  offline copy and queue.
+- `src/lib/`: the phone's database (`localDb.ts`: migrations and the expo-sqlite adapter),
+  the API client, sync logic (pure, unit-tested), the DCL lookup, storage and file sharing.
 - `src/components/`: the sticker label, cards, scanner and form pieces.
 - `metro.config.js`: bundles `../shared` straight from the repo.
 
@@ -79,7 +99,7 @@ Docker builds and CI ignore `mobile/` (see `.dockerignore` and the workflow's
 npm run build --workspace=shared   # from the repo root: the app bundles shared/dist
 cd mobile
 npm install
-npm test            # sync and API logic (Vitest)
+npm test            # the phone's vault, sync, API and lookup logic (Vitest)
 npm run typecheck
 npx expo lint
 npx expo run:ios    # or run:android; needs Xcode / Android Studio
