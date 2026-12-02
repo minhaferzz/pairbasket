@@ -218,10 +218,10 @@ export default function SettingsScreen() {
             />
             {pendingChanges ? <Row label="Changes waiting to sync" value={String(pendingChanges)} /> : null}
             <Row
-              label="API docs"
-              onPress={() => void WebBrowser.openBrowserAsync(`${route?.url ?? connection?.serverUrl}/api/docs`)}
-              last
+              label="Open web app"
+              onPress={() => void WebBrowser.openBrowserAsync(route?.url ?? connection?.serverUrl ?? '')}
             />
+            <Row label="Stop syncing" destructive onPress={confirmDisconnect} last />
           </Section>
         )}
 
@@ -240,11 +240,6 @@ export default function SettingsScreen() {
           </Row>
         </Section>
 
-        {mode === 'server' ? (
-          <Section>
-            <Row label="Stop syncing" destructive onPress={confirmDisconnect} last />
-          </Section>
-        ) : null}
         <AddressSheet
           kind={editing ?? 'away'}
           visible={editing !== null}
