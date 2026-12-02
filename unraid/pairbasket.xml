@@ -13,7 +13,7 @@
   <Category>HomeAutomation: Tools:</Category>
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>
   <TemplateURL/>
-  <Icon>https://raw.githubusercontent.com/connectivity-standards-alliance/matter-icons/main/matter.png</Icon>
+  <Icon>https://raw.githubusercontent.com/minhaferzz/pairbasket/main/.github/assets/pairbasket-icon.png</Icon>
   <ExtraParams/>
   <PostArgs/>
   <CPUset/>
