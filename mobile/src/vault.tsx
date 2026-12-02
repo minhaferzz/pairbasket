@@ -110,7 +110,7 @@ const routeDeps = {
 };
 
 /** What checking a newly entered address found. */
-export type AddressCheck = 'verified' | 'unreachable' | 'unrecognized' | 'outdated' | 'removed';
+export type AddressCheck = 'verified' | 'unreachable' | 'unrecognized' | 'outdated' | 'revoked' | 'removed';
 
 /** What connecting a server will do: shown before anything is sent. */
 export interface ConnectPlan {
@@ -582,13 +582,18 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       let check: AddressCheck = 'removed';
       if (value) {
         const found = await findServer({ serverUrl: value, apiKey: c.apiKey }, routeDeps);
+        // Your PairBasket answered but says this phone's key was revoked: say that, not
+        // "couldn't be checked", and show Settings' Connect again.
+        if (found.revoked) setRevoked(true);
         check = found.route
           ? 'verified'
-          : found.outdated
-            ? 'outdated'
-            : found.unrecognized
-              ? 'unrecognized'
-              : 'unreachable';
+          : found.revoked
+            ? 'revoked'
+            : found.outdated
+              ? 'outdated'
+              : found.unrecognized
+                ? 'unrecognized'
+                : 'unreachable';
       }
       await store.saveConnection(next);
       connectionRef.current = next;
