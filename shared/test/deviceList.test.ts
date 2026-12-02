@@ -1,7 +1,7 @@
 import type { Device } from '../src/schemas.js';
 import { describe, expect, it } from 'vitest';
 
-import { NO_CRITERIA, UNASSIGNED, filterDevices, filterOptions, sortDevices } from '../src/deviceList.js';
+import { NO_CRITERIA, UNASSIGNED, deviceTitle, filterDevices, filterOptions, sortDevices } from '../src/deviceList.js';
 
 function device(id: string, extra: Partial<Device> = {}): Device {
   return {
@@ -88,5 +88,20 @@ describe('filterOptions', () => {
     expect(o.tags[0]?.count).toBe(1);
     expect(o.protocols.map((p) => p.value)).toEqual(['matter', 'homekit']);
     expect([o.incomplete, o.retired]).toEqual([1, 1]);
+  });
+});
+
+describe('deviceTitle', () => {
+  const codes = [{ manualCode: '3497-011-2332' }] as never;
+  it('uses the name, else the model or maker, else the first code', () => {
+    expect(deviceTitle({ name: 'Desk lamp', model: 'X', manufacturer: 'Y', codes })).toBe('Desk lamp');
+    expect(deviceTitle({ name: null, model: 'BILRESA', manufacturer: 'IKEA', codes })).toBe('BILRESA');
+    expect(deviceTitle({ name: null, model: null, manufacturer: 'IKEA', codes })).toBe('IKEA');
+    expect(deviceTitle({ name: null, model: null, manufacturer: null, codes })).toBe('3497-011-2332');
+    expect(deviceTitle({ name: null, model: null, manufacturer: null, codes: [] })).toBe('Unnamed device');
+  });
+
+  it('treats a name of only spaces as no name', () => {
+    expect(deviceTitle({ name: '   ', model: 'BILRESA', manufacturer: null, codes })).toBe('BILRESA');
   });
 });

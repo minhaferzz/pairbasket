@@ -1,4 +1,4 @@
-import type { Category, Device, Area } from '@pairbasket/shared';
+import { deviceTitle, type Area, type Category, type Device } from '@pairbasket/shared';
 import { Check } from 'lucide-react';
 import { useEffect, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { PROTOCOL_BADGE, PROTOCOL_LABELS, PROTOCOL_MONOGRAM, deviceProtocols, typedCode } from '../lib/codes.js';
@@ -134,12 +134,12 @@ export function DeviceCard({
 
   const statusLabel = device.status === 'storage' ? 'In storage' : device.status === 'retired' ? 'Retired' : null;
 
-  const displayTitle = device.name || device.model || device.manufacturer || 'Unnamed device';
+  const displayTitle = deviceTitle(device);
   const primary = device.codes[0];
   // The thumbnail is the first code with a QR; the text is the primary code as typed.
   const qrPayload = device.codes.find((c) => c.qrPayload)?.qrPayload ?? null;
   const codeText = primary ? (primary.protocol === 'zwave' ? `PIN ${typedCode(primary)}` : primary.manualCode) : null;
-  const subtitle = [device.manufacturer, device.name ? device.model : null].filter(Boolean).join(' · ');
+  const subtitle = [device.manufacturer, device.name?.trim() ? device.model : null].filter(Boolean).join(' · ');
 
   const selectionBox = selectMode ? (
     <span

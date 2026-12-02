@@ -1,4 +1,4 @@
-import { getMissingFields, type Device } from '@pairbasket/shared';
+import { deviceTitle, getMissingFields, type Device } from '@pairbasket/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronDown, Ellipsis, EllipsisVertical, Pencil, QrCode, SquareText, Trash2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
@@ -42,7 +42,7 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
   const device = snapshot.devices.find((d) => d.id === deviceId)!;
   const area = snapshot.areas.find((a) => a.id === device.areaId);
   const category = snapshot.categories.find((c) => c.id === device.categoryId);
-  const title = device.name?.trim() || device.model || device.manufacturer || 'Unnamed device';
+  const title = deviceTitle(device);
   const maker = [device.manufacturer, device.model].filter(Boolean).join(' · ');
   const missing = device.status === 'retired' ? [] : getMissingFields(device);
   const protocols = [...new Set(device.codes.map((c) => c.protocol))];
