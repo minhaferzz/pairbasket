@@ -315,11 +315,12 @@ describe('Settings · the page', () => {
     // Trash's count: the two trashed devices. Backups: none yet.
     await waitFor(() => expect(nav().getByRole('button', { name: /Trash/ }).textContent).toBe('Trash2'));
     expect(nav().getByRole('button', { name: /Backups/ }).textContent).toBe('Backups0');
+    expect(nav().getByRole('button', { name: /Phones/ }).textContent).toBe('Phones0');
     // Nothing chosen yet: wider screens show General, but no section is marked as the current page.
     expect(screen.getByRole('heading', { name: 'General' })).toBeTruthy();
     expect(nav().queryByRole('button', { current: 'page' })).toBeNull();
 
-    await user.click(nav().getByRole('button', { name: 'Phones' }));
+    await user.click(nav().getByRole('button', { name: /^Phones/ }));
     expect(screen.getByRole('heading', { name: 'Phones' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Connect a phone/ })).toBeTruthy();
     expect(screen.getByText('No phones connected yet.')).toBeTruthy();

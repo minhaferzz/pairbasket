@@ -147,6 +147,7 @@ export function SettingsPage({
   const [error, setError] = useState<string | null>(null);
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
   const [trashItems, setTrashItems] = useState<TrashedDevice[] | null>(null);
+  const [phones, setPhones] = useState<PhoneKey[] | null>(null);
 
   /**
    * Every action on this page goes through here, so a failed request always surfaces
@@ -186,6 +187,7 @@ export function SettingsPage({
     // Backups that can be restored from; failed runs and removed files are listed but not counted.
     backups: backups.filter((b) => b.available).length,
     ...(trashItems ? { trash: trashItems.length } : {}),
+    ...(phones ? { phones: phones.length } : {}),
   };
   const current = SECTIONS.find((s) => s.key === shown)!;
 
@@ -298,7 +300,6 @@ export function SettingsPage({
     });
   };
 
-  const [phones, setPhones] = useState<PhoneKey[] | null>(null);
 
   const loadData = async () => {
     try {
