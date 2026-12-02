@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiClientError, api } from '../src/lib/api.js';
+import { ApiClientError, api, setUnauthorizedHandler } from '../src/lib/api.js';
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -93,5 +93,30 @@ describe('api client', () => {
     expect(url).toBe('/api/v1/trash/restore');
     expect(init?.method).toBe('POST');
     expect(JSON.parse(String(init?.body))).toEqual({ ids: ['a', 'b'] });
+  });
+});
+
+describe('api client · signed out and empty answers', () => {
+  afterEach(() => setUnauthorizedHandler(null));
+
+  it('tells the app when a request comes back 401, so it can show the unlock screen', async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    fetchMock.mockResolvedValue(jsonResponse(401, { error: { code: 'UNAUTHORIZED', message: 'Unlock first' } }));
+    expect((await caught(api.listTags())).status).toBe(401);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it('doesn’t for a wrong key on the unlock screen itself', async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    fetchMock.mockResolvedValue(jsonResponse(401, { error: { code: 'UNAUTHORIZED', message: 'Wrong key' } }));
+    await caught(api.unlock('nope'));
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('reads an answer with no body as undefined instead of failing', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    await expect(api.emptyTrash()).resolves.toBeUndefined();
   });
 });

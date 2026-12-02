@@ -23,9 +23,20 @@ export class ApiClientError extends Error {
   }
 }
 
+/**
+ * Called when the server says this browser isn't signed in (401) on any request but the unlock
+ * itself, for example after the API key was rotated elsewhere. The app shows the unlock screen.
+ */
+let onUnauthorized: (() => void) | null = null;
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  onUnauthorized = handler;
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { credentials: 'same-origin', ...init });
   if (!res.ok) {
+    // A wrong key on the unlock screen is that screen's error, not a reason to show it again.
+    if (res.status === 401 && !url.startsWith('/api/v1/auth/session')) onUnauthorized?.();
     let code = 'HTTP_ERROR';
     let message = `Request failed (${res.status})`;
     let details: Record<string, unknown> | undefined;
@@ -43,7 +54,9 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiClientError(res.status, code, message, details);
   }
-  return (await res.json()) as T;
+  // Some answers have no body (204); read them as undefined rather than failing.
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export interface BackupLogItem {
