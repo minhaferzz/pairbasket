@@ -78,18 +78,26 @@ export function toSqlDb(db: SQLiteDatabase): SqlDb {
     get: <T>(sql: string, ...params: SqlValue[]) => db.getFirstSync<T>(sql, params) ?? undefined,
     all: <T>(sql: string, ...params: SqlValue[]) => db.getAllSync<T>(sql, params),
     transaction: <T>(fn: () => T): T => {
+      const outer = depth === 0;
       const savepoint = `sp${depth}`;
-      db.execSync(depth === 0 ? 'BEGIN' : `SAVEPOINT ${savepoint}`);
+      db.execSync(outer ? 'BEGIN' : `SAVEPOINT ${savepoint}`);
       depth++;
       try {
         const result = fn();
-        depth--;
-        db.execSync(depth === 0 ? 'COMMIT' : `RELEASE ${savepoint}`);
+        db.execSync(outer ? 'COMMIT' : `RELEASE ${savepoint}`);
         return result;
       } catch (err) {
-        depth--;
-        db.execSync(depth === 0 ? 'ROLLBACK' : `ROLLBACK TO ${savepoint}; RELEASE ${savepoint}`);
+        // The work or its commit failed: undo this level. If the undo fails too, the first
+        // error is the one worth reporting.
+        try {
+          db.execSync(outer ? 'ROLLBACK' : `ROLLBACK TO ${savepoint}; RELEASE ${savepoint}`);
+        } catch {
+          // Reported: err.
+        }
         throw err;
+      } finally {
+        // Once per level, whatever happened, so the next transaction starts at the right depth.
+        depth--;
       }
     },
   };
