@@ -20,12 +20,15 @@ export function Scanner({
   onCode,
   hint,
   overlay,
+  overlayHeight = 0,
   paused,
 }: {
   onCode: (data: string) => Promise<void> | void;
   hint: string;
   /** Shown over the bottom of the camera, such as the found-code sheet. */
   overlay?: ReactNode;
+  /** How much of the bottom the overlay covers: the frame stays centred in the space above it. */
+  overlayHeight?: number;
   paused?: boolean;
 }) {
   const [permission, requestPermission] = useCameraPermissions();
@@ -33,6 +36,10 @@ export function Scanner({
   const [closeUp, setCloseUp] = useState(false);
   const [hasUltraWide, setHasUltraWide] = useState(false);
   const [found, setFound] = useState(false);
+  // The frame shrinks when the space above the overlay is short, and the hint goes first.
+  const [room, setRoom] = useState(0);
+  const frameSize = room ? Math.max(120, Math.min(230, room - 40)) : 230;
+  const showHint = !room || room - frameSize >= 64;
   const busy = useRef(false);
   const lastData = useRef<{ data: string; at: number } | null>(null);
 
@@ -85,9 +92,12 @@ export function Scanner({
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
         onBarcodeScanned={paused ? undefined : (r) => void handle(r)}
       />
-      <View pointerEvents="none" style={styles.frameWrap}>
-        <View style={[styles.frame, found && { borderColor: colors.green }]} />
-        <Text style={styles.hint}>{hint}</Text>
+      <View
+        pointerEvents="none"
+        style={[styles.frameWrap, { bottom: overlayHeight }]}
+        onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+        <View style={[styles.frame, { width: frameSize, height: frameSize }, found && { borderColor: colors.green }]} />
+        {showHint ? <Text style={styles.hint}>{hint}</Text> : null}
       </View>
       <View style={styles.controls}>
         {Platform.OS === 'ios' && hasUltraWide ? (
@@ -120,8 +130,8 @@ const makeStyles = (colors: Colors) =>
   permission: { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14 },
   permissionTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
   permissionText: { color: colors.textMuted, fontSize: 15, textAlign: 'center', lineHeight: 21 },
-  frameWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 20 },
-  frame: { width: 230, height: 230, borderRadius: 24, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)' },
+  frameWrap: { position: 'absolute', top: 56, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', gap: 16 },
+  frame: { borderRadius: 24, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)' },
   hint: {
     color: '#e2e8f0',
     fontSize: 15,

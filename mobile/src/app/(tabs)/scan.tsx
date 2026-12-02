@@ -2,9 +2,9 @@ import { PROTOCOL_LABELS, PairingCodeError, type Protocol } from '@pairbasket/sh
 import { scanFromURLAsync } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { useIsFocused, useRouter } from 'expo-router';
-import { ImageIcon, Keyboard } from 'lucide-react-native';
+import { ChevronRight, ImageIcon, Keyboard } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PickerSheet } from '@/components/PickerSheet';
@@ -34,6 +34,8 @@ export default function ScanScreen() {
   const [areaPicker, setAreaPicker] = useState(false);
   const [savedCount, setSavedCount] = useState(0);
   const [status, setStatus] = useState<string | null>(null);
+  // The panel's height, so the scanner keeps its frame in the camera space above it.
+  const [sheetHeight, setSheetHeight] = useState(0);
   // An area deleted elsewhere since it was chosen counts as none.
   const area = snapshot.areas.find((a) => a.id === areaId) ?? null;
 
@@ -115,7 +117,7 @@ export default function ScanScreen() {
   const blocked = !!found?.duplicateDeviceId && found.duplicateBlocking;
 
   const sheet = found ? (
-    <View style={styles.sheet}>
+    <View style={styles.sheet} onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height + SHEET_BOTTOM)}>
       <View style={styles.sheetTop}>
         <ProtocolBadge protocol={found.protocol} />
         <Text style={styles.source}>{found.checkedOnline ? 'Checked with PairBasket' : 'Read on this phone'}</Text>
@@ -167,50 +169,64 @@ export default function ScanScreen() {
       </View>
     </View>
   ) : (
-    <View style={styles.sheet}>
-      {problem ? <Text style={styles.problem}>{problem}</Text> : null}
-      {several && status && !problem ? <Text style={styles.status}>{status}</Text> : null}
-      <View style={styles.switchRow}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={styles.switchLabel}>Scan several devices</Text>
-          <Text style={styles.sub}>Each sticker is saved as soon as it’s read. Name them later under Incomplete.</Text>
-        </View>
-        <Switch
-          value={several}
-          onValueChange={(on) => {
-            setSeveral(on);
-            setStatus(null);
-            if (!on) setSavedCount(0);
-          }}
-          accessibilityLabel="Scan several devices"
-        />
+    <View style={styles.sheet} onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height + SHEET_BOTTOM)}>
+      <View style={styles.modes} accessibilityRole="radiogroup">
+        {([false, true] as const).map((on) => (
+          <Pressable
+            key={String(on)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: several === on }}
+            accessibilityHint={on ? 'Each sticker is saved as soon as it’s read' : undefined}
+            onPress={() => {
+              if (several === on) return;
+              setSeveral(on);
+              setStatus(null);
+              setProblem(null);
+              if (!on) setSavedCount(0);
+            }}
+            style={[styles.mode, several === on && styles.modeOn]}>
+            <Text style={[styles.modeText, several === on && styles.modeTextOn]}>{on ? 'Several' : 'One device'}</Text>
+          </Pressable>
+        ))}
       </View>
       {several ? (
-        <View style={styles.row}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Put them in: ${area?.name ?? 'No area'}`}
-            onPress={() => setAreaPicker(true)}
-            style={styles.areaButton}>
-            <Text style={styles.sub}>Put them in</Text>
-            <Text style={styles.areaName} numberOfLines={1}>
-              {area?.name ?? 'No area'} ›
-            </Text>
-          </Pressable>
-          {savedCount ? (
-            <Button
-              title={`${savedCount} saved · Review`}
-              tone="primary"
-              style={{ flex: 1 }}
-              onPress={() => {
-                setSavedCount(0);
-                setStatus(null);
-                requestIncompleteReview();
-                router.navigate('/devices');
-              }}
-            />
-          ) : null}
-        </View>
+        <>
+          <View style={styles.row}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Put them in: ${area?.name ?? 'No area'}`}
+              onPress={() => setAreaPicker(true)}
+              style={styles.areaButton}>
+              <Text style={styles.areaLabel}>Put in</Text>
+              <Text style={styles.areaName} numberOfLines={1}>
+                {area?.name ?? 'No area'}
+              </Text>
+              <ChevronRight size={16} color={colors.textMuted} />
+            </Pressable>
+            {savedCount ? (
+              <Button
+                title={`${savedCount} saved · Review`}
+                tone="primary"
+                style={{ flex: 1 }}
+                onPress={() => {
+                  setSavedCount(0);
+                  setStatus(null);
+                  requestIncompleteReview();
+                  router.navigate('/devices');
+                }}
+              />
+            ) : null}
+          </View>
+          {/* One line that changes in place, so the panel keeps its height from sticker to sticker. */}
+          <Text
+            style={[styles.line, problem ? styles.problem : status ? styles.status : styles.sub]}
+            numberOfLines={2}
+            accessibilityLiveRegion="polite">
+            {problem ?? status ?? 'Each sticker is saved as soon as it’s read. Name them later under Incomplete.'}
+          </Text>
+        </>
+      ) : problem ? (
+        <Text style={styles.problem}>{problem}</Text>
       ) : null}
       <View style={styles.row}>
         <Button
@@ -233,7 +249,13 @@ export default function ScanScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       {focused ? (
-        <Scanner hint="Point at the QR on the sticker or box" paused={!!found || picking || !!photoCodes || areaPicker} onCode={(d) => check(d).catch(() => undefined)} overlay={sheet} />
+        <Scanner
+          hint="Point at the QR on the sticker or box"
+          paused={!!found || picking || !!photoCodes || areaPicker}
+          onCode={(d) => check(d).catch(() => undefined)}
+          overlay={sheet}
+          overlayHeight={sheetHeight}
+        />
       ) : (
         <View style={{ flex: 1 }} />
       )}
@@ -270,6 +292,9 @@ export default function ScanScreen() {
   );
 }
 
+/** The panel's gap above the bottom of the camera. */
+const SHEET_BOTTOM = 12;
+
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
@@ -277,13 +302,13 @@ const makeStyles = (colors: Colors) =>
     position: 'absolute',
     left: 8,
     right: 8,
-    bottom: 12,
+    bottom: SHEET_BOTTOM,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.borderStrong,
     borderRadius: 22,
-    padding: 16,
-    gap: 12,
+    padding: 14,
+    gap: 10,
   },
   sheetTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   source: { color: colors.textMuted, fontSize: 13 },
@@ -292,16 +317,24 @@ const makeStyles = (colors: Colors) =>
   row: { flexDirection: 'row', gap: 8 },
   problem: { color: colors.amber, fontSize: 14, lineHeight: 19 },
   status: { color: colors.green, fontSize: 14, lineHeight: 19 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  switchLabel: { color: colors.text, fontSize: 16, fontWeight: '600' },
+  modes: { flexDirection: 'row', backgroundColor: colors.surfaceRaised, borderRadius: 12, padding: 3 },
+  mode: { flex: 1, minHeight: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  modeOn: { backgroundColor: colors.accent },
+  modeText: { color: colors.textMuted, fontSize: 15, fontWeight: '600' },
+  modeTextOn: { color: '#ffffff' },
+  // Two lines tall whatever it says, so the panel doesn't jump as stickers are saved.
+  line: { minHeight: 38 },
   areaButton: {
     flex: 1,
+    minHeight: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     borderWidth: 1,
     borderColor: colors.borderStrong,
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 1,
   },
-  areaName: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  areaLabel: { color: colors.textMuted, fontSize: 14 },
+  areaName: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '600' },
 });
