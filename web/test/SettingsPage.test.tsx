@@ -13,6 +13,9 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       getSettings: vi.fn(),
       listBackups: vi.fn(),
       listTrash: vi.fn(),
+      listPhoneKeys: vi.fn(),
+      createPairing: vi.fn(),
+      endPairing: vi.fn(),
       restoreDevices: vi.fn(),
       purgeTrashedDevice: vi.fn(),
       emptyTrash: vi.fn(),
@@ -48,6 +51,8 @@ beforeEach(() => {
     hasApiKey: false,
   });
   vi.mocked(api.listBackups).mockResolvedValue([]);
+  vi.mocked(api.listPhoneKeys).mockResolvedValue([]);
+  vi.mocked(api.endPairing).mockResolvedValue({ ok: true });
   vi.mocked(api.listTrash).mockResolvedValue([lamp, plug]);
   confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
@@ -79,14 +84,14 @@ function renderSettings(devices = [makeDevice()]) {
       />
     );
   }
-  render(<Page />);
-  return { onChanged, onClose, onThemeChange, user: userEvent.setup() };
+  const { unmount } = render(<Page />);
+  return { onChanged, onClose, onThemeChange, unmount, user: userEvent.setup() };
 }
 
 const nav = () => within(screen.getByRole('navigation', { name: 'Settings sections' }));
 
 async function openTrash(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(nav().getByRole('button', { name: 'Trash' }));
+  await user.click(nav().getByRole('button', { name: /^Trash/ }));
   await screen.findByText('Desk Lamp');
 }
 
@@ -102,7 +107,7 @@ describe('Settings · Trash', () => {
   it('shows an empty state when Trash is empty', async () => {
     vi.mocked(api.listTrash).mockResolvedValue([]);
     const { user } = renderSettings();
-    await user.click(nav().getByRole('button', { name: 'Trash' }));
+    await user.click(nav().getByRole('button', { name: /^Trash/ }));
     expect(await screen.findByText('Trash is empty.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Empty Trash/ })).toBeNull();
   });
@@ -208,7 +213,7 @@ describe('Settings · Backups', () => {
 
   async function openBackups() {
     const out = renderSettings();
-    await out.user.click(nav().getByRole('button', { name: 'Backups' }));
+    await out.user.click(nav().getByRole('button', { name: /^Backups/ }));
     return out;
   }
 
@@ -307,15 +312,26 @@ describe('Settings · the page', () => {
       'Tags',
       'Backups',
       'Trash',
-      'Mobile app & API',
+      'Phones',
+      'API key',
     ]);
+    // Trash's count: the two trashed devices. Backups: none yet.
+    await waitFor(() => expect(nav().getByRole('button', { name: /Trash/ }).textContent).toBe('Trash2'));
+    expect(nav().getByRole('button', { name: /Backups/ }).textContent).toBe('Backups0');
+    expect(nav().getByRole('button', { name: /Phones/ }).textContent).toBe('Phones0');
     // Nothing chosen yet: wider screens show General, but no section is marked as the current page.
     expect(screen.getByRole('heading', { name: 'General' })).toBeTruthy();
     expect(nav().queryByRole('button', { current: 'page' })).toBeNull();
 
-    await user.click(nav().getByRole('button', { name: 'Mobile app & API' }));
-    expect(screen.getByRole('heading', { name: 'Mobile app & API' })).toBeTruthy();
-    expect(nav().getByRole('button', { current: 'page' }).textContent).toBe('Mobile app & API');
+    await user.click(nav().getByRole('button', { name: /^Phones/ }));
+    expect(screen.getByRole('heading', { name: 'Phones' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Connect a phone/ })).toBeTruthy();
+    expect(screen.getByText('No phones connected yet.')).toBeTruthy();
+    // The API key is a section of its own; phones don't use it.
+    expect(screen.queryByRole('button', { name: /Generate key/ })).toBeNull();
+
+    await user.click(nav().getByRole('button', { name: 'API key' }));
+    expect(nav().getByRole('button', { current: 'page' }).textContent).toBe('API key');
     expect(screen.getByRole('button', { name: /Generate key/ })).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'All settings' }));
@@ -328,7 +344,7 @@ describe('Settings · the page', () => {
     await openTrash(user);
     await user.click(screen.getByRole('button', { name: /Empty Trash/ }));
     expect(await screen.findByText('Disk full')).toBeTruthy();
-    await user.click(nav().getByRole('button', { name: 'Backups' }));
+    await user.click(nav().getByRole('button', { name: /^Backups/ }));
     expect(screen.queryByText('Disk full')).toBeNull();
   });
 
@@ -437,5 +453,52 @@ describe('Settings · Tags', () => {
     await user.keyboard('{Enter}');
     expect(api.renameTag).toHaveBeenCalledWith('t1', 'thread');
     expect(await screen.findByText('Merged “Thred” into “Thread”.')).toBeTruthy();
+  });
+});
+
+describe('Settings · Phones', () => {
+  const CODE = 'pbp.0190-pair.secret-part';
+
+  async function showQr() {
+    vi.mocked(api.createPairing).mockResolvedValue({
+      code: CODE,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    });
+    const out = renderSettings();
+    await out.user.click(nav().getByRole('button', { name: /^Phones/ }));
+    await out.user.click(screen.getByRole('button', { name: /Connect a phone/ }));
+    expect(await screen.findByText('Waiting for the phone…')).toBeTruthy();
+    return out;
+  }
+
+  it('copies the address and the code for typing into the app', async () => {
+    const { user } = await showQr();
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await user.click(screen.getByRole('button', { name: 'Copy address' }));
+    expect(writeText).toHaveBeenLastCalledWith(window.location.origin);
+    await user.click(screen.getByRole('button', { name: 'Copy code' }));
+    expect(writeText).toHaveBeenLastCalledWith(CODE);
+    expect(screen.getByRole('button', { name: 'Copy code' }).textContent).toBe('Copied');
+  });
+
+  it('Cancel closes the QR and ends its code on the server', async () => {
+    const { user } = await showQr();
+    expect(api.endPairing).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('Waiting for the phone…')).toBeNull();
+    expect(api.endPairing).toHaveBeenCalledWith(CODE);
+  });
+
+  it('leaving Phones or Settings ends the code too', async () => {
+    const { user, unmount } = await showQr();
+    await user.click(nav().getByRole('button', { name: /^Trash/ }));
+    expect(api.endPairing).toHaveBeenCalledTimes(1);
+
+    await user.click(nav().getByRole('button', { name: /^Phones/ }));
+    await user.click(screen.getByRole('button', { name: /Connect a phone/ }));
+    await screen.findByText('Waiting for the phone…');
+    unmount();
+    expect(api.endPairing).toHaveBeenCalledTimes(2);
   });
 });

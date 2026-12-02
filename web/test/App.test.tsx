@@ -29,6 +29,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       })),
       listBackups: vi.fn(async () => []),
       listTrash: vi.fn(async () => []),
+      listPhoneKeys: vi.fn(async () => []),
     },
   };
 });
@@ -435,7 +436,7 @@ describe('App · Settings page', () => {
     expect(screen.queryByText('Desk Lamp')).toBeNull();
 
     const nav = within(screen.getByRole('navigation', { name: 'Settings sections' }));
-    await user.click(nav.getByRole('button', { name: 'Backups' }));
+    await user.click(nav.getByRole('button', { name: /^Backups/ }));
     expect(window.location.hash).toBe('#settings/backups');
 
     // The browser's Back button: one step to the list, another to the vault.

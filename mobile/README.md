@@ -20,6 +20,8 @@ with the web app.
 - **Devices:** search, filters, sort, and copy a code or its QR text. Select several to
   edit, merge or delete them together.
 - **Flip through** shows one code at a time, full screen, for re-pairing a batch.
+- **Sticker photos:** take or choose one on a device, or keep the photo a code was read from.
+  They sync with the server like everything else.
 - **Trash** keeps deleted devices for 30 days, with Undo.
 - **Backups:** save a `.json` backup or a `.csv` spreadsheet through the share sheet, and
   restore a backup with a preview first.
@@ -29,8 +31,10 @@ with the web app.
 
 ## Connecting a server
 
-Settings › Connect a server: scan the QR from the web app's Settings › Mobile app & API, or
-type the address and key. When the phone already has devices, it shows what merging the two
+Settings › Connect a server: scan the QR from the web app's Settings › Phones › Connect a
+phone, or type the address and the code shown under it. The code works once, for 10 minutes;
+the phone checks the server with it, then trades it for a key of its own, which the web app
+can disconnect. When the phone already has devices, it shows what merging the two
 vaults will do before anything is sent (devices added, devices combined because they share
 a code).
 
@@ -38,8 +42,10 @@ a code).
   touched and synced on launch, on return to the app, when the network comes back, on pull
   to refresh, and a moment after the change. Everything works offline; changes wait on the
   phone. See `src/lib/syncEngine.ts` and the server's `/api/v1/sync/*`.
-- The key is kept in the Keychain or Keystore, and is only sent to a server that first
-  proves it holds the key (`POST /api/v1/auth/proof`).
+- The phone swaps the QR's main key for a key of its own (`POST /api/v1/auth/devices`), named
+  after the phone, so it can be disconnected on its own in the web app's Settings › Mobile app &
+  API. The key is kept in the Keychain or Keystore, and is only sent to a server that first
+  proves it holds it (`POST /api/v1/auth/proof`).
 - Plain `http://` is only allowed for home-network addresses (private IPs, Tailscale,
   `.local`, single-label names). If the web app was opened on its self-signed HTTPS port,
   open it over plain HTTP on your LAN before showing the QR, or type the address.
@@ -52,7 +58,7 @@ a code).
 |---|---|
 | `src/app/` | Screens (Expo Router). `(tabs)` holds Devices, Scan and Settings. |
 | `src/vault.tsx` | What the screens use: each change goes to the phone's vault and, with a server, syncs. |
-| `src/lib/` | The phone's database (`localDb.ts`, `localVault.ts`), sync (`syncEngine.ts`), API client, lookup and file sharing. |
+| `src/lib/` | The phone's database (`localDb.ts`, `localVault.ts`), sync (`syncEngine.ts`), photos (`photos.ts`), API client, lookup and file sharing. |
 | `src/components/` | Labels, cards, the scanner and form pieces. |
 | `metro.config.js` | Bundles `../shared` straight from the repo. |
 

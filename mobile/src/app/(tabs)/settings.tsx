@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -41,40 +41,9 @@ export default function SettingsScreen() {
     disconnect,
     setAddress,
     lastSyncError,
-    getServerSettings,
-    updateServerSettings,
     phoneLookup,
     setPhoneLookup,
   } = useVault();
-  // Server-wide settings (the same switches as the web app's Settings › General); null until read.
-  const [lookup, setLookup] = useState<boolean | null>(null);
-  const [lookupBusy, setLookupBusy] = useState(false);
-
-  useFocusEffect(
-    useCallback(() => {
-      let live = true;
-      if (mode === 'local') return;
-      getServerSettings()
-        .then((s) => live && setLookup(s.dclLookupEnabled))
-        .catch(() => undefined);
-      return () => {
-        live = false;
-      };
-    }, [getServerSettings, mode]),
-  );
-
-  const toggleLookup = async (on: boolean) => {
-    setLookupBusy(true);
-    setLookup(on);
-    try {
-      setLookup((await updateServerSettings({ dclLookupEnabled: on })).dclLookupEnabled);
-    } catch (err) {
-      setLookup(!on);
-      Alert.alert('Couldn’t change the lookup', err instanceof Error ? err.message : 'Try again.');
-    } finally {
-      setLookupBusy(false);
-    }
-  };
   const [editing, setEditing] = useState<'home' | 'away' | null>(null);
   const { prefs, setRequireBiometrics } = useLock();
   const { preference, setPreference } = useTheme();
@@ -113,11 +82,7 @@ export default function SettingsScreen() {
 
         <Section
           title="General"
-          footer={
-            mode === 'server'
-              ? 'Look up maker and model sends only the maker and product numbers from a Matter code to the CSA’s public product list, never the code itself. The server’s switch is for the server and the web app.'
-              : 'Look up maker and model sends only the maker and product numbers from a Matter code to the CSA’s public product list, never the code itself.'
-          }>
+          footer="Look up maker and model sends only the maker and product numbers from a Matter code to the CSA’s public product list, never the code itself.">
           <View style={styles.themeRow}>
             <Text style={styles.themeLabel}>Theme</Text>
             <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Theme">
@@ -135,29 +100,16 @@ export default function SettingsScreen() {
               ))}
             </View>
           </View>
-          <Row label="Look up maker and model" last={mode === 'local'}>
+          <Row label="Look up maker and model" last>
             <Switch
               trackColor={{ false: colors.switchOff, true: colors.accent }}
               thumbColor="#ffffff"
               value={phoneLookup}
               onValueChange={(v) => void setPhoneLookup(v)}
               accessibilityLabel="Look up maker and model"
-              accessibilityHint="For new Matter devices added on this phone, from the CSA’s public product list"
+              accessibilityHint="For new Matter devices, from the CSA’s public product list"
             />
           </Row>
-          {mode === 'server' ? (
-            <Row label="Server’s lookup" last>
-              <Switch
-                trackColor={{ false: colors.switchOff, true: colors.accent }}
-                thumbColor="#ffffff"
-                value={!!lookup}
-                disabled={lookup === null || lookupBusy || online === false}
-                onValueChange={(v) => void toggleLookup(v)}
-                accessibilityLabel="Server’s maker and model lookup"
-                accessibilityHint="For devices added on the server and in the web app"
-              />
-            </Row>
-          ) : null}
         </Section>
 
         <Section title="Data">
@@ -203,7 +155,7 @@ export default function SettingsScreen() {
                         : 'Connected away from home'}
                   </Text>
                 </View>
-                <Text style={styles.sub} numberOfLines={3}>
+                <Text style={styles.sub} numberOfLines={4}>
                   {lastSyncError && !syncing ? lastSyncError : `Synced ${when(lastSyncedAt)}`}
                 </Text>
               </View>

@@ -22,6 +22,7 @@ import {
   type TrashedDevice,
   type UpdateDeviceInput,
 } from './api';
+import { PhotoStore, type PhotoFiles } from './photos';
 import { ALL_DEVICE_FIELDS, SyncEngine, deviceFields, type NewOp } from './syncEngine';
 
 /** Days a deleted device stays in this phone's Trash, as on the server by default. */
@@ -64,13 +65,15 @@ function touched(input: UpdateDeviceInput | BulkUpdateInput): (keyof DeviceField
 export class LocalVault {
   readonly store: VaultStore;
   readonly sync: SyncEngine;
+  readonly photos: PhotoStore;
   private readonly db: SqlDb;
 
-  constructor(db: SqlDb, randomBytes: RandomBytes, exec: (sql: string) => void) {
+  constructor(db: SqlDb, randomBytes: RandomBytes, exec: (sql: string) => void, files: PhotoFiles) {
     const newId = () => uuidv7(randomBytes);
     this.db = db;
     this.store = new VaultStore(db, { newId });
     this.sync = new SyncEngine(db, exec, newId);
+    this.photos = new PhotoStore(db, files);
   }
 
   /**
@@ -122,7 +125,9 @@ export class LocalVault {
   purgeExpired(now = Date.now()): number {
     if (this.sync.recording) return 0;
     const olderThan = new Date(now - LOCAL_TRASH_RETENTION_DAYS * DAY_MS).toISOString();
-    return this.store.purge({ olderThan }).length;
+    const purged = this.store.purge({ olderThan }).length;
+    if (purged) this.photos.sweep();
+    return purged;
   }
 
   private deviceOp(device: Device, keys: readonly (keyof DeviceFields)[]): NewOp {
@@ -194,6 +199,7 @@ export class LocalVault {
   purgeDevice(id: string) {
     return this.change(() => {
       if (this.store.purge({ ids: [id] }).length === 0) throw new VaultError('NOT_FOUND', 'Device is not in Trash');
+      this.photos.sweep();
       return { value: undefined, ops: [{ kind: 'device', op: 'purge', id }] };
     });
   }
@@ -201,6 +207,7 @@ export class LocalVault {
   emptyTrash() {
     return this.change(() => {
       const purged = this.store.purge();
+      this.photos.sweep();
       return { value: purged.length, ops: purged.map((p): NewOp => ({ kind: 'device', op: 'purge', id: p.id })) };
     });
   }
@@ -217,12 +224,17 @@ export class LocalVault {
     });
   }
 
-  /** Photos aren't kept on the phone yet, so a merge copies none (the server copies its own). */
-  mergeDevices(targetId: string, sourceIds: string[]) {
-    return this.change(() => {
-      const merged = this.store.mergeDevices(targetId, sourceIds);
-      return { value: merged, ops: [{ kind: 'device', op: 'merge', id: targetId, sourceIds }] };
+  /**
+   * One device with every selected device's codes. Its sticker photo, if it has none, comes
+   * from the others: here with no server, on the server (then the next sync) with one.
+   */
+  async mergeDevices(targetId: string, sourceIds: string[]) {
+    const merged = await this.change(() => {
+      const device = this.store.mergeDevices(targetId, sourceIds);
+      return { value: device, ops: [{ kind: 'device', op: 'merge', id: targetId, sourceIds }] };
     });
+    if (!this.sync.recording) await this.photos.adopt(targetId, sourceIds);
+    return merged;
   }
 
   createArea(name: string) {

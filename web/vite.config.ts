@@ -39,8 +39,27 @@ function thirdPartyNotices(): { main: Plugin; worker: () => Plugin } {
 
 const notices = thirdPartyNotices();
 
+/**
+ * The dev server has no licenses.txt (the build writes it from what it bundles), so Settings ›
+ * Open source licenses would land on the app. Say where the file comes from instead.
+ */
+const devNotices: Plugin = {
+  name: 'third-party-notices-dev',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use('/licenses.txt', (_req, res) => {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.end(
+        'PairBasket web app: third-party notices\n\n' +
+          'This file is written by the production build, from the packages it bundles.\n' +
+          'Run `npm run build -w web`, then open it from the server (or web/dist/licenses.txt).\n'
+      );
+    });
+  },
+};
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), notices.main],
+  plugins: [react(), tailwindcss(), notices.main, devNotices],
   optimizeDeps: {
     exclude: ['zxing-wasm'],
   },

@@ -84,3 +84,38 @@ describe('findServer', () => {
     ]);
   });
 });
+
+describe('findServer with a phone’s own key', () => {
+  const secret = 'phone-secret-0123456789abcdefghijklmnopqrstu';
+  const token = `pbd.key-1.${secret}`;
+  const secretHash = crypto.createHash('sha256').update(secret).digest('hex');
+
+  /** A server that knows this phone key (keyed by its hash), or says it was revoked. */
+  function phoneServer(state: 'known' | 'revoked') {
+    const bodies: unknown[] = [];
+    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { nonce: string; tokenId?: string };
+      bodies.push(body);
+      if (state === 'revoked') {
+        return new Response(JSON.stringify({ error: { code: 'KEY_REVOKED', message: 'revoked' } }), { status: 404 });
+      }
+      const proof = crypto.createHmac('sha256', secretHash).update(`${SERVER_PROOF_LABEL}${body.nonce}`).digest('hex');
+      return new Response(JSON.stringify({ proof }), { status: 200 });
+    });
+    return { fetchImpl: fetchImpl as unknown as typeof fetch, bodies };
+  }
+
+  it('sends the key’s id, never its secret, and checks the proof against the secret’s hash', async () => {
+    const net = phoneServer('known');
+    const found = await findServer({ serverUrl: HOME, apiKey: token }, { fetchImpl: net.fetchImpl, sha256, randomBytes });
+    expect(found.route).toEqual({ name: 'home', url: HOME });
+    expect(net.bodies[0]).toMatchObject({ tokenId: 'key-1' });
+    expect(JSON.stringify(net.bodies)).not.toContain(secret);
+  });
+
+  it('says when the key was revoked, rather than taking it for another server', async () => {
+    const net = phoneServer('revoked');
+    const found = await findServer({ serverUrl: HOME, apiKey: token }, { fetchImpl: net.fetchImpl, sha256, randomBytes });
+    expect(found).toMatchObject({ route: null, revoked: true, outdated: false, unrecognized: false });
+  });
+});

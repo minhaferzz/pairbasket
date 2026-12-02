@@ -1,82 +1,11 @@
-import crypto from 'node:crypto';
-
-import {
-  SyncService,
-  VAULT_SCHEMA_SQL,
-  VaultStore,
-  addSyncSchema,
-  seedDefaultCategories,
-  uuidv7,
-  type SqlDb,
-} from '@pairbasket/shared';
-import Database from 'better-sqlite3';
-import type { SQLiteDatabase } from 'expo-sqlite';
+import type { VaultStore } from '@pairbasket/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { prepareVaultDb } from '../src/lib/localDb';
-import { LocalVault } from '../src/lib/localVault';
-import type { SyncTransport } from '../src/lib/syncEngine';
+import type { LocalVault } from '../src/lib/localVault';
+import { makePhone, makeServer } from './harness';
 
 const CHIP_QR = 'MT:Y.K9042C00KA0648G00';
 const HOMEKIT = '482-91-357';
-const randomBytes = (n: number) => new Uint8Array(crypto.randomBytes(n));
-const newId = () => uuidv7(randomBytes);
-
-function betterSqlite(sqlite: Database.Database): SqlDb {
-  return {
-    run: (sql, ...params) => ({ changes: sqlite.prepare(sql).run(...params).changes }),
-    get: (sql, ...params) => sqlite.prepare(sql).get(...params) as never,
-    all: (sql, ...params) => sqlite.prepare(sql).all(...params) as never,
-    transaction: (fn) => sqlite.transaction(fn)(),
-  };
-}
-
-/** A PairBasket server in memory, reached as over the network (JSON both ways). */
-function makeServer() {
-  const sqlite = new Database(':memory:');
-  sqlite.pragma('foreign_keys = ON');
-  sqlite.exec(VAULT_SCHEMA_SQL);
-  const db = betterSqlite(sqlite);
-  seedDefaultCategories(db);
-  sqlite.transaction(() => addSyncSchema(db, (s) => sqlite.exec(s)))();
-  const store = new VaultStore(db, { newId });
-  const service = new SyncService(store, db);
-  let down = false;
-  let pushesBeforeFailure = Infinity;
-  const roundTrip = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-  const transport: SyncTransport = {
-    async push(request, dryRun) {
-      if (down || pushesBeforeFailure-- <= 0) throw new Error('Couldn’t reach PairBasket.');
-      return roundTrip(service.push(roundTrip(request), { dryRun }));
-    },
-    async pull(since, limit) {
-      if (down) throw new Error('Couldn’t reach PairBasket.');
-      return roundTrip(service.pull(since, limit));
-    },
-  };
-  return {
-    store,
-    service,
-    transport,
-    setDown: (value: boolean) => (down = value),
-    failAfterPushes: (n: number) => (pushesBeforeFailure = n),
-  };
-}
-
-/** A phone: its own vault in its own database, as the app opens it. */
-function makePhone() {
-  const sqlite = new Database(':memory:');
-  const params = (p?: unknown) => (Array.isArray(p) ? p : p === undefined ? [] : [p]);
-  const expo = {
-    execSync: (source: string) => void sqlite.exec(source),
-    runSync: (source: string, p?: unknown) => ({ changes: sqlite.prepare(source).run(...params(p)).changes }),
-    getFirstSync: (source: string, p?: unknown) => sqlite.prepare(source).get(...params(p)) ?? null,
-    getAllSync: (source: string, p?: unknown) => sqlite.prepare(source).all(...params(p)),
-    withTransactionSync: (task: () => void) => sqlite.transaction(task)(),
-  } as unknown as SQLiteDatabase;
-  return new LocalVault(prepareVaultDb(expo), randomBytes, (sql) => sqlite.exec(sql));
-}
-
 /** A vault's contents, without the ids that differ per copy (code row ids), for comparing. */
 function contents(store: VaultStore) {
   const device = (d: ReturnType<VaultStore['listDevices']>[number]) => ({

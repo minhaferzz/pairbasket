@@ -18,16 +18,18 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   api,
   type BackupLogItem,
+  type PhoneKey,
   type SettingsState,
   type TrashedDevice,
 } from '../lib/api.js';
 import type { ThemePreference } from '../hooks/useTheme.js';
 import type { SettingsSection } from '../lib/settingsRoute.js';
 import { BackupsSection } from './BackupsSection.js';
+import { CopyField } from './CopyField.js';
 import { Switch } from './Switch.js';
 import { QrDisplay } from './QrDisplay.js';
 
@@ -85,10 +87,18 @@ const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: 
   },
   { key: 'trash', label: 'Trash', icon: <Trash2 className="w-4 h-4" /> },
   {
-    key: 'mobile',
-    label: 'Mobile app & API',
+    key: 'phones',
+    label: 'Phones',
     icon: <Smartphone className="w-4 h-4" />,
-    intro: 'Connect the iPhone or Android app, and the API it uses.',
+    intro:
+      'The PairBasket app on iPhone and Android. Each phone connects with a one-time QR and gets a key of its own, so you can disconnect one without affecting the others.',
+  },
+  {
+    key: 'api',
+    label: 'API key',
+    icon: <KeyRound className="w-4 h-4" />,
+    intro:
+      'The server’s own key, for scripts and integrations, and for unlocking the web app in a browser. Phones don’t use it.',
   },
 ];
 
@@ -138,6 +148,7 @@ export function SettingsPage({
   const [error, setError] = useState<string | null>(null);
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
   const [trashItems, setTrashItems] = useState<TrashedDevice[] | null>(null);
+  const [phones, setPhones] = useState<PhoneKey[] | null>(null);
 
   /**
    * Every action on this page goes through here, so a failed request always surfaces
@@ -174,6 +185,10 @@ export function SettingsPage({
     areas: areas.length,
     categories: categories.length,
     tags: tags.length,
+    // Backups that can be restored from; failed runs and removed files are listed but not counted.
+    backups: backups.filter((b) => b.available).length,
+    ...(trashItems ? { trash: trashItems.length } : {}),
+    ...(phones ? { phones: phones.length } : {}),
   };
   const current = SECTIONS.find((s) => s.key === shown)!;
 
@@ -286,6 +301,7 @@ export function SettingsPage({
     });
   };
 
+
   const loadData = async () => {
     try {
       const [s, b] = await Promise.all([api.getSettings(), api.listBackups()]);
@@ -294,6 +310,21 @@ export function SettingsPage({
     } catch {
       // ignore
     }
+    // A server from before phone keys has no list; the card stays hidden.
+    api.listPhoneKeys().then(setPhones, () => setPhones(null));
+    // For the count beside Trash. Trash itself loads again, with errors shown, when opened.
+    api.listTrash().then(setTrashItems, () => undefined);
+  };
+
+  const revokePhone = (phone: PhoneKey) => {
+    if (!window.confirm(`Disconnect ${phone.name}? It stops syncing until it’s connected again. Its codes stay on the phone.`)) {
+      return;
+    }
+    void runAction('Could not disconnect the phone', async () => {
+      await api.revokePhoneKey(phone.id);
+      setPhones((list) => (list ?? []).filter((p) => p.id !== phone.id));
+      setMessage(`${phone.name} was disconnected.`);
+    });
   };
 
   useEffect(() => {
@@ -328,9 +359,68 @@ export function SettingsPage({
     }
   };
 
-  const mobileQrPayload = revealedKey
-    ? JSON.stringify({ serverUrl: window.location.origin, apiKey: revealedKey })
-    : null;
+  // Connect a phone: a one-time pairing code shown as a QR until a phone uses it.
+  const [pairing, setPairing] = useState<{ code: string; expiresAt: string; phonesBefore: number } | null>(null);
+  const [pairingExpired, setPairingExpired] = useState(false);
+  const pairingQr = pairing ? JSON.stringify({ serverUrl: window.location.origin, apiKey: pairing.code }) : null;
+
+  // The code on show, for ending it when the QR goes away without a phone using it.
+  const pairingCode = useRef<string | null>(null);
+  pairingCode.current = pairing?.code ?? null;
+
+  /** Closes the QR and ends its code on the server, so it stops working now, not in 10 minutes. */
+  const cancelPairing = () => {
+    const code = pairingCode.current;
+    pairingCode.current = null;
+    setPairing(null);
+    if (code) api.endPairing(code).catch(() => undefined);
+  };
+
+  // Leaving Phones, leaving Settings, or closing the tab ends the code too.
+  useEffect(() => {
+    if (shown !== 'phones') cancelPairing();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
+  useEffect(() => {
+    const end = () => {
+      if (pairingCode.current) api.endPairing(pairingCode.current).catch(() => undefined);
+    };
+    window.addEventListener('pagehide', end);
+    return () => {
+      window.removeEventListener('pagehide', end);
+      end();
+    };
+  }, []);
+
+  const startPairing = () =>
+    void runAction('Could not make a QR', async () => {
+      const { code, expiresAt } = await api.createPairing();
+      setPairingExpired(false);
+      setPairing({ code, expiresAt, phonesBefore: phones?.length ?? 0 });
+    });
+
+  // While the QR is up, watch for the phone that uses it, and for the QR running out.
+  useEffect(() => {
+    if (!pairing) return;
+    const timer = setInterval(() => {
+      if (Date.now() > Date.parse(pairing.expiresAt)) {
+        setPairingExpired(true);
+        setPairing(null);
+        return;
+      }
+      api.listPhoneKeys().then(
+        (list) => {
+          setPhones(list);
+          if (list.length > pairing.phonesBefore) {
+            setPairing(null);
+            setMessage(`${list[0]?.name ?? 'The phone'} is connected.`);
+          }
+        },
+        () => undefined
+      );
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [pairing]);
 
   return (
     <main className="no-print flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5">
@@ -814,30 +904,127 @@ export function SettingsPage({
           </div>
         )}
 
-        {shown === 'mobile' && (
+        {shown === 'phones' && (
           <div className="space-y-4 text-xs">
             <div className="p-4 rounded-xl border border-slate-200 dark:border-night-700 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 flex-1 basis-56">
                   <div className="font-semibold text-sm flex items-center gap-1.5">
                     <Smartphone className="w-4 h-4 text-brand-500" />
-                    Connect a mobile app (bearer API key)
+                    Your phones
                   </div>
                   <div className="text-slate-500 dark:text-slate-400">
-                    Generates a Bearer token for <code className="font-mono">/api/v1/*</code> so
-                    native apps bypass reverse-proxy cookie redirects.
+                    To add one, click <strong>Connect a phone</strong> and scan the QR in the app,
+                    under Settings › Connect a server.
+                  </div>
+                </div>
+                {!pairing && (
+                  <button
+                    type="button"
+                    onClick={startPairing}
+                    className="px-3 py-1.5 rounded-lg bg-brand-600 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  >
+                    <Smartphone className="w-3.5 h-3.5" />
+                    <span>Connect a phone</span>
+                  </button>
+                )}
+              </div>
+
+              {pairingExpired && !pairing && (
+                <div className="text-amber-700 dark:text-amber-400">
+                  That QR expired. Click <strong>Connect a phone</strong> for a new one.
+                </div>
+              )}
+
+              {pairing && pairingQr && (
+                <div className="space-y-2.5">
+                  <div className="bg-white rounded-xl p-4 border border-slate-200 flex flex-col items-center gap-2 text-slate-900">
+                    <QrDisplay value={pairingQr} size={180} />
+                    <div className="text-[11px] text-slate-600">Waiting for the phone…</div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="text-slate-500 dark:text-slate-400">
+                      No camera? In the app, choose <strong>Enter address and key</strong>, and
+                      enter these:
+                    </div>
+                    <CopyField label="Address" value={window.location.origin} />
+                    <CopyField label="Code" value={pairing.code} />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={cancelPairing}
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 font-medium cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
+
+              <div className="border-t border-slate-200 dark:border-night-700 pt-2.5">
+                {!phones || phones.length === 0 ? (
+                  <div className="text-slate-500 dark:text-slate-400">No phones connected yet.</div>
+                ) : (
+                  <ul className="divide-y divide-slate-200 dark:divide-night-700">
+                    {phones.map((phone) => (
+                      <li key={phone.id} className="flex items-center justify-between gap-3 py-2 first:pt-0">
+                        <div className="min-w-0">
+                          <div className="font-medium text-sm truncate">{phone.name}</div>
+                          <div className="text-slate-500 dark:text-slate-400">
+                            Connected {new Date(phone.createdAt).toLocaleDateString()}
+                            {phone.lastUsedAt
+                              ? ` · last synced ${new Date(phone.lastUsedAt).toLocaleString()}`
+                              : ''}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => revokePhone(phone)}
+                          className="px-3 py-1.5 rounded-lg border border-red-500/30 text-red-600 dark:text-red-400 font-medium cursor-pointer shrink-0"
+                        >
+                          Disconnect
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {shown === 'api' && (
+          <div className="space-y-4 text-xs">
+            <div className="p-4 rounded-xl border border-slate-200 dark:border-night-700 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 flex-1 basis-56">
+                  <div className="font-semibold text-sm flex items-center gap-1.5">
+                    <KeyRound className="w-4 h-4 text-brand-500" />
+                    Your key
+                  </div>
+                  <div className="text-slate-500 dark:text-slate-400">
+                    Scripts send it as{' '}
+                    <code className="font-mono">Authorization: Bearer &lt;key&gt;</code>. With{' '}
+                    <code className="font-mono">AUTH_MODE=apikey</code>, browsers ask for it too.
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    if (
+                      settings?.hasApiKey &&
+                      !window.confirm(
+                        'Rotate the API key? Scripts using it stop working until given the new one, and every browser is signed out. Connected phones keep working.'
+                      )
+                    ) {
+                      return;
+                    }
                     void runAction('Could not generate a key', async () => {
                       const next = await api.updateSettings({ rotateApiKey: true });
                       setSettings(next);
                       setRevealedKey(next.apiKey ?? null);
-                    })
-                  }
-                  className="px-3 py-1.5 rounded-lg bg-brand-600 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                    });
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 font-medium inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <KeyRound className="w-3.5 h-3.5" />
                   <span>{settings?.hasApiKey ? 'Rotate key' : 'Generate key'}</span>
@@ -855,12 +1042,19 @@ export function SettingsPage({
                 </div>
               )}
 
-              {settings?.hasApiKey && !mobileQrPayload && (
-                <div className="text-slate-500 dark:text-slate-400">
-                  A key is set. Click <strong>Rotate key</strong> to replace it and reveal a new QR
-                  pairing code — rotating also signs out every browser session.
+              {revealedKey ? (
+                <div className="space-y-1">
+                  <div className="text-slate-500 dark:text-slate-400">
+                    Copy it now: it isn’t shown again.
+                  </div>
+                  <CopyField label="API key" value={revealedKey} />
                 </div>
-              )}
+              ) : settings?.hasApiKey ? (
+                <div className="text-slate-500 dark:text-slate-400">
+                  A key is set. It’s shown once, when it’s made; <strong>Rotate key</strong> makes a
+                  new one.
+                </div>
+              ) : null}
 
               {settings?.authMode === 'apikey' && (
                 <button
@@ -878,25 +1072,16 @@ export function SettingsPage({
                   Lock this browser
                 </button>
               )}
-
-              {mobileQrPayload && (
-                <div className="bg-white rounded-xl p-4 border border-slate-200 flex flex-col items-center gap-2 text-slate-900">
-                  <QrDisplay value={mobileQrPayload} size={160} />
-                  <div className="font-mono text-[11px] break-all text-center text-slate-600">
-                    {revealedKey}
-                  </div>
-                </div>
-              )}
             </div>
             <div className="p-3.5 rounded-xl bg-slate-100 dark:bg-night-800 border border-slate-200 dark:border-night-700 flex flex-wrap items-center justify-between gap-3">
-              <div>
+              <div className="min-w-0 flex-1 basis-56">
                 <div className="font-semibold text-sm flex items-center gap-1.5">
                   <BookOpen className="w-4 h-4 text-brand-500" />
                   OpenAPI 3.1 Documentation
                 </div>
                 <div className="text-slate-500 dark:text-slate-400">
-                  Interactive Scalar reference &amp; machine-readable spec for native mobile SDK
-                  generation.
+                  The interactive reference, and the machine-readable spec to generate a client
+                  from.
                 </div>
               </div>
               <div className="flex gap-2">
@@ -918,7 +1103,6 @@ export function SettingsPage({
                 </a>
               </div>
             </div>
-
           </div>
         )}
         {shown === 'general' && (

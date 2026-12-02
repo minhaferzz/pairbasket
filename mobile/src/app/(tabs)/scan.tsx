@@ -21,7 +21,7 @@ export default function ScanScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const focused = useIsFocused();
-  const { checkCode, snapshot, mode, saveNewDevice, createArea } = useVault();
+  const { checkCode, snapshot, mode, saveNewDevice, createArea, setStickerPhoto } = useVault();
   const [found, setFound] = useState<CheckedCode | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
@@ -36,6 +36,8 @@ export default function ScanScreen() {
   // Choosing a photo: the live scanner pauses meanwhile, so it can't read a code behind the picker.
   const [picking, setPicking] = useState(false);
   const [photoCodes, setPhotoCodes] = useState<PhotoCode[] | null>(null);
+  // The photo a code was read from (Choose photo), kept as the device's sticker photo.
+  const [pickedPhoto, setPickedPhoto] = useState<string | null>(null);
   // Scan several devices: each sticker is saved as soon as it's read, into the chosen area.
   const [several, setSeveral] = useState(false);
   const [areaId, setAreaId] = useState<string | null>(null);
@@ -54,13 +56,15 @@ export default function ScanScreen() {
       setStatus(`Already saved${owner?.name?.trim() ? ` as ${owner.name.trim()}` : ''} (skipped).`);
       return;
     }
-    await saveNewDevice(quickSaveInput(code, area?.id ?? null));
+    const device = await saveNewDevice(quickSaveInput(code, area?.id ?? null));
+    if (pickedPhoto) await setStickerPhoto(device.id, pickedPhoto).catch(() => undefined);
     setSavedCount((n) => n + 1);
     setStatus(savedLine(code, area?.name ?? null));
   };
 
   /** Checks a code. A typed code always opens the found sheet; scanned and photo codes are saved straight away when scanning several. */
-  const check = async (payload: string, protocol?: Protocol, typed = false) => {
+  const check = async (payload: string, protocol?: Protocol, typed = false, photo: string | null = null) => {
+    setPickedPhoto(photo);
     try {
       setProblem(null);
       const code = await checkCode(payload, protocol);
@@ -94,15 +98,19 @@ export default function ScanScreen() {
         mediaTypes: ['images'],
         // Android reads a QR from a photo only when it fills most of the image, so offer a crop.
         allowsEditing: Platform.OS === 'android',
-        quality: 1,
+        // The photo is kept as the sticker photo: sharp enough for the QR, a fraction of the size,
+        // and JPEG rather than HEIC on iPhone, so the web app can show it.
+        quality: 0.8,
+        preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
       });
       const uri = picked.canceled ? null : picked.assets[0]?.uri;
       if (!uri) return;
       const results = await scanFromURLAsync(uri, ['qr']);
       const codes = pairingCodesIn(results.map((r) => r.data));
       if (codes.length === 1) {
-        await check(codes[0]!.payload).catch(() => undefined);
+        await check(codes[0]!.payload, undefined, false, uri).catch(() => undefined);
       } else if (codes.length > 1) {
+        setPickedPhoto(uri);
         setPhotoCodes(codes);
       } else if (results.length) {
         setProblem('That photo has a QR code, but it isn’t a pairing code. Choose a photo of the device’s sticker.');
@@ -168,6 +176,7 @@ export default function ScanScreen() {
                   protocol: code.protocol,
                   name: code.suggestedName ?? '',
                   manufacturer: code.manufacturer ?? '',
+                  ...(pickedPhoto ? { photo: pickedPhoto } : {}),
                 },
               });
             }}
@@ -275,7 +284,7 @@ export default function ScanScreen() {
         options={(photoCodes ?? []).map((c) => ({ value: c.payload, label: `${PROTOCOL_LABELS[c.protocol]} · ${c.manualCode}` }))}
         onSelect={(payload) => {
           setPhotoCodes(null);
-          if (payload) void check(payload).catch(() => undefined);
+          if (payload) void check(payload, undefined, false, pickedPhoto).catch(() => undefined);
         }}
         onClose={() => setPhotoCodes(null)}
       />

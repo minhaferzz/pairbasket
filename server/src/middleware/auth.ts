@@ -3,6 +3,7 @@ import net from 'node:net';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import type Database from 'better-sqlite3';
 import type { Context, MiddlewareHandler } from 'hono';
+import { DEVICE_TOKEN_PREFIX, PAIRING_CODE_PREFIX, type DeviceTokenService } from '../services/deviceTokens.js';
 import { getCookie } from 'hono/cookie';
 
 export type AuthMode = 'none' | 'proxy' | 'apikey';
@@ -246,6 +247,8 @@ export function createAuthMiddleware(options: {
   envApiKey?: string;
   trustedProxyIps?: string[];
   failureLimiter?: FailureLimiter;
+  /** Phones' own keys (`pbd.…`), accepted wherever the main key is. */
+  deviceTokens?: DeviceTokenService;
 }): MiddlewareHandler {
   const trustedProxyIps = options.trustedProxyIps ?? [];
   const limiter = options.failureLimiter ?? new FailureLimiter();
@@ -269,6 +272,43 @@ export function createAuthMiddleware(options: {
       if (activeKey && token && timingSafeEquals(token, activeKey)) {
         await next();
         return;
+      }
+      // A pairing code (the QR in Settings) opens one thing: trading it for a phone key.
+      if (options.deviceTokens && token.startsWith(PAIRING_CODE_PREFIX)) {
+        if (c.req.method === 'POST' && c.req.path === '/api/v1/auth/devices' && options.deviceTokens.usePairing(token)) {
+          await next();
+          return;
+        }
+        limiter.recordFailure(client);
+        return c.json(
+          {
+            error: {
+              code: 'PAIRING_EXPIRED',
+              message: 'That QR has expired or was already used. Show a new one in the web app, in Settings › Phones.',
+            },
+          },
+          401
+        );
+      }
+      if (options.deviceTokens && token.startsWith(DEVICE_TOKEN_PREFIX)) {
+        const result = options.deviceTokens.verify(token);
+        if (result === 'ok') {
+          await next();
+          return;
+        }
+        limiter.recordFailure(client);
+        if (result === 'revoked') {
+          return c.json(
+            {
+              error: {
+                code: 'KEY_REVOKED',
+                message: 'This phone was disconnected from PairBasket (its key was revoked in Settings). Connect it again.',
+              },
+            },
+            401
+          );
+        }
+        return unauthorized(c, 'Invalid Bearer API key.');
       }
       limiter.recordFailure(client);
       return unauthorized(c, 'Invalid Bearer API key.');

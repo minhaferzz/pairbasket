@@ -274,13 +274,28 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
       url: `${connection.serverUrl}${path}`,
       headers: { Authorization: `Bearer ${connection.apiKey}` },
     }),
-    updateSettings: (changes: { dclLookupEnabled?: boolean }) =>
-      request<ServerSettings>('/api/v1/settings', json('PATCH', changes)),
     /** Sends the phone's changes; each gets an answer. `dryRun` keeps nothing (the connect preview). */
     syncPush: (body: { clientId: string; ops: SyncOp[] }, dryRun = false) =>
       request<{ results: SyncOpResult[] }>(`/api/v1/sync/push${dryRun ? '?dryRun=true' : ''}`, json('POST', body)),
     /** What changed on the server after `since`, a page at a time. */
     syncPull: (since: number, limit: number) => request<PullResponse>(`/api/v1/sync/pull?since=${since}&limit=${limit}`),
+    /**
+     * Asks for a key of this phone's own, with a pairing code from the web app's QR (which it
+     * uses up) or the main key, so the phone can be cut off on its own in the web app.
+     */
+    createPhoneKey: (name: string) =>
+      request<{ id: string; token: string }>('/api/v1/auth/devices', json('POST', { name })),
+    /** Revokes this phone's own key: after connecting, then cancelling. */
+    revokePhoneKey: (id: string) =>
+      request<{ ok: true }>(`/api/v1/auth/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    /** Removes a device's sticker photo on the server. A device it doesn't have is fine. */
+    async deletePhoto(deviceId: string): Promise<void> {
+      try {
+        await request<{ ok: true }>(`/api/v1/devices/${encodeURIComponent(deviceId)}/images/sticker`, { method: 'DELETE' });
+      } catch (err) {
+        if (!(err instanceof ApiClientError && err.status === 404)) throw err;
+      }
+    },
   };
 }
 

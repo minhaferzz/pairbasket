@@ -19,7 +19,25 @@ export interface FindResult {
   unrecognized: boolean;
   /** Something answered but has no proof endpoint: a PairBasket server older than this app. */
   outdated: boolean;
+  /** The server said this phone's own key was revoked (Settings › Phones). */
+  revoked?: boolean;
 }
+
+/**
+ * A phone's own key (`pbd.<id>.<secret>`) or a one-time pairing code from the web app's QR
+ * (`pbp.<id>.<secret>`), as opposed to the main API key. The server proves itself to either
+ * with the hash of the secret.
+ */
+export function phoneKeyParts(key: string): { id: string; secret: string } | null {
+  if (!key.startsWith('pbd.') && !key.startsWith('pbp.')) return null;
+  const [id, secret] = key.slice(4).split('.');
+  return id && secret ? { id, secret } : null;
+}
+
+/** Whether this is a phone's own key already (not a pairing code or the main key). */
+export const isPhoneKey = (key: string) => key.startsWith('pbd.') && phoneKeyParts(key) !== null;
+
+const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 export type Digest = (data: Uint8Array) => Promise<Uint8Array>;
 
@@ -71,6 +89,11 @@ export async function findServer(
 ): Promise<FindResult> {
   let unrecognized = false;
   let outdated = false;
+  let revoked = false;
+  // With a phone's own key, the server keys its proof with the SHA-256 of the key's secret
+  // (all it stores); with the main key, with the key itself.
+  const phoneKey = phoneKeyParts(connection.apiKey);
+  const proofKey = phoneKey ? hex(await deps.sha256(new TextEncoder().encode(phoneKey.secret))) : connection.apiKey;
   for (const c of candidates(connection)) {
     const nonce = nonceFrom(deps.randomBytes(16));
     const controller = new AbortController();
@@ -79,17 +102,24 @@ export async function findServer(
       const res = await deps.fetchImpl(`${c.url}/api/v1/auth/proof`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ nonce }),
+        body: JSON.stringify(phoneKey ? { nonce, tokenId: phoneKey.id } : { nonce }),
         signal: controller.signal,
       });
       if (!res.ok) {
-        if (res.status === 404) outdated = true;
+        const code = await res
+          .json()
+          .then((b: { error?: { code?: string } }) => b.error?.code)
+          .catch(() => undefined);
+        if (code === 'KEY_REVOKED') revoked = true;
+        else if (res.status === 404) outdated = true;
         else unrecognized = true;
         continue;
       }
       const { proof } = (await res.json()) as { proof?: unknown };
-      const expected = await hmacSha256Hex(connection.apiKey, `${SERVER_PROOF_LABEL}${nonce}`, deps.sha256);
-      if (typeof proof === 'string' && proof === expected) return { route: { name: c.name, url: c.url }, unrecognized, outdated };
+      const expected = await hmacSha256Hex(proofKey, `${SERVER_PROOF_LABEL}${nonce}`, deps.sha256);
+      if (typeof proof === 'string' && proof === expected) {
+        return { route: { name: c.name, url: c.url }, unrecognized, outdated, ...(revoked ? { revoked } : {}) };
+      }
       unrecognized = true;
     } catch {
       // unreachable from here: try the next address
@@ -97,5 +127,5 @@ export async function findServer(
       clearTimeout(timer);
     }
   }
-  return { route: null, unrecognized, outdated };
+  return { route: null, unrecognized, outdated, ...(revoked ? { revoked } : {}) };
 }
