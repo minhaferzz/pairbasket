@@ -129,6 +129,15 @@ export class SyncEngine {
     return this.getState('recording') === '1';
   }
 
+  /** The id of the server's vault this phone syncs with (from its meta), once known. */
+  get vaultId(): string | null {
+    return this.getState('vault_id');
+  }
+
+  set vaultId(id: string | null) {
+    this.setState('vault_id', id || null);
+  }
+
   /** Starts recording changes (a server was connected). */
   start(): void {
     this.setState('recording', '1');
@@ -140,6 +149,7 @@ export class SyncEngine {
       this.db.run('DELETE FROM pending_ops');
       this.setState('cursor', null);
       this.setState('recording', null);
+      this.setState('vault_id', null);
     });
   }
 

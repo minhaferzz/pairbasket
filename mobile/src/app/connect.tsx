@@ -83,7 +83,9 @@ export default function ConnectScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const router = useRouter();
-  const { prepareConnect, connect, cancelConnect, snapshot, connection } = useVault();
+  const { prepareConnect, connect, cancelConnect, snapshot, connection: current, revoked } = useVault();
+  // A phone disconnected in the web app can connect again; one that's connected can't.
+  const connection = revoked ? null : current;
   // Devices saved on this phone before connecting: they're merged with the server's.
   const onPhone = snapshot.devices.length;
   // Opened from a pairbasket://connect link (the web app's Connect a phone, on this phone).
@@ -186,9 +188,22 @@ export default function ConnectScreen() {
               <BrandMark size={48} color="#ffffff" />
             </View>
             <Text style={styles.title} accessibilityRole="header">
-              {mode === 'review' ? 'Ready to merge' : mode === 'link' ? (connection ? 'Already connected' : 'Connect to this server?') : 'Connect a server'}
+              {mode === 'review'
+                ? 'Ready to merge'
+                : mode === 'link'
+                  ? connection
+                    ? 'Already connected'
+                    : 'Connect to this server?'
+                  : revoked
+                    ? 'Connect again'
+                    : 'Connect a server'}
             </Text>
-            {mode === 'review' || mode === 'link' ? null : (
+            {mode === 'review' || mode === 'link' ? null : revoked ? (
+              <Text style={styles.lead}>
+                This phone was disconnected in the web app. Scan a new QR to connect it again; changes made on this phone
+                since then are kept and sync.
+              </Text>
+            ) : (
               <Text style={styles.lead}>
                 If you run PairBasket on your own server, link this phone to it to use the same vault as the web app. The
                 codes stay with you, even offline.
@@ -284,7 +299,7 @@ export default function ConnectScreen() {
                   Open PairBasket in a browser, then Settings › Phones › Connect a phone.
                 </Text>
               </View>
-              {onPhone > 0 ? (
+              {onPhone > 0 && !revoked ? (
                 <Text style={styles.note}>
                   The {onPhone === 1 ? 'device' : `${onPhone} devices`} on this phone will be merged with your server’s.
                   You’ll see what that does before anything is sent.

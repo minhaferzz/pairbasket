@@ -226,3 +226,34 @@ describe('connecting a phone that already has a vault', () => {
     expect(a.store.listAreas().map((x) => x.name)).toEqual(['Garage', 'Loft']);
   });
 });
+
+describe('a phone disconnected in the web app', () => {
+  it('keeps what it changed meanwhile, and sends it once connected again to the same vault', async () => {
+    const phone = makePhone();
+    phone.sync.begin(phone.store, false);
+    phone.sync.vaultId = 'vault-1';
+    const lamp = await phone.createDevice({ codes: [{ payload: CHIP_QR }] });
+    await phone.sync.run(server.transport);
+
+    // The key is revoked: the server can't be used, but changes still queue on the phone.
+    server.setDown(true);
+    await phone.updateDevice(lamp.id, { name: 'Desk lamp' });
+    await expect(phone.sync.run(server.transport)).rejects.toThrow();
+    expect(phone.sync.pendingCount()).toBe(1);
+
+    // Connected again with a new key: the vault id matches, so nothing is reset.
+    server.setDown(false);
+    expect(phone.sync.vaultId).toBe('vault-1');
+    await phone.sync.run(server.transport);
+    expect(phone.sync.pendingCount()).toBe(0);
+    expect(server.store.getDevice(lamp.id)?.name).toBe('Desk lamp');
+  });
+
+  it('forgets the vault id on Stop syncing', () => {
+    const phone = makePhone();
+    phone.sync.begin(phone.store, false);
+    phone.sync.vaultId = 'vault-1';
+    phone.sync.stop();
+    expect(phone.sync.vaultId).toBeNull();
+  });
+});

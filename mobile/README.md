@@ -37,7 +37,11 @@ the phone checks the server with it, then trades it for a key of its own, which 
 can disconnect. With the web app open on the phone itself, **Open in the PairBasket app** under
 the QR opens the app with both filled in (`pairbasket://connect?server=…&code=…`). Any web page
 can open such a link, so the app takes only a pairing code from one, names the server, and
-waits for **Continue**. When the phone already has devices, it shows what merging the two
+waits for **Continue**.
+
+A phone disconnected in the web app says so in Settings, with **Connect again**. With a new
+QR from the same server (matched by the vault id in `/api/v1/meta`), only its key changes:
+changes made while it was disconnected are kept and sync. Another server merges as usual. When the phone already has devices, it shows what merging the two
 vaults will do before anything is sent (devices added, devices combined because they share
 a code).
 
