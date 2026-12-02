@@ -27,7 +27,9 @@ with the web app.
   restore a backup with a preview first.
 - **Maker and model** come from the CSA's public product list for Matter devices. Only the
   vendor and product numbers are sent. Settings has a switch to turn it off.
-- **Lock:** optional Face ID or fingerprint.
+- **Lock:** optional Face ID or fingerprint. Whether or not it's on, the app switcher shows a
+  blank PairBasket screen rather than codes, and the vault isn't included in Android cloud
+  backups (`allowBackup: false`; on Android the Recents part is `plugins/withPrivateRecents.js`).
 
 ## Connecting a server
 

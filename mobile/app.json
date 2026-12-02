@@ -26,7 +26,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.emptytea.pairbasket"
+      "package": "com.emptytea.pairbasket",
+      "allowBackup": false
     },
     "plugins": [
       "expo-router",
@@ -84,7 +85,8 @@
           "cameraPermission": "PairBasket uses the camera to read the QR code on a device’s pairing sticker.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "./plugins/withPrivateRecents"
     ],
     "experiments": {
       "typedRoutes": true,

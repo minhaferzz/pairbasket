@@ -24,6 +24,7 @@ import {
   type TrashedDevice,
   type UpdateDeviceInput,
 } from './lib/api';
+import { clearExports } from './lib/exportFiles';
 import { lookupDcl } from './lib/dcl';
 import { prepareVaultDb } from './lib/localDb';
 import { EMPTY_SNAPSHOT, LocalVault, type ListKind, type VaultSnapshot } from './lib/localVault';
@@ -401,6 +402,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   // Open the vault, then sync if a server is connected.
   useEffect(() => {
     void (async () => {
+      // Files shared last time (backups, label images) aren't needed any more.
+      clearExports();
       const db = openDatabaseSync('vault.db');
       const local = new LocalVault(
         prepareVaultDb(db),

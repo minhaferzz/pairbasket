@@ -2,11 +2,29 @@ import fs from 'node:fs';
 import https from 'node:https';
 import { serve, type ServerType } from '@hono/node-server';
 import { createPairBasketServer } from './app.js';
-import { loadConfig } from './config.js';
+import { ConfigError, loadConfig, type AppConfig } from './config.js';
 import { getActiveApiKey } from './middleware/auth.js';
 
-const config = loadConfig();
+// A setting PairBasket can't make sense of stops it here, with every problem listed, rather
+// than starting with a guess (a misspelt AUTH_MODE must not leave the vault open).
+let config: AppConfig;
+try {
+  config = loadConfig();
+} catch (err) {
+  if (!(err instanceof ConfigError)) throw err;
+  console.error(`[PairBasket] ${err.message}`);
+  process.exit(1);
+}
 const ctx = createPairBasketServer(config);
+
+// IPv6 ranges aren't matched (single IPv6 addresses are): say so rather than ignore them.
+const ipv6Ranges = config.trustedProxyIps.filter((entry) => entry.includes(':') && entry.includes('/'));
+if (ipv6Ranges.length) {
+  console.warn(
+    `[PairBasket] TRUSTED_PROXY_IPS has IPv6 ranges, which aren't supported and are ignored: ${ipv6Ranges.join(', ')}. ` +
+      'List the proxy\'s IPv6 address itself, or an IPv4 range.'
+  );
+}
 
 // Surface auth misconfiguration at boot: both of these look like they are protecting the
 // vault from inside the UI, and neither actually is.

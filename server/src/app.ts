@@ -7,6 +7,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { Scalar } from '@scalar/hono-api-reference';
 import type { Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { deleteCookie, setCookie } from 'hono/cookie';
 import {
@@ -38,6 +39,8 @@ import {
   lookupIdsFor,
   parsePairingInput,
   ProtocolSchema,
+  IMAGE_EXTENSIONS,
+  imageType,
   type ParsedPairingCode,
 } from '@pairbasket/shared';
 import { zipSync } from 'fflate';
@@ -221,6 +224,24 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     c.res.headers.set('X-Content-Type-Options', 'nosniff');
     c.res.headers.set('Content-Security-Policy', `frame-ancestors ${frameAncestors}`);
     c.res.headers.set('Referrer-Policy', 'same-origin');
+  });
+
+  // How much a request may send, checked before it's read into memory: photos up to 10 MB
+  // (plus the form around them), a whole vault for a restore or an app's sync, and little
+  // else. Anything bigger is refused with 413.
+  const MB = 1024 * 1024;
+  const bodyLimitFor = (method: string, pathname: string) => {
+    if (method === 'POST' && /^\/api\/v1\/devices\/[^/]+\/images\/[^/]+$/.test(pathname)) return { bytes: 11 * MB, what: 'A photo' };
+    if (pathname === '/api/v1/import' || pathname === '/api/v1/sync/push') return { bytes: 50 * MB, what: 'A restore or sync' };
+    return { bytes: 1 * MB, what: 'A request' };
+  };
+  app.use('/api/*', async (c, next) => {
+    const limit = bodyLimitFor(c.req.method, c.req.path);
+    return bodyLimit({
+      maxSize: limit.bytes,
+      onError: (c) =>
+        c.json(jsonError('PAYLOAD_TOO_LARGE', `${limit.what} can be at most ${Math.round(limit.bytes / MB)} MB.`), 413),
+    })(c, next);
   });
 
   // DNS-rebinding guard. With AUTH_MODE=none the API is open to anything that can reach it,
@@ -1321,9 +1342,12 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     if (buf.byteLength === 0 || buf.byteLength > 10 * 1024 * 1024) {
       return c.json(jsonError('BAD_REQUEST', 'Image must be between 1 byte and 10 MB'), 400);
     }
-
-    const ext =
-      file.type === 'image/png' ? '.png' : file.type === 'image/webp' ? '.webp' : '.jpg';
+    // The type comes from the file's own bytes, not the name or Content-Type it was sent with.
+    const type = imageType(buf);
+    if (!type) {
+      return c.json(jsonError('UNSUPPORTED_IMAGE', 'Photos must be JPEG, PNG or WebP.'), 415);
+    }
+    const ext = IMAGE_EXTENSIONS[type];
     // A random name: the device id comes from the client (sync lets an app choose it).
     const filename = uploads.newName(kind, ext);
     await fsp.writeFile(uploads.file(filename), buf);

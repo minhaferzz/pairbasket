@@ -1,4 +1,5 @@
 import path from 'node:path';
+import cron from 'node-cron';
 
 export interface AppConfig {
   port: number;
@@ -38,64 +39,115 @@ function splitList(value: string | undefined): string[] {
     .filter(Boolean);
 }
 
-function parseBool(value: string | undefined, defaultValue: boolean): boolean {
-  if (value === undefined || value === '') return defaultValue;
-  return ['1', 'true', 'yes', 'on'].includes(value.toLowerCase());
+/**
+ * The settings PairBasket couldn't make sense of. It refuses to start rather than guess: a
+ * misspelt AUTH_MODE falling back to `none` would leave the vault open.
+ */
+export class ConfigError extends Error {
+  constructor(readonly problems: string[]) {
+    super(`PairBasket can't start: fix these settings.\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+    this.name = 'ConfigError';
+  }
 }
 
-export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
-  const dataDir = path.resolve(overrides.dataDir ?? process.env.DATA_DIR ?? './data');
-  const authRaw = (overrides.authMode ?? process.env.AUTH_MODE ?? 'none').toLowerCase();
-  const authMode: 'none' | 'proxy' | 'apikey' =
-    authRaw === 'proxy' ? 'proxy' : authRaw === 'apikey' ? 'apikey' : 'none';
+const AUTH_MODES = ['none', 'proxy', 'apikey'] as const;
+const TRUE_WORDS = ['1', 'true', 'yes', 'on'];
+const FALSE_WORDS = ['0', 'false', 'no', 'off'];
+// Only real origins (scheme, host, optional *. subdomain wildcard and port). A bare `*`, a
+// keyword, or anything with `;` would widen or rewrite the CSP header.
+const ORIGIN = /^https?:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)*(:\d{1,5})?$/i;
 
-  return {
-    port: overrides.port ?? Number(process.env.PORT ?? 3000),
-    autoTls: overrides.autoTls ?? parseBool(process.env.AUTO_TLS, false),
-    httpsPort: overrides.httpsPort ?? Number(process.env.HTTPS_PORT ?? 3443),
-    publicHttpsPort: overrides.publicHttpsPort ?? Number(process.env.PUBLIC_HTTPS_PORT ?? 8443),
-    tlsCertPath:
-      overrides.tlsCertPath ??
-      (process.env.TLS_CERT_PATH?.trim() || path.join(dataDir, 'certs', 'cert.pem')),
-    tlsKeyPath:
-      overrides.tlsKeyPath ??
-      (process.env.TLS_KEY_PATH?.trim() || path.join(dataDir, 'certs', 'key.pem')),
+/**
+ * Reads the settings from the environment (`env`), with `overrides` taking precedence (tests
+ * pass these). Throws ConfigError listing every value that isn't valid.
+ */
+export function loadConfig(overrides: Partial<AppConfig> = {}, env: NodeJS.ProcessEnv = process.env): AppConfig {
+  const problems: string[] = [];
+  /** A variable's value, or undefined when it's unset or blank. */
+  const read = (name: string) => env[name]?.trim() || undefined;
+
+  const int = (name: string, fallback: number, min: number, max = Number.MAX_SAFE_INTEGER) => {
+    const raw = read(name);
+    if (raw === undefined) return fallback;
+    const value = Number(raw);
+    if (!/^\d+$/.test(raw) || value < min || value > max) {
+      problems.push(
+        `${name}=${raw} isn't valid: use a whole number${max === Number.MAX_SAFE_INTEGER ? ` of at least ${min}` : ` from ${min} to ${max}`}.`
+      );
+      return fallback;
+    }
+    return value;
+  };
+
+  const bool = (name: string, fallback: boolean) => {
+    const raw = read(name)?.toLowerCase();
+    if (raw === undefined) return fallback;
+    if (TRUE_WORDS.includes(raw)) return true;
+    if (FALSE_WORDS.includes(raw)) return false;
+    problems.push(`${name}=${read(name)} isn't valid: use true or false.`);
+    return fallback;
+  };
+
+  const port = (name: string, fallback: number) => int(name, fallback, 1, 65535);
+
+  const authMode = (() => {
+    if (overrides.authMode) return overrides.authMode;
+    const raw = read('AUTH_MODE')?.toLowerCase() ?? 'none';
+    if ((AUTH_MODES as readonly string[]).includes(raw)) return raw as AppConfig['authMode'];
+    problems.push(`AUTH_MODE=${read('AUTH_MODE')} isn't valid: use apikey, proxy or none.`);
+    return 'none';
+  })();
+
+  const frameAncestors = (() => {
+    if (overrides.frameAncestors) return overrides.frameAncestors;
+    const entries = splitList(env.FRAME_ANCESTORS);
+    const bad = entries.filter((o) => !ORIGIN.test(o));
+    if (bad.length) {
+      problems.push(
+        `FRAME_ANCESTORS has entries that aren't origins: ${bad.join(', ')}. List origins such as https://homeassistant.local:8123.`
+      );
+    }
+    return entries.filter((o) => ORIGIN.test(o));
+  })();
+
+  const autoBackupCron = (() => {
+    if (overrides.autoBackupCron) return overrides.autoBackupCron;
+    const raw = read('AUTO_BACKUP_CRON') ?? '0 3 * * *';
+    if (!cron.validate(raw)) {
+      problems.push(`AUTO_BACKUP_CRON="${raw}" isn't a cron schedule (for example "0 3 * * *" for 3 a.m. daily).`);
+    }
+    return raw;
+  })();
+
+  const dataDir = path.resolve(overrides.dataDir ?? read('DATA_DIR') ?? './data');
+  const config: AppConfig = {
+    port: overrides.port ?? port('PORT', 3000),
+    autoTls: overrides.autoTls ?? bool('AUTO_TLS', false),
+    httpsPort: overrides.httpsPort ?? port('HTTPS_PORT', 3443),
+    publicHttpsPort: overrides.publicHttpsPort ?? port('PUBLIC_HTTPS_PORT', 8443),
+    tlsCertPath: overrides.tlsCertPath ?? (read('TLS_CERT_PATH') || path.join(dataDir, 'certs', 'cert.pem')),
+    tlsKeyPath: overrides.tlsKeyPath ?? (read('TLS_KEY_PATH') || path.join(dataDir, 'certs', 'key.pem')),
     dataDir,
     dbPath: overrides.dbPath ?? path.join(dataDir, 'pairbasket.db'),
     mirrorPath: overrides.mirrorPath ?? path.join(dataDir, 'vault.json'),
     uploadsDir: overrides.uploadsDir ?? path.join(dataDir, 'uploads'),
     backupsDir: overrides.backupsDir ?? path.join(dataDir, 'backups'),
     authMode,
-    trustedProxyIps:
-      overrides.trustedProxyIps ??
-      (process.env.TRUSTED_PROXY_IPS ?? '')
-        .split(',')
-        .map((entry) => entry.trim())
-        .filter(Boolean),
-    allowedHosts: overrides.allowedHosts ?? splitList(process.env.ALLOWED_HOSTS),
-    frameAncestors:
-      overrides.frameAncestors ??
-      // Only real origins (scheme, host, optional *. subdomain wildcard and port). A bare `*`,
-      // a keyword, or anything with `;` would widen or rewrite the CSP header, so it is dropped.
-      splitList(process.env.FRAME_ANCESTORS).filter((o) =>
-        /^https?:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)*(:\d{1,5})?$/i.test(o)
-      ),
-    apiKey: overrides.apiKey ?? (process.env.API_KEY?.trim() || undefined),
-    autoJsonMirror: overrides.autoJsonMirror ?? parseBool(process.env.AUTO_JSON_MIRROR, true),
-    dclLookupEnabled: overrides.dclLookupEnabled ?? parseBool(process.env.DCL_LOOKUP_ENABLED, true),
-    debugErrors: overrides.debugErrors ?? parseBool(process.env.DEBUG_ERRORS, false),
-    autoBackupCron: overrides.autoBackupCron ?? (process.env.AUTO_BACKUP_CRON ?? '0 3 * * *'),
-    autoBackupRetention:
-      overrides.autoBackupRetention ?? Math.max(1, Number(process.env.AUTO_BACKUP_RETENTION ?? 14)),
-    trashRetentionDays:
-      overrides.trashRetentionDays ??
-      Math.max(1, Math.trunc(Number(process.env.TRASH_RETENTION_DAYS ?? 30)) || 30),
-    syncTombstoneMax:
-      overrides.syncTombstoneMax ??
-      Math.max(100, Math.trunc(Number(process.env.SYNC_TOMBSTONE_MAX ?? 50000)) || 50000),
-    appVersion: overrides.appVersion ?? (process.env.APP_VERSION ?? '1.0.0'),
+    trustedProxyIps: overrides.trustedProxyIps ?? splitList(env.TRUSTED_PROXY_IPS),
+    allowedHosts: overrides.allowedHosts ?? splitList(env.ALLOWED_HOSTS),
+    frameAncestors,
+    apiKey: overrides.apiKey ?? read('API_KEY'),
+    autoJsonMirror: overrides.autoJsonMirror ?? bool('AUTO_JSON_MIRROR', true),
+    dclLookupEnabled: overrides.dclLookupEnabled ?? bool('DCL_LOOKUP_ENABLED', true),
+    debugErrors: overrides.debugErrors ?? bool('DEBUG_ERRORS', false),
+    autoBackupCron,
+    autoBackupRetention: overrides.autoBackupRetention ?? int('AUTO_BACKUP_RETENTION', 14, 1),
+    trashRetentionDays: overrides.trashRetentionDays ?? int('TRASH_RETENTION_DAYS', 30, 1),
+    syncTombstoneMax: overrides.syncTombstoneMax ?? int('SYNC_TOMBSTONE_MAX', 50000, 100),
+    appVersion: overrides.appVersion ?? read('APP_VERSION') ?? '1.0.0',
     webDistDir:
-      overrides.webDistDir ??
-      path.resolve(process.env.WEB_DIST_DIR ?? path.resolve(import.meta.dirname, '../../web/dist')),
+      overrides.webDistDir ?? path.resolve(read('WEB_DIST_DIR') ?? path.resolve(import.meta.dirname, '../../web/dist')),
   };
+  if (problems.length) throw new ConfigError(problems);
+  return config;
 }

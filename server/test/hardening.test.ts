@@ -191,15 +191,23 @@ describe('browser security headers', () => {
     }
   });
 
-  it('FRAME_ANCESTORS adds trusted dashboards, and junk that could inject into the header is dropped', async () => {
-    process.env.FRAME_ANCESTORS =
-      'http://homeassistant.local:8123, https://*.mydomain.com, *, script-src, https://x.com;sandbox, javascript:alert(1)';
+  it('FRAME_ANCESTORS adds trusted dashboards', async () => {
+    process.env.FRAME_ANCESTORS = 'http://homeassistant.local:8123, https://*.mydomain.com';
     try {
       const ctx = createTestServer();
       const res = await ctx.app.request('/api/health');
       expect(res.headers.get('content-security-policy')).toBe(
         "frame-ancestors 'self' http://homeassistant.local:8123 https://*.mydomain.com"
       );
+    } finally {
+      delete process.env.FRAME_ANCESTORS;
+    }
+  });
+
+  it('FRAME_ANCESTORS with junk that could inject into the header stops the server starting', () => {
+    process.env.FRAME_ANCESTORS = 'http://homeassistant.local:8123, *, https://x.com;sandbox, javascript:alert(1)';
+    try {
+      expect(() => createTestServer()).toThrow(/FRAME_ANCESTORS has entries that aren't origins: \*, https:\/\/x\.com;sandbox, javascript:alert\(1\)/);
     } finally {
       delete process.env.FRAME_ANCESTORS;
     }

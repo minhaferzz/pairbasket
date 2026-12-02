@@ -1,7 +1,9 @@
-import { File, Paths } from 'expo-file-system';
+import { File } from 'expo-file-system';
 import { Album, Asset, requestPermissionsAsync } from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
+
+import { exportFile } from './exportFiles';
 
 const ALBUM = 'PairBasket';
 
@@ -16,8 +18,7 @@ export function sanitizeFilename(name: string): string {
 
 /** A copy of the capture under a readable name, so the saved or shared file is called that. */
 function named(tmpUri: string, filename: string): File {
-  const target = new File(Paths.cache, filename);
-  if (target.exists) target.delete();
+  const target = exportFile(filename);
   new File(tmpUri).copy(target);
   return target;
 }

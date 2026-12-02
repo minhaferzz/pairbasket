@@ -5,6 +5,7 @@ import { AppState, StyleSheet, Text, View } from 'react-native';
 import { loadPrefs, savePrefs, type Prefs } from '@/lib/storage';
 import { type Colors, useStyles } from '@/theme';
 
+import { BrandMark } from './BrandMark';
 import { Button } from './ui';
 
 /** How long the app can sit in the background before it asks again. */
@@ -36,12 +37,22 @@ async function authenticate(prompt: string): Promise<boolean> {
 /**
  * Covers the app with a lock screen when "Require Face ID" (or fingerprint) is on: at launch
  * and after a minute in the background. The codes are the keys to someone's home.
+ *
+ * Whether or not the lock is on, the app is also covered while it isn't in front, so the app
+ * switcher's snapshot of it shows no codes.
  */
 export function AppLock({ children }: { children: ReactNode }) {
   const styles = useStyles(makeStyles);
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [locked, setLocked] = useState(false);
+  // Not in front: switching apps (iOS snapshots the screen here) or in the background.
+  const [away, setAway] = useState(AppState.currentState !== 'active');
   const backgroundedAt = useRef<number | null>(null);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => setAway(state !== 'active'));
+    return () => sub.remove();
+  }, []);
 
   const unlock = useCallback(async () => {
     if (await authenticate('Unlock PairBasket')) setLocked(false);
@@ -84,11 +95,23 @@ export function AppLock({ children }: { children: ReactNode }) {
 
   return (
     <LockContext.Provider value={{ prefs, setRequireBiometrics }}>
-      {children}
+      {/* While locked, screen readers can't reach what's underneath (TalkBack ignores
+          accessibilityViewIsModal, so the content is hidden from both explicitly). */}
+      <View
+        style={{ flex: 1 }}
+        importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={locked}>
+        {children}
+      </View>
       {locked ? (
         <View style={styles.cover} accessibilityViewIsModal>
           <Text style={styles.title}>PairBasket is locked</Text>
           <Button title="Unlock" tone="primary" onPress={() => void unlock()} style={{ alignSelf: 'stretch' }} />
+        </View>
+      ) : null}
+      {away && !locked ? (
+        <View style={styles.privacy} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <BrandMark size={72} color="#ffffff" />
         </View>
       ) : null}
     </LockContext.Provider>
@@ -106,4 +129,10 @@ const makeStyles = (colors: Colors) =>
     gap: 20,
   },
   title: { fontSize: 20, fontWeight: '700', color: colors.text },
+  privacy: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
