@@ -75,21 +75,39 @@ phone:
 - **Maker and model lookup (both platforms, can be turned off):** for a Matter device, its
   vendor and product numbers (which say what model it is, not which device) go to the
   CSA's public DCL at `on.dcl.csa-iot.org`. No codes, no identifiers.
-- **Google ML Kit (Android only):** `expo-camera` reads barcodes on Android with ML Kit,
-  which Google documents as sending usage and performance metrics to Google and downloading
-  model updates (it pulls in Firebase's data transport). See Google's ML Kit data
-  disclosure page, and declare what it lists in Play's Data safety form. iOS reads
-  barcodes on the phone with Apple's frameworks and ZXing, with nothing sent.
+- **Google ML Kit (Android only):** `expo-camera` reads barcodes on Android with ML Kit
+  (`com.google.mlkit:barcode-scanning`). Per Google's ML Kit data disclosure
+  (developers.google.com/ml-kit/android-data-disclosure, checked December 2026), it sends
+  Google diagnostics and usage analytics: device maker, model and OS version; the app's
+  package name and version; a per-installation id "not intended to uniquely identify a user
+  or physical device"; and performance, configuration (image format and size), events and
+  error codes. Not camera images or what the codes say. Encrypted in transit (HTTPS), not
+  transferred to third parties, and there's no switch to turn it off. iOS reads barcodes on
+  the phone with Apple's frameworks and ZXing, with nothing sent.
 - **The user's own server,** when they connect one.
 
 - **App Store › App Privacy:** Data Not Collected. The DCL request carries product numbers
   only, nothing about the user.
-- **Google Play › Data safety:** no data collected by the app itself, plus what Google's
-  ML Kit data disclosure says to declare for ML Kit. Check both against Google's current
-  guidance before submitting: data sent to a server the user runs themselves may still need
-  declaring as "collected", marked as encrypted in transit (https) and not shared.
+- **Google Play › Data safety:** the app itself collects nothing; ML Kit does. Answers:
+  - Does the app collect or share user data? **Yes** (ML Kit).
+  - Is all data encrypted in transit? **Yes.**
+  - Can users ask for their data to be deleted? **No** (none is held by the developer, and
+    Google's page offers no way for ML Kit's).
+  - **App info and performance › Diagnostics:** collected, not shared, processed
+    ephemerally: no; required (not optional); purpose **Analytics**.
+  - **Device or other IDs:** collected, not shared; required; purpose **Analytics**.
+  - The maker and model lookup isn't declared: it sends product numbers (what model a
+    device is), nothing about the user or the phone.
+  - Data sent to a server the user runs themselves isn't collected by the developer. Check
+    this, and the ML Kit page, against Google's current guidance before submitting.
 - **Privacy policy URL:** both stores require one, even for apps that collect nothing.
-  A short page saying the above is enough; it could live in the repo or on GitHub Pages.
+  A short page is enough; it could live in the repo or on GitHub Pages. It should say:
+  - The developer collects nothing: no accounts, analytics, crash reports or ads. Codes stay on
+    the phone, or on the user's own server if they connect one.
+  - The maker and model lookup sends a Matter device's vendor and product numbers to the
+    CSA's public product list; Settings turns it off.
+  - On Android, Google's ML Kit barcode scanner sends anonymous diagnostics (device model,
+    OS and app version, performance) to Google. Camera images and codes stay on the phone.
 
 ### Permissions, and why
 
