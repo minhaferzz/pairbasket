@@ -259,8 +259,8 @@ export default function DevicesScreen() {
             activeCount > 0 && styles.filtersButtonActive,
             pressed && { opacity: 0.75 },
           ]}>
-          <SlidersHorizontal size={16} color={activeCount ? colors.blueText : colors.textSoft} />
-          <Text style={[styles.filtersText, activeCount > 0 && { color: colors.blueText }]}>Filters</Text>
+          <SlidersHorizontal size={16} color={activeCount ? colors.accentText : colors.textSoft} />
+          <Text style={[styles.filtersText, activeCount > 0 && { color: colors.accentText }]}>Filters</Text>
           {activeCount ? (
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{activeCount}</Text>
@@ -288,7 +288,7 @@ export default function DevicesScreen() {
               selecting && styles.filtersButtonActive,
               pressed && { opacity: 0.75 },
             ]}>
-            <Text style={[styles.filtersText, selecting && { color: colors.blueText }]}>
+            <Text style={[styles.filtersText, selecting && { color: colors.accentText }]}>
               {selecting ? 'Cancel' : 'Select'}
             </Text>
           </Pressable>
@@ -326,15 +326,15 @@ export default function DevicesScreen() {
             onChangeText: (e) => set('search', e.nativeEvent.text),
             hideWhenScrolling: false,
             // Native search bar colors don't follow the app's theme on their own.
-            headerIconColor: colors.blueText,
+            headerIconColor: colors.accentText,
             textColor: colors.text,
             hintTextColor: colors.textMuted,
-            tintColor: colors.blueText,
+            tintColor: colors.accentText,
             barTintColor: colors.surfaceRaised,
           },
           headerRight: () => (
             <HeaderButton onPress={flipThrough}>
-              <GalleryHorizontalEnd size={18} color={colors.blueText} />
+              <GalleryHorizontalEnd size={18} color={colors.accentText} />
               <Text style={styles.headerAction}>Flip through</Text>
             </HeaderButton>
           ),
@@ -461,31 +461,31 @@ const makeStyles = (colors: Colors) =>
       alignItems: 'center',
       gap: 7,
     },
-    filtersButtonActive: { borderColor: colors.blueBorder, backgroundColor: colors.blueTint },
+    filtersButtonActive: { borderColor: colors.accentBorder, backgroundColor: colors.accentTint },
     filtersText: { color: colors.textSoft, fontSize: 15, fontWeight: '600' },
     badge: {
       minWidth: 20,
       height: 20,
       borderRadius: 10,
       paddingHorizontal: 5,
-      backgroundColor: colors.blue,
+      backgroundColor: colors.accent,
       alignItems: 'center',
       justifyContent: 'center',
     },
     badgeText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
     summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     summaryText: { color: colors.textMuted, fontSize: 13 },
-    clearAll: { color: colors.blueText, fontSize: 14, fontWeight: '600' },
+    clearAll: { color: colors.accentText, fontSize: 14, fontWeight: '600' },
     offline: { color: colors.amber, fontSize: 13 },
     sectionTitle: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginTop: 16, marginBottom: 8 },
-    headerAction: { color: colors.blueText, fontSize: 16 },
+    headerAction: { color: colors.accentText, fontSize: 16 },
     empty: { alignItems: 'center', gap: 16, paddingTop: 48 },
     emptyTitle: { color: colors.textMuted, fontSize: 16 },
-    // Lighter than the cards, with a blue top edge: the same lift as the web app's bar.
+    // Lighter than the cards, with a green top edge: the same lift as the web app's bar.
     bar: {
       backgroundColor: colors.surfaceRaised,
       borderTopWidth: 1,
-      borderTopColor: colors.blueBorder,
+      borderTopColor: colors.accentBorder,
       paddingHorizontal: 16,
       paddingTop: 12,
       gap: 12,
@@ -494,7 +494,7 @@ const makeStyles = (colors: Colors) =>
     barTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, minHeight: 24 },
     barLinks: { flexDirection: 'row', alignItems: 'center', gap: 20 },
     barCount: { color: colors.text, fontSize: 16, fontWeight: '600', flexShrink: 1 },
-    barLink: { color: colors.blueText, fontSize: 15, fontWeight: '600' },
+    barLink: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
     barMuted: { color: colors.textMuted, fontSize: 15 },
     barActions: { flexDirection: 'row', gap: 10, paddingBottom: 12 },
     barButton: { flex: 1 },

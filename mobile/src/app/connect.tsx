@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { QrCode } from 'lucide-react-native';
 
+
+import { BrandMark } from '@/components/BrandMark';
 import { Scanner } from '@/components/Scanner';
 import { Button } from '@/components/ui';
 import { ApiClientError, NetworkError, normalizeServerUrl, parseConnectionQr, type Connection } from '@/lib/api';
@@ -76,7 +77,7 @@ export default function ConnectScreen() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.hero}>
             <View style={styles.icon}>
-              <QrCode color="#fff" size={36} strokeWidth={2} />
+              <BrandMark size={48} color="#ffffff" />
             </View>
             <Text style={styles.title} accessibilityRole="header">
               Connect to PairBasket
@@ -144,7 +145,7 @@ export default function ConnectScreen() {
                 }}
               />
               <Pressable accessibilityRole="button" onPress={() => setMode('intro')} style={{ alignSelf: 'center', padding: 8 }}>
-                <Text style={{ color: colors.blueText, fontSize: 16 }}>Back</Text>
+                <Text style={{ color: colors.accentText, fontSize: 16 }}>Back</Text>
               </Pressable>
             </View>
           )}
@@ -160,7 +161,7 @@ const makeStyles = (colors: Colors) =>
   StyleSheet.create({
   content: { padding: 24, paddingTop: 48, gap: 28, flexGrow: 1 },
   hero: { alignItems: 'center', gap: 14 },
-  icon: { width: 72, height: 72, borderRadius: 18, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 72, height: 72, borderRadius: 18, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   title: { color: colors.text, fontSize: 28, fontWeight: '700', textAlign: 'center' },
   lead: { color: colors.textMuted, fontSize: 15, lineHeight: 22, textAlign: 'center' },
   card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 16, gap: 6 },

@@ -74,7 +74,7 @@ export default function NewDeviceScreen() {
           ),
           headerRight: () =>
             saving ? (
-              <ActivityIndicator color={colors.blueText} />
+              <ActivityIndicator color={colors.accentText} />
             ) : (
               <HeaderButton onPress={() => void save()} disabled={!code}>
                 <Text style={[styles.action, styles.bold]}>Save</Text>
@@ -98,7 +98,7 @@ export default function NewDeviceScreen() {
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
     content: { padding: 16, gap: 18, paddingBottom: 48 },
-    action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
+    action: { color: colors.accentText, fontSize: 17, paddingHorizontal: 4 },
     bold: { fontWeight: '600' },
     offline: { color: colors.amber, fontSize: 14, lineHeight: 19 },
     error: { color: colors.red, fontSize: 15 },

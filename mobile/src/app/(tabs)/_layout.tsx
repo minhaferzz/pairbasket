@@ -10,8 +10,8 @@ export default function TabsLayout() {
   return (
     <NativeTabs
       backgroundColor={colors.surface}
-      indicatorColor={colors.blueTint}
-      labelStyle={{ selected: { color: colors.blueText } }}>
+      indicatorColor={colors.accentTint}
+      labelStyle={{ selected: { color: colors.accentText } }}>
       <NativeTabs.Trigger name="devices">
         <NativeTabs.Trigger.Label>Devices</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="square.grid.2x2" md="grid_view" />

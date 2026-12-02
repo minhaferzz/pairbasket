@@ -106,7 +106,7 @@ export default function FlipScreen() {
               key={s.key}
               style={[
                 styles.segment,
-                { backgroundColor: paired.has(s.key) ? colors.green : i === index ? colors.blueText : colors.border },
+                { backgroundColor: paired.has(s.key) ? colors.green : i === index ? colors.accentText : colors.border },
               ]}
             />
           ))}
@@ -213,7 +213,7 @@ const makeStyles = (colors: Colors) =>
     alignItems: 'center',
     justifyContent: 'center',
   },
-  next: { backgroundColor: colors.blue, borderColor: colors.blue },
+  next: { backgroundColor: colors.accent, borderColor: colors.accent },
   arrowText: { color: colors.text, fontSize: 30, lineHeight: 32 },
   mark: {
     flex: 1,

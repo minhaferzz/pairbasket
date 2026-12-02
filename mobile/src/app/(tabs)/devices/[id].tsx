@@ -106,14 +106,14 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
           headerRight: () => (
             <View style={styles.headerButtons}>
               <HeaderButton onPress={edit}>
-                <Pencil size={17} color={offline ? colors.textFaint : colors.blueText} />
+                <Pencil size={17} color={offline ? colors.textFaint : colors.accentText} />
                 <Text style={[styles.headerAction, offline && { color: colors.textFaint }]}>Edit</Text>
               </HeaderButton>
               <HeaderButton accessibilityLabel="More" onPress={() => setMoreMenu(true)} disabled={deleting}>
                 {Platform.OS === 'android' ? (
-                  <EllipsisVertical size={20} color={colors.blueText} />
+                  <EllipsisVertical size={20} color={colors.accentText} />
                 ) : (
-                  <Ellipsis size={22} color={colors.blueText} />
+                  <Ellipsis size={22} color={colors.accentText} />
                 )}
               </HeaderButton>
             </View>
@@ -363,7 +363,7 @@ const makeStyles = (colors: Colors) =>
     techHelp: { color: colors.textMuted, fontSize: 12, lineHeight: 16 },
     notes: { color: colors.text, fontSize: 15, lineHeight: 21, padding: 14 },
     headerButtons: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    headerAction: { color: colors.blueText, fontSize: 17 },
+    headerAction: { color: colors.accentText, fontSize: 17 },
     missing: {
       flex: 1,
       alignItems: 'center',

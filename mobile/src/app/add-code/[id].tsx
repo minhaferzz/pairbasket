@@ -74,7 +74,7 @@ export default function AddCodeScreen() {
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-    action: { color: colors.blueText, fontSize: 17, paddingHorizontal: 4 },
+    action: { color: colors.accentText, fontSize: 17, paddingHorizontal: 4 },
     sheet: {
       position: 'absolute',
       left: 8,
