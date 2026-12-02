@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
+import { CircleAlert, Combine, Download, Upload } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
 
 import { BrandMark } from '@/components/BrandMark';
 import { Scanner } from '@/components/Scanner';
@@ -11,26 +11,24 @@ import { ApiClientError, NetworkError, normalizeServerUrl, parseConnectionQr, ty
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault, type ConnectPlan } from '@/vault';
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+type ReviewTone = 'accent' | 'amber';
 
-/** What merging the phone's vault with the server's will do, in a few sentences. */
-function describePlan(plan: ConnectPlan): string[] {
+/** One line of the merge review: what happens to how many devices. Lines with none are left out. */
+function reviewRows(plan: ConnectPlan): { key: string; Icon: typeof Upload; count: number; label: string; tone: ReviewTone }[] {
   const merge = plan.merge!;
-  const lines = [];
-  if (merge.added) lines.push(`${plural(merge.added, 'device')} from this phone will be added to your server.`);
-  if (merge.combined) {
-    lines.push(
-      `${plural(merge.combined, 'device')} ${merge.combined === 1 ? 'is' : 'are'} already on your server (the same code) and will be combined into one, keeping both sides’ details.`,
-    );
-  }
-  if (merge.refused) {
-    lines.push(`${plural(merge.refused, 'device')} can’t go to the server and will stay only on this phone.`);
-  }
-  if (plan.serverDevices) {
-    lines.push(`Your server’s ${plural(plan.serverDevices, 'device')} will be added to this phone.`);
-  }
-  lines.push('Areas, categories and tags with the same name become one. From then on, changes on either side sync.');
-  return lines;
+  return [
+    { key: 'added', Icon: Upload, count: merge.added, label: 'go to your server', tone: 'accent' as const },
+    { key: 'combined', Icon: Combine, count: merge.combined, label: 'already on both, kept as one', tone: 'accent' as const },
+    // The server's devices, less the ones this phone already has (or is combining into).
+    {
+      key: 'server',
+      Icon: Download,
+      count: Math.max(0, plan.serverDevices - merge.combined),
+      label: 'come to this phone',
+      tone: 'accent' as const,
+    },
+    { key: 'refused', Icon: CircleAlert, count: merge.refused, label: 'stay on this phone only', tone: 'amber' as const },
+  ].filter((row) => row.count > 0);
 }
 
 function explain(err: unknown): string {
@@ -129,24 +127,34 @@ export default function ConnectScreen() {
               <BrandMark size={48} color="#ffffff" />
             </View>
             <Text style={styles.title} accessibilityRole="header">
-              Connect a server
+              {mode === 'review' ? 'Ready to merge' : 'Connect a server'}
             </Text>
-            <Text style={styles.lead}>
-              If you run PairBasket on your own server, link this phone to it to use the same vault as the web app. The
-              codes stay with you, even offline.
-            </Text>
+            {mode === 'review' ? null : (
+              <Text style={styles.lead}>
+                If you run PairBasket on your own server, link this phone to it to use the same vault as the web app. The
+                codes stay with you, even offline.
+              </Text>
+            )}
           </View>
 
           {mode === 'review' && plan ? (
             <View style={{ gap: 12 }}>
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>Merge this phone with your server</Text>
-                {describePlan(plan).map((line) => (
-                  <Text key={line} style={styles.cardText}>
-                    {line}
-                  </Text>
+              <View style={[styles.card, styles.review]}>
+                {reviewRows(plan).map(({ key, Icon, count, label, tone }) => (
+                  <View
+                    key={key}
+                    style={styles.reviewRow}
+                    accessible
+                    accessibilityLabel={`${count} ${count === 1 ? 'device' : 'devices'}: ${label}`}>
+                    <View style={[styles.reviewIcon, tone === 'amber' && { backgroundColor: colors.amberTint }]}>
+                      <Icon size={18} color={tone === 'amber' ? colors.amber : colors.accentText} />
+                    </View>
+                    <Text style={styles.reviewCount}>{count}</Text>
+                    <Text style={styles.reviewLabel}>{label}</Text>
+                  </View>
                 ))}
               </View>
+              <Text style={styles.reviewNote}>Matching areas and tags become one. After that, everything stays in sync.</Text>
               <Button title="Connect and merge" tone="primary" busy={busy} onPress={() => void finish(plan)} />
               <Pressable
                 accessibilityRole="button"
@@ -255,6 +263,19 @@ const makeStyles = (colors: Colors) =>
   card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 16, gap: 6 },
   cardTitle: { color: colors.textSoft, fontSize: 14, fontWeight: '600' },
   cardText: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
+  review: { gap: 14, paddingVertical: 18 },
+  reviewRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  reviewIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: colors.accentTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reviewCount: { color: colors.text, fontSize: 22, fontWeight: '700', minWidth: 32, fontVariant: ['tabular-nums'] },
+  reviewLabel: { flex: 1, color: colors.textSoft, fontSize: 15, lineHeight: 20 },
+  reviewNote: { color: colors.textMuted, fontSize: 13, lineHeight: 19, textAlign: 'center', paddingHorizontal: 8 },
   note: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
   input: {
     minHeight: 50,

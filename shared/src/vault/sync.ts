@@ -186,6 +186,8 @@ export const SyncOpResultSchema = z.object({
   status: z.enum(['applied', 'merged', 'gone', 'invalid']),
   /** The record's id from now on: the op's own, or the one it was merged into. */
   id: z.string(),
+  /** For an applied device upsert: true when the server didn't have the device before. */
+  created: z.boolean().optional(),
   code: z.string().optional(),
   message: z.string().optional(),
   details: z.record(z.string(), z.unknown()).optional(),
@@ -582,7 +584,7 @@ export class SyncService {
       },
       { id: op.id }
     );
-    return done('applied');
+    return { ...done('applied'), created: true };
   }
 
   /** A device's fields from a sync op, in the shape updateDevice takes. */

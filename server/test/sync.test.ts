@@ -122,7 +122,7 @@ describe('sync push', () => {
       { opId: opId(), kind: 'device', op: 'upsert', id: 'phone-device-1', fields: { name: 'Lamp', codes: [CHIP] } },
     ]);
     expect(res.status).toBe(200);
-    expect(res.body.results).toEqual([{ opId: expect.any(String), status: 'applied', id: 'phone-device-1' }]);
+    expect(res.body.results).toEqual([{ opId: expect.any(String), status: 'applied', id: 'phone-device-1', created: true }]);
     expect((await call(ctx, 'GET', '/api/v1/devices/phone-device-1')).body.name).toBe('Lamp');
   });
 

@@ -193,6 +193,9 @@ describe('push', () => {
       ['applied', tagId],
       ['applied', deviceId],
     ]);
+    // A new device says so; an edit to one the server has doesn't.
+    expect(results[2]!.created).toBe(true);
+    expect(push([op({ kind: 'device', op: 'upsert', id: deviceId, fields: { notes: 'Again' } })])[0]!.created).toBeUndefined();
     expect(store.getDevice(deviceId)).toMatchObject({ name: 'Lamp', areaId, tags: [{ id: tagId, name: 'Thread' }] });
   });
 

@@ -40,7 +40,7 @@ export interface SyncSummary {
 export interface MergePreview {
   /** Devices on this phone the server doesn't have. */
   added: number;
-  /** Devices on this phone the server already has (the same code): they become one. */
+  /** Devices on this phone the server already has: the same device, or the same code (combined). */
   combined: number;
   /** Devices on this phone the server refused. */
   refused: number;
@@ -202,8 +202,8 @@ export class SyncEngine {
     results.forEach((r, i) => {
       const op = ops[i]!;
       if (op.kind !== 'device' || op.op !== 'upsert') return;
-      if (r.status === 'applied') preview.added++;
-      else if (r.status === 'merged') preview.combined++;
+      if (r.status === 'applied' && r.created) preview.added++;
+      else if (r.status === 'applied' || r.status === 'merged') preview.combined++;
       else if (r.status === 'invalid') preview.refused++;
     });
     return preview;

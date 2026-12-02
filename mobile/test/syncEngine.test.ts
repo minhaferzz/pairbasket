@@ -261,6 +261,14 @@ describe('connecting a phone that already has a vault', () => {
     expect(server.store.listDevices().map((d) => d.name).sort()).toEqual(['Phone only', 'Server name', 'Server only']);
     expect(server.store.listAreas()).toHaveLength(1);
     expect(fresh.store.getDevice(both.id)).toBeTruthy();
+    // A phone that already has the server's devices (synced before) isn't adding them again.
+    await a.createDevice({ codes: [{ payload: '482-91-358', protocol: 'homekit' }] });
+    await a.sync.run(server.transport);
+    expect(await a.sync.previewMerge(a.store, server.transport)).toEqual({
+      added: 0,
+      combined: a.store.listDevices().length,
+      refused: 0,
+    });
   });
 
   it('leaves the server’s device alone when the phone’s copy of it was in Trash', async () => {
