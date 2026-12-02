@@ -25,6 +25,8 @@ export interface AppConfig {
   autoBackupCron: string;
   autoBackupRetention: number;
   trashRetentionDays: number;
+  /** Most deletion records (tombstones) kept for sync clients; past it, the oldest go. */
+  syncTombstoneMax: number;
   appVersion: string;
   webDistDir: string;
 }
@@ -88,6 +90,9 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     trashRetentionDays:
       overrides.trashRetentionDays ??
       Math.max(1, Math.trunc(Number(process.env.TRASH_RETENTION_DAYS ?? 30)) || 30),
+    syncTombstoneMax:
+      overrides.syncTombstoneMax ??
+      Math.max(100, Math.trunc(Number(process.env.SYNC_TOMBSTONE_MAX ?? 50000)) || 50000),
     appVersion: overrides.appVersion ?? (process.env.APP_VERSION ?? '1.0.0'),
     webDistDir:
       overrides.webDistDir ??

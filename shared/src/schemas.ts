@@ -292,6 +292,8 @@ export const MetaResponseSchema = z.object({
   trashCount: z.number().int().default(0),
   /** Days a deleted device stays in Trash before it is purged for good. */
   trashRetentionDays: z.number().int().default(30),
+  /** The newest sync seq: a sync client is up to date when its cursor has reached it. */
+  syncSeq: z.number().int().default(0),
 });
 export type MetaResponse = z.infer<typeof MetaResponseSchema>;
 

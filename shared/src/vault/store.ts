@@ -207,8 +207,21 @@ export class VaultStore {
     return row ? this.hydrate([row])[0]! : null;
   }
 
-  private requireDevice(id: string): Device {
-    const device = this.getDevice(id);
+  /** Several devices by id, trashed ones too (for sync); missing ids are left out. */
+  getDevices(ids: string[]): Device[] {
+    if (ids.length === 0) return [];
+    const rows: DeviceRow[] = [];
+    for (let i = 0; i < ids.length; i += IN_LIST_MAX) {
+      const chunk = ids.slice(i, i + IN_LIST_MAX);
+      rows.push(
+        ...this.db.all<DeviceRow>(`SELECT ${DEVICE_COLUMNS} FROM devices d WHERE d.id IN (${placeholders(chunk.length)})`, ...chunk)
+      );
+    }
+    return this.hydrate(rows);
+  }
+
+  private requireDevice(id: string, opts: { includeDeleted?: boolean } = {}): Device {
+    const device = this.getDevice(id, opts);
     if (!device) throw new VaultError('NOT_FOUND', 'Device not found');
     return device;
   }
@@ -459,8 +472,12 @@ export class VaultStore {
     return this.getDevice(id)!;
   }
 
-  updateDevice(id: string, input: UpdateDeviceInput): Device {
-    const existing = this.requireDevice(id);
+  /**
+   * Edits a device. `includeDeleted` lets sync edit a device in Trash (it stays there); the
+   * apps only ever edit live ones.
+   */
+  updateDevice(id: string, input: UpdateDeviceInput, opts: { includeDeleted?: boolean } = {}): Device {
+    const existing = this.requireDevice(id, opts);
     const body = UpdateDeviceSchema.parse(input);
 
     // `codes` is the device's full new set: kept codes by id, new ones by payload.
@@ -531,7 +548,7 @@ export class VaultStore {
       }
       if (body.tagNames !== undefined) this.setDeviceTags(id, body.tagNames);
     });
-    return this.getDevice(id)!;
+    return this.getDevice(id, opts)!;
   }
 
   /** Adds one code to a device (the Re-pair view's "Add a code"). */
@@ -965,11 +982,11 @@ export class VaultStore {
   }
 
   /** The tag with this name (ignoring case), created if there is none. */
-  createTag(input: { name: string }): Tag {
+  createTag(input: { name: string }, opts: { id?: string } = {}): Tag {
     const { name } = CreateTagSchema.parse(input);
     const existing = this.db.get<Tag>('SELECT id, name FROM tags WHERE LOWER(name) = LOWER(?)', name);
     if (existing) return existing;
-    const tag = { id: this.newId(), name };
+    const tag = { id: opts.id ?? this.newId(), name };
     this.db.transaction(() => {
       this.db.run('INSERT INTO tags (id, name) VALUES (?, ?)', tag.id, tag.name);
       this.touchLists();

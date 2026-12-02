@@ -281,7 +281,7 @@ describe('Pairing codes for Matter, HomeKit and Z-Wave', () => {
     // The foreign key followed the rename: deleting the area unassigns the device.
     expect((await call(ctx, 'DELETE', '/api/v1/areas/r-kitchen')).status).toBe(200);
     expect((await call(ctx, 'GET', '/api/v1/devices')).body[0].areaId).toBeNull();
-    expect(fs.readdirSync(path.join(dir, 'backups')).some((f) => f.startsWith('pre-migration-v4-to-v5-'))).toBe(true);
+    expect(fs.readdirSync(path.join(dir, 'backups')).some((f) => /^pre-migration-v4-to-v\d+-/.test(f))).toBe(true);
   });
 
   it('documents the code routes in the OpenAPI spec', async () => {

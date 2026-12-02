@@ -140,6 +140,7 @@ All settings are environment variables, and the defaults suit most installs.
 | `AUTO_BACKUP_CRON` | `0 3 * * *` | When to take scheduled snapshots |
 | `AUTO_BACKUP_RETENTION` | `14` | How many scheduled snapshots to keep |
 | `TRASH_RETENTION_DAYS` | `30` | How long deleted devices stay in Trash |
+| `SYNC_TOMBSTONE_MAX` | `50000` | How many deletions are remembered for the mobile app's sync; an app behind the oldest one downloads everything again |
 | `PUID` / `PGID` | `99` / `100` | Owner of the files in `/data` |
 | `TZ` | `America/Chicago` | Time zone for schedules and timestamps |
 | `PORT` / `HTTPS_PORT` | `3000` / `3443` | Ports inside the container |
@@ -157,7 +158,7 @@ The app keeps a copy of your devices, so codes open and copy without the server.
 Interactive docs are at `/api/docs`, and the OpenAPI 3.1 spec at `/api/v1/openapi.json`, so you can generate a typed client from it. Apps authenticate with `Authorization: Bearer <key>`.
 
 - **Codes.** Each device has a `codes` array, primary first and never empty. Create a device with `codes: [{ "payload": "MT:…" }]`, where `payload` is a scanned QR payload or typed digits (read by length unless you add `"protocol"`). `PATCH /api/v1/devices/{id}` with `codes` replaces the set: keep a code with `{ "id" }`, add one with `{ "payload" }`. `POST` and `DELETE /api/v1/devices/{id}/codes` add or remove a single code. `POST /api/v1/parse` checks a code without saving it, and `POST /api/v1/devices/merge` folds devices into one.
-- **Sync.** `GET /api/v1/meta` returns `lastModified`. `GET /api/v1/devices?updatedSince=<time>` returns what changed, including deleted devices (with `deletedAt` set). An app offline for longer than the Trash retention should do a full sync.
+- **Sync.** For an app that keeps its own copy: `GET /api/v1/sync/pull?since=<seq>` returns every device, area, category and tag changed after that number, and the ones deleted for good, a page at a time. `POST /api/v1/sync/push` applies the app's changes in order and answers each (`applied`, `merged` into an existing record, `gone`, or `invalid`); a retried push is answered the same way, never applied twice. `GET /api/v1/meta` returns `syncSeq`. The older `GET /api/v1/devices?updatedSince=<time>` still works. `SYNC_TOMBSTONE_MAX` (default 50,000) caps how many deletions are remembered for apps.
 - **Search.** `GET /api/v1/devices` accepts `q`, `unsorted=true`, `areaId`, `categoryId`, `tag`, `status` and `protocol`.
 - **Deleting** moves devices to Trash. `POST /api/v1/trash/{id}/restore` brings one back.
 - **Errors** look like `{ "error": { "code", "message", "details" } }`, for example `409 DUPLICATE_PAYLOAD`, `422 INVALID_PAIRING_CODE`, `422 LAST_CODE`, `401 UNAUTHORIZED` or `429 TOO_MANY_ATTEMPTS`. Unexpected errors include an `errorId` that matches a line in the container log.

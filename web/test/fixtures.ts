@@ -71,6 +71,7 @@ export function makeMeta(overrides: Partial<MetaResponse> = {}): MetaResponse {
     publicHttpsPort: null,
     trashCount: 0,
     trashRetentionDays: 30,
+    syncSeq: 0,
     ...overrides,
   };
 }
