@@ -174,9 +174,10 @@ export default function DevicesScreen() {
         }
         current.data.push(toItem(d));
       }
-    } else {
+    } else if (visible.length) {
       out.push({ title: queue.length && !selecting ? 'Saved' : null, data: visible.map(toItem) });
     }
+    // No sections at all, so SectionList shows its empty state ("No devices yet" or "Nothing matches").
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, queue, sortBy, areaName, categoryName, selecting, selectedIds]);

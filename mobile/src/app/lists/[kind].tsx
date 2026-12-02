@@ -170,6 +170,7 @@ export default function ListScreen() {
       <Stack.Screen options={{ title: copy.title }} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <FlatList
+          contentInsetAdjustmentBehavior="automatic"
           data={items}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.content}

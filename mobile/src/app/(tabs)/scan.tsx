@@ -247,7 +247,9 @@ export default function ScanScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    // The bottom edge too: on iOS 26 the tab bar floats over the screen, and its height is part of
+    // the bottom safe area, so the panel's buttons sit above it instead of under it.
+    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       {focused ? (
         <Scanner
           hint="Point at the QR on the sticker or box"
