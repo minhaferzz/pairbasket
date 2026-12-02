@@ -20,6 +20,8 @@ RUN npm ci --ignore-scripts
 COPY shared ./shared
 COPY server ./server
 COPY web ./web
+# The web build writes its third-party notices (licenses.txt) with these.
+COPY scripts ./scripts
 
 RUN npm run build
 
@@ -63,6 +65,9 @@ COPY --from=builder /app/server/package.json ./server/package.json
 COPY --from=builder /app/server/dist ./server/dist
 COPY --from=builder /app/web/dist ./web/dist
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+# PairBasket's own license and notice. The bundled packages' notices are in web/dist/licenses.txt,
+# and the server's node_modules keep their own license files.
+COPY LICENSE NOTICE ./
 
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh && mkdir -p /data
 

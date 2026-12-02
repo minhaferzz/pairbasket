@@ -50,6 +50,9 @@ interface SettingsPageProps {
   onChanged: () => void;
 }
 
+/** Where PairBasket's source lives (also in the README and the store listing). */
+const SOURCE_URL = 'https://github.com/minhaferzz/pairbasket';
+
 const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: string }[] = [
   {
     key: 'general',
@@ -373,6 +376,35 @@ export function SettingsPage({
               );
             })}
           </ul>
+          <p className="mt-4 px-1 md:px-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            PairBasket is open source under the{' '}
+            <a
+              href="https://www.apache.org/licenses/LICENSE-2.0"
+              target="_blank"
+              rel="noreferrer"
+              className="underline hover:text-brand-600 dark:hover:text-brand-400"
+            >
+              Apache License 2.0
+            </a>
+            .{' '}
+            <a
+              href={SOURCE_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="underline hover:text-brand-600 dark:hover:text-brand-400"
+            >
+              Source code
+            </a>
+            {' · '}
+            <a
+              href="/licenses.txt"
+              target="_blank"
+              rel="noreferrer"
+              className="underline hover:text-brand-600 dark:hover:text-brand-400"
+            >
+              Open source licenses
+            </a>
+          </p>
         </nav>
 
         <section

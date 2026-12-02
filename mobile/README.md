@@ -64,6 +64,7 @@ npm run build --workspace=shared   # from the repo root: the app bundles shared/
 cd mobile
 npm install
 npm test                           # Vitest
+npm run licenses                   # after changing dependencies: Settings › About's notices
 npm run typecheck
 npx expo lint
 npx expo run:ios                   # or run:android; needs Xcode / Android Studio
