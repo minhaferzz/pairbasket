@@ -101,9 +101,7 @@ export default function SettingsScreen() {
           Settings
         </Text>
 
-        <Section
-          title="Connection"
-          footer="Home is tried first, then away (such as Tailscale). Codes open without the server, and devices saved offline sync on their own.">
+        <Section title="Connection">
           <View style={styles.status}>
             <View style={{ flex: 1, gap: 3 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -144,7 +142,7 @@ export default function SettingsScreen() {
           {waiting ? <Row label="Waiting to sync" value={String(waiting)} last /> : null}
         </Section>
 
-        <Section title="General" footer="The lookup applies to everyone using this PairBasket, on the web too.">
+        <Section title="General">
           <View style={styles.themeRow}>
             <Text style={styles.themeLabel}>Theme</Text>
             <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Theme">
@@ -188,7 +186,7 @@ export default function SettingsScreen() {
         </Section>
 
         {route ? (
-          <Section footer="Every route, to try out or build on. The OpenAPI spec is at /api/v1/openapi.json.">
+          <Section>
             <Row
               label="API docs"
               value={`${route.url.replace(/^https?:\/\//, '')}/api/docs`}
