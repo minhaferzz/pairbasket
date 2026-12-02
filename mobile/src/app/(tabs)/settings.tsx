@@ -132,6 +132,18 @@ export default function SettingsScreen() {
           </Row>
         </Section>
 
+        <Section title="Data">
+          <Row label="Areas" value={String(snapshot.areas.length)} onPress={() => router.push('/lists/areas')} />
+          <Row
+            label="Categories"
+            value={String(snapshot.categories.length)}
+            onPress={() => router.push('/lists/categories')}
+          />
+          <Row label="Tags" value={String(snapshot.tags.length)} onPress={() => router.push('/lists/tags')} />
+          <Row label="Backups" onPress={() => router.push('/backups')} />
+          <Row label="Trash" onPress={() => router.push('/trash')} last />
+        </Section>
+
         <Section title="Connection">
           <View style={styles.status}>
             <View style={{ flex: 1, gap: 3 }}>
@@ -168,33 +180,14 @@ export default function SettingsScreen() {
             label="Away address"
             value={connection?.awayUrl ? connection.awayUrl.replace(/^https?:\/\//, '') : 'Add'}
             onPress={() => setEditing('away')}
-            last={!waiting}
           />
-          {waiting ? <Row label="Waiting to sync" value={String(waiting)} last /> : null}
-        </Section>
-
-        <Section>
-          <Row label="Areas" value={String(snapshot.areas.length)} onPress={() => router.push('/lists/areas')} />
+          {waiting ? <Row label="Waiting to sync" value={String(waiting)} /> : null}
           <Row
-            label="Categories"
-            value={String(snapshot.categories.length)}
-            onPress={() => router.push('/lists/categories')}
+            label="API docs"
+            onPress={() => void WebBrowser.openBrowserAsync(`${route?.url ?? connection?.serverUrl}/api/docs`)}
+            last
           />
-          <Row label="Tags" value={String(snapshot.tags.length)} onPress={() => router.push('/lists/tags')} />
-          <Row label="Backups" onPress={() => router.push('/backups')} />
-          <Row label="Trash" onPress={() => router.push('/trash')} last />
         </Section>
-
-        {route ? (
-          <Section>
-            <Row
-              label="API docs"
-              value={`${route.url.replace(/^https?:\/\//, '')}/api/docs`}
-              onPress={() => void WebBrowser.openBrowserAsync(`${route.url}/api/docs`)}
-              last
-            />
-          </Section>
-        ) : null}
 
         <Section title="Security" footer="Your key is kept in the phone’s secure storage.">
           <Row label={`Require ${Platform.OS === 'ios' ? 'Face ID' : 'unlock'}`} last>
