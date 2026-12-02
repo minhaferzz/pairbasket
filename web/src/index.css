@@ -19,10 +19,44 @@
   --color-brand-900: #052e16;
 
   /*
-   * Dark mode's greys: neutral, like the brand's ink (#27272a), darkest last.
-   * 900 the page, 850 cards and the header, 800 raised panels and inputs, 750 their hover,
+   * Dark mode's greys, lightest first, with a faint green tint (hue 150; the middle number
+   * is how strong it is). 900 the page, 850 cards and the header, 800 raised panels and inputs, 750 their hover,
    * 700 borders, 650 hover fills, 600 and 500 stronger borders. 950 is Flip through's backdrop.
    */
+  --color-night-500: oklch(44.2% 0.012 150);
+  --color-night-600: oklch(37.0% 0.012 150);
+  --color-night-650: oklch(30.3% 0.008 150);
+  --color-night-700: oklch(27.4% 0.008 150);
+  --color-night-750: oklch(25.8% 0.008 150);
+  --color-night-800: oklch(24.1% 0.008 150);
+  --color-night-850: oklch(21.0% 0.008 150);
+  --color-night-900: oklch(15.5% 0.008 150);
+  --color-night-950: oklch(11.6% 0.008 150);
+}
+
+/*
+ * Tailwind's slate greys (used for text, borders and fills throughout) lean blue, which
+ * fights the green. Point them at the same faintly green greys, in both modes.
+ */
+:root {
+  --color-slate-50: oklch(98.5% 0.004 150);
+  --color-slate-100: oklch(96.7% 0.004 150);
+  --color-slate-200: oklch(92.0% 0.006 150);
+  --color-slate-300: oklch(87.1% 0.006 150);
+  --color-slate-400: oklch(71.2% 0.012 150);
+  --color-slate-500: oklch(55.2% 0.012 150);
+  --color-slate-600: oklch(44.2% 0.012 150);
+  --color-slate-700: oklch(37.0% 0.012 150);
+  --color-slate-800: oklch(27.4% 0.008 150);
+  --color-slate-900: oklch(21.0% 0.008 150);
+  --color-slate-950: oklch(14.1% 0.008 150);
+}
+
+/*
+ * The plain neutral greys, kept in case the green tint goes. To use them, add
+ * class="greys-neutral" to <html> in index.html. Same lightness as the tinted set.
+ */
+:root.greys-neutral {
   --color-night-500: #52525b;
   --color-night-600: #3f3f46;
   --color-night-650: #2e2e33;
@@ -32,13 +66,6 @@
   --color-night-850: #18181b;
   --color-night-900: #0c0c0e;
   --color-night-950: #050506;
-}
-
-/*
- * Tailwind's slate greys (used for text, borders and fills throughout) lean blue, which
- * fights the green. Point them at neutral greys, in both modes, to match the night scale.
- */
-:root {
   --color-slate-50: #fafafa;
   --color-slate-100: #f4f4f5;
   --color-slate-200: #e4e4e7;
