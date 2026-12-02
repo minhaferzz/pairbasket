@@ -4,7 +4,8 @@ Thanks for helping. PairBasket keeps smart-home pairing codes (Matter, HomeKit, 
 web app and an iPhone/Android app. This guide covers setting up, the checks a pull request has to pass, and how the
 code is organized.
 
-Found a security problem? Please don't open an issue: see [SECURITY.md](SECURITY.md).
+Found a security problem? Please don't open an issue: see [SECURITY.md](SECURITY.md). Everyone taking part is
+expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## The repo
 

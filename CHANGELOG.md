@@ -30,7 +30,7 @@ The first public release, in preparation.
   permission.
 - Open-source notices in the web app, the Docker image and the mobile app.
 - Contributor setup: CI for every pull request (mobile included), ESLint and Prettier, `CONTRIBUTING.md`,
-  `SECURITY.md`, issue templates and Dependabot.
+  `SECURITY.md`, a Code of Conduct, issue templates and Dependabot.
 
 ### Security
 

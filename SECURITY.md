@@ -10,7 +10,8 @@ Please report it privately, not in a public issue:
 1. Open the repository's **Security** tab.
 2. Choose **Report a vulnerability**.
 
-That sends a private report that only the maintainers can see.
+That sends a private report that only the maintainers can see. If you'd rather not use GitHub, email
+**security@pairbasket.com** instead.
 
 Include what you can:
 
