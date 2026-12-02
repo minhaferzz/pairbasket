@@ -122,9 +122,23 @@ describe('LocalVault', () => {
   it('exports and imports its own backup', async () => {
     const vault = open();
     await vault.createDevice({ name: 'Lamp', codes: [{ payload: CHIP_QR }] });
-    const bundle = vault.exportBundle('test');
+    const backup = vault.exportFile('json', 'test', '2026-12-02');
+    expect(backup).toMatchObject({ filename: 'pairbasket-export-2026-12-02.json', mimeType: 'application/json' });
     const other = open();
-    expect(await other.importBundle(bundle, { dryRun: false, strategy: 'skip' })).toMatchObject({ added: 1 });
+    expect(await other.importBundle(JSON.parse(backup.text), { dryRun: false, strategy: 'skip' })).toMatchObject({
+      added: 1,
+    });
     expect(other.snapshot().devices[0]!.name).toBe('Lamp');
+
+    const csv = vault.exportFile('csv', 'test', '2026-12-02');
+    expect(csv.filename).toBe('pairbasket-codes-2026-12-02.csv');
+    expect(csv.text.split('\r\n')[1]).toContain('Lamp,');
+  });
+
+  it('says plainly when a file isn’t a backup', async () => {
+    const err = await open()
+      .importBundle({ hello: 'world' }, { dryRun: true, strategy: 'skip' })
+      .catch((e) => e);
+    expect(err.message).toBe('That file isn’t a PairBasket backup. Choose a .json file made by Download a copy.');
   });
 });

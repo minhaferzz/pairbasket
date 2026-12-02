@@ -1,4 +1,5 @@
-import { parsePairingInput, type Device, type ParseResponse, type Protocol } from '@pairbasket/shared';
+import { lookupIdsFor, parsePairingInput, type Device, type ParseResponse, type Protocol } from '@pairbasket/shared';
+import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import { addNetworkStateListener } from 'expo-network';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -22,10 +23,11 @@ import {
   type TrashedDevice,
   type UpdateDeviceInput,
 } from './lib/api';
+import { lookupDcl } from './lib/dcl';
 import { prepareVaultDb } from './lib/localDb';
 import { LocalVault } from './lib/localVault';
 import { findServer, type Route } from './lib/route';
-import { downloadAndShare } from './lib/serverFiles';
+import { downloadAndShare, shareTextFile } from './lib/serverFiles';
 import * as store from './lib/storage';
 import {
   EMPTY_SNAPSHOT,
@@ -158,6 +160,11 @@ interface VaultContextValue {
   restoreBackup: (bundle: unknown, opts: { dryRun: boolean; strategy: 'skip' | 'overwrite' }) => Promise<ImportSummary>;
   /** Downloads a file from the server (a backup or an export) and opens the share sheet. */
   shareServerFile: (path: string, filename: string, mimeType: string) => Promise<void>;
+  /** Saves a copy of the phone's vault (backup .json or spreadsheet .csv) through the share sheet. */
+  sharePhoneCopy: (format: 'json' | 'csv') => Promise<void>;
+  /** With the vault on the phone: whether new Matter devices get their maker and model from the CSA's list. */
+  phoneLookup: boolean;
+  setPhoneLookup: (on: boolean) => Promise<void>;
   removeQueued: (localId: string) => Promise<void>;
   addQueuedToExisting: (localId: string) => Promise<Device | null>;
 }
@@ -191,6 +198,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const routeRef = useRef<Route | null>(null);
   // The vault on this phone, used whenever no server is connected. Opened once, on load.
   const localRef = useRef<LocalVault | null>(null);
+  const [phoneLookup, setPhoneLookupState] = useState(true);
+  const phoneLookupRef = useRef(true);
 
   const applyRoute = useCallback((next: Route | null) => {
     routeRef.current = next;
@@ -311,6 +320,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       const local = new LocalVault(prepareVaultDb(openDatabaseSync('vault.db')), (n) => Crypto.getRandomBytes(n));
       local.purgeExpired();
       localRef.current = local;
+      const prefs = await store.loadPrefs();
+      phoneLookupRef.current = prefs.lookupMakerModel;
+      setPhoneLookupState(prefs.lookupMakerModel);
       const saved = await store.loadConnection();
       connectionRef.current = saved;
       setConnection(saved);
@@ -431,7 +443,15 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       const phone = localVault();
       if (phone) {
         const owner = phone.store.findCodeOwner(local);
-        return { ...base, duplicateDeviceId: owner?.deviceId ?? null, duplicateBlocking: owner?.blocking ?? false };
+        const ids = local.protocol === 'matter' ? lookupIdsFor([{ payload: local.qrPayload ?? local.manualCode }]) : null;
+        const names = ids && phoneLookupRef.current ? await lookupDcl(ids.vendorId, ids.productId) : null;
+        return {
+          ...base,
+          suggestedName: names?.productName ?? null,
+          manufacturer: names?.vendorName ?? null,
+          duplicateDeviceId: owner?.deviceId ?? null,
+          duplicateBlocking: owner?.blocking ?? false,
+        };
       }
       // The copy on the phone catches most duplicates even offline.
       const digits = local.manualCode.replace(/\D/g, '');
@@ -473,7 +493,15 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const saveNewDevice = useCallback(
     async (input: CreateDeviceInput, codes: PendingCode[]): Promise<SaveResult> => {
       const phone = localVault();
-      if (phone) return { kind: 'saved', device: await onPhone(phone, (v) => v.createDevice(input)) };
+      if (phone) {
+        // As on the server: maker and model from the CSA's list when they weren't typed.
+        const ids = lookupIdsFor(input.codes);
+        const lookup =
+          ids && phoneLookupRef.current && (!input.manufacturer?.trim() || !input.model?.trim())
+            ? await lookupDcl(ids.vendorId, ids.productId)
+            : null;
+        return { kind: 'saved', device: await onPhone(phone, (v) => v.createDevice(input, lookup)) };
+      }
       try {
         const device = await reach(async () => (await ensureApi()).createDevice(input));
         await upsertDevice(device);
@@ -719,6 +747,19 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
 
 
+  const sharePhoneCopy = useCallback(async (format: 'json' | 'csv') => {
+    const phone = localRef.current;
+    if (!phone) throw new Error('The vault isn’t open yet.');
+    const file = phone.exportFile(format, Constants.expoConfig?.version ?? 'mobile');
+    await shareTextFile(file.text, file.filename, file.mimeType);
+  }, []);
+
+  const setPhoneLookup = useCallback(async (on: boolean) => {
+    phoneLookupRef.current = on;
+    setPhoneLookupState(on);
+    await store.savePrefs({ lookupMakerModel: on });
+  }, []);
+
   const removeQueued = useCallback(
     async (localId: string) => {
       await commitQueue(queueRef.current.filter((q) => q.localId !== localId));
@@ -776,6 +817,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       backUpNow,
       restoreBackup,
       shareServerFile,
+      sharePhoneCopy,
+      phoneLookup,
+      setPhoneLookup,
       removeQueued,
       addQueuedToExisting,
     }),
@@ -815,6 +859,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       backUpNow,
       restoreBackup,
       shareServerFile,
+      sharePhoneCopy,
+      phoneLookup,
+      setPhoneLookup,
       removeQueued,
       addQueuedToExisting,
     ],

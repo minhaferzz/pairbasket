@@ -24,6 +24,16 @@ export async function downloadAndShare(
   await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: filename });
 }
 
+/** Writes a file made on the phone (a copy of its vault) to the cache and opens the share sheet. */
+export async function shareTextFile(text: string, filename: string, mimeType: string): Promise<void> {
+  const file = new File(Paths.cache, filename);
+  if (file.exists) file.delete();
+  file.create();
+  file.write(text);
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing isn’t available on this phone.');
+  await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: filename });
+}
+
 /** Lets the person choose a backup file, and reads it. Null when they cancel. */
 export async function chooseBackupFile(): Promise<{ name: string; text: string } | null> {
   // Loaded here rather than at the top: an app built before the picker was added would

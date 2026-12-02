@@ -29,6 +29,7 @@ import {
   UpdateDeviceSchema,
   UpdateAreaSchema,
   VaultError,
+  buildCodesCsv,
   lookupIdsFor,
   parsePairingInput,
   ProtocolSchema,
@@ -52,7 +53,6 @@ import {
 } from './middleware/auth.js';
 import { BackupService } from './services/backup.js';
 import { DclService } from './services/dcl.js';
-import { buildCodesCsv } from './services/csvExport.js';
 import { VaultMirrorService } from './services/mirror.js';
 import { TrashService } from './services/trash.js';
 

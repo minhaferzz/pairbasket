@@ -44,11 +44,16 @@ const DOWNLOADS = [
 /**
  * Settings › Backups, as on the web app: the server's automatic backups (and one made now),
  * a copy to download, and restoring from a backup file. Downloads open the share sheet.
+ * With the vault on the phone there's no schedule: copies are made here, and restoring fills
+ * the phone's vault.
  */
 export default function BackupsScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const { getServerSettings, listBackups, backUpNow, restoreBackup, shareServerFile } = useVault();
+  const { mode, getServerSettings, listBackups, backUpNow, restoreBackup, shareServerFile, sharePhoneCopy } = useVault();
+  const onPhone = mode === 'local';
+  // The phone makes the backup and the spreadsheet itself; it keeps no photos to zip yet.
+  const downloads = onPhone ? DOWNLOADS.filter((d) => d.format !== 'zip') : DOWNLOADS;
   const [settings, setSettings] = useState<ServerSettings | null>(null);
   const [backups, setBackups] = useState<BackupLogItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +66,10 @@ export default function BackupsScreen() {
   const [preview, setPreview] = useState<ImportSummary | null>(null);
 
   const load = useCallback(async () => {
+    if (onPhone) {
+      setError(null);
+      return;
+    }
     try {
       const [s, list] = await Promise.all([getServerSettings(), listBackups()]);
       setSettings(s);
@@ -75,7 +84,7 @@ export default function BackupsScreen() {
             : 'Couldn’t load backups.',
       );
     }
-  }, [getServerSettings, listBackups]);
+  }, [getServerSettings, listBackups, onPhone]);
 
   useEffect(() => {
     // Loading on open is the point of this screen; the state is set after the request.
@@ -197,77 +206,91 @@ export default function BackupsScreen() {
       {error ? <Text style={styles.warning}>{error}</Text> : null}
       {message ? <Text style={styles.message}>{message}</Text> : null}
 
-      <Text style={styles.heading}>Automatic backups</Text>
-      <View style={styles.card}>
-        <Text style={styles.body}>
-          {settings
-            ? `${describeSchedule(settings.autoBackupCron)}, the server saves a backup and keeps the newest ${settings.autoBackupRetention}.`
-            : 'The server saves a backup on a schedule.'}
-        </Text>
-        <Button
-          title={busy === 'now' ? 'Backing up…' : 'Back up now'}
-          tone="primary"
-          busy={busy === 'now'}
-          disabled={!!busy || !!error}
-          onPress={() => void makeBackup()}
-        />
-        {backups === null && !error ? (
-          <ActivityIndicator color={colors.textMuted} />
-        ) : listed.length === 0 ? (
-          <Text style={styles.sub}>No backups yet.</Text>
-        ) : (
-          <View>
-            {shown.map((b) => {
-              const size = formatSize(b.sizeBytes);
-              return (
-                <View key={b.id} style={styles.backupRow}>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={styles.backupWhen}>{formatWhen(b.createdAt)}</Text>
-                    {b.status === 'success' ? (
-                      <Text style={styles.sub}>
-                        {b.kind === 'scheduled' ? 'Automatic' : 'Made by hand'}
-                        {size ? ` · ${size}` : ''}
-                      </Text>
-                    ) : (
-                      <View style={{ flexDirection: 'row', gap: 4, alignItems: 'flex-start' }}>
-                        <AlertCircle size={14} color={colors.red} style={{ marginTop: 2 }} />
-                        <Text style={[styles.sub, { color: colors.red, flex: 1 }]}>
-                          Failed{b.errorMessage ? `: ${b.errorMessage}` : ''}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                  {b.available ? (
-                    busy === b.id ? (
-                      <ActivityIndicator color={colors.accentText} />
-                    ) : (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Download the backup from ${formatWhen(b.createdAt)}`}
-                        hitSlop={8}
-                        disabled={!!busy}
-                        onPress={() => downloadBackup(b)}
-                        style={styles.iconButton}>
-                        <Download size={20} color={colors.accentText} />
-                      </Pressable>
-                    )
-                  ) : null}
-                </View>
-              );
-            })}
-            {listed.length > FIRST ? (
-              <Pressable accessibilityRole="button" onPress={() => setShowAll((v) => !v)} style={{ paddingTop: 10 }}>
-                <Text style={styles.link}>{showAll ? 'Show fewer' : `Show all ${listed.length}`}</Text>
-              </Pressable>
-            ) : null}
+      {onPhone ? (
+        <>
+          <Text style={styles.heading}>Keep a copy</Text>
+          <View style={styles.card}>
+            <Text style={styles.body}>
+              Your codes are saved only on this phone. Now and then, save a Backup .json below to Files or a cloud
+              drive, so a lost or reset phone doesn’t take them with it.
+            </Text>
           </View>
-        )}
-        <Text style={styles.sub}>Change the schedule with AUTO_BACKUP_CRON and AUTO_BACKUP_RETENTION on the container.</Text>
-      </View>
+        </>
+      ) : (
+        <>
+          <Text style={styles.heading}>Automatic backups</Text>
+          <View style={styles.card}>
+            <Text style={styles.body}>
+              {settings
+                ? `${describeSchedule(settings.autoBackupCron)}, the server saves a backup and keeps the newest ${settings.autoBackupRetention}.`
+                : 'The server saves a backup on a schedule.'}
+            </Text>
+            <Button
+              title={busy === 'now' ? 'Backing up…' : 'Back up now'}
+              tone="primary"
+              busy={busy === 'now'}
+              disabled={!!busy || !!error}
+              onPress={() => void makeBackup()}
+            />
+            {backups === null && !error ? (
+              <ActivityIndicator color={colors.textMuted} />
+            ) : listed.length === 0 ? (
+              <Text style={styles.sub}>No backups yet.</Text>
+            ) : (
+              <View>
+                {shown.map((b) => {
+                  const size = formatSize(b.sizeBytes);
+                  return (
+                    <View key={b.id} style={styles.backupRow}>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={styles.backupWhen}>{formatWhen(b.createdAt)}</Text>
+                        {b.status === 'success' ? (
+                          <Text style={styles.sub}>
+                            {b.kind === 'scheduled' ? 'Automatic' : 'Made by hand'}
+                            {size ? ` · ${size}` : ''}
+                          </Text>
+                        ) : (
+                          <View style={{ flexDirection: 'row', gap: 4, alignItems: 'flex-start' }}>
+                            <AlertCircle size={14} color={colors.red} style={{ marginTop: 2 }} />
+                            <Text style={[styles.sub, { color: colors.red, flex: 1 }]}>
+                              Failed{b.errorMessage ? `: ${b.errorMessage}` : ''}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      {b.available ? (
+                        busy === b.id ? (
+                          <ActivityIndicator color={colors.accentText} />
+                        ) : (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Download the backup from ${formatWhen(b.createdAt)}`}
+                            hitSlop={8}
+                            disabled={!!busy}
+                            onPress={() => downloadBackup(b)}
+                            style={styles.iconButton}>
+                            <Download size={20} color={colors.accentText} />
+                          </Pressable>
+                        )
+                      ) : null}
+                    </View>
+                  );
+                })}
+                {listed.length > FIRST ? (
+                  <Pressable accessibilityRole="button" onPress={() => setShowAll((v) => !v)} style={{ paddingTop: 10 }}>
+                    <Text style={styles.link}>{showAll ? 'Show fewer' : `Show all ${listed.length}`}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            )}
+            <Text style={styles.sub}>Change the schedule with AUTO_BACKUP_CRON and AUTO_BACKUP_RETENTION on the container.</Text>
+          </View>
+        </>
+      )}
 
       <Text style={styles.heading}>Download a copy</Text>
       <View style={[styles.card, { padding: 0, gap: 0 }]}>
-        {DOWNLOADS.map((d, i) => (
+        {downloads.map((d, i) => (
           <Pressable
             key={d.format}
             accessibilityRole="button"
@@ -275,12 +298,14 @@ export default function BackupsScreen() {
             disabled={!!busy || !!error}
             onPress={() =>
               void run(d.format, 'Couldn’t download the copy', () =>
-                shareServerFile(`/api/v1/export?format=${d.format}`, `pairbasket-export-${today()}${d.type}`, d.mime),
+                onPhone && d.format !== 'zip'
+                  ? sharePhoneCopy(d.format)
+                  : shareServerFile(`/api/v1/export?format=${d.format}`, `pairbasket-export-${today()}${d.type}`, d.mime),
               )
             }
             style={({ pressed }) => [
               styles.downloadRow,
-              i < DOWNLOADS.length - 1 && styles.divider,
+              i < downloads.length - 1 && styles.divider,
               pressed && { backgroundColor: colors.menuPressed },
             ]}>
             <d.Icon size={20} color={colors.accentText} />

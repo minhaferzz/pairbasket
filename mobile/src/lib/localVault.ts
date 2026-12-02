@@ -1,5 +1,6 @@
 import {
   VaultError,
+  buildCodesCsv,
   VaultStore,
   uuidv7,
   type Device,
@@ -158,10 +159,32 @@ export class LocalVault {
 
   /** Restores a backup file into this phone's vault. Throws for a file that isn't an export. */
   importBundle(bundle: unknown, opts: { dryRun: boolean; strategy: 'skip' | 'overwrite' }): Promise<ImportSummary> {
-    return this.act(() => this.store.importBundle(bundle, opts));
+    return this.act(() => {
+      try {
+        return this.store.importBundle(bundle, opts);
+      } catch (err) {
+        // The file's shape is checked first; a JSON file that isn't an export fails there.
+        if (err instanceof Error && err.name === 'ZodError') {
+          throw new Error('That file isn’t a PairBasket backup. Choose a .json file made by Download a copy.');
+        }
+        throw err;
+      }
+    });
   }
 
   exportBundle(appVersion: string) {
     return this.store.exportBundle(appVersion);
+  }
+
+  /** A copy of the vault as a file: the backup (.json, restorable) or a spreadsheet (.csv). */
+  exportFile(format: 'json' | 'csv', appVersion: string, today = new Date().toISOString().slice(0, 10)) {
+    const bundle = this.store.exportBundle(appVersion);
+    return format === 'json'
+      ? {
+          text: `${JSON.stringify(bundle, null, 2)}\n`,
+          filename: `pairbasket-export-${today}.json`,
+          mimeType: 'application/json',
+        }
+      : { text: buildCodesCsv(bundle), filename: `pairbasket-codes-${today}.csv`, mimeType: 'text/csv' };
   }
 }

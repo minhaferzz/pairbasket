@@ -39,6 +39,8 @@ export default function SettingsScreen() {
     lastSyncError,
     getServerSettings,
     updateServerSettings,
+    phoneLookup,
+    setPhoneLookup,
   } = useVault();
   // Server-wide settings (the same switches as the web app's Settings › General); null until read.
   const [lookup, setLookup] = useState<boolean | null>(null);
@@ -103,7 +105,13 @@ export default function SettingsScreen() {
           Settings
         </Text>
 
-        <Section title="General">
+        <Section
+          title="General"
+          footer={
+            mode === 'local'
+              ? 'Look up maker and model sends only the maker and product numbers from a Matter code to the CSA’s public product list, never the code itself.'
+              : undefined
+          }>
           <View style={styles.themeRow}>
             <Text style={styles.themeLabel}>Theme</Text>
             <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Theme">
@@ -133,7 +141,18 @@ export default function SettingsScreen() {
                 accessibilityHint="For new Matter devices, from the CSA’s public product list"
               />
             </Row>
-          ) : null}
+          ) : (
+            <Row label="Look up maker and model" last>
+              <Switch
+                trackColor={{ false: colors.switchOff, true: colors.accent }}
+                thumbColor="#ffffff"
+                value={phoneLookup}
+                onValueChange={(v) => void setPhoneLookup(v)}
+                accessibilityLabel="Look up maker and model"
+                accessibilityHint="For new Matter devices, from the CSA’s public product list"
+              />
+            </Row>
+          )}
         </Section>
 
         <Section title="Data">

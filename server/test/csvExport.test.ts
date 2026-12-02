@@ -1,11 +1,10 @@
-import { encodeHomeKitQr, encodeZWaveQr } from '@pairbasket/shared';
+import { csvCell, encodeHomeKitQr, encodeZWaveQr } from '@pairbasket/shared';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createPairBasketServer, type ServerContext } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
-import { csvCell } from '../src/services/csvExport.js';
 
 const CHIP_QR = 'MT:Y.K9042C00KA0648G00';
 const HK_QR = encodeHomeKitQr({ setupCode: '482-91-357', setupId: 'AB12', category: 7 });

@@ -1,4 +1,5 @@
-import { PROTOCOL_LABELS, decodeStoredCode, type ExportBundle } from '@pairbasket/shared';
+import { PROTOCOL_LABELS, decodeStoredCode } from './codes.js';
+import type { ExportBundle } from './schemas.js';
 
 /**
  * Every code in the vault as a spreadsheet: one row per code, so a device with Matter and
