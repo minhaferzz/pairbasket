@@ -42,6 +42,8 @@ export interface CheckedCode {
   /** From the server's vendor/product lookup; null offline. */
   suggestedName: string | null;
   manufacturer: string | null;
+  /** From a Matter QR code's optional serial-number field. */
+  serialNumber: string | null;
   /** A saved device that already holds this code. */
   duplicateDeviceId: string | null;
   duplicateBlocking: boolean;
@@ -345,6 +347,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         qrPayload: local.qrPayload,
         suggestedName: null,
         manufacturer: null,
+        serialNumber: local.protocol === 'matter' && local.decoded.kind === 'qr' ? (local.decoded.serialNumber ?? null) : null,
         duplicateDeviceId: null,
         duplicateBlocking: false,
         checkedOnline: false,

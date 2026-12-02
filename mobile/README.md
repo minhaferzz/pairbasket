@@ -34,6 +34,12 @@ your devices on the phone so codes open offline, and queues devices added while 
   photo** reads the QR from a photo already on the phone (a sticker photographed before the
   device went in, a screenshot); with several pairing codes in one photo it asks which.
   Only QR codes can be read from a photo; printed digits go in Type code.
+- **Scan several devices:** a switch on the Scan tab for a box of new devices. Each sticker
+  (camera or Choose photo) is saved as soon as it's read, without a name, into the area
+  chosen under **Put them in**; the maker and model come from the server's lookup when it can
+  be reached. Codes already saved, or already waiting to sync, are skipped. **N saved ·
+  Review** opens Devices showing Incomplete, where they wait for names. Typed codes still
+  go to the New device screen, as in the web app. Offline, each one joins the queue.
 - **Offline:** the copy refreshes on launch, when the app returns to the front, when the
   network comes back and on pull to refresh (only changed devices are fetched). Offline,
   everything can be viewed and copied; editing needs the server. New devices saved
