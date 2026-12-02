@@ -14,6 +14,8 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       listBackups: vi.fn(),
       listTrash: vi.fn(),
       listPhoneKeys: vi.fn(),
+      createPairing: vi.fn(),
+      endPairing: vi.fn(),
       restoreDevices: vi.fn(),
       purgeTrashedDevice: vi.fn(),
       emptyTrash: vi.fn(),
@@ -50,6 +52,7 @@ beforeEach(() => {
   });
   vi.mocked(api.listBackups).mockResolvedValue([]);
   vi.mocked(api.listPhoneKeys).mockResolvedValue([]);
+  vi.mocked(api.endPairing).mockResolvedValue({ ok: true });
   vi.mocked(api.listTrash).mockResolvedValue([lamp, plug]);
   confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
@@ -81,8 +84,8 @@ function renderSettings(devices = [makeDevice()]) {
       />
     );
   }
-  render(<Page />);
-  return { onChanged, onClose, onThemeChange, user: userEvent.setup() };
+  const { unmount } = render(<Page />);
+  return { onChanged, onClose, onThemeChange, unmount, user: userEvent.setup() };
 }
 
 const nav = () => within(screen.getByRole('navigation', { name: 'Settings sections' }));
@@ -450,5 +453,41 @@ describe('Settings · Tags', () => {
     await user.keyboard('{Enter}');
     expect(api.renameTag).toHaveBeenCalledWith('t1', 'thread');
     expect(await screen.findByText('Merged “Thred” into “Thread”.')).toBeTruthy();
+  });
+});
+
+describe('Settings · Phones', () => {
+  const CODE = 'pbp.0190-pair.secret-part';
+
+  async function showQr() {
+    vi.mocked(api.createPairing).mockResolvedValue({
+      code: CODE,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    });
+    const out = renderSettings();
+    await out.user.click(nav().getByRole('button', { name: /^Phones/ }));
+    await out.user.click(screen.getByRole('button', { name: /Connect a phone/ }));
+    expect(await screen.findByText('Waiting for the phone…')).toBeTruthy();
+    return out;
+  }
+
+  it('Cancel closes the QR and ends its code on the server', async () => {
+    const { user } = await showQr();
+    expect(api.endPairing).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('Waiting for the phone…')).toBeNull();
+    expect(api.endPairing).toHaveBeenCalledWith(CODE);
+  });
+
+  it('leaving Phones or Settings ends the code too', async () => {
+    const { user, unmount } = await showQr();
+    await user.click(nav().getByRole('button', { name: /^Trash/ }));
+    expect(api.endPairing).toHaveBeenCalledTimes(1);
+
+    await user.click(nav().getByRole('button', { name: /^Phones/ }));
+    await user.click(screen.getByRole('button', { name: /Connect a phone/ }));
+    await screen.findByText('Waiting for the phone…');
+    unmount();
+    expect(api.endPairing).toHaveBeenCalledTimes(2);
   });
 });

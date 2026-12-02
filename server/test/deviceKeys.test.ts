@@ -151,6 +151,25 @@ describe('pairing codes', () => {
     expect(res.body.proof).toBe(hmac(crypto.createHash('sha256').update(secret).digest('hex'), nonce));
   });
 
+  it('stop working at once when ended, as when the QR is cancelled', async () => {
+    const ctx = server();
+    const { code } = (await call(ctx, 'POST', '/api/v1/auth/pairing', MAIN_KEY)).body;
+    const [, id] = code.split('.');
+    expect((await call(ctx, 'DELETE', `/api/v1/auth/pairing/${id}`, MAIN_KEY)).status).toBe(200);
+    const late = await call(ctx, 'POST', '/api/v1/auth/devices', code, { name: 'Late' });
+    expect(late.status).toBe(401);
+    expect(late.body.error.code).toBe('PAIRING_EXPIRED');
+    // Ending it again, or one that never was, is fine.
+    expect((await call(ctx, 'DELETE', `/api/v1/auth/pairing/${id}`, MAIN_KEY)).status).toBe(200);
+    // Only the web app can end one: not a pairing code itself, nor a phone key.
+    const other = (await call(ctx, 'POST', '/api/v1/auth/pairing', MAIN_KEY)).body.code;
+    const [, otherId] = other.split('.');
+    expect((await call(ctx, 'DELETE', `/api/v1/auth/pairing/${otherId}`, other)).status).toBe(401);
+    const { token } = (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'Phone' })).body;
+    expect((await call(ctx, 'DELETE', `/api/v1/auth/pairing/${otherId}`, token)).status).toBe(403);
+    expect((await call(ctx, 'POST', '/api/v1/auth/devices', other, { name: 'Real' })).status).toBe(201);
+  });
+
   it('aren’t spoiled by a wrong guess, and can’t be made with a phone key', async () => {
     const ctx = server();
     const { code } = (await call(ctx, 'POST', '/api/v1/auth/pairing', MAIN_KEY)).body;

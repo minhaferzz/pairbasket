@@ -534,6 +534,27 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     }
   );
 
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/api/v1/auth/pairing/{id}',
+      tags: ['System'],
+      summary: 'End a pairing code before it’s used',
+      description:
+        'For a QR that was cancelled or closed: the code stops working at once rather than when it expires. The `id` is the middle part of the code. Ending a code that’s used up, expired or unknown is not an error.',
+      request: { params: z.object({ id: z.string() }) },
+      responses: {
+        200: { description: 'Ended', content: { 'application/json': { schema: z.object({ ok: z.literal(true) }) } } },
+        403: { description: 'Called with a phone key', content: { 'application/json': { schema: ApiErrorSchema } } },
+      },
+    }),
+    (c) => {
+      if (fromPhoneKey(c)) return c.json(phoneKeyForbidden(), 403);
+      deviceTokens.endPairing(c.req.valid('param').id);
+      return c.json({ ok: true as const }, 200);
+    }
+  );
+
   // Meta endpoint for lightweight mobile sync checks
   app.openapi(
     createRoute({

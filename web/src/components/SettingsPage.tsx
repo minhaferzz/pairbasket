@@ -18,7 +18,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   api,
   type BackupLogItem,
@@ -362,6 +362,34 @@ export function SettingsPage({
   const [pairing, setPairing] = useState<{ code: string; expiresAt: string; phonesBefore: number } | null>(null);
   const [pairingExpired, setPairingExpired] = useState(false);
   const pairingQr = pairing ? JSON.stringify({ serverUrl: window.location.origin, apiKey: pairing.code }) : null;
+
+  // The code on show, for ending it when the QR goes away without a phone using it.
+  const pairingCode = useRef<string | null>(null);
+  pairingCode.current = pairing?.code ?? null;
+
+  /** Closes the QR and ends its code on the server, so it stops working now, not in 10 minutes. */
+  const cancelPairing = () => {
+    const code = pairingCode.current;
+    pairingCode.current = null;
+    setPairing(null);
+    if (code) api.endPairing(code).catch(() => undefined);
+  };
+
+  // Leaving Phones, leaving Settings, or closing the tab ends the code too.
+  useEffect(() => {
+    if (shown !== 'phones') cancelPairing();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
+  useEffect(() => {
+    const end = () => {
+      if (pairingCode.current) api.endPairing(pairingCode.current).catch(() => undefined);
+    };
+    window.addEventListener('pagehide', end);
+    return () => {
+      window.removeEventListener('pagehide', end);
+      end();
+    };
+  }, []);
 
   const startPairing = () =>
     void runAction('Could not make a QR', async () => {
@@ -925,7 +953,7 @@ export function SettingsPage({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setPairing(null)}
+                    onClick={cancelPairing}
                     className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 font-medium cursor-pointer"
                   >
                     Cancel

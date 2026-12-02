@@ -103,6 +103,11 @@ export class DeviceTokenService {
     return { code: `${PAIRING_CODE_PREFIX}${id}.${secret}`, expiresAt: new Date(expiresAt).toISOString() };
   }
 
+  /** Ends a pairing code before it's used: the QR was cancelled or closed. */
+  endPairing(id: string): void {
+    this.pairing.delete(id);
+  }
+
   private livePairing(id: string) {
     const p = this.pairing.get(id);
     if (!p) return null;

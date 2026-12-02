@@ -283,6 +283,15 @@ export const api = {
   /** A one-time code for the Connect a phone QR: traded once for a phone key, within minutes. */
   createPairing: () =>
     request<{ code: string; expiresAt: string }>('/api/v1/auth/pairing', { method: 'POST' }),
+  /**
+   * Ends a pairing code before it's used (the QR was cancelled or closed). `keepalive` lets it
+   * go out while the tab is closing.
+   */
+  endPairing: (code: string) =>
+    request<{ ok: true }>(`/api/v1/auth/pairing/${encodeURIComponent(code.split('.')[1] ?? '')}`, {
+      method: 'DELETE',
+      keepalive: true,
+    }),
   /** Phones connected with a key of their own (Settings › Phones). */
   listPhoneKeys: () => request<PhoneKey[]>('/api/v1/auth/devices'),
   revokePhoneKey: (id: string) =>
