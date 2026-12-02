@@ -151,6 +151,25 @@ export function parseConnectionQr(data: string): Connection | null {
   }
 }
 
+/**
+ * A connection from a `pairbasket://connect?server=…&code=…` link: the web app's Connect a
+ * phone, opened on the phone itself. Any web page can open such a link, so it carries only a
+ * one-time pairing code (never a key), and the app asks before connecting. Null when the link
+ * isn't one.
+ */
+export function parseConnectionLink(params: { server?: unknown; code?: unknown }): Connection | null {
+  const { server, code } = params;
+  if (typeof server !== 'string' || typeof code !== 'string') return null;
+  const pairing = code.trim();
+  if (!/^pbp\.[^.\s]+\.[^.\s]+$/.test(pairing)) return null;
+  if (!/^https?:\/\//i.test(server.trim())) return null;
+  try {
+    return { serverUrl: normalizeServerUrl(server), apiKey: pairing, awayUrl: null };
+  } catch {
+    return null;
+  }
+}
+
 /** The server-wide settings the phone shows, as in the web app's Settings (a subset of the response). */
 export interface ServerSettings {
   dclLookupEnabled: boolean;

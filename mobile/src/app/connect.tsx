@@ -1,13 +1,20 @@
-import { useRouter } from 'expo-router';
-import { CircleAlert, Combine, Download, Upload } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { CircleAlert, Combine, Download, Server, Upload } from 'lucide-react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BrandMark } from '@/components/BrandMark';
 import { Scanner } from '@/components/Scanner';
 import { Button } from '@/components/ui';
-import { ApiClientError, NetworkError, normalizeServerUrl, parseConnectionQr, type Connection } from '@/lib/api';
+import {
+  ApiClientError,
+  NetworkError,
+  normalizeServerUrl,
+  parseConnectionLink,
+  parseConnectionQr,
+  type Connection,
+} from '@/lib/api';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault, type ConnectPlan } from '@/vault';
 
@@ -68,15 +75,32 @@ function explain(err: unknown): string {
   return err instanceof Error ? err.message : 'Couldn’t connect.';
 }
 
+/** The address as the review and the link check show it: without http(s)://. */
+const shownAddress = (url: string) => url.replace(/^https?:\/\//i, '');
+
 /** Optional: link this phone to a PairBasket server, by the web app's QR or by typing. */
 export default function ConnectScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const router = useRouter();
-  const { prepareConnect, connect, cancelConnect, snapshot } = useVault();
+  const { prepareConnect, connect, cancelConnect, snapshot, connection } = useVault();
   // Devices saved on this phone before connecting: they're merged with the server's.
   const onPhone = snapshot.devices.length;
-  const [mode, setMode] = useState<'intro' | 'scan' | 'manual' | 'review'>('intro');
+  // Opened from a pairbasket://connect link (the web app's Connect a phone, on this phone).
+  const params = useLocalSearchParams<{ server?: string; code?: string }>();
+  const fromLink = params.server !== undefined || params.code !== undefined;
+  const linked = useMemo(
+    () => parseConnectionLink({ server: params.server, code: params.code }),
+    [params.server, params.code],
+  );
+  const [mode, setMode] = useState<'intro' | 'link' | 'scan' | 'manual' | 'review'>(fromLink ? 'link' : 'intro');
+  // A link that arrives while this screen is already open.
+  const linkKey = fromLink ? `${params.server}|${params.code}` : null;
+  const [seenLink, setSeenLink] = useState(linkKey);
+  if (linkKey !== seenLink) {
+    setSeenLink(linkKey);
+    if (linkKey) setMode('link');
+  }
   const [plan, setPlan] = useState<ConnectPlan | null>(null);
   // A plan not yet acted on holds a key made for this phone: revoke it if the screen closes.
   const pending = useRef<ConnectPlan | null>(null);
@@ -162,9 +186,9 @@ export default function ConnectScreen() {
               <BrandMark size={48} color="#ffffff" />
             </View>
             <Text style={styles.title} accessibilityRole="header">
-              {mode === 'review' ? 'Ready to merge' : 'Connect a server'}
+              {mode === 'review' ? 'Ready to merge' : mode === 'link' ? (connection ? 'Already connected' : 'Connect to this server?') : 'Connect a server'}
             </Text>
-            {mode === 'review' ? null : (
+            {mode === 'review' || mode === 'link' ? null : (
               <Text style={styles.lead}>
                 If you run PairBasket on your own server, link this phone to it to use the same vault as the web app. The
                 codes stay with you, even offline.
@@ -172,8 +196,54 @@ export default function ConnectScreen() {
             )}
           </View>
 
-          {mode === 'review' && plan ? (
+          {mode === 'link' ? (
             <View style={{ gap: 12 }}>
+              {connection ? (
+                <View style={styles.card}>
+                  <Text style={styles.cardText}>
+                    This phone already syncs with {shownAddress(connection.serverUrl)}. To use another server, choose Stop
+                    syncing in Settings first.
+                  </Text>
+                </View>
+              ) : linked ? (
+                <>
+                  <View style={[styles.card, styles.serverRow]} accessible accessibilityLabel={`Server ${shownAddress(linked.serverUrl)}`}>
+                    <View style={styles.reviewIcon}>
+                      <Server size={18} color={colors.accentText} />
+                    </View>
+                    <Text style={styles.serverText} selectable>
+                      {shownAddress(linked.serverUrl)}
+                    </Text>
+                  </View>
+                  <Text style={styles.note}>
+                    A web page opened this link. Continue only if it was your own PairBasket, at this address.
+                  </Text>
+                  <Button
+                    title="Continue"
+                    tone="primary"
+                    busy={busy}
+                    onPress={() => void attempt(linked).catch(() => undefined)}
+                  />
+                </>
+              ) : (
+                <View style={styles.card}>
+                  <Text style={styles.cardText}>
+                    That link isn’t a PairBasket connection link. In the web app, open Settings › Phones › Connect a phone
+                    for a new one.
+                  </Text>
+                </View>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={() => router.back()}
+                style={{ alignSelf: 'center', padding: 8 }}>
+                <Text style={{ color: colors.accentText, fontSize: 16 }}>Not now</Text>
+              </Pressable>
+            </View>
+          ) : mode === 'review' && plan ? (
+            <View style={{ gap: 12 }}>
+              <Text style={styles.reviewServer}>with {shownAddress(plan.connection.serverUrl)}</Text>
               <View style={[styles.card, styles.review]}>
                 {reviewRows(plan).map(({ key, Icon, count, label, tone }) => (
                   <View
@@ -312,6 +382,9 @@ const makeStyles = (colors: Colors) =>
   },
   reviewCount: { color: colors.text, fontSize: 22, fontWeight: '700', minWidth: 32, fontVariant: ['tabular-nums'] },
   reviewLabel: { flex: 1, color: colors.textSoft, fontSize: 15, lineHeight: 20 },
+  reviewServer: { color: colors.textMuted, fontSize: 15, textAlign: 'center', marginTop: -16 },
+  serverRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  serverText: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '600' },
   reviewNote: { color: colors.textMuted, fontSize: 13, lineHeight: 19, textAlign: 'center', paddingHorizontal: 8 },
   note: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
   input: {
