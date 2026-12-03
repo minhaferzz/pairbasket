@@ -1,4 +1,4 @@
-import type { SettingsResponse } from '@pairbasket/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { BookOpen, KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../../lib/api.js';
@@ -8,21 +8,16 @@ import { useConfirm } from '../Confirm.js';
 import { CopyField } from '../CopyField.js';
 import { Notice } from '../Notice.js';
 import type { Banner } from './useBanner.js';
+import { keys, useServerSettings } from '../../lib/queries.js';
 
 /**
  * Settings › API key: the server's own key (made, rotated, shown once), locking this browser,
  * and the API documentation.
  */
-export function ApiKeySection({
-  settings,
-  setSettings,
-  banner,
-}: {
-  settings: SettingsResponse | null;
-  setSettings: (settings: SettingsResponse) => void;
-  banner: Banner;
-}) {
+export function ApiKeySection({ banner }: { banner: Banner }) {
   const confirm = useConfirm();
+  const queryClient = useQueryClient();
+  const { data: settings } = useServerSettings();
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
 
   const rotate = async () => {
@@ -40,7 +35,7 @@ export function ApiKeySection({
     }
     void banner.runAction('Could not generate a key', async () => {
       const next = await api.updateSettings({ rotateApiKey: true });
-      setSettings(next);
+      queryClient.setQueryData(keys.settings, next);
       setRevealedKey(next.apiKey ?? null);
     });
   };

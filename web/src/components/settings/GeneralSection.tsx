@@ -1,10 +1,11 @@
-import type { SettingsResponse } from '@pairbasket/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import type { ThemePreference } from '../../hooks/useTheme.js';
 import { api } from '../../lib/api.js';
 import { Card } from '../Card.js';
 import { Segmented } from '../Segmented.js';
 import { Switch } from '../Switch.js';
 import type { Banner } from './useBanner.js';
+import { keys, useServerSettings } from '../../lib/queries.js';
 
 const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -16,16 +17,14 @@ const THEMES: { value: ThemePreference; label: string }[] = [
 export function GeneralSection({
   theme,
   onThemeChange,
-  settings,
-  setSettings,
   banner,
 }: {
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
-  settings: SettingsResponse | null;
-  setSettings: (settings: SettingsResponse) => void;
   banner: Banner;
 }) {
+  const queryClient = useQueryClient();
+  const { data: settings } = useServerSettings();
   return (
     // One list of settings, each a label on the left and its control on the right.
     <Card className="divide-y divide-line">
@@ -58,7 +57,7 @@ export function GeneralSection({
             checked={settings.dclLookupEnabled}
             onChange={(checked) =>
               void banner.runAction('That setting couldn’t be saved', async () => {
-                setSettings(await api.updateSettings({ dclLookupEnabled: checked }));
+                queryClient.setQueryData(keys.settings, await api.updateSettings({ dclLookupEnabled: checked }));
               })
             }
           />

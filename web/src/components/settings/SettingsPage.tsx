@@ -1,15 +1,4 @@
-import {
-  SOURCE_URL,
-  plural,
-  type Area,
-  type BackupLogItem,
-  type Category,
-  type Device,
-  type PhoneKey,
-  type SettingsResponse,
-  type Tag,
-  type TrashedDevice,
-} from '@pairbasket/shared';
+import { SOURCE_URL, plural, type Area, type Category, type Device, type Tag } from '@pairbasket/shared';
 import {
   ArrowLeft,
   ChevronRight,
@@ -22,9 +11,10 @@ import {
   Tag as TagIcon,
   Trash2,
 } from 'lucide-react';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { ThemePreference } from '../../hooks/useTheme.js';
 import { api } from '../../lib/api.js';
+import { useBackups, usePhoneKeys, useServerSettings, useTrash } from '../../lib/queries.js';
 import type { SettingsSection } from '../../lib/settingsRoute.js';
 import { Button, TextButton } from '../Button.js';
 import { cardClass } from '../Card.js';
@@ -125,46 +115,13 @@ export function SettingsPage({
   // Wider screens always show a section; a phone shows the list until one is chosen.
   const shown: SettingsSection = section ?? 'general';
   const banner = useBanner();
-  const [settings, setSettings] = useState<SettingsResponse | null>(null);
-  const [backups, setBackups] = useState<BackupLogItem[]>([]);
-  const [trashItems, setTrashItems] = useState<TrashedDevice[] | null>(null);
-  const [phones, setPhones] = useState<PhoneKey[] | null>(null);
-
-  const { setError, clear } = banner;
-  /** Loads what the sections share. State is set in each request's callbacks, once it answers. */
-  const loadData = useCallback(
-    () =>
-      Promise.all([
-        Promise.all([api.getSettings(), api.listBackups()]).then(
-          ([s, b]) => {
-            setSettings(s);
-            setBackups(b);
-          },
-          (err: unknown) =>
-            setError(
-              `Couldn’t load the server’s settings${err instanceof Error && err.message ? `: ${err.message}` : '.'}`
-            )
-        ),
-        // A server from before phone keys has no list; the card stays hidden.
-        api.listPhoneKeys().then(setPhones, () => setPhones(null)),
-        // For the count beside Trash. Trash itself loads again, with errors shown, when opened.
-        api.listTrash().then(setTrashItems, () => undefined),
-      ]).then(() => undefined),
-    [setError]
-  );
-  const reloadTrash = useCallback(() => api.listTrash().then(setTrashItems), []);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
-  useEffect(() => {
-    if (shown !== 'trash') return;
-    api
-      .listTrash()
-      .then(setTrashItems, (err: unknown) =>
-        setError(err instanceof Error && err.message ? err.message : 'Could not load Trash')
-      );
-  }, [shown, setError]);
+  // The sections read these themselves; here they give the counts beside each section.
+  const settingsQuery = useServerSettings();
+  const backups = useBackups().data;
+  const trash = useTrash().data;
+  // None for a server from before phone keys (its list fails).
+  const phones = usePhoneKeys().data;
+  const { clear } = banner;
 
   /** A banner belongs to the section it came from. */
   const go = (next: SettingsSection | null) => {
@@ -177,8 +134,8 @@ export function SettingsPage({
     categories: categories.length,
     tags: tags.length,
     // Backups that can be restored from; failed runs and removed files are listed but not counted.
-    backups: backups.filter((b) => b.available).length,
-    ...(trashItems ? { trash: trashItems.length } : {}),
+    ...(backups ? { backups: backups.filter((b) => b.available).length } : {}),
+    ...(trash ? { trash: trash.length } : {}),
     ...(phones ? { phones: phones.length } : {}),
   };
   const current = SECTIONS.find((s) => s.key === shown)!;
@@ -258,18 +215,16 @@ export function SettingsPage({
             {current.intro && <p className="text-muted">{current.intro}</p>}
           </div>
 
+          {settingsQuery.error && (
+            <Notice>
+              Couldn’t load the server’s settings
+              {settingsQuery.error.message ? `: ${settingsQuery.error.message}` : '.'}
+            </Notice>
+          )}
           {banner.message && <Notice tone="success">{banner.message}</Notice>}
           {banner.error && <Notice>{banner.error}</Notice>}
 
-          {shown === 'general' && (
-            <GeneralSection
-              theme={theme}
-              onThemeChange={onThemeChange}
-              settings={settings}
-              setSettings={setSettings}
-              banner={banner}
-            />
-          )}
+          {shown === 'general' && <GeneralSection theme={theme} onThemeChange={onThemeChange} banner={banner} />}
           {shown === 'areas' && (
             <NamedListSection
               items={areas}
@@ -308,26 +263,13 @@ export function SettingsPage({
           )}
           {shown === 'tags' && <TagsSection tags={tags} devices={devices} banner={banner} onChanged={onChanged} />}
           {shown === 'backups' && (
-            <BackupsSection
-              settings={settings}
-              backups={backups}
-              onBackupsChanged={loadData}
-              runAction={banner.runAction}
-              setMessage={banner.setMessage}
-              onChanged={onChanged}
-            />
+            <BackupsSection runAction={banner.runAction} setMessage={banner.setMessage} onChanged={onChanged} />
           )}
           {shown === 'trash' && (
-            <TrashSection
-              items={trashItems}
-              retentionDays={trashRetentionDays}
-              reload={reloadTrash}
-              banner={banner}
-              onChanged={onChanged}
-            />
+            <TrashSection retentionDays={trashRetentionDays} banner={banner} onChanged={onChanged} />
           )}
-          {shown === 'phones' && <PhonesSection phones={phones} setPhones={setPhones} banner={banner} />}
-          {shown === 'api' && <ApiKeySection settings={settings} setSettings={setSettings} banner={banner} />}
+          {shown === 'phones' && <PhonesSection banner={banner} />}
+          {shown === 'api' && <ApiKeySection banner={banner} />}
         </section>
       </div>
     </main>

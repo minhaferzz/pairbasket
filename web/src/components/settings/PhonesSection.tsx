@@ -9,25 +9,22 @@ import { useConfirm } from '../Confirm.js';
 import { CopyField } from '../CopyField.js';
 import { QrDisplay } from '../QrDisplay.js';
 import type { Banner } from './useBanner.js';
+import { useQueryClient } from '@tanstack/react-query';
+import { keys, usePhoneKeys } from '../../lib/queries.js';
 
 /**
  * Settings › Phones: the phones with a key of their own, Connect a phone (a one-time QR, or on
  * a phone itself a link that opens the app), and Disconnect.
  */
-export function PhonesSection({
-  phones,
-  setPhones,
-  banner,
-}: {
-  /** Null for a server from before phone keys. */
-  phones: PhoneKey[] | null;
-  setPhones: (update: (list: PhoneKey[] | null) => PhoneKey[] | null) => void;
-  banner: Banner;
-}) {
+export function PhonesSection({ banner }: { banner: Banner }) {
   const confirm = useConfirm();
+  const queryClient = useQueryClient();
+  // None for a server from before phone keys (its list fails).
+  const phones = usePhoneKeys().data ?? null;
+  const setPhones = (list: PhoneKey[]) => queryClient.setQueryData(keys.phoneKeys, list);
   const pairing = usePairing({
     phones,
-    onPhones: (list) => setPhones(() => list),
+    onPhones: setPhones,
     onConnected: (name) => banner.setMessage(`${name} is connected.`),
   });
   const origin = window.location.origin;
@@ -45,7 +42,7 @@ export function PhonesSection({
     if (!confirmed) return;
     void banner.runAction('Could not disconnect the phone', async () => {
       await api.revokePhoneKey(phone.id);
-      setPhones((list) => (list ?? []).filter((p) => p.id !== phone.id));
+      setPhones((phones ?? []).filter((p) => p.id !== phone.id));
       banner.setMessage(`${phone.name} was disconnected.`);
     });
   };

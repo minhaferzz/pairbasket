@@ -34,6 +34,7 @@ import type { ThemePreference } from '../src/hooks/useTheme.js';
 import type { SettingsSection } from '../src/lib/settingsRoute.js';
 import { api } from '../src/lib/api.js';
 import { ConfirmProvider } from '../src/components/Confirm.js';
+import { WithQueries } from './queries.js';
 
 const lamp = makeTrashed({ id: 'lamp', name: 'Desk Lamp', codes: [matterCode('3497-011-2332')] });
 const plug = makeTrashed({ id: 'plug', name: 'Kettle Plug' });
@@ -83,9 +84,13 @@ function renderSettings(devices = [makeDevice()]) {
     );
   }
   const { unmount } = render(
-    <ConfirmProvider>
-      <Page />
-    </ConfirmProvider>
+    <WithQueries>
+      <WithQueries>
+        <ConfirmProvider>
+          <Page />
+        </ConfirmProvider>
+      </WithQueries>
+    </WithQueries>
   );
   return { onChanged, onClose, onThemeChange, unmount, user: userEvent.setup() };
 }
@@ -104,6 +109,17 @@ async function openTrash(user: ReturnType<typeof userEvent.setup>) {
   await user.click(nav().getByRole('button', { name: /^Trash/ }));
   await screen.findByText('Desk Lamp');
 }
+
+describe('Settings · loading', () => {
+  it('says so when the server’s settings can’t be loaded, and Trash when it can’t be read', async () => {
+    vi.mocked(api.getSettings).mockRejectedValue(new Error('Server error'));
+    vi.mocked(api.listTrash).mockRejectedValue(new Error('Trash is unreadable'));
+    const { user } = renderSettings();
+    expect(await screen.findByText(/Couldn’t load the server’s settings: Server error/)).toBeTruthy();
+    await user.click(nav().getByRole('button', { name: /Trash/ }));
+    expect(await screen.findByText('Trash is unreadable')).toBeTruthy();
+  });
+});
 
 describe('Settings · Trash', () => {
   it('lists trashed devices with the retention period', async () => {
@@ -429,9 +445,11 @@ describe('Settings · Tags', () => {
       );
     }
     render(
-      <ConfirmProvider>
-        <Page />
-      </ConfirmProvider>
+      <WithQueries>
+        <ConfirmProvider>
+          <Page />
+        </ConfirmProvider>
+      </WithQueries>
     );
     return { onChanged, user: userEvent.setup() };
   }

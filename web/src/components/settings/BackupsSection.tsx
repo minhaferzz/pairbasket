@@ -6,7 +6,6 @@ import {
   type ExportBundle,
   type BackupLogItem,
   type ImportSummary,
-  type SettingsResponse,
 } from '@pairbasket/shared';
 import { AlertCircle, Download, FileJson, FileSpreadsheet, FileArchive, HardDrive, Upload } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -15,18 +14,18 @@ import { ActionMenu } from '../ActionMenu.js';
 import { Button, TextButton, buttonClass } from '../Button.js';
 import { cardClass } from '../Card.js';
 import { cx } from '../../lib/cx.js';
+import { useQueryClient } from '@tanstack/react-query';
+import { keys, useBackups, useServerSettings } from '../../lib/queries.js';
 
 interface BackupsSectionProps {
-  settings: SettingsResponse | null;
-  backups: BackupLogItem[];
-  /** Re-reads the list of backups. */
-  onBackupsChanged: () => Promise<void>;
   /** The page's error handling: failures land in its banner. */
   runAction: (fallback: string, fn: () => Promise<void>) => Promise<void>;
   setMessage: (message: string | null) => void;
   /** The vault changed (an import): the app reloads its devices. */
   onChanged: () => void;
 }
+
+const NO_BACKUPS: BackupLogItem[] = [];
 
 /** How many backups are listed before "Show all". */
 const FIRST = 5;
@@ -69,14 +68,10 @@ const DOWNLOADS = [
  * download a copy, and how to restore one. (The vault.json mirror for other backup tools is
  * set on the container, with AUTO_JSON_MIRROR, not here.)
  */
-export function BackupsSection({
-  settings,
-  backups,
-  onBackupsChanged,
-  runAction,
-  setMessage,
-  onChanged,
-}: BackupsSectionProps) {
+export function BackupsSection({ runAction, setMessage, onChanged }: BackupsSectionProps) {
+  const queryClient = useQueryClient();
+  const { data: settings = null } = useServerSettings();
+  const { data: backups = NO_BACKUPS } = useBackups();
   const [showAll, setShowAll] = useState(false);
   const [importFile, setImportFile] = useState<{ name: string; bundle: ExportBundle } | null>(null);
   const [strategy, setStrategy] = useState<'skip' | 'overwrite'>('skip');
@@ -94,7 +89,7 @@ export function BackupsSection({
         const res = await api.runBackupNow();
         if (res.status !== 'success') throw new Error(`The backup failed: ${res.errorMessage ?? 'unknown error'}`);
         setMessage('Backup saved.');
-        await onBackupsChanged();
+        await queryClient.invalidateQueries({ queryKey: keys.backups });
       } finally {
         setBusy(false);
       }

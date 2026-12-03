@@ -5,27 +5,28 @@ import { Button, IconButton } from '../Button.js';
 import { EmptyState } from '../Card.js';
 import { useConfirm } from '../Confirm.js';
 import type { Banner } from './useBanner.js';
+import { useQueryClient } from '@tanstack/react-query';
+import { keys, useTrash } from '../../lib/queries.js';
+import { Notice } from '../Notice.js';
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
 /** Settings › Trash: restore a device, delete one for good, or empty it. */
 export function TrashSection({
-  items,
   retentionDays,
-  reload,
   banner,
   onChanged,
 }: {
-  /** Null while loading. */
-  items: TrashedDevice[] | null;
   retentionDays: number;
-  /** Reads Trash again after a change. */
-  reload: () => Promise<void>;
   banner: Banner;
   onChanged: () => void;
 }) {
   const confirm = useConfirm();
+  const queryClient = useQueryClient();
+  const trash = useTrash();
+  const items = trash.data ?? null;
+  const reload = () => queryClient.invalidateQueries({ queryKey: keys.trash });
 
   const restore = (item: TrashedDevice) =>
     banner.runAction('Restore failed', async () => {
@@ -82,7 +83,9 @@ export function TrashSection({
         )}
       </div>
 
-      {items === null ? (
+      {trash.error ? (
+        <Notice>{trash.error.message || 'Could not load Trash'}</Notice>
+      ) : items === null ? (
         <div className="py-6 text-center text-muted">Loading…</div>
       ) : items.length === 0 ? (
         <EmptyState>Trash is empty.</EmptyState>
