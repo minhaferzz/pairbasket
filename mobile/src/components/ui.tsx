@@ -107,7 +107,7 @@ export function Button({
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const tones: Record<ButtonTone, { bg: string; border: string; text: string }> = {
-    primary: { bg: colors.accent, border: colors.accent, text: '#ffffff' },
+    primary: { bg: colors.accent, border: colors.accent, text: colors.onAccent },
     secondary: {
       bg: colors.surfaceRaised,
       border: colors.borderStrong,

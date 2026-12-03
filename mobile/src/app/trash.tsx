@@ -218,7 +218,7 @@ export default function TrashScreen() {
                   <Button
                     title="Restore"
                     tone="primary"
-                    icon={<RotateCcw size={16} color="#ffffff" />}
+                    icon={<RotateCcw size={16} color={colors.onAccent} />}
                     busy={busy && busyId === item.id}
                     disabled={busy}
                     onPress={() => void restore(item)}

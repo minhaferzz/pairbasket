@@ -1,10 +1,10 @@
 import { PROTOCOL_LABELS, detectProtocol, type Protocol } from '@pairbasket/shared';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
 
+import { Sheet } from './Sheet';
 import { Button } from './ui';
 
 /**
@@ -22,7 +22,6 @@ export function TypeCodeSheet({
 }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   // The guess follows the digits until the person picks a protocol themselves.
   const [chosen, setChosen] = useState<Protocol | null>(null);
@@ -54,56 +53,49 @@ export function TypeCodeSheet({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
-      <Pressable style={styles.backdrop} onPress={close} accessibilityLabel="Close" />
-      <KeyboardAvoidingView behavior="padding">
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
-          <Text style={styles.title}>Type a code</Text>
-          <TextInput
-            value={text}
-            onChangeText={(t) => {
-              setText(t);
-              setChosen(null);
-            }}
-            autoFocus
-            placeholder="3497-011-2332"
-            placeholderTextColor={colors.textFaint}
-            keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'visible-password'}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            style={styles.input}
-            accessibilityLabel="Pairing code"
-            onSubmitEditing={() => void submit()}
-          />
-          <View style={styles.protocols} accessibilityRole="radiogroup">
-            {(['matter', 'homekit', 'zwave'] as const).map((p) => (
-              <Pressable
-                key={p}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: protocol === p }}
-                onPress={() => setChosen(p)}
-                style={[styles.protocol, protocol === p && styles.protocolOn]}>
-                <Text style={[styles.protocolText, protocol === p && { color: colors.accentText }]}>
-                  {PROTOCOL_LABELS[p]}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          <Text style={styles.help}>
-            Matter: 11 or 21 digits. HomeKit: 8 digits. Z-Wave: the full 40-digit DSK, not just the 5-digit PIN.
-          </Text>
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Button title="Check code" tone="primary" busy={busy} disabled={!text.trim()} onPress={() => void submit()} />
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    <Sheet visible={visible} onClose={close}>
+      <Text style={styles.title}>Type a code</Text>
+      <TextInput
+        value={text}
+        onChangeText={(t) => {
+          setText(t);
+          setChosen(null);
+        }}
+        autoFocus
+        placeholder="3497-011-2332"
+        placeholderTextColor={colors.textFaint}
+        keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'visible-password'}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        style={styles.input}
+        accessibilityLabel="Pairing code"
+        onSubmitEditing={() => void submit()}
+      />
+      <View style={styles.protocols} accessibilityRole="radiogroup">
+        {(['matter', 'homekit', 'zwave'] as const).map((p) => (
+          <Pressable
+            key={p}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: protocol === p }}
+            onPress={() => setChosen(p)}
+            style={[styles.protocol, protocol === p && styles.protocolOn]}>
+            <Text style={[styles.protocolText, protocol === p && { color: colors.accentText }]}>
+              {PROTOCOL_LABELS[p]}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={styles.help}>
+        Matter: 11 or 21 digits. HomeKit: 8 digits. Z-Wave: the full 40-digit DSK, not just the 5-digit PIN.
+      </Text>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Button title="Check code" tone="primary" busy={busy} disabled={!text.trim()} onPress={() => void submit()} />
+    </Sheet>
   );
 }
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-    backdrop: { flex: 1, backgroundColor: colors.backdrop },
-    sheet: { backgroundColor: colors.menu, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, gap: 12 },
     title: { fontSize: 18, fontWeight: '700', color: colors.text },
     input: {
       minHeight: 52,

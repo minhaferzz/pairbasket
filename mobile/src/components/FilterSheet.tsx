@@ -1,10 +1,10 @@
 import { X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { NO_CRITERIA, type Criteria, type Option } from '@/lib/filters';
 import { type Colors, useStyles, useTheme } from '@/theme';
+import { Sheet } from './Sheet';
 
 type Multi = 'areaIds' | 'categoryIds' | 'tagNames' | 'protocols';
 
@@ -40,8 +40,6 @@ export function FilterSheet({
 }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
   const [draft, setDraft] = useState(criteria);
   const [expanded, setExpanded] = useState<Multi[]>([]);
 
@@ -89,73 +87,69 @@ export function FilterSheet({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + 12, maxHeight: height * 0.85 }]}>
-        <View style={styles.grabber} />
-        <View style={styles.header}>
-          <Text style={styles.title} accessibilityRole="header">
-            Filters
-          </Text>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
-            <X size={22} color={colors.textMuted} />
-          </Pressable>
-        </View>
-        <ScrollView contentContainerStyle={styles.body}>
-          {choices.incomplete > 0 || choices.retired > 0 ? (
-            <View style={styles.group}>
-              <Text style={styles.groupTitle}>Show</Text>
-              <View style={styles.pills}>
-                {choices.incomplete > 0 ? (
-                  <Pill
-                    label="Incomplete only"
-                    count={choices.incomplete}
-                    tone="warning"
-                    selected={draft.incompleteOnly}
-                    onPress={() => setDraft((d) => ({ ...d, incompleteOnly: !d.incompleteOnly }))}
-                  />
-                ) : null}
-                {choices.retired > 0 ? (
-                  <Pill
-                    label="Retired"
-                    count={choices.retired}
-                    selected={draft.showRetired}
-                    onPress={() => setDraft((d) => ({ ...d, showRetired: !d.showRetired }))}
-                  />
-                ) : null}
-              </View>
-            </View>
-          ) : null}
-          {group('Areas', 'areaIds', choices.areas)}
-          {choices.categories.length ? group('Categories', 'categoryIds', choices.categories) : null}
-          {choices.tags.length ? group('Tags', 'tagNames', choices.tags) : null}
-          {choices.protocols.length > 1 || draft.protocols.length
-            ? group('Protocols', 'protocols', choices.protocols)
-            : null}
-        </ScrollView>
-        <View style={styles.footer}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setDraft((d) => ({ ...NO_CRITERIA, search: d.search }));
-            }}
-            style={({ pressed }) => [styles.footerButton, styles.reset, pressed && { opacity: 0.7 }]}>
-            <Text style={styles.resetText}>Reset</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              onApply(draft);
-              onClose();
-            }}
-            style={({ pressed }) => [styles.footerButton, styles.apply, pressed && { opacity: 0.85 }]}>
-            <Text style={styles.applyText}>
-              {count === 0 ? 'No devices match' : `Show ${count} ${count === 1 ? 'device' : 'devices'}`}
-            </Text>
-          </Pressable>
-        </View>
+    <Sheet visible={visible} onClose={onClose} padded={false} grabber>
+      <View style={styles.header}>
+        <Text style={styles.title} accessibilityRole="header">
+          Filters
+        </Text>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
+          <X size={22} color={colors.textMuted} />
+        </Pressable>
       </View>
-    </Modal>
+      <ScrollView contentContainerStyle={styles.body}>
+        {choices.incomplete > 0 || choices.retired > 0 ? (
+          <View style={styles.group}>
+            <Text style={styles.groupTitle}>Show</Text>
+            <View style={styles.pills}>
+              {choices.incomplete > 0 ? (
+                <Pill
+                  label="Incomplete only"
+                  count={choices.incomplete}
+                  tone="warning"
+                  selected={draft.incompleteOnly}
+                  onPress={() => setDraft((d) => ({ ...d, incompleteOnly: !d.incompleteOnly }))}
+                />
+              ) : null}
+              {choices.retired > 0 ? (
+                <Pill
+                  label="Retired"
+                  count={choices.retired}
+                  selected={draft.showRetired}
+                  onPress={() => setDraft((d) => ({ ...d, showRetired: !d.showRetired }))}
+                />
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+        {group('Areas', 'areaIds', choices.areas)}
+        {choices.categories.length ? group('Categories', 'categoryIds', choices.categories) : null}
+        {choices.tags.length ? group('Tags', 'tagNames', choices.tags) : null}
+        {choices.protocols.length > 1 || draft.protocols.length
+          ? group('Protocols', 'protocols', choices.protocols)
+          : null}
+      </ScrollView>
+      <View style={styles.footer}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setDraft((d) => ({ ...NO_CRITERIA, search: d.search }));
+          }}
+          style={({ pressed }) => [styles.footerButton, styles.reset, pressed && { opacity: 0.7 }]}>
+          <Text style={styles.resetText}>Reset</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            onApply(draft);
+            onClose();
+          }}
+          style={({ pressed }) => [styles.footerButton, styles.apply, pressed && { opacity: 0.85 }]}>
+          <Text style={styles.applyText}>
+            {count === 0 ? 'No devices match' : `Show ${count} ${count === 1 ? 'device' : 'devices'}`}
+          </Text>
+        </Pressable>
+      </View>
+    </Sheet>
   );
 }
 
@@ -198,16 +192,6 @@ function Pill({
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-    backdrop: { flex: 1, backgroundColor: colors.backdrop },
-    sheet: { backgroundColor: colors.menu, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: 8 },
-    grabber: {
-      alignSelf: 'center',
-      width: 40,
-      height: 5,
-      borderRadius: 3,
-      backgroundColor: colors.borderStrong,
-      marginBottom: 4,
-    },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -248,5 +232,5 @@ const makeStyles = (colors: Colors) =>
     reset: { flex: 1, borderWidth: 1, borderColor: colors.borderStrong },
     resetText: { fontSize: 16, fontWeight: '600', color: colors.text },
     apply: { flex: 2, backgroundColor: colors.accent },
-    applyText: { fontSize: 16, fontWeight: '600', color: '#ffffff' },
+    applyText: { fontSize: 16, fontWeight: '600', color: colors.onAccent },
   });

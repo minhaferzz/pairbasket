@@ -399,7 +399,7 @@ export default function DevicesScreen() {
             <Button
               title="Edit"
               tone="primary"
-              icon={<Pencil size={16} color="#ffffff" />}
+              icon={<Pencil size={16} color={colors.onAccent} />}
               disabled={!selected.length}
               onPress={() => openBulk('/bulk-edit')}
               style={styles.barButton}
@@ -471,7 +471,7 @@ const makeStyles = (colors: Colors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    badgeText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
+    badgeText: { color: colors.onAccent, fontSize: 12, fontWeight: '700' },
     summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     summaryText: { color: colors.textMuted, fontSize: 13 },
     clearAll: { color: colors.accentText, fontSize: 14, fontWeight: '600' },

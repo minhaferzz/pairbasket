@@ -77,7 +77,13 @@ export function CodeTray<T extends LabelCode & { id?: string }>({
           <Button
             style={{ flex: 1 }}
             tone="primary"
-            icon={copied === 'code' ? <Check size={17} color="#ffffff" /> : <Copy size={17} color="#ffffff" />}
+            icon={
+              copied === 'code' ? (
+                <Check size={17} color={colors.onAccent} />
+              ) : (
+                <Copy size={17} color={colors.onAccent} />
+              )
+            }
             title={copied === 'code' ? 'Copied' : isZWave ? 'Copy PIN' : 'Copy code'}
             onPress={() => void copy('code')}
           />

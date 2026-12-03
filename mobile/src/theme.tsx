@@ -86,6 +86,8 @@ const dark = {
   textMuted: slate[400],
   textFaint: slate[500],
   accent: '#15803d',
+  /** Text and icons on the accent colour (a primary button, a selected segment). */
+  onAccent: '#ffffff',
   accentText: '#22c55e',
   accentTint: 'rgba(22,163,74,0.15)',
   accentBorder: '#16a34a',
@@ -117,6 +119,7 @@ const light: Colors = {
   textMuted: slate[500],
   textFaint: slate[400],
   accent: '#15803d',
+  onAccent: '#ffffff',
   accentText: '#15803d',
   accentTint: 'rgba(22,163,74,0.12)',
   accentBorder: '#16a34a',
@@ -146,6 +149,12 @@ const badges = {
     zwave: { text: '#6b21a8', background: '#f3e8ff' },
   },
 } as const;
+
+/**
+ * The protocol colours on white paper, in either theme: the card's thumbnail tile, which is
+ * white for its QR code, and the sticker label.
+ */
+export const paperBadges = badges.light;
 
 export const BADGE_LABELS: Record<Protocol, string> = { matter: 'MATTER', homekit: 'HOMEKIT', zwave: 'Z-WAVE' };
 

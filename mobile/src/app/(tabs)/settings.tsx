@@ -292,5 +292,5 @@ const makeStyles = (colors: Colors) =>
     segment: { flex: 1, minHeight: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
     segmentOn: { backgroundColor: colors.accent },
     segmentText: { color: colors.textMuted, fontSize: 14, fontWeight: '600' },
-    segmentTextOn: { color: '#ffffff' },
+    segmentTextOn: { color: colors.onAccent },
   });

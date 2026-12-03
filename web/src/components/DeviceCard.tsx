@@ -1,7 +1,14 @@
 import { deviceTitle, type Area, type Category, type Device } from '@pairbasket/shared';
 import { Check } from 'lucide-react';
 import { useEffect, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { PROTOCOL_BADGE, PROTOCOL_LABELS, PROTOCOL_MONOGRAM, deviceProtocols, typedCode } from '../lib/codes.js';
+import {
+  PROTOCOL_BADGE,
+  PROTOCOL_BADGE_ON_PAPER,
+  PROTOCOL_LABELS,
+  PROTOCOL_MONOGRAM,
+  deviceProtocols,
+  typedCode,
+} from '../lib/codes.js';
 import { QrDisplay } from './QrDisplay.js';
 import { Chip } from './Chip.js';
 
@@ -15,7 +22,7 @@ function CodeOnlyMark({ device, className }: { device: Pick<Device, 'codes'>; cl
     <div
       role="img"
       aria-label={`${PROTOCOL_LABELS[protocol]} code, no QR`}
-      className={`${className} flex items-center justify-center font-bold rounded ${PROTOCOL_BADGE[protocol]}`}>
+      className={`${className} flex items-center justify-center font-bold rounded ${PROTOCOL_BADGE_ON_PAPER[protocol]}`}>
       {PROTOCOL_MONOGRAM[protocol]}
     </div>
   );

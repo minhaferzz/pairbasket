@@ -2,17 +2,14 @@ import { deviceTitle, getMissingFields, type Device, type Protocol } from '@pair
 import { Check } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { type Colors, fixed, fonts, useStyles, useTheme } from '@/theme';
+import { type Colors, fixed, fonts, paperBadges, useStyles, useTheme } from '@/theme';
 
 import { zwavePin, type LabelCode } from './CodeLabel';
 import { QrCode } from './QrCode';
 import { Chip, ProtocolBadge } from './ui';
 
-const CODE_ONLY_MARK: Record<Protocol, { text: string; bg: string; fg: string }> = {
-  matter: { text: 'MT', bg: '#d1fae5', fg: '#047857' },
-  homekit: { text: 'HK', bg: '#ffedd5', fg: '#c2410c' },
-  zwave: { text: 'ZW', bg: '#ede9fe', fg: '#6d28d9' },
-};
+/** Stands in for the QR thumbnail when the code has no QR, on the tile's white paper. */
+const CODE_ONLY_MARK: Record<Protocol, string> = { matter: 'MT', homekit: 'HK', zwave: 'ZW' };
 
 export interface CardData {
   title: string;
@@ -58,7 +55,7 @@ export function DeviceCard({
   const primary = data.codes[0];
   const protocols = [...new Set(data.codes.map((c) => c.protocol))];
   const shown = primary?.protocol === 'zwave' ? `PIN ${zwavePin(primary)}` : primary?.manualCode;
-  const mark = primary ? CODE_ONLY_MARK[primary.protocol] : null;
+  const mark = primary ? { label: CODE_ONLY_MARK[primary.protocol], colors: paperBadges[primary.protocol] } : null;
 
   return (
     <Pressable
@@ -74,7 +71,7 @@ export function DeviceCard({
       <View style={styles.top}>
         {selecting ? (
           <View style={[styles.check, selected && styles.checkOn]}>
-            {selected ? <Check size={15} color="#ffffff" strokeWidth={3} /> : null}
+            {selected ? <Check size={15} color={colors.onAccent} strokeWidth={3} /> : null}
           </View>
         ) : null}
         <View style={styles.info}>
@@ -96,8 +93,8 @@ export function DeviceCard({
           {primary?.qrPayload ? (
             <QrCode value={primary.qrPayload} size={46} />
           ) : mark ? (
-            <View style={[styles.mark, { backgroundColor: mark.bg }]}>
-              <Text style={[styles.markText, { color: mark.fg }]}>{mark.text}</Text>
+            <View style={[styles.mark, { backgroundColor: mark.colors.background }]}>
+              <Text style={[styles.markText, { color: mark.colors.text }]}>{mark.label}</Text>
             </View>
           ) : null}
         </View>
