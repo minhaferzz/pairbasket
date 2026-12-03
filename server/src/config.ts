@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import cron from 'node-cron';
 
@@ -51,6 +52,18 @@ export class ConfigError extends Error {
 }
 
 const AUTH_MODES = ['none', 'proxy', 'apikey'] as const;
+
+/** The server's version, from its package.json (one level up from src/ and from dist/). */
+function packageVersion(): string {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../package.json'), 'utf8')) as {
+      version?: string;
+    };
+    return pkg.version ?? '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
 const TRUE_WORDS = ['1', 'true', 'yes', 'on'];
 const FALSE_WORDS = ['0', 'false', 'no', 'off'];
 // Only real origins (scheme, host, optional *. subdomain wildcard and port). A bare `*`, a
@@ -144,7 +157,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}, env: NodeJS.Proce
     autoBackupRetention: overrides.autoBackupRetention ?? int('AUTO_BACKUP_RETENTION', 14, 1),
     trashRetentionDays: overrides.trashRetentionDays ?? int('TRASH_RETENTION_DAYS', 30, 1),
     syncTombstoneMax: overrides.syncTombstoneMax ?? int('SYNC_TOMBSTONE_MAX', 50000, 100),
-    appVersion: overrides.appVersion ?? read('APP_VERSION') ?? '1.0.0',
+    appVersion: overrides.appVersion ?? read('APP_VERSION') ?? packageVersion(),
     webDistDir:
       overrides.webDistDir ?? path.resolve(read('WEB_DIST_DIR') ?? path.resolve(import.meta.dirname, '../../web/dist')),
   };
