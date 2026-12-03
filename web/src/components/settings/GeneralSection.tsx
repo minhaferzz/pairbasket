@@ -1,10 +1,10 @@
-import type { SettingsResponse } from '@pairbasket/shared';
 import type { ThemePreference } from '../../hooks/useTheme.js';
-import { api } from '../../lib/api.js';
 import { Card } from '../Card.js';
 import { Segmented } from '../Segmented.js';
 import { Switch } from '../Switch.js';
 import type { Banner } from './useBanner.js';
+import { useUpdateSettings } from '../../lib/mutations.js';
+import { useServerSettings } from '../../lib/queries.js';
 
 const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -16,16 +16,14 @@ const THEMES: { value: ThemePreference; label: string }[] = [
 export function GeneralSection({
   theme,
   onThemeChange,
-  settings,
-  setSettings,
   banner,
 }: {
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
-  settings: SettingsResponse | null;
-  setSettings: (settings: SettingsResponse) => void;
   banner: Banner;
 }) {
+  const updateSettings = useUpdateSettings();
+  const { data: settings } = useServerSettings();
   return (
     // One list of settings, each a label on the left and its control on the right.
     <Card className="divide-y divide-line">
@@ -56,9 +54,10 @@ export function GeneralSection({
           <Switch
             label="Look up maker and model"
             checked={settings.dclLookupEnabled}
+            disabled={updateSettings.isPending}
             onChange={(checked) =>
               void banner.runAction('That setting couldn’t be saved', async () => {
-                setSettings(await api.updateSettings({ dclLookupEnabled: checked }));
+                await updateSettings.mutateAsync({ dclLookupEnabled: checked });
               })
             }
           />

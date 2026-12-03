@@ -36,7 +36,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  getMeta: () => request<MetaResponse>('/api/v1/meta'),
+  getMeta: (signal?: AbortSignal) => request<MetaResponse>('/api/v1/meta', { signal }),
 
   unlock: (apiKey: string) =>
     request<{ ok: true }>('/api/v1/auth/session', {
@@ -54,14 +54,17 @@ export const api = {
       body: JSON.stringify(protocol ? { payload, protocol } : { payload }),
     }),
 
-  listDevices: (params?: {
-    unsorted?: boolean;
-    areaId?: string;
-    categoryId?: string;
-    tag?: string;
-    status?: string;
-    q?: string;
-  }) => {
+  listDevices: (
+    params?: {
+      unsorted?: boolean;
+      areaId?: string;
+      categoryId?: string;
+      tag?: string;
+      status?: string;
+      q?: string;
+    },
+    signal?: AbortSignal
+  ) => {
     const sp = new URLSearchParams();
     if (params?.unsorted) sp.set('unsorted', 'true');
     if (params?.areaId) sp.set('areaId', params.areaId);
@@ -70,7 +73,7 @@ export const api = {
     if (params?.status) sp.set('status', params.status);
     if (params?.q) sp.set('q', params.q);
     const qs = sp.toString();
-    return request<Device[]>(`/api/v1/devices${qs ? `?${qs}` : ''}`);
+    return request<Device[]>(`/api/v1/devices${qs ? `?${qs}` : ''}`, { signal });
   },
 
   createDevice: (data: {
@@ -140,7 +143,7 @@ export const api = {
       body: JSON.stringify({ ids }),
     }),
 
-  listTrash: () => request<TrashedDevice[]>('/api/v1/trash'),
+  listTrash: (signal?: AbortSignal) => request<TrashedDevice[]>('/api/v1/trash', { signal }),
   restoreDevices: (ids: string[]) =>
     request<RestoreResponse>('/api/v1/trash/restore', {
       method: 'POST',
@@ -162,7 +165,7 @@ export const api = {
   deleteDeviceImage: (id: string, kind: 'sticker' | 'device') =>
     request<{ ok: boolean }>(`/api/v1/devices/${id}/images/${kind}`, { method: 'DELETE' }),
 
-  listAreas: () => request<Area[]>('/api/v1/areas'),
+  listAreas: (signal?: AbortSignal) => request<Area[]>('/api/v1/areas', { signal }),
   createArea: (data: { name: string }) =>
     request<Area>('/api/v1/areas', {
       method: 'POST',
@@ -177,7 +180,7 @@ export const api = {
     }),
   deleteArea: (id: string) => request<{ ok: true }>(`/api/v1/areas/${id}`, { method: 'DELETE' }),
 
-  listCategories: () => request<Category[]>('/api/v1/categories'),
+  listCategories: (signal?: AbortSignal) => request<Category[]>('/api/v1/categories', { signal }),
   createCategory: (data: { name: string }) =>
     request<Category>('/api/v1/categories', {
       method: 'POST',
@@ -192,7 +195,7 @@ export const api = {
     }),
   deleteCategory: (id: string) => request<{ ok: true }>(`/api/v1/categories/${id}`, { method: 'DELETE' }),
 
-  listTags: () => request<Tag[]>('/api/v1/tags'),
+  listTags: (signal?: AbortSignal) => request<Tag[]>('/api/v1/tags', { signal }),
   /** Renames a tag; onto another tag's name (any case) it merges into that one (`merged`). */
   renameTag: (id: string, name: string) =>
     request<Tag & { merged: boolean }>(`/api/v1/tags/${id}`, {
@@ -202,17 +205,23 @@ export const api = {
     }),
   deleteTag: (id: string) => request<{ ok: true }>(`/api/v1/tags/${id}`, { method: 'DELETE' }),
 
-  importBundle: (bundle: ExportBundle, opts: { dryRun: boolean; strategy: 'skip' | 'overwrite' }) =>
+  /** A dry run says what a restore would do, and changes nothing. */
+  importBundle: (
+    bundle: ExportBundle,
+    opts: { dryRun: boolean; strategy: 'skip' | 'overwrite' },
+    signal?: AbortSignal
+  ) =>
     request<ImportSummary>(`/api/v1/import?dryRun=${opts.dryRun}&strategy=${opts.strategy}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(bundle),
+      signal,
     }),
 
-  listBackups: () => request<BackupLogItem[]>('/api/v1/backups'),
+  listBackups: (signal?: AbortSignal) => request<BackupLogItem[]>('/api/v1/backups', { signal }),
   runBackupNow: () => request<BackupLogItem>('/api/v1/backups/now', { method: 'POST' }),
 
-  getSettings: () => request<SettingsResponse>('/api/v1/settings'),
+  getSettings: (signal?: AbortSignal) => request<SettingsResponse>('/api/v1/settings', { signal }),
   /** A one-time code for the Connect a phone QR: traded once for a phone key, within minutes. */
   createPairing: () => request<PairingCodeResponse>('/api/v1/auth/pairing', { method: 'POST' }),
   /**
@@ -225,7 +234,7 @@ export const api = {
       keepalive: true,
     }),
   /** Phones connected with a key of their own (Settings › Phones). */
-  listPhoneKeys: () => request<PhoneKey[]>('/api/v1/auth/devices'),
+  listPhoneKeys: (signal?: AbortSignal) => request<PhoneKey[]>('/api/v1/auth/devices', { signal }),
   revokePhoneKey: (id: string) =>
     request<{ ok: true }>(`/api/v1/auth/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   updateSettings: (data: { dclLookupEnabled?: boolean; rotateApiKey?: boolean; clearApiKey?: boolean }) =>

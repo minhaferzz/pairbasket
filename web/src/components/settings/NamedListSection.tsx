@@ -4,6 +4,7 @@ import { Button, IconButton } from '../Button.js';
 import { useConfirm } from '../Confirm.js';
 import { TextInput } from '../Field.js';
 import type { Banner } from './useBanner.js';
+import { useNamedListSaves } from '../../lib/mutations.js';
 
 interface Named {
   id: string;
@@ -17,12 +18,9 @@ interface NamedListSectionProps<T extends Named> {
   placeholder: string;
   /** What deleting one does to its devices, for the confirmation: "2 devices in it will become unassigned…". */
   describeDelete: (item: T) => string;
-  create: (name: string) => Promise<unknown>;
-  rename: (id: string, name: string) => Promise<unknown>;
-  remove: (id: string) => Promise<unknown>;
+  /** Which list this is, for its saves. */
+  kind: 'areas' | 'categories';
   banner: Banner;
-  /** The list changed: the app reloads it. */
-  onChanged: () => void;
 }
 
 /**
@@ -34,34 +32,31 @@ export function NamedListSection<T extends Named>({
   one,
   placeholder,
   describeDelete,
-  create,
-  rename,
-  remove,
+  kind,
   banner,
-  onChanged,
 }: NamedListSectionProps<T>) {
   const confirm = useConfirm();
+  const { create, rename, remove } = useNamedListSaves(kind);
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
 
   const add = (e: FormEvent) => {
     e.preventDefault();
     const name = draft.trim();
-    if (!name) return;
+    // Enter pressed twice adds it once.
+    if (!name || create.isPending) return;
     void banner.runAction(`Failed to create ${one}`, async () => {
-      await create(name);
+      await create.mutateAsync(name);
       setDraft('');
-      onChanged();
     });
   };
 
   const save = () => {
     const name = editing?.name.trim();
-    if (!editing || !name) return;
+    if (!editing || !name || rename.isPending) return;
     void banner.runAction(`Failed to rename ${one}`, async () => {
-      await rename(editing.id, name);
+      await rename.mutateAsync({ id: editing.id, name });
       setEditing(null);
-      onChanged();
     });
   };
 
@@ -74,8 +69,7 @@ export function NamedListSection<T extends Named>({
     });
     if (!confirmed) return;
     void banner.runAction(`Failed to delete ${one}`, async () => {
-      await remove(item.id);
-      onChanged();
+      await remove.mutateAsync(item.id);
     });
   };
 
@@ -90,7 +84,7 @@ export function NamedListSection<T extends Named>({
           size="sm"
           className="flex-1 min-w-40"
         />
-        <Button type="submit" variant="primary" size="sm">
+        <Button type="submit" disabled={create.isPending} variant="primary" size="sm">
           <Plus className="w-3.5 h-3.5" /> Add
         </Button>
       </form>
@@ -113,7 +107,7 @@ export function NamedListSection<T extends Named>({
                 className="flex-1 min-w-0 bg-transparent text-xs focus:outline-none"
               />
               <div className="flex items-center gap-1 shrink-0">
-                <IconButton onClick={save} tone="success" label="Save">
+                <IconButton onClick={save} disabled={rename.isPending} tone="success" label="Save">
                   <Check className="w-4 h-4" />
                 </IconButton>
                 <IconButton onClick={() => setEditing(null)} label="Cancel">
@@ -133,7 +127,11 @@ export function NamedListSection<T extends Named>({
                   label={`Rename ${one}`}>
                   <Pencil className="w-4 h-4" />
                 </IconButton>
-                <IconButton onClick={() => void del(item)} tone="danger" label={`Delete ${one}`}>
+                <IconButton
+                  onClick={() => void del(item)}
+                  disabled={remove.isPending && remove.variables === item.id}
+                  tone="danger"
+                  label={`Delete ${one}`}>
                   <Trash2 className="w-4 h-4" />
                 </IconButton>
               </div>

@@ -1,16 +1,16 @@
-import { MAX_CODES_PER_DEVICE, deviceTitle, type Device, type Area } from '@pairbasket/shared';
+import { MAX_CODES_PER_DEVICE, deviceTitle, type Device } from '@pairbasket/shared';
 import { Merge } from 'lucide-react';
 import { useState } from 'react';
-import { api } from '../lib/api.js';
 import { PROTOCOL_LABELS } from '../lib/codes.js';
 import { ProtocolBadges } from './DeviceCard.js';
 import { Modal, ModalHeader } from './Modal.js';
 import { Button } from './Button.js';
 import { Notice } from './Notice.js';
+import { useMergeDevices } from '../lib/mutations.js';
+import { useAreaList } from '../lib/queries.js';
 
 interface MergeModalProps {
   devices: Device[];
-  areas: Area[];
   onClose: () => void;
   /** The merged device, and how many others went to Trash. */
   onMerged: (device: Device, removed: number) => void;
@@ -26,10 +26,9 @@ const completeness = (d: Device) =>
  * say) while scanning several at once. The kept device gains the others' codes and anything
  * it's missing; the others go to Trash as a backup.
  */
-export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProps) {
+export function MergeModal({ devices, onClose, onMerged }: MergeModalProps) {
+  const areas = useAreaList();
   const [keepId, setKeepId] = useState(() => [...devices].sort((a, b) => completeness(b) - completeness(a))[0]!.id);
-  const [merging, setMerging] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const keep = devices.find((d) => d.id === keepId)!;
   const others = devices.filter((d) => d.id !== keepId);
@@ -38,20 +37,12 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
   const tooMany = codeKeys.size > MAX_CODES_PER_DEVICE;
   const areaName = (id: string | null) => (id ? areas.find((r) => r.id === id)?.name : null);
 
-  const merge = async () => {
-    setMerging(true);
-    setError(null);
-    try {
-      const merged = await api.mergeDevices(
-        keepId,
-        others.map((d) => d.id)
-      );
-      onMerged(merged, others.length);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not merge these devices');
-      setMerging(false);
-    }
-  };
+  const merge = useMergeDevices();
+  const runMerge = () =>
+    merge.mutate(
+      { keepId, otherIds: others.map((d) => d.id) },
+      { onSuccess: (merged) => onMerged(merged, others.length) }
+    );
 
   return (
     <Modal onClose={onClose} labelledBy="merge-title" className="max-w-md p-5 space-y-4 text-xs">
@@ -62,7 +53,7 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
         onClose={onClose}
       />
 
-      {error && <Notice>{error}</Notice>}
+      {merge.error && <Notice>{merge.error.message || 'Could not merge these devices'}</Notice>}
 
       <fieldset className="space-y-2">
         <legend className="font-semibold mb-1.5">Keep</legend>
@@ -110,9 +101,9 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
         <Button onClick={onClose} variant="secondary" size="lg">
           Cancel
         </Button>
-        <Button onClick={() => void merge()} disabled={merging || tooMany} variant="primary" size="lg">
+        <Button onClick={runMerge} disabled={merge.isPending || tooMany} variant="primary" size="lg">
           <Merge className="w-4 h-4" aria-hidden="true" />
-          {merging ? 'Merging…' : 'Merge'}
+          {merge.isPending ? 'Merging…' : 'Merge'}
         </Button>
       </div>
     </Modal>

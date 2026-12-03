@@ -1,12 +1,10 @@
-import { ApiClientError, type Category, type Device, type ParseResponse, type Area } from '@pairbasket/shared';
+import { ApiClientError, type Device, type ParseResponse } from '@pairbasket/shared';
 import { AlertTriangle, ArrowLeft, CheckCircle2, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { api } from '../lib/api.js';
-import { resizeImageForUpload } from '../lib/qrScanner.js';
 import { httpsScanUrl, navigateTo } from '../lib/secureScan.js';
 import { CodeCapture, NEXT_PROMPT, duplicateNote, type TabMode } from './CodeCapture.js';
 import { CodeTile } from './CodeTile.js';
-import { TagInput, type TagSuggestion } from './TagInput.js';
+import { TagInput } from './TagInput.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
 import { Modal, ModalHeader } from './Modal.js';
 import { Button, TextButton } from './Button.js';
@@ -14,16 +12,12 @@ import { Notice } from './Notice.js';
 import { Field, TextArea, TextInput } from './Field.js';
 import { Switch } from './Switch.js';
 import { Panel } from './Card.js';
+import { useCreateArea, useCreateCategory, useCreateDevice } from '../lib/mutations.js';
+import { useAreaList, useCategoryList, useTagSuggestions } from '../lib/queries.js';
 
 interface AddScanModalProps {
-  /** The vault's tags with how many devices have each, suggested while typing tags. */
-  tagSuggestions?: TagSuggestion[];
-  areas?: Area[];
-  categories?: Category[];
   httpsPort?: number | null;
   onClose: () => void;
-  onSaved?: () => void;
-  onTaxonomyChanged?: () => void;
   /**
    * Add a code to this existing device instead of creating a device (Edit's "Add another
    * code"): the same scanner as step 1, handing each code to `onAddCode`, which holds it until
@@ -66,19 +60,20 @@ const serialFrom = (codes: ParseResponse[]) => {
 };
 
 export function AddScanModal({
-  areas = [],
-  categories = [],
   httpsPort,
   onClose,
-  onSaved = () => {},
-  onTaxonomyChanged = () => {},
   onReviewIncomplete,
   targetDevice,
   onAddCode,
   targetNote,
   switchNote,
-  tagSuggestions = [],
 }: AddScanModalProps) {
+  const create = useCreateDevice();
+  const createArea = useCreateArea();
+  const createCategory = useCreateCategory();
+  const areas = useAreaList();
+  const categories = useCategoryList();
+  const tagSuggestions = useTagSuggestions();
   const [step, setStep] = useState<Step>('code');
   const [tab, setTab] = useState<TabMode>('camera');
   // "Scan several devices": each code is saved as soon as it is read (into the chosen area,
@@ -134,21 +129,17 @@ export function AddScanModal({
         setStatusMessage('Already saved (skipped)');
         return;
       }
-      const created = await api.createDevice({
+      await create.mutateAsync({
         codes: [toInput(res)],
         manufacturer: res.dcl?.vendorName ?? null,
         model: res.dcl?.productName ?? null,
         serialNumber: serialFrom([res]),
         areaId: batchAreaId || null,
+        sticker: attachImage ? blob : null,
       });
-      if (blob && attachImage) {
-        const resized = await resizeImageForUpload(blob);
-        await api.uploadDeviceImage(created.id, 'sticker', resized, 'sticker.jpg');
-      }
       setBatchCount((c) => c + 1);
       const areaName = areas.find((r) => r.id === batchAreaId)?.name;
       setStatusMessage(`Saved ${res.code.manualCode}${areaName ? ` to ${areaName}` : ''}. Ready for the next one.`);
-      onSaved();
       return;
     }
     fillFromDcl(res);
@@ -182,9 +173,8 @@ export function AddScanModal({
   };
 
   /** Creates the device from the form (and attaches the sticker photo). */
-  const createFromForm = async (): Promise<Device> => {
-    const tagNames = tags;
-    const created = await api.createDevice({
+  const createFromForm = (): Promise<Device> =>
+    create.mutateAsync({
       name: name.trim() || null,
       codes: codes.map(toInput),
       areaId: areaId || null,
@@ -194,14 +184,9 @@ export function AddScanModal({
       model: model.trim() || null,
       serialNumber: serialFrom(codes),
       notes: notes || null,
-      tagNames,
+      tagNames: tags,
+      sticker: attachImage ? uploadedBlob : null,
     });
-    if (uploadedBlob && attachImage) {
-      const resized = await resizeImageForUpload(uploadedBlob);
-      await api.uploadDeviceImage(created.id, 'sticker', resized, 'sticker.jpg');
-    }
-    return created;
-  };
 
   const saveErrorMessage = (err: unknown) =>
     err instanceof ApiClientError && err.status === 409
@@ -220,7 +205,6 @@ export function AddScanModal({
     setError(null);
     try {
       const created = await createFromForm();
-      onSaved();
       navigateTo(httpsScanUrl(httpsPort, undefined, undefined, { deviceId: created.id, from: 'edit' }));
     } catch (err) {
       setError(saveErrorMessage(err));
@@ -234,12 +218,9 @@ export function AddScanModal({
       setStep('code');
       return;
     }
-    setSaving(true);
     setError(null);
     try {
       await createFromForm();
-
-      onSaved();
       if (!addAnother) {
         onClose();
         return;
@@ -264,8 +245,6 @@ export function AddScanModal({
       setStatusMessage(`Saved ${savedLabel}${areaName ? ` to ${areaName}` : ''}. ${NEXT_PROMPT[tab]}`);
     } catch (err) {
       setError(saveErrorMessage(err));
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -405,11 +384,7 @@ export function AddScanModal({
                     options={areas}
                     value={batchAreaId}
                     onChange={setBatchAreaId}
-                    onCreate={async (areaName) => {
-                      const created = await api.createArea({ name: areaName });
-                      onTaxonomyChanged();
-                      return created;
-                    }}
+                    onCreate={createArea.mutateAsync}
                   />
                 )}
               </Panel>
@@ -520,11 +495,7 @@ export function AddScanModal({
               options={areas}
               value={areaId}
               onChange={setAreaId}
-              onCreate={async (areaName) => {
-                const created = await api.createArea({ name: areaName });
-                onTaxonomyChanged();
-                return created;
-              }}
+              onCreate={createArea.mutateAsync}
             />
 
             <TaxonomySelect
@@ -533,11 +504,7 @@ export function AddScanModal({
               options={categories}
               value={categoryId}
               onChange={setCategoryId}
-              onCreate={async (catName) => {
-                const created = await api.createCategory({ name: catName });
-                onTaxonomyChanged();
-                return created;
-              }}
+              onCreate={createCategory.mutateAsync}
             />
 
             <Field htmlFor="device-location" label="Location detail" className="sm:col-span-2">
@@ -608,13 +575,13 @@ export function AddScanModal({
           <div className="grid grid-cols-2 gap-2 pt-3 border-t border-line">
             <Button
               onClick={() => void handleSave(true)}
-              disabled={saving || isDuplicate}
+              disabled={create.isPending || isDuplicate}
               variant="secondary"
               size="lg">
               Save &amp; add another
             </Button>
-            <Button type="submit" disabled={saving || isDuplicate} variant="primary" size="lg">
-              {saving ? 'Saving…' : 'Save'}
+            <Button type="submit" disabled={create.isPending || isDuplicate} variant="primary" size="lg">
+              {create.isPending ? 'Saving…' : 'Save'}
             </Button>
           </div>
         </form>

@@ -1,15 +1,4 @@
-import {
-  SOURCE_URL,
-  plural,
-  type Area,
-  type BackupLogItem,
-  type Category,
-  type Device,
-  type PhoneKey,
-  type SettingsResponse,
-  type Tag,
-  type TrashedDevice,
-} from '@pairbasket/shared';
+import { SOURCE_URL, plural } from '@pairbasket/shared';
 import {
   ArrowLeft,
   ChevronRight,
@@ -22,9 +11,19 @@ import {
   Tag as TagIcon,
   Trash2,
 } from 'lucide-react';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { ThemePreference } from '../../hooks/useTheme.js';
-import { api } from '../../lib/api.js';
+import {
+  useAreaList,
+  useBackups,
+  useCategoryList,
+  useDeviceList,
+  useMeta,
+  usePhoneKeys,
+  useServerSettings,
+  useTagList,
+  useTrash,
+} from '../../lib/queries.js';
 import type { SettingsSection } from '../../lib/settingsRoute.js';
 import { Button, TextButton } from '../Button.js';
 import { cardClass } from '../Card.js';
@@ -39,12 +38,6 @@ import { TrashSection } from './TrashSection.js';
 import { useBanner } from './useBanner.js';
 
 interface SettingsPageProps {
-  areas: Area[];
-  categories: Category[];
-  tags: Tag[];
-  /** Live devices, used to show how many an area/category/tag delete will affect. */
-  devices: Device[];
-  trashRetentionDays: number;
   /** Light, dark, or following the device: kept in this browser. */
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
@@ -54,7 +47,6 @@ interface SettingsPageProps {
   onNavigate: (section: SettingsSection | null) => void;
   /** Back to the devices. */
   onClose: () => void;
-  onChanged: () => void;
 }
 
 const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: string }[] = [
@@ -110,61 +102,28 @@ const linkClass = 'underline hover:text-brand-600 dark:hover:text-brand-400';
  * section) and the message at the top.
  */
 export function SettingsPage({
-  areas,
-  categories,
-  tags,
-  devices,
-  trashRetentionDays,
   theme,
   onThemeChange,
   section,
   onNavigate,
   onClose,
-  onChanged,
 }: SettingsPageProps) {
   // Wider screens always show a section; a phone shows the list until one is chosen.
   const shown: SettingsSection = section ?? 'general';
   const banner = useBanner();
-  const [settings, setSettings] = useState<SettingsResponse | null>(null);
-  const [backups, setBackups] = useState<BackupLogItem[]>([]);
-  const [trashItems, setTrashItems] = useState<TrashedDevice[] | null>(null);
-  const [phones, setPhones] = useState<PhoneKey[] | null>(null);
-
-  const { setError, clear } = banner;
-  /** Loads what the sections share. State is set in each request's callbacks, once it answers. */
-  const loadData = useCallback(
-    () =>
-      Promise.all([
-        Promise.all([api.getSettings(), api.listBackups()]).then(
-          ([s, b]) => {
-            setSettings(s);
-            setBackups(b);
-          },
-          (err: unknown) =>
-            setError(
-              `Couldn’t load the server’s settings${err instanceof Error && err.message ? `: ${err.message}` : '.'}`
-            )
-        ),
-        // A server from before phone keys has no list; the card stays hidden.
-        api.listPhoneKeys().then(setPhones, () => setPhones(null)),
-        // For the count beside Trash. Trash itself loads again, with errors shown, when opened.
-        api.listTrash().then(setTrashItems, () => undefined),
-      ]).then(() => undefined),
-    [setError]
-  );
-  const reloadTrash = useCallback(() => api.listTrash().then(setTrashItems), []);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
-  useEffect(() => {
-    if (shown !== 'trash') return;
-    api
-      .listTrash()
-      .then(setTrashItems, (err: unknown) =>
-        setError(err instanceof Error && err.message ? err.message : 'Could not load Trash')
-      );
-  }, [shown, setError]);
+  const areas = useAreaList();
+  const categories = useCategoryList();
+  const tags = useTagList();
+  // Live devices, to say how many an area or category delete will affect.
+  const devices = useDeviceList();
+  const trashRetentionDays = useMeta().data?.trashRetentionDays ?? 30;
+  // The sections read these themselves; here they give the counts beside each section.
+  const settingsQuery = useServerSettings();
+  const backups = useBackups().data;
+  const trash = useTrash().data;
+  // None for a server from before phone keys (its list fails).
+  const phones = usePhoneKeys().data;
+  const { clear } = banner;
 
   /** A banner belongs to the section it came from. */
   const go = (next: SettingsSection | null) => {
@@ -177,8 +136,8 @@ export function SettingsPage({
     categories: categories.length,
     tags: tags.length,
     // Backups that can be restored from; failed runs and removed files are listed but not counted.
-    backups: backups.filter((b) => b.available).length,
-    ...(trashItems ? { trash: trashItems.length } : {}),
+    ...(backups ? { backups: backups.filter((b) => b.available).length } : {}),
+    ...(trash ? { trash: trash.length } : {}),
     ...(phones ? { phones: phones.length } : {}),
   };
   const current = SECTIONS.find((s) => s.key === shown)!;
@@ -258,18 +217,16 @@ export function SettingsPage({
             {current.intro && <p className="text-muted">{current.intro}</p>}
           </div>
 
+          {settingsQuery.error && (
+            <Notice>
+              Couldn’t load the server’s settings
+              {settingsQuery.error.message ? `: ${settingsQuery.error.message}` : '.'}
+            </Notice>
+          )}
           {banner.message && <Notice tone="success">{banner.message}</Notice>}
           {banner.error && <Notice>{banner.error}</Notice>}
 
-          {shown === 'general' && (
-            <GeneralSection
-              theme={theme}
-              onThemeChange={onThemeChange}
-              settings={settings}
-              setSettings={setSettings}
-              banner={banner}
-            />
-          )}
+          {shown === 'general' && <GeneralSection theme={theme} onThemeChange={onThemeChange} banner={banner} />}
           {shown === 'areas' && (
             <NamedListSection
               items={areas}
@@ -281,11 +238,8 @@ export function SettingsPage({
                   ? `${plural(affected, 'device')} in it will become unassigned. The devices themselves are kept.`
                   : 'No devices are in this area.';
               }}
-              create={(name) => api.createArea({ name })}
-              rename={(id, name) => api.updateArea(id, { name })}
-              remove={(id) => api.deleteArea(id)}
+              kind="areas"
               banner={banner}
-              onChanged={onChanged}
             />
           )}
           {shown === 'categories' && (
@@ -299,35 +253,15 @@ export function SettingsPage({
                   ? `${plural(affected, 'device')} will lose this category. The devices themselves are kept.`
                   : 'No devices use this category.';
               }}
-              create={(name) => api.createCategory({ name })}
-              rename={(id, name) => api.updateCategory(id, { name })}
-              remove={(id) => api.deleteCategory(id)}
+              kind="categories"
               banner={banner}
-              onChanged={onChanged}
             />
           )}
-          {shown === 'tags' && <TagsSection tags={tags} devices={devices} banner={banner} onChanged={onChanged} />}
-          {shown === 'backups' && (
-            <BackupsSection
-              settings={settings}
-              backups={backups}
-              onBackupsChanged={loadData}
-              runAction={banner.runAction}
-              setMessage={banner.setMessage}
-              onChanged={onChanged}
-            />
-          )}
-          {shown === 'trash' && (
-            <TrashSection
-              items={trashItems}
-              retentionDays={trashRetentionDays}
-              reload={reloadTrash}
-              banner={banner}
-              onChanged={onChanged}
-            />
-          )}
-          {shown === 'phones' && <PhonesSection phones={phones} setPhones={setPhones} banner={banner} />}
-          {shown === 'api' && <ApiKeySection settings={settings} setSettings={setSettings} banner={banner} />}
+          {shown === 'tags' && <TagsSection banner={banner} />}
+          {shown === 'backups' && <BackupsSection runAction={banner.runAction} setMessage={banner.setMessage} />}
+          {shown === 'trash' && <TrashSection retentionDays={trashRetentionDays} banner={banner} />}
+          {shown === 'phones' && <PhonesSection banner={banner} />}
+          {shown === 'api' && <ApiKeySection banner={banner} />}
         </section>
       </div>
     </main>

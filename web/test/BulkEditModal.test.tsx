@@ -1,10 +1,12 @@
-import type { Category, Area } from '@pairbasket/shared';
-import { render, screen, within } from '@testing-library/react';
+import type { Area, Category } from '@pairbasket/shared';
+import { screen, within } from '@testing-library/react';
+import { refreshed, render } from './queries.js';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../src/lib/api.js', () => ({
+vi.mock('../src/lib/api.js', async () => ({
   api: {
+    ...(await import('./apiMock.js')).reads(),
     bulkUpdateDevices: vi.fn(),
     createArea: vi.fn(),
     createCategory: vi.fn(),
@@ -20,14 +22,10 @@ const categories = [{ id: 'c1', name: 'Lights' }] as Category[];
 function setup() {
   const props = {
     selectedIds: ['d1', 'd2'],
-    areas,
-    categories,
     onClose: vi.fn(),
     onSaved: vi.fn(),
-    onTaxonomyChanged: vi.fn(),
-    tagSuggestions: [{ name: 'Thread', count: 4 }],
   };
-  render(<BulkEditModal {...props} />);
+  render(<BulkEditModal {...props} />, { lists: { areas, categories, tags: [{ id: 't1', name: 'Thread' }], devices: [] } });
   return { props, user: userEvent.setup() };
 }
 
@@ -60,6 +58,7 @@ describe('BulkEditModal', () => {
 
     expect(api.bulkUpdateDevices).toHaveBeenCalledWith({ ids: ['d1', 'd2'], categoryId: 'c1' });
     expect(props.onSaved).toHaveBeenCalled();
+    expect(refreshed()).toEqual(['devices', 'meta', 'tags']);
   });
 
   it('"Clear area" sends areaId null, distinct from leaving it unchanged', async () => {
@@ -72,14 +71,15 @@ describe('BulkEditModal', () => {
 
   it('an area created inline is selected, applied, and refreshes the taxonomy', async () => {
     vi.mocked(api.createArea).mockResolvedValue({ id: 'r9', name: 'Garage' } as Area);
-    const { user, props } = setup();
+    const { user } = setup();
 
     const areaField = screen.getByText('Area', { selector: 'label' }).closest('div')!.parentElement!;
     await user.click(within(areaField).getByRole('button', { name: /new/i }));
     await user.type(screen.getByPlaceholderText('New area...'), 'Garage{Enter}');
 
     expect(api.createArea).toHaveBeenCalledWith({ name: 'Garage' });
-    expect(props.onTaxonomyChanged).toHaveBeenCalled();
+    // Only the areas are read again: devices hold an area's id, so a new one changes none of them.
+    expect(refreshed()).toEqual(['areas']);
 
     await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     expect(api.bulkUpdateDevices).toHaveBeenCalledWith({ ids: ['d1', 'd2'], areaId: 'r9' });

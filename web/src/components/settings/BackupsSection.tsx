@@ -5,28 +5,24 @@ import {
   formatWhen,
   type ExportBundle,
   type BackupLogItem,
-  type ImportSummary,
-  type SettingsResponse,
 } from '@pairbasket/shared';
 import { AlertCircle, Download, FileJson, FileSpreadsheet, FileArchive, HardDrive, Upload } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { api } from '../../lib/api.js';
+import { useRef, useState, type ReactNode } from 'react';
 import { ActionMenu } from '../ActionMenu.js';
 import { Button, TextButton, buttonClass } from '../Button.js';
 import { cardClass } from '../Card.js';
+import { Notice } from '../Notice.js';
 import { cx } from '../../lib/cx.js';
+import { useBackUpNow, useRestoreBackup } from '../../lib/mutations.js';
+import { useBackups, useRestorePreview, useServerSettings } from '../../lib/queries.js';
 
 interface BackupsSectionProps {
-  settings: SettingsResponse | null;
-  backups: BackupLogItem[];
-  /** Re-reads the list of backups. */
-  onBackupsChanged: () => Promise<void>;
   /** The page's error handling: failures land in its banner. */
   runAction: (fallback: string, fn: () => Promise<void>) => Promise<void>;
   setMessage: (message: string | null) => void;
-  /** The vault changed (an import): the app reloads its devices. */
-  onChanged: () => void;
 }
+
+const NO_BACKUPS: BackupLogItem[] = [];
 
 /** How many backups are listed before "Show all". */
 const FIRST = 5;
@@ -69,19 +65,21 @@ const DOWNLOADS = [
  * download a copy, and how to restore one. (The vault.json mirror for other backup tools is
  * set on the container, with AUTO_JSON_MIRROR, not here.)
  */
-export function BackupsSection({
-  settings,
-  backups,
-  onBackupsChanged,
-  runAction,
-  setMessage,
-  onChanged,
-}: BackupsSectionProps) {
+export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
+  const backUp = useBackUpNow();
+  const restore = useRestoreBackup();
+  const { data: settings = null } = useServerSettings();
+  const backupsQuery = useBackups();
+  const backups = backupsQuery.data ?? NO_BACKUPS;
   const [showAll, setShowAll] = useState(false);
-  const [importFile, setImportFile] = useState<{ name: string; bundle: ExportBundle } | null>(null);
+  // Each chosen file has its own number, so its preview is never another file's.
+  const filesChosen = useRef(0);
+  const [importFile, setImportFile] = useState<{ id: number; name: string; bundle: ExportBundle } | null>(null);
   const [strategy, setStrategy] = useState<'skip' | 'overwrite'>('skip');
-  const [preview, setPreview] = useState<ImportSummary | null>(null);
-  const [busy, setBusy] = useState(false);
+  const previewQuery = useRestorePreview(importFile, strategy);
+  const preview = previewQuery.data ?? null;
+  // The preview on show is for the choice made, not the one before it still being replaced.
+  const previewIsCurrent = preview !== null && !previewQuery.isPlaceholderData;
 
   // Successful backups whose files are gone (older than the kept few) aren't worth listing.
   const listed = backups.filter((b) => b.available || b.status !== 'success');
@@ -89,50 +87,29 @@ export function BackupsSection({
 
   const backUpNow = () =>
     runAction('The backup failed', async () => {
-      setBusy(true);
-      try {
-        const res = await api.runBackupNow();
-        if (res.status !== 'success') throw new Error(`The backup failed: ${res.errorMessage ?? 'unknown error'}`);
-        setMessage('Backup saved.');
-        await onBackupsChanged();
-      } finally {
-        setBusy(false);
-      }
-    });
-
-  /** The dry run is what the preview shows, so it's rerun whenever the choice changes. */
-  const runPreview = (bundle: ExportBundle, nextStrategy: 'skip' | 'overwrite') =>
-    runAction('That file couldn’t be checked', async () => {
-      setPreview(await api.importBundle(bundle, { dryRun: true, strategy: nextStrategy }));
+      const res = await backUp.mutateAsync();
+      if (res.status !== 'success') throw new Error(`The backup failed: ${res.errorMessage ?? 'unknown error'}`);
+      setMessage('Backup saved.');
     });
 
   const chooseFile = (file: File) =>
     runAction('That isn’t a PairBasket backup file', async () => {
-      setPreview(null);
       let bundle: ExportBundle;
       try {
         bundle = JSON.parse(await file.text()) as ExportBundle;
       } catch {
         throw new Error(`${file.name} isn’t a PairBasket backup file. Choose a .json file made by Download a copy.`);
       }
-      setImportFile({ name: file.name, bundle });
-      await runPreview(bundle, strategy);
+      filesChosen.current += 1;
+      setImportFile({ id: filesChosen.current, name: file.name, bundle });
     });
 
-  const changeStrategy = (next: 'skip' | 'overwrite') => {
-    setStrategy(next);
-    if (importFile) void runPreview(importFile.bundle, next);
-  };
-
-  const cancelImport = () => {
-    setImportFile(null);
-    setPreview(null);
-  };
+  const cancelImport = () => setImportFile(null);
 
   const runImport = () =>
     runAction('The restore failed', async () => {
       if (!importFile) return;
-      const res = await api.importBundle(importFile.bundle, { dryRun: false, strategy });
+      const res = await restore.mutateAsync({ bundle: importFile.bundle, strategy });
       const done = [
         res.added ? `${res.added} added` : null,
         res.updated ? `${res.updated} updated` : null,
@@ -141,7 +118,6 @@ export function BackupsSection({
       ].filter(Boolean);
       setMessage(`Restored from ${importFile.name}${done.length ? `: ${done.join(', ')}` : ''}.`);
       cancelImport();
-      onChanged();
     });
 
   const existing = preview ? preview.updated + preview.skipped : 0;
@@ -157,11 +133,11 @@ export function BackupsSection({
             Change this with AUTO_BACKUP_CRON and AUTO_BACKUP_RETENTION on the container.
           </span>
         </p>
-        <Button disabled={busy} onClick={() => void backUpNow()} variant="primary">
-          <HardDrive className="w-3.5 h-3.5" /> {busy ? 'Backing up…' : 'Back up now'}
+        <Button disabled={backUp.isPending} onClick={() => void backUpNow()} variant="primary">
+          <HardDrive className="w-3.5 h-3.5" /> {backUp.isPending ? 'Backing up…' : 'Back up now'}
         </Button>
 
-        {listed.length === 0 ? (
+        {backupsQuery.isPending ? null : listed.length === 0 ? (
           <p className="text-muted">No backups yet.</p>
         ) : (
           <ul className="divide-y divide-line border-t border-line">
@@ -285,7 +261,7 @@ export function BackupsSection({
                       type="radio"
                       name="import-strategy"
                       checked={strategy === value}
-                      onChange={() => changeStrategy(value)}
+                      onChange={() => setStrategy(value)}
                       className="accent-brand-600"
                     />
                     <span>{label}</span>
@@ -294,6 +270,9 @@ export function BackupsSection({
               </fieldset>
             )}
 
+            {previewQuery.error && (
+              <Notice>{previewQuery.error.message || 'That file couldn’t be checked.'}</Notice>
+            )}
             {preview && (
               <ul className="p-3 rounded-xl bg-brand-500/10 border border-brand-500/30 space-y-1 list-disc pl-7">
                 {describeImport(preview).map((line) => (
@@ -303,8 +282,11 @@ export function BackupsSection({
             )}
 
             <div className="flex gap-2">
-              <Button disabled={!preview} onClick={() => void runImport()} variant="primary">
-                Restore
+              <Button
+                disabled={!previewIsCurrent || restore.isPending}
+                onClick={() => void runImport()}
+                variant="primary">
+                {restore.isPending ? 'Restoring…' : 'Restore'}
               </Button>
               <Button onClick={cancelImport} variant="secondary">
                 Cancel

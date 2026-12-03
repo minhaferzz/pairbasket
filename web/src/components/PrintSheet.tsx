@@ -1,16 +1,17 @@
-import { deviceTitle, type Category, type Device, type Area } from '@pairbasket/shared';
+import { deviceTitle, type Device } from '@pairbasket/shared';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { CodeLabel } from './CodeLabel.js';
 import { Button } from './Button.js';
+import { useAreaList, useCategoryList } from '../lib/queries.js';
 
 interface PrintSheetProps {
   devices: Device[];
-  areas: Area[];
-  categories: Category[];
   onBack: () => void;
 }
 
-export function PrintSheet({ devices, areas, categories, onBack }: PrintSheetProps) {
+export function PrintSheet({ devices, onBack }: PrintSheetProps) {
+  const areas = useAreaList();
+  const categories = useCategoryList();
   const areaMap = new Map(areas.map((r) => [r.id, r]));
   const catMap = new Map(categories.map((c) => [c.id, c]));
 

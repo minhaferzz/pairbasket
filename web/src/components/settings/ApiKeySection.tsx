@@ -1,4 +1,3 @@
-import type { SettingsResponse } from '@pairbasket/shared';
 import { BookOpen, KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../../lib/api.js';
@@ -8,21 +7,17 @@ import { useConfirm } from '../Confirm.js';
 import { CopyField } from '../CopyField.js';
 import { Notice } from '../Notice.js';
 import type { Banner } from './useBanner.js';
+import { useUpdateSettings } from '../../lib/mutations.js';
+import { useServerSettings } from '../../lib/queries.js';
 
 /**
  * Settings › API key: the server's own key (made, rotated, shown once), locking this browser,
  * and the API documentation.
  */
-export function ApiKeySection({
-  settings,
-  setSettings,
-  banner,
-}: {
-  settings: SettingsResponse | null;
-  setSettings: (settings: SettingsResponse) => void;
-  banner: Banner;
-}) {
+export function ApiKeySection({ banner }: { banner: Banner }) {
   const confirm = useConfirm();
+  const updateSettings = useUpdateSettings();
+  const { data: settings } = useServerSettings();
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
 
   const rotate = async () => {
@@ -39,8 +34,7 @@ export function ApiKeySection({
       return;
     }
     void banner.runAction('Could not generate a key', async () => {
-      const next = await api.updateSettings({ rotateApiKey: true });
-      setSettings(next);
+      const next = await updateSettings.mutateAsync({ rotateApiKey: true });
       setRevealedKey(next.apiKey ?? null);
     });
   };
@@ -65,7 +59,12 @@ export function ApiKeySection({
               <code className="font-mono">AUTH_MODE=apikey</code>, browsers ask for it too.
             </div>
           </div>
-          <Button onClick={() => void rotate()} variant="secondary" size="sm" className="shrink-0">
+          <Button
+            onClick={() => void rotate()}
+            disabled={updateSettings.isPending}
+            variant="secondary"
+            size="sm"
+            className="shrink-0">
             <KeyRound className="w-3.5 h-3.5" />
             <span>{settings?.hasApiKey ? 'Rotate key' : 'Generate key'}</span>
           </Button>

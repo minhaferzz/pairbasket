@@ -1,7 +1,6 @@
 import type { PhoneKey } from '@pairbasket/shared';
 import { Smartphone } from 'lucide-react';
 import { usePairing } from '../../hooks/usePairing.js';
-import { api } from '../../lib/api.js';
 import { connectLink, isPhoneBrowser } from '../../lib/connectLink.js';
 import { Button, buttonClass } from '../Button.js';
 import { Panel } from '../Card.js';
@@ -9,27 +8,20 @@ import { useConfirm } from '../Confirm.js';
 import { CopyField } from '../CopyField.js';
 import { QrDisplay } from '../QrDisplay.js';
 import type { Banner } from './useBanner.js';
+import { useDisconnectPhone } from '../../lib/mutations.js';
+import { usePhoneKeys } from '../../lib/queries.js';
 
 /**
  * Settings › Phones: the phones with a key of their own, Connect a phone (a one-time QR, or on
  * a phone itself a link that opens the app), and Disconnect.
  */
-export function PhonesSection({
-  phones,
-  setPhones,
-  banner,
-}: {
-  /** Null for a server from before phone keys. */
-  phones: PhoneKey[] | null;
-  setPhones: (update: (list: PhoneKey[] | null) => PhoneKey[] | null) => void;
-  banner: Banner;
-}) {
+export function PhonesSection({ banner }: { banner: Banner }) {
   const confirm = useConfirm();
-  const pairing = usePairing({
-    phones,
-    onPhones: (list) => setPhones(() => list),
-    onConnected: (name) => banner.setMessage(`${name} is connected.`),
-  });
+  // None for a server from before phone keys (its list fails).
+  const phonesQuery = usePhoneKeys();
+  const phones = phonesQuery.data ?? null;
+  const disconnectPhone = useDisconnectPhone();
+  const pairing = usePairing({ onConnected: (name) => banner.setMessage(`${name} is connected.`) });
   const origin = window.location.origin;
   const qr = pairing.code ? JSON.stringify({ serverUrl: origin, apiKey: pairing.code }) : null;
   // On a phone, the QR can't be scanned by the phone showing it: the app opens from a link instead.
@@ -44,8 +36,7 @@ export function PhonesSection({
     });
     if (!confirmed) return;
     void banner.runAction('Could not disconnect the phone', async () => {
-      await api.revokePhoneKey(phone.id);
-      setPhones((list) => (list ?? []).filter((p) => p.id !== phone.id));
+      await disconnectPhone.mutateAsync(phone.id);
       banner.setMessage(`${phone.name} was disconnected.`);
     });
   };
@@ -67,6 +58,7 @@ export function PhonesSection({
           {!pairing.code && (
             <Button
               onClick={() => void banner.runAction('Could not make a QR', pairing.start)}
+              disabled={pairing.starting}
               variant="primary"
               size="sm"
               className="shrink-0">
@@ -113,7 +105,9 @@ export function PhonesSection({
         )}
 
         <div className="border-t border-line pt-2.5">
-          {!phones || phones.length === 0 ? (
+          {phonesQuery.isPending ? (
+            <div className="text-muted">Loading…</div>
+          ) : !phones || phones.length === 0 ? (
             <div className="text-muted">No phones connected yet.</div>
           ) : (
             <ul className="divide-y divide-line">
@@ -126,7 +120,12 @@ export function PhonesSection({
                       {phone.lastUsedAt ? ` · last synced ${new Date(phone.lastUsedAt).toLocaleString()}` : ''}
                     </div>
                   </div>
-                  <Button onClick={() => void disconnect(phone)} variant="danger-soft" size="sm" className="shrink-0">
+                  <Button
+                    onClick={() => void disconnect(phone)}
+                    disabled={disconnectPhone.isPending && disconnectPhone.variables === phone.id}
+                    variant="danger-soft"
+                    size="sm"
+                    className="shrink-0">
                     Disconnect
                   </Button>
                 </li>

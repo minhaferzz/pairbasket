@@ -1,15 +1,6 @@
-import {
-  ApiClientError,
-  NO_CRITERIA,
-  deviceTitle,
-  plural,
-  type Area,
-  type Category,
-  type Device,
-  type MetaResponse,
-  type Tag,
-} from '@pairbasket/shared';
+import { ApiClientError, NO_CRITERIA, deviceTitle, plural, type Device } from '@pairbasket/shared';
 import { AlertCircle } from 'lucide-react';
+import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AddScanModal } from './components/AddScanModal.js';
 import { AppHeader, SearchField } from './components/AppHeader.js';
@@ -31,7 +22,9 @@ import { UnlockScreen } from './components/UnlockScreen.js';
 import { useDeviceFilters } from './hooks/useDeviceFilters.js';
 import { useSelection } from './hooks/useSelection.js';
 import { useTheme } from './hooks/useTheme.js';
-import { api, setUnauthorizedHandler } from './lib/api.js';
+import { setUnauthorizedHandler } from './lib/api.js';
+import { useBulkDeleteDevices, useDeleteDevice, useRestoreDevices } from './lib/mutations.js';
+import { NONE, createQueryClient, useAreas, useCategories, useDevices, useMeta, useTags } from './lib/queries.js';
 import {
   canSwitchToHttps,
   clearScanParam,
@@ -50,24 +43,42 @@ function errorMessage(err: unknown, fallback: string): string {
 
 /** The app, with the confirmation dialogs its screens ask for. */
 export function App() {
+  // One cache per app: the tests render several, and each starts empty.
+  const [queryClient] = useState(createQueryClient);
   return (
-    <ConfirmProvider>
-      <AppContent />
-    </ConfirmProvider>
+    <QueryClientProvider client={queryClient}>
+      <ConfirmProvider>
+        <AppContent />
+      </ConfirmProvider>
+    </QueryClientProvider>
   );
 }
 
 function AppContent() {
   const confirm = useConfirm();
   const { preference, setPreference } = useTheme();
-  const [meta, setMeta] = useState<MetaResponse | null>(null);
-  const [devices, setDevices] = useState<Device[]>([]);
-  const [areas, setAreas] = useState<Area[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [tags, setTags] = useState<Tag[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [locked, setLocked] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  // A locked vault is not a failure — it is the normal first contact under AUTH_MODE=apikey,
+  // and must never be mistaken for an empty or broken vault. Signed out mid-session (the key
+  // was rotated, the session expired), any request says so too. While signed out nothing is
+  // read, not even when the tab comes back into focus.
+  const [signedOut, setSignedOut] = useState(false);
+  const live = { enabled: !signedOut };
+  const metaQuery = useMeta(live);
+  const devicesQuery = useDevices(live);
+  const areasQuery = useAreas(live);
+  const categoriesQuery = useCategories(live);
+  const tagsQuery = useTags(live);
+  const meta = metaQuery.data ?? null;
+  const devices = devicesQuery.data ?? NONE;
+  const areas = areasQuery.data ?? NONE;
+  const categories = categoriesQuery.data ?? NONE;
+  const tags = tagsQuery.data ?? NONE;
+  const loading = devicesQuery.isPending;
+
+  const failed = [metaQuery, devicesQuery, areasQuery, categoriesQuery, tagsQuery].find((q) => q.error)?.error;
+  const locked = signedOut || (failed instanceof ApiClientError && failed.status === 401);
+  const loadError = failed && !locked ? errorMessage(failed, 'Could not reach PairBasket.') : null;
 
   const [collapsedAreas, setCollapsedAreas] = useState<Set<string>>(() => new Set());
   const [printMode, setPrintMode] = useState(false);
@@ -93,45 +104,20 @@ function AppContent() {
   const [notice, setNotice] = useState<ToastMessage | null>(null);
   const dismissNotice = useCallback(() => setNotice(null), []);
 
-  /** Loads everything the screens show. State is set in the request's callbacks, once it answers. */
-  const refreshAll = useCallback(
-    () =>
-      Promise.all([api.getMeta(), api.listDevices(), api.listAreas(), api.listCategories(), api.listTags()])
-        .then(
-          ([m, d, r, c, t]) => {
-            setMeta(m);
-            setDevices(d);
-            setAreas(r);
-            setCategories(c);
-            setTags(t);
-            setLocked(false);
-            setLoadError(null);
-          },
-          (err: unknown) => {
-            // A locked vault is not a failure — it is the normal first contact under
-            // AUTH_MODE=apikey, and must never be mistaken for an empty or broken vault.
-            if (err instanceof ApiClientError && err.status === 401) {
-              setLocked(true);
-              setLoadError(null);
-            } else {
-              setLoadError(err instanceof Error ? err.message : 'Could not reach PairBasket.');
-            }
-          }
-        )
-        .finally(() => setLoading(false)),
-    []
-  );
-
-  useEffect(() => {
-    void refreshAll();
-  }, [refreshAll]);
+  const restoreDevices = useRestoreDevices();
+  const bulkDeleteDevices = useBulkDeleteDevices();
+  const deleteDevice = useDeleteDevice();
 
   // Signed out mid-session (the key was rotated, the session expired): back to the unlock
   // screen, rather than an error on whatever was being done.
+  // The vault read so far is dropped too, rather than kept in the page behind the unlock screen.
   useEffect(() => {
-    setUnauthorizedHandler(() => setLocked(true));
+    setUnauthorizedHandler(() => {
+      setSignedOut(true);
+      queryClient.clear();
+    });
     return () => setUnauthorizedHandler(null);
-  }, []);
+  }, [queryClient]);
 
   // Live camera on a phone needs HTTPS. When this page is plain HTTP and the phone already
   // trusts the built-in HTTPS port, Add goes straight to the HTTPS scanner; otherwise the
@@ -150,7 +136,7 @@ function AppContent() {
     };
   }, [shouldProbeHttps, httpsPort]);
 
-  const vaultLoaded = meta !== null && !(devices.length === 0 && meta.deviceCount > 0);
+  const vaultLoaded = metaQuery.isSuccess && devicesQuery.isSuccess;
   if (scanTarget && vaultLoaded) {
     setScanTarget(null);
     const device = devices.find((d) => d.id === scanTarget.deviceId);
@@ -168,12 +154,6 @@ function AppContent() {
 
   const filters = useDeviceFilters({ devices, areas, categories, tags });
   const { criteria, filtered: filteredDevices, areaMap, catMap } = filters;
-
-  // Tags with how many devices have each, suggested while typing a device's tags.
-  const tagSuggestions = useMemo(
-    () => filters.choices.tags.map((o) => ({ name: o.label, count: o.count })),
-    [filters.choices.tags]
-  );
 
   // Cards in the order they're on screen, for Shift-click ranges: grouped by area when
   // that sort is on, and without the cards of collapsed areas.
@@ -216,8 +196,7 @@ function AppContent() {
   const handleUndoDelete = async (ids: string[]) => {
     setNotice(null);
     try {
-      const res = await api.restoreDevices(ids);
-      await refreshAll();
+      const res = await restoreDevices.mutateAsync(ids);
       if (res.conflicts.length > 0) {
         setNotice({
           kind: 'error',
@@ -260,7 +239,7 @@ function AppContent() {
 
     const ids = targets.map((d) => d.id);
     try {
-      const res = await api.bulkDeleteDevices(ids);
+      const res = await bulkDeleteDevices.mutateAsync(ids);
       selection.exit();
       setNotice({
         kind: 'info',
@@ -273,7 +252,6 @@ function AppContent() {
         message: `Delete failed: ${errorMessage(err, 'request failed')}. Nothing was moved.`,
       });
     }
-    await refreshAll();
   };
 
   const handleDeleteDevice = async (device: Device) => {
@@ -286,7 +264,7 @@ function AppContent() {
     });
     if (!confirmed) return;
     try {
-      await api.deleteDevice(device.id);
+      await deleteDevice.mutateAsync(device.id);
       setActiveDevice(null);
       setNotice({ kind: 'info', message: `Moved ${deviceTitle(device)} to Trash.`, undoIds: [device.id] });
     } catch (err) {
@@ -295,11 +273,17 @@ function AppContent() {
         message: `Couldn't delete ${deviceTitle(device)}: ${errorMessage(err, 'request failed')}`,
       });
     }
-    await refreshAll();
   };
 
   if (locked) {
-    return <UnlockScreen onUnlocked={() => void refreshAll()} />;
+    return (
+      <UnlockScreen
+        onUnlocked={() => {
+          setSignedOut(false);
+          void queryClient.resetQueries();
+        }}
+      />
+    );
   }
 
   if (loadError) {
@@ -311,13 +295,7 @@ function AppContent() {
           <AlertCircle className="w-8 h-8 mx-auto text-amber-500" />
           <h1 className="font-semibold text-sm">Couldn't reach PairBasket</h1>
           <p className="text-xs text-muted wrap-break-word">{loadError}</p>
-          <Button
-            onClick={() => {
-              setLoadError(null);
-              setLoading(true);
-              void refreshAll();
-            }}
-            variant="primary">
+          <Button onClick={() => void queryClient.resetQueries()} variant="primary">
             Retry
           </Button>
         </div>
@@ -357,23 +335,15 @@ function AppContent() {
 
       {settingsView ? (
         <SettingsPage
-          areas={areas}
-          categories={categories}
-          tags={tags}
-          devices={devices}
-          trashRetentionDays={meta?.trashRetentionDays ?? 30}
           theme={preference}
           onThemeChange={setPreference}
           section={settingsView.section}
           onNavigate={(section) => navigateSettings({ section })}
           onClose={() => navigateSettings(null)}
-          onChanged={() => void refreshAll()}
         />
       ) : printMode ? (
         <PrintSheet
           devices={filteredDevices}
-          areas={areas}
-          categories={categories}
           onBack={() => setPrintMode(false)}
         />
       ) : (
@@ -427,7 +397,6 @@ function AppContent() {
       {flippingThrough && (
         <FlipThrough
           devices={flipDevices}
-          areas={areas}
           protocols={criteria.protocols}
           scope={flipScope}
           onClose={() => setFlippingThrough(false)}
@@ -446,29 +415,19 @@ function AppContent() {
 
       {showBulkEditModal && (
         <BulkEditModal
-          tagSuggestions={tagSuggestions}
           selectedIds={selectedDevices.map((d) => d.id)}
-          areas={areas}
-          categories={categories}
           onClose={() => setShowBulkEditModal(false)}
           onSaved={() => {
             setShowBulkEditModal(false);
             selection.exit();
-            void refreshAll();
           }}
-          onTaxonomyChanged={() => void refreshAll()}
         />
       )}
 
       {showAddModal && (
         <AddScanModal
-          tagSuggestions={tagSuggestions}
-          areas={areas}
-          categories={categories}
           httpsPort={httpsPort}
           onClose={() => setShowAddModal(false)}
-          onSaved={() => void refreshAll()}
-          onTaxonomyChanged={() => void refreshAll()}
           onReviewIncomplete={() => {
             setShowAddModal(false);
             filters.update({ ...NO_CRITERIA, incompleteOnly: true });
@@ -492,16 +451,11 @@ function AppContent() {
 
       {editing && (
         <EditDeviceModal
-          tagSuggestions={tagSuggestions}
           device={editing.device}
-          areas={areas}
-          categories={categories}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
-            void refreshAll();
           }}
-          onTaxonomyChanged={() => void refreshAll()}
           httpsPort={httpsPort}
           startAddingCode={editing.addingCode ?? false}
         />
@@ -510,7 +464,6 @@ function AppContent() {
       {showMergeModal && selectedDevices.length >= 2 && (
         <MergeModal
           devices={selectedDevices}
-          areas={areas}
           onClose={() => setShowMergeModal(false)}
           onMerged={(merged, removed) => {
             setShowMergeModal(false);
@@ -521,7 +474,6 @@ function AppContent() {
                 removed === 1 ? 'The other device is' : `The other ${removed} are`
               } in Trash as a backup.`,
             });
-            void refreshAll();
           }}
         />
       )}

@@ -1,35 +1,28 @@
 import {
   ApiClientError,
-  type Category,
   type Device,
   type PairingCode,
   type ParseResponse,
-  type Area,
 } from '@pairbasket/shared';
 import { Plus, Upload } from 'lucide-react';
 import { useId, useState } from 'react';
-import { api } from '../lib/api.js';
-import { resizeImageForUpload } from '../lib/qrScanner.js';
 import { AddScanModal } from './AddScanModal.js';
 import { duplicateNote } from './CodeCapture.js';
 import { CodeTile } from './CodeTile.js';
 import { Select } from './Select.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
-import { TagInput, type TagSuggestion } from './TagInput.js';
+import { TagInput } from './TagInput.js';
 import { Modal, ModalHeader } from './Modal.js';
 import { Button, TextButton } from './Button.js';
 import { Notice } from './Notice.js';
 import { Field, TextArea, TextInput } from './Field.js';
+import { useCreateArea, useCreateCategory, useUpdateDevice } from '../lib/mutations.js';
+import { useAreaList, useCategoryList, useTagSuggestions } from '../lib/queries.js';
 
 interface EditDeviceModalProps {
-  /** The vault's tags with how many devices have each, suggested while typing tags. */
-  tagSuggestions?: TagSuggestion[];
   device: Device;
-  areas: Area[];
-  categories: Category[];
   onClose: () => void;
   onSaved: () => void;
-  onTaxonomyChanged: () => void;
   /** The built-in HTTPS port, for the live camera when adding a code over plain HTTP. */
   httpsPort?: number | null;
   /** Open with "Add a code" showing (after switching to HTTPS from here). */
@@ -38,15 +31,17 @@ interface EditDeviceModalProps {
 
 export function EditDeviceModal({
   device,
-  areas,
-  categories,
   onClose,
   onSaved,
-  onTaxonomyChanged,
   httpsPort,
   startAddingCode = false,
-  tagSuggestions = [],
 }: EditDeviceModalProps) {
+  const update = useUpdateDevice();
+  const createArea = useCreateArea();
+  const createCategory = useCreateCategory();
+  const areas = useAreaList();
+  const categories = useCategoryList();
+  const tagSuggestions = useTagSuggestions();
   // Ties each label to its field, so a screen reader reads the label and a click focuses the field.
   const fieldId = useId();
   const [name, setName] = useState(device.name ?? '');
@@ -59,7 +54,6 @@ export function EditDeviceModal({
   const [status, setStatus] = useState<'active' | 'storage' | 'retired'>(device.status);
   const [tags, setTags] = useState<string[]>(device.tags.map((t) => t.name));
   const [notes, setNotes] = useState(device.notes ?? '');
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stickerFile, setStickerFile] = useState<Blob | null>(null);
   // Codes: the saved ones still kept, plus new ones. Both apply only when Save is pressed.
@@ -88,40 +82,35 @@ export function EditDeviceModal({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setError(null);
     try {
-      const tagNames = tags;
-
-      await api.updateDevice(device.id, {
-        name: name.trim() || null,
-        areaId: areaId || null,
-        categoryId: categoryId || null,
-        locationDetail: locationDetail.trim() || null,
-        manufacturer: manufacturer.trim() || null,
-        model: model.trim() || null,
-        serialNumber: serialNumber.trim() || null,
-        status,
-        tagNames,
-        notes: notes || null,
-        ...(codesChanged
-          ? {
-              codes: [
-                ...keptCodes.map((c) => ({ id: c.id })),
-                ...newCodes.map((c) => ({
-                  payload: c.code.qrPayload ?? c.code.manualCode,
-                  protocol: c.code.protocol,
-                })),
-              ],
-            }
-          : {}),
+      await update.mutateAsync({
+        id: device.id,
+        changes: {
+          name: name.trim() || null,
+          areaId: areaId || null,
+          categoryId: categoryId || null,
+          locationDetail: locationDetail.trim() || null,
+          manufacturer: manufacturer.trim() || null,
+          model: model.trim() || null,
+          serialNumber: serialNumber.trim() || null,
+          status,
+          tagNames: tags,
+          notes: notes || null,
+          ...(codesChanged
+            ? {
+                codes: [
+                  ...keptCodes.map((c) => ({ id: c.id })),
+                  ...newCodes.map((c) => ({
+                    payload: c.code.qrPayload ?? c.code.manualCode,
+                    protocol: c.code.protocol,
+                  })),
+                ],
+              }
+            : {}),
+        },
+        sticker: stickerFile,
       });
-
-      if (stickerFile) {
-        const resized = await resizeImageForUpload(stickerFile);
-        await api.uploadDeviceImage(device.id, 'sticker', resized, 'sticker.jpg');
-      }
-
       onSaved();
     } catch (err) {
       setError(
@@ -131,8 +120,6 @@ export function EditDeviceModal({
             ? err.message
             : 'Failed to save changes'
       );
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -214,11 +201,7 @@ export function EditDeviceModal({
               options={areas}
               value={areaId}
               onChange={setAreaId}
-              onCreate={async (areaName) => {
-                const created = await api.createArea({ name: areaName });
-                onTaxonomyChanged();
-                return created;
-              }}
+              onCreate={createArea.mutateAsync}
             />
 
             <TaxonomySelect
@@ -226,11 +209,7 @@ export function EditDeviceModal({
               options={categories}
               value={categoryId}
               onChange={setCategoryId}
-              onCreate={async (catName) => {
-                const created = await api.createCategory({ name: catName });
-                onTaxonomyChanged();
-                return created;
-              }}
+              onCreate={createCategory.mutateAsync}
             />
 
             <Field htmlFor={`${fieldId}-location`} label="Location detail" className="sm:col-span-2">
@@ -316,8 +295,8 @@ export function EditDeviceModal({
             <Button onClick={onClose} variant="secondary">
               Cancel
             </Button>
-            <Button type="submit" disabled={saving} variant="primary">
-              {saving ? 'Saving...' : 'Save changes'}
+            <Button type="submit" disabled={update.isPending} variant="primary">
+              {update.isPending ? 'Saving...' : 'Save changes'}
             </Button>
           </div>
         </form>

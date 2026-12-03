@@ -1,5 +1,6 @@
 import type { ParseResponse } from '@pairbasket/shared';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
+import { refreshed, render } from './queries.js';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES, AREAS, makeDevice } from './fixtures.js';
@@ -8,7 +9,9 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/api.js')>();
   return {
     ...actual,
-    api: { parsePayload: vi.fn(), createDevice: vi.fn(), uploadDeviceImage: vi.fn(), createArea: vi.fn() },
+    api: {
+      ...(await import('./apiMock.js')).reads(),
+      parsePayload: vi.fn(), createDevice: vi.fn(), uploadDeviceImage: vi.fn(), createArea: vi.fn() },
   };
 });
 // The wasm QR decoder isn't loadable in jsdom; manual entry never calls it.
@@ -22,6 +25,9 @@ import { AddScanModal } from '../src/components/AddScanModal.js';
 import { ApiClientError } from '@pairbasket/shared';
 import { api } from '../src/lib/api.js';
 import { decodeQrFromFile, resizeImageForUpload } from '../src/lib/qrScanner.js';
+
+/** The vault's areas and categories, as the dialogs read them. */
+const LISTS = { areas: AREAS, categories: CATEGORIES };
 
 const MANUAL = '3497-011-2332';
 const QR = 'MT:Y.K9042C00KA0648G00';
@@ -66,13 +72,9 @@ function setup() {
   vi.useFakeTimers();
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const props = {
-    areas: AREAS,
-    categories: CATEGORIES,
     onClose: vi.fn(),
-    onSaved: vi.fn(),
-    onTaxonomyChanged: vi.fn(),
   };
-  render(<AddScanModal {...props} />);
+  render(<AddScanModal {...props} />, { lists: LISTS });
   return { user, props };
 }
 
@@ -255,7 +257,7 @@ describe('AddScanModal · step 2, Details', () => {
     expect(api.createDevice).toHaveBeenCalledWith(
       expect.objectContaining({ codes: [{ payload: '34970112332', protocol: 'matter' }], name: 'Desk Lamp' })
     );
-    expect(props.onSaved).toHaveBeenCalled();
+    expect(refreshed()).toEqual(['devices', 'meta', 'tags']);
     expect(props.onClose).toHaveBeenCalled();
   });
 
@@ -272,7 +274,7 @@ describe('AddScanModal · step 2, Details', () => {
     expect(api.createDevice).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Desk Lamp', areaId: 'area-office', categoryId: 'cat-light' })
     );
-    expect(props.onSaved).toHaveBeenCalled();
+    expect(refreshed()).toEqual(['devices', 'meta', 'tags']);
     expect(props.onClose).not.toHaveBeenCalled();
     expect(onCodeStep()).toBe(true);
     expect(screen.getByRole('status').textContent).toContain('Saved Desk Lamp to Office. Type the next code.');
@@ -303,16 +305,7 @@ describe('AddScanModal · step 2, Details', () => {
 describe('AddScanModal · camera tab over plain HTTP', () => {
   function renderModal(httpsPort: number | null) {
     Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true });
-    render(
-      <AddScanModal
-        areas={AREAS}
-        categories={CATEGORIES}
-        httpsPort={httpsPort}
-        onClose={vi.fn()}
-        onSaved={vi.fn()}
-        onTaxonomyChanged={vi.fn()}
-      />
-    );
+    render(<AddScanModal httpsPort={httpsPort} onClose={vi.fn()} />, { lists: LISTS });
   }
 
   it('offers photo and the HTTPS switch as equal choices when an HTTPS port exists', () => {
@@ -351,14 +344,10 @@ describe('AddScanModal · scan several devices', () => {
 
   function renderModal() {
     const props = {
-      areas: AREAS,
-      categories: CATEGORIES,
       onClose: vi.fn(),
-      onSaved: vi.fn(),
-      onTaxonomyChanged: vi.fn(),
       onReviewIncomplete: vi.fn(),
     };
-    render(<AddScanModal {...props} />);
+    render(<AddScanModal {...props} />, { lists: LISTS });
     return { props, user: userEvent.setup() };
   }
   const toggle = () => screen.getByRole('switch', { name: 'Scan several devices' });
@@ -406,7 +395,7 @@ describe('AddScanModal · scan several devices', () => {
 
     await user.click(screen.getByRole('button', { name: 'Review' }));
     expect(props.onReviewIncomplete).toHaveBeenCalled();
-    expect(props.onSaved).toHaveBeenCalled();
+    expect(refreshed()).toEqual(['devices', 'meta', 'tags']);
   });
 
   it('with no area chosen, saves with no area', async () => {

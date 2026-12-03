@@ -1,21 +1,23 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackupLogItem, ImportSummary } from '@pairbasket/shared';
-import { CATEGORIES, AREAS, makeDevice, makeTrashed, matterCode } from './fixtures.js';
+import { CATEGORIES, AREAS, makeDevice, makeMeta, makeTrashed, matterCode } from './fixtures.js';
 
 vi.mock('../src/lib/api.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/api.js')>();
   return {
     ...actual,
     api: {
+      ...(await import('./apiMock.js')).reads(),
       getSettings: vi.fn(),
       listBackups: vi.fn(),
       listTrash: vi.fn(),
       listPhoneKeys: vi.fn(),
       createPairing: vi.fn(),
       endPairing: vi.fn(),
+      revokePhoneKey: vi.fn(),
       restoreDevices: vi.fn(),
       purgeTrashedDevice: vi.fn(),
       emptyTrash: vi.fn(),
@@ -34,6 +36,7 @@ import type { ThemePreference } from '../src/hooks/useTheme.js';
 import type { SettingsSection } from '../src/lib/settingsRoute.js';
 import { api } from '../src/lib/api.js';
 import { ConfirmProvider } from '../src/components/Confirm.js';
+import { refreshed, render } from './queries.js';
 
 const lamp = makeTrashed({ id: 'lamp', name: 'Desk Lamp', codes: [matterCode('3497-011-2332')] });
 const plug = makeTrashed({ id: 'plug', name: 'Kettle Plug' });
@@ -56,7 +59,6 @@ beforeEach(() => {
 });
 
 function renderSettings(devices = [makeDevice()]) {
-  const onChanged = vi.fn();
   const onClose = vi.fn();
   const onThemeChange = vi.fn();
   // The app keeps the section in the address; here it's plain state.
@@ -65,11 +67,6 @@ function renderSettings(devices = [makeDevice()]) {
     const [theme, setTheme] = useState<ThemePreference>('system');
     return (
       <SettingsPage
-        areas={AREAS}
-        categories={CATEGORIES}
-        tags={[]}
-        devices={devices}
-        trashRetentionDays={14}
         theme={theme}
         onThemeChange={(t) => {
           onThemeChange(t);
@@ -78,16 +75,16 @@ function renderSettings(devices = [makeDevice()]) {
         section={section}
         onNavigate={setSection}
         onClose={onClose}
-        onChanged={onChanged}
       />
     );
   }
-  const { unmount } = render(
+  const { unmount, client } = render(
     <ConfirmProvider>
       <Page />
-    </ConfirmProvider>
+    </ConfirmProvider>,
+    { lists: { areas: AREAS, categories: CATEGORIES, tags: [], devices, meta: makeMeta({ trashRetentionDays: 14 }) } }
   );
-  return { onChanged, onClose, onThemeChange, unmount, user: userEvent.setup() };
+  return { onClose, onThemeChange, unmount, client, user: userEvent.setup() };
 }
 
 const nav = () => within(screen.getByRole('navigation', { name: 'Settings sections' }));
@@ -104,6 +101,17 @@ async function openTrash(user: ReturnType<typeof userEvent.setup>) {
   await user.click(nav().getByRole('button', { name: /^Trash/ }));
   await screen.findByText('Desk Lamp');
 }
+
+describe('Settings · loading', () => {
+  it('says so when the server’s settings can’t be loaded, and Trash when it can’t be read', async () => {
+    vi.mocked(api.getSettings).mockRejectedValue(new Error('Server error'));
+    vi.mocked(api.listTrash).mockRejectedValue(new Error('Trash is unreadable'));
+    const { user } = renderSettings();
+    expect(await screen.findByText(/Couldn’t load the server’s settings: Server error/)).toBeTruthy();
+    await user.click(nav().getByRole('button', { name: /Trash/ }));
+    expect(await screen.findByText('Trash is unreadable')).toBeTruthy();
+  });
+});
 
 describe('Settings · Trash', () => {
   it('lists trashed devices with the retention period', async () => {
@@ -124,7 +132,7 @@ describe('Settings · Trash', () => {
 
   it('restore brings a device back, refreshes the list, and tells the app', async () => {
     vi.mocked(api.restoreDevices).mockResolvedValue({ restored: ['lamp'], conflicts: [] });
-    const { user, onChanged } = renderSettings();
+    const { user } = renderSettings();
     await openTrash(user);
     vi.mocked(api.listTrash).mockResolvedValue([plug]);
 
@@ -133,7 +141,8 @@ describe('Settings · Trash', () => {
     expect(api.restoreDevices).toHaveBeenCalledWith(['lamp']);
     expect(await screen.findByText('Restored Desk Lamp.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByText('Desk Lamp')).toBeNull());
-    expect(onChanged).toHaveBeenCalled();
+    // Restoring changes Trash, the devices and the counts (tags came back with it too).
+    expect(refreshed()).toEqual(['devices', 'meta', 'tags', 'trash']);
   });
 
   it('restore explains a pairing-code conflict and leaves the device in Trash', async () => {
@@ -141,13 +150,14 @@ describe('Settings · Trash', () => {
       restored: [],
       conflicts: [{ id: 'lamp', existingDeviceId: 'other' }],
     });
-    const { user, onChanged } = renderSettings();
+    const { user } = renderSettings();
     await openTrash(user);
     await user.click(screen.getAllByRole('button', { name: /Restore/ })[0]!);
 
     expect(await screen.findByText(/Desk Lamp can't be restored: another device .* same pairing code/)).toBeTruthy();
     expect(screen.getByText('Desk Lamp')).toBeTruthy();
-    expect(onChanged).not.toHaveBeenCalled();
+    // Every restore reads Trash again once it's done, even one that brought nothing back.
+    expect(refreshed()).toEqual(['devices', 'meta', 'tags', 'trash']);
   });
 
   it('permanent delete asks first and warns it cannot be undone', async () => {
@@ -195,7 +205,7 @@ describe('Settings · deleting an area', () => {
       makeDevice({ areaId: 'area-kitchen' }),
       makeDevice({ areaId: 'area-office' }),
     ];
-    const { user, onChanged } = renderSettings(devices);
+    const { user } = renderSettings(devices);
     await user.click(nav().getByRole('button', { name: /^Areas/ }));
 
     await user.click(screen.getAllByTitle('Delete area')[0]!); // Kitchen
@@ -205,7 +215,7 @@ describe('Settings · deleting an area', () => {
     await user.click(screen.getAllByTitle('Delete area')[0]!);
     await answer(user, 'Delete');
     expect(api.deleteArea).toHaveBeenCalledWith('area-kitchen');
-    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    await waitFor(() => expect(refreshed()).toEqual(['areas', 'devices', 'meta']));
   });
 });
 
@@ -294,7 +304,7 @@ describe('Settings · Backups', () => {
       .mockResolvedValueOnce(summary({}))
       .mockResolvedValueOnce(summary({ strategy: 'overwrite', skipped: 0, updated: 1 }))
       .mockResolvedValueOnce(summary({ dryRun: false, strategy: 'overwrite', skipped: 0, updated: 1 }));
-    const { user, onChanged } = await openBackups();
+    const { user } = await openBackups();
 
     const file = new File([JSON.stringify({ schemaVersion: 2, devices: [] })], 'vault.json', {
       type: 'application/json',
@@ -311,7 +321,53 @@ describe('Settings · Backups', () => {
     await user.click(screen.getByRole('button', { name: 'Restore' }));
     expect(vi.mocked(api.importBundle).mock.calls[2]![1]).toEqual({ dryRun: false, strategy: 'overwrite' });
     expect(await screen.findByText('Restored from vault.json: 2 added, 1 updated.')).toBeTruthy();
-    expect(onChanged).toHaveBeenCalled();
+    // A restore can change anything in the vault.
+    expect(refreshed()).toEqual(['areas', 'backups', 'categories', 'devices', 'meta', 'tags', 'trash']);
+  });
+
+  it('a preview that answers late never replaces the one for the choice on show', async () => {
+    const summary = (over: Partial<ImportSummary>): ImportSummary => ({
+      dryRun: true,
+      strategy: 'skip',
+      totalInFile: 3,
+      added: 2,
+      updated: 0,
+      skipped: 1,
+      restored: 0,
+      invalid: 0,
+      areasCreated: 0,
+      categoriesCreated: 0,
+      ...over,
+    });
+    let answerOverwrite: (s: ImportSummary) => void = () => {};
+    vi.mocked(api.importBundle).mockImplementation((_bundle, { dryRun, strategy }) =>
+      !dryRun
+        ? Promise.resolve(summary({ dryRun: false }))
+        : strategy === 'skip'
+          ? Promise.resolve(summary({}))
+          : new Promise((resolve) => (answerOverwrite = resolve))
+    );
+    const { user } = await openBackups();
+    const file = new File([JSON.stringify({ schemaVersion: 2, devices: [] })], 'vault.json', {
+      type: 'application/json',
+    });
+    await user.upload(screen.getByLabelText('Choose a backup file'), file);
+    const keep = '1 device you already have will be left as it is.';
+    expect(await screen.findByText(keep)).toBeTruthy();
+
+    // Overwrite is still being checked: Restore waits for it.
+    await user.click(screen.getByRole('radio', { name: 'Replace with the backup’s version' }));
+    expect(screen.getByRole('button', { name: 'Restore' })).toHaveProperty('disabled', true);
+
+    // Back to Keep, whose answer is already known; then Overwrite's answer arrives late.
+    await user.click(screen.getByRole('radio', { name: 'Keep what you have' }));
+    expect(screen.getByRole('button', { name: 'Restore' })).toHaveProperty('disabled', false);
+    await act(async () => answerOverwrite(summary({ strategy: 'overwrite', skipped: 0, updated: 1 })));
+    expect(screen.getByText(keep)).toBeTruthy();
+    expect(screen.queryByText(/will be replaced with the file’s version/)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Restore' }));
+    expect(vi.mocked(api.importBundle).mock.calls.at(-1)![1]).toEqual({ dryRun: false, strategy: 'skip' });
   });
 
   it('has no vault.json switch: that copy is set on the container', async () => {
@@ -404,7 +460,6 @@ describe('Settings · Tags', () => {
     { id: 't3', name: 'Old' },
   ];
   function renderTags() {
-    const onChanged = vi.fn();
     const devices = [
       makeDevice({ tags: [TAGS[0]!] }),
       makeDevice({ tags: [TAGS[0]!, TAGS[1]!] }),
@@ -414,26 +469,21 @@ describe('Settings · Tags', () => {
       const [section, setSection] = useState<SettingsSection | null>('tags');
       return (
         <SettingsPage
-          areas={AREAS}
-          categories={CATEGORIES}
-          tags={TAGS}
-          devices={devices}
-          trashRetentionDays={14}
           theme="system"
           onThemeChange={vi.fn()}
           section={section}
           onNavigate={setSection}
           onClose={vi.fn()}
-          onChanged={onChanged}
         />
       );
     }
     render(
       <ConfirmProvider>
         <Page />
-      </ConfirmProvider>
+      </ConfirmProvider>,
+      { lists: { areas: AREAS, categories: CATEGORIES, tags: TAGS, devices } }
     );
-    return { onChanged, user: userEvent.setup() };
+    return { user: userEvent.setup() };
   }
 
   it('shows how many devices have each tag, and marks unused ones', () => {
@@ -446,7 +496,7 @@ describe('Settings · Tags', () => {
 
   it('renames a tag', async () => {
     vi.mocked(api.renameTag).mockResolvedValue({ id: 't3', name: 'Legacy', merged: false });
-    const { user, onChanged } = renderTags();
+    const { user } = renderTags();
     await user.click(screen.getByRole('button', { name: 'Rename tag Old' }));
     const field = screen.getByRole('textbox', { name: 'New name for Old' });
     await user.clear(field);
@@ -454,7 +504,7 @@ describe('Settings · Tags', () => {
     expect(api.renameTag).toHaveBeenCalledWith('t3', 'Legacy');
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(await screen.findByText('Renamed “Old” to “Legacy”.')).toBeTruthy();
-    expect(onChanged).toHaveBeenCalled();
+    expect(refreshed()).toEqual(['devices', 'meta', 'tags']);
   });
 
   it('asks before renaming onto another tag, which merges them', async () => {
@@ -475,6 +525,31 @@ describe('Settings · Tags', () => {
     await answer(user, 'Merge');
     expect(api.renameTag).toHaveBeenCalledWith('t1', 'thread');
     expect(await screen.findByText('Merged “Thred” into “Thread”.')).toBeTruthy();
+  });
+});
+
+describe('Settings · API key', () => {
+  it('shows a new key once, and keeps it out of the cache', async () => {
+    vi.mocked(api.updateSettings).mockResolvedValue({
+      authMode: 'none',
+      autoJsonMirror: true,
+      mirrorLastSyncedAt: null,
+      mirrorExists: false,
+      dclLookupEnabled: false,
+      autoBackupCron: '0 3 * * *',
+      autoBackupRetention: 7,
+      hasApiKey: true,
+      apiKey: 'pb.new-secret-key',
+    });
+    const { user, client } = renderSettings();
+    await user.click(nav().getByRole('button', { name: /^API key/ }));
+    await user.click(await screen.findByRole('button', { name: /Generate key/ }));
+
+    expect(api.updateSettings).toHaveBeenCalledWith({ rotateApiKey: true });
+    expect(await screen.findByText('pb.new-secret-key')).toBeTruthy();
+    const cached = client.getQueryData<Record<string, unknown>>(['settings']);
+    expect(cached?.hasApiKey).toBe(true);
+    expect(cached).not.toHaveProperty('apiKey');
   });
 });
 
@@ -502,6 +577,32 @@ describe('Settings · Phones', () => {
     await user.click(screen.getByRole('button', { name: 'Copy code' }));
     expect(writeText).toHaveBeenLastCalledWith(CODE);
     expect(screen.getByRole('button', { name: 'Copy code' }).textContent).toBe('Copied');
+  });
+
+  const pixel = { id: 'k1', name: 'Pixel 9', createdAt: '2026-12-01T10:00:00Z', lastUsedAt: null };
+
+  it('shows the phone that uses the QR, and closes the QR', async () => {
+    await showQr();
+    // The phones are read again every 2 s while the QR is up; this time the phone is there.
+    vi.mocked(api.listPhoneKeys).mockResolvedValue([pixel]);
+    expect(await screen.findByText('Pixel 9 is connected.', {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText('Waiting for the phone…')).toBeNull();
+    expect(screen.getByText('Pixel 9')).toBeTruthy();
+    // Its code was spent by the phone, so it isn't ended.
+    expect(api.endPairing).not.toHaveBeenCalled();
+  });
+
+  it('Disconnect asks first, then takes the phone off the list', async () => {
+    vi.mocked(api.listPhoneKeys).mockResolvedValue([pixel]);
+    vi.mocked(api.revokePhoneKey).mockResolvedValue({ ok: true } as never);
+    const { user } = renderSettings();
+    await user.click(nav().getByRole('button', { name: /^Phones/ }));
+    await user.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    expect(await answer(user, 'Disconnect')).toMatch(/stops syncing/);
+
+    expect(api.revokePhoneKey).toHaveBeenCalledWith('k1');
+    expect(await screen.findByText('Pixel 9 was disconnected.')).toBeTruthy();
+    expect(screen.getByText('No phones connected yet.')).toBeTruthy();
   });
 
   it('Cancel closes the QR and ends its code on the server', async () => {

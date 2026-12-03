@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
+import { render } from './queries.js';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AREAS, homekitCode, makeDevice, matterCode } from './fixtures.js';
@@ -16,9 +17,9 @@ const lamp = makeDevice({ name: 'Floor Lamp', codes: [matterCode('1176-191-6499'
 
 function setup(protocols: string[] = []) {
   const onClose = vi.fn();
-  render(
-    <FlipThrough devices={[eve, lamp]} areas={AREAS} protocols={protocols} scope="All devices" onClose={onClose} />
-  );
+  render(<FlipThrough devices={[eve, lamp]} protocols={protocols} scope="All devices" onClose={onClose} />, {
+    lists: { areas: AREAS },
+  });
   return { onClose, user: userEvent.setup() };
 }
 

@@ -1,33 +1,30 @@
-import { plural, type Device, type Tag } from '@pairbasket/shared';
+import { plural, type Tag } from '@pairbasket/shared';
 import { Check, Pencil, X } from 'lucide-react';
 import { useState } from 'react';
-import { api } from '../../lib/api.js';
 import { IconButton } from '../Button.js';
 import { EmptyState } from '../Card.js';
 import { useConfirm } from '../Confirm.js';
 import type { Banner } from './useBanner.js';
+import { useDeleteTag, useRenameTag } from '../../lib/mutations.js';
+import { NONE, useDeviceList, useTags } from '../../lib/queries.js';
 
 /**
  * Settings › Tags: each tag with how many devices carry it. Renaming one onto another tag's
  * name merges the two, which asks first.
  */
-export function TagsSection({
-  tags,
-  devices,
-  banner,
-  onChanged,
-}: {
-  tags: Tag[];
-  devices: Device[];
-  banner: Banner;
-  onChanged: () => void;
-}) {
+export function TagsSection({ banner }: { banner: Banner }) {
+  const tagsQuery = useTags();
+  const tags = tagsQuery.data ?? NONE;
+  const devices = useDeviceList();
   const confirm = useConfirm();
+  const renameTag = useRenameTag();
+  const deleteTag = useDeleteTag();
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const countOf = (tag: Tag) => devices.filter((d) => d.tags.some((t) => t.id === tag.id)).length;
 
   const rename = async (tag: Tag, raw: string) => {
     const name = raw.trim();
+    if (renameTag.isPending) return;
     if (!name || name === tag.name) {
       setEditing(null);
       return;
@@ -44,12 +41,11 @@ export function TagsSection({
       return;
     }
     void banner.runAction('Failed to rename tag', async () => {
-      const res = await api.renameTag(tag.id, name);
+      const res = await renameTag.mutateAsync({ id: tag.id, name });
       setEditing(null);
       banner.setMessage(
         res.merged ? `Merged “${tag.name}” into “${res.name}”.` : `Renamed “${tag.name}” to “${res.name}”.`
       );
-      onChanged();
     });
   };
 
@@ -63,11 +59,11 @@ export function TagsSection({
     });
     if (!confirmed) return;
     void banner.runAction('Failed to delete tag', async () => {
-      await api.deleteTag(tag.id);
-      onChanged();
+      await deleteTag.mutateAsync(tag.id);
     });
   };
 
+  if (tagsQuery.isPending) return <div className="py-6 text-center text-muted">Loading…</div>;
   if (tags.length === 0) return <EmptyState>No tags yet. Add them while adding or editing a device.</EmptyState>;
 
   return (
@@ -110,7 +106,11 @@ export function TagsSection({
             <div className="flex items-center gap-1 shrink-0">
               {isEditing ? (
                 <>
-                  <IconButton onClick={() => void rename(t, editing.name)} tone="success" label="Save">
+                  <IconButton
+                    onClick={() => void rename(t, editing.name)}
+                    disabled={renameTag.isPending}
+                    tone="success"
+                    label="Save">
                     <Check className="w-4 h-4" />
                   </IconButton>
                   <IconButton onClick={() => setEditing(null)} label="Cancel">
@@ -128,6 +128,7 @@ export function TagsSection({
                   </IconButton>
                   <IconButton
                     onClick={() => void del(t)}
+                    disabled={deleteTag.isPending && deleteTag.variables === t.id}
                     title="Delete tag"
                     tone="danger"
                     label={`Delete tag ${t.name}`}>

@@ -8,6 +8,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
   return {
     ...actual,
     api: {
+      ...(await import('./apiMock.js')).reads(),
       getMeta: vi.fn(),
       listDevices: vi.fn(),
       listAreas: vi.fn(),

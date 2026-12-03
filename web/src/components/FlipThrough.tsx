@@ -1,7 +1,6 @@
 import {
   PROTOCOL_LABELS,
   deviceTitle,
-  type Area,
   type Device,
   type PairingCode,
   type Protocol,
@@ -9,12 +8,12 @@ import {
 import { Check, ChevronLeft, ChevronRight, Copy, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { copyText } from '../lib/clipboard.js';
+import { useAreaList } from '../lib/queries.js';
 import { CodeLabel } from './CodeLabel.js';
 
 interface FlipThroughProps {
   /** What the vault shows now (filters and search), or the selection. */
   devices: Device[];
-  areas: Area[];
   /** When the Protocols filter is set, only those codes are shown. */
   protocols: string[];
   /** One line on what's included, such as "3 selected" or "Office · Matter". */
@@ -34,7 +33,8 @@ interface Step {
  * with Matter and HomeKit stickers is two. "Mark paired" only tracks progress for this
  * session; nothing is saved.
  */
-export function FlipThrough({ devices, areas, protocols, scope, onClose }: FlipThroughProps) {
+export function FlipThrough({ devices, protocols, scope, onClose }: FlipThroughProps) {
+  const areas = useAreaList();
   const steps = useMemo<Step[]>(
     () =>
       devices.flatMap((device) =>
