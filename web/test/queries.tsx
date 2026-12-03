@@ -25,8 +25,10 @@ export function render(ui: ReactElement, { lists = {}, ...options }: Omit<Render
     if (typeof key === 'string') refreshedLists.push(key);
     return invalidate(filters, opts);
   }) as typeof client.invalidateQueries;
-  return rtlRender(ui, {
+  const result = rtlRender(ui, {
     ...options,
     wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
   });
+  // The cache too, for a test that checks what was (or wasn't) kept in it.
+  return { ...result, client };
 }

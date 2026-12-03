@@ -6,14 +6,15 @@ import { EmptyState } from '../Card.js';
 import { useConfirm } from '../Confirm.js';
 import type { Banner } from './useBanner.js';
 import { useDeleteTag, useRenameTag } from '../../lib/mutations.js';
-import { useDeviceList, useTagList } from '../../lib/queries.js';
+import { NONE, useDeviceList, useTags } from '../../lib/queries.js';
 
 /**
  * Settings › Tags: each tag with how many devices carry it. Renaming one onto another tag's
  * name merges the two, which asks first.
  */
 export function TagsSection({ banner }: { banner: Banner }) {
-  const tags = useTagList();
+  const tagsQuery = useTags();
+  const tags = tagsQuery.data ?? NONE;
   const devices = useDeviceList();
   const confirm = useConfirm();
   const renameTag = useRenameTag();
@@ -23,6 +24,7 @@ export function TagsSection({ banner }: { banner: Banner }) {
 
   const rename = async (tag: Tag, raw: string) => {
     const name = raw.trim();
+    if (renameTag.isPending) return;
     if (!name || name === tag.name) {
       setEditing(null);
       return;
@@ -61,6 +63,7 @@ export function TagsSection({ banner }: { banner: Banner }) {
     });
   };
 
+  if (tagsQuery.isPending) return <div className="py-6 text-center text-muted">Loading…</div>;
   if (tags.length === 0) return <EmptyState>No tags yet. Add them while adding or editing a device.</EmptyState>;
 
   return (
@@ -103,7 +106,11 @@ export function TagsSection({ banner }: { banner: Banner }) {
             <div className="flex items-center gap-1 shrink-0">
               {isEditing ? (
                 <>
-                  <IconButton onClick={() => void rename(t, editing.name)} tone="success" label="Save">
+                  <IconButton
+                    onClick={() => void rename(t, editing.name)}
+                    disabled={renameTag.isPending}
+                    tone="success"
+                    label="Save">
                     <Check className="w-4 h-4" />
                   </IconButton>
                   <IconButton onClick={() => setEditing(null)} label="Cancel">
@@ -121,6 +128,7 @@ export function TagsSection({ banner }: { banner: Banner }) {
                   </IconButton>
                   <IconButton
                     onClick={() => void del(t)}
+                    disabled={deleteTag.isPending && deleteTag.variables === t.id}
                     title="Delete tag"
                     tone="danger"
                     label={`Delete tag ${t.name}`}>

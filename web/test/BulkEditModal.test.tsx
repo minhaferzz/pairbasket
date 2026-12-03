@@ -4,8 +4,9 @@ import { refreshed, render } from './queries.js';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../src/lib/api.js', () => ({
+vi.mock('../src/lib/api.js', async () => ({
   api: {
+    ...(await import('./apiMock.js')).reads(),
     bulkUpdateDevices: vi.fn(),
     createArea: vi.fn(),
     createCategory: vi.fn(),
@@ -77,8 +78,8 @@ describe('BulkEditModal', () => {
     await user.type(screen.getByPlaceholderText('New area...'), 'Garage{Enter}');
 
     expect(api.createArea).toHaveBeenCalledWith({ name: 'Garage' });
-    // The new area is read into every area list (and the devices, whose areas could change).
-    expect(refreshed()).toEqual(['areas', 'devices', 'meta']);
+    // Only the areas are read again: devices hold an area's id, so a new one changes none of them.
+    expect(refreshed()).toEqual(['areas']);
 
     await user.click(screen.getByRole('button', { name: 'Apply changes' }));
     expect(api.bulkUpdateDevices).toHaveBeenCalledWith({ ids: ['d1', 'd2'], areaId: 'r9' });

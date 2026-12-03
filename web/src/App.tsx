@@ -24,7 +24,7 @@ import { useSelection } from './hooks/useSelection.js';
 import { useTheme } from './hooks/useTheme.js';
 import { setUnauthorizedHandler } from './lib/api.js';
 import { useBulkDeleteDevices, useDeleteDevice, useRestoreDevices } from './lib/mutations.js';
-import { createQueryClient, useAreas, useCategories, useDevices, useMeta, useTags } from './lib/queries.js';
+import { NONE, createQueryClient, useAreas, useCategories, useDevices, useMeta, useTags } from './lib/queries.js';
 import {
   canSwitchToHttps,
   clearScanParam,
@@ -36,9 +36,6 @@ import {
   type ScanTarget,
 } from './lib/secureScan.js';
 import { useSettingsRoute } from './lib/settingsRoute.js';
-
-/** An empty list that stays the same object, so memos over a list don't rerun while it loads. */
-const NONE: never[] = [];
 
 function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
@@ -61,11 +58,17 @@ function AppContent() {
   const confirm = useConfirm();
   const { preference, setPreference } = useTheme();
   const queryClient = useQueryClient();
-  const metaQuery = useMeta();
-  const devicesQuery = useDevices();
-  const areasQuery = useAreas();
-  const categoriesQuery = useCategories();
-  const tagsQuery = useTags();
+  // A locked vault is not a failure — it is the normal first contact under AUTH_MODE=apikey,
+  // and must never be mistaken for an empty or broken vault. Signed out mid-session (the key
+  // was rotated, the session expired), any request says so too. While signed out nothing is
+  // read, not even when the tab comes back into focus.
+  const [signedOut, setSignedOut] = useState(false);
+  const live = { enabled: !signedOut };
+  const metaQuery = useMeta(live);
+  const devicesQuery = useDevices(live);
+  const areasQuery = useAreas(live);
+  const categoriesQuery = useCategories(live);
+  const tagsQuery = useTags(live);
   const meta = metaQuery.data ?? null;
   const devices = devicesQuery.data ?? NONE;
   const areas = areasQuery.data ?? NONE;
@@ -73,10 +76,6 @@ function AppContent() {
   const tags = tagsQuery.data ?? NONE;
   const loading = devicesQuery.isPending;
 
-  // A locked vault is not a failure — it is the normal first contact under AUTH_MODE=apikey,
-  // and must never be mistaken for an empty or broken vault. Signed out mid-session (the key
-  // was rotated, the session expired), any request says so too.
-  const [signedOut, setSignedOut] = useState(false);
   const failed = [metaQuery, devicesQuery, areasQuery, categoriesQuery, tagsQuery].find((q) => q.error)?.error;
   const locked = signedOut || (failed instanceof ApiClientError && failed.status === 401);
   const loadError = failed && !locked ? errorMessage(failed, 'Could not reach PairBasket.') : null;
@@ -111,10 +110,14 @@ function AppContent() {
 
   // Signed out mid-session (the key was rotated, the session expired): back to the unlock
   // screen, rather than an error on whatever was being done.
+  // The vault read so far is dropped too, rather than kept in the page behind the unlock screen.
   useEffect(() => {
-    setUnauthorizedHandler(() => setSignedOut(true));
+    setUnauthorizedHandler(() => {
+      setSignedOut(true);
+      queryClient.clear();
+    });
     return () => setUnauthorizedHandler(null);
-  }, []);
+  }, [queryClient]);
 
   // Live camera on a phone needs HTTPS. When this page is plain HTTP and the phone already
   // trusts the built-in HTTPS port, Add goes straight to the HTTPS scanner; otherwise the
@@ -133,7 +136,7 @@ function AppContent() {
     };
   }, [shouldProbeHttps, httpsPort]);
 
-  const vaultLoaded = meta !== null && !(devices.length === 0 && meta.deviceCount > 0);
+  const vaultLoaded = metaQuery.isSuccess && devicesQuery.isSuccess;
   if (scanTarget && vaultLoaded) {
     setScanTarget(null);
     const device = devices.find((d) => d.id === scanTarget.deviceId);

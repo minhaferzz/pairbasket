@@ -1,3 +1,4 @@
+import { useMutation } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { usePhoneKeys } from '../lib/queries.js';
@@ -39,12 +40,15 @@ export function usePairing({ onConnected }: { onConnected: (name: string) => voi
     if (current) api.endPairing(current).catch(() => undefined);
   }, []);
 
+  // A second click while the code is being made doesn't make (and strand) another one.
+  const { mutateAsync: createPairing, isPending: starting } = useMutation({ mutationFn: () => api.createPairing() });
   const start = useCallback(async () => {
-    const made = await api.createPairing();
+    if (starting) return;
+    const made = await createPairing();
     setExpired(false);
     setConnected(null);
     setPairing({ ...made, phonesBefore: phones?.length ?? 0 });
-  }, [phones]);
+  }, [phones, starting, createPairing]);
 
   // Leaving Phones or Settings (this unmounts), or closing the tab, ends the code too.
   useEffect(() => {
@@ -70,5 +74,5 @@ export function usePairing({ onConnected }: { onConnected: (name: string) => voi
     return () => clearInterval(timer);
   }, [pairing]);
 
-  return { code: pairing?.code ?? null, expired, start, cancel };
+  return { code: pairing?.code ?? null, expired, starting, start, cancel };
 }

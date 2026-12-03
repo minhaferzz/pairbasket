@@ -8,6 +8,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
   return {
     ...actual,
     api: {
+      ...(await import('./apiMock.js')).reads(),
       getMeta: vi.fn(),
       listDevices: vi.fn(),
       listAreas: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       listBackups: vi.fn(async () => []),
       listTrash: vi.fn(async () => []),
       listPhoneKeys: vi.fn(async () => []),
+      unlock: vi.fn(async () => ({ ok: true })),
     },
     // Captured so a test can play the part of a 401 arriving mid-session.
     setUnauthorizedHandler: vi.fn(),
@@ -42,6 +44,7 @@ vi.mock('../src/lib/labelCard.js', () => ({}));
 
 import { App } from '../src/App.js';
 import { ApiClientError } from '@pairbasket/shared';
+import { focusManager } from '@tanstack/react-query';
 import { api, setUnauthorizedHandler } from '../src/lib/api.js';
 
 const lamp = makeDevice({ id: 'lamp', name: 'Desk Lamp', areaId: 'area-office' });
@@ -266,6 +269,27 @@ describe('App · loading', () => {
     expect(onUnauthorized).toBeTypeOf('function');
     act(() => onUnauthorized!());
     expect(await screen.findByRole('button', { name: /^unlock$/i })).toBeTruthy();
+  });
+
+  it('while signed out nothing is read, not even on coming back to the tab; unlocking reads the vault again', async () => {
+    const user = await renderApp();
+    const onUnauthorized = vi.mocked(setUnauthorizedHandler).mock.calls.at(-1)?.[0];
+    const reads = vi.mocked(api.listDevices).mock.calls.length;
+    act(() => onUnauthorized!());
+    await screen.findByRole('button', { name: /^unlock$/i });
+
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(vi.mocked(api.listDevices).mock.calls.length).toBe(reads);
+
+    await user.type(screen.getByLabelText(/API key/i), 'the-key');
+    await user.click(screen.getByRole('button', { name: /^unlock$/i }));
+    expect(await screen.findByText('Desk Lamp')).toBeTruthy();
+    expect(vi.mocked(api.listDevices).mock.calls.length).toBeGreaterThan(reads);
+    focusManager.setFocused(undefined);
   });
 
   it('any other load failure is shown as an error, not as an empty vault', async () => {

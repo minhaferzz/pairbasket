@@ -9,7 +9,9 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/api.js')>();
   return {
     ...actual,
-    api: { parsePayload: vi.fn(), createDevice: vi.fn(), uploadDeviceImage: vi.fn(), createArea: vi.fn() },
+    api: {
+      ...(await import('./apiMock.js')).reads(),
+      parsePayload: vi.fn(), createDevice: vi.fn(), uploadDeviceImage: vi.fn(), createArea: vi.fn() },
   };
 });
 // The wasm QR decoder isn't loadable in jsdom; manual entry never calls it.

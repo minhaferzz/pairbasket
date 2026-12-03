@@ -1,8 +1,8 @@
-import type { ExportBundle, PhoneKey } from '@pairbasket/shared';
+import type { ExportBundle } from '@pairbasket/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.js';
 import { resizeImageForUpload } from './qrScanner.js';
-import { keys, type Change } from './queries.js';
+import { lists, type Change } from './queries.js';
 
 /**
  * Every change the web app makes to the vault, each saying which lists it touches. The query
@@ -54,9 +54,14 @@ interface NamedListCalls {
   update: (id: string, data: { name: string }) => Promise<unknown>;
   remove: (id: string) => Promise<unknown>;
 }
-const NAMED: Record<'areas' | 'categories', NamedListCalls> = {
-  areas: { create: api.createArea, update: api.updateArea, remove: api.deleteArea },
-  categories: { create: api.createCategory, update: api.updateCategory, remove: api.deleteCategory },
+const NAMED: Record<'areas' | 'categories', NamedListCalls & { deleted: Change }> = {
+  areas: { create: api.createArea, update: api.updateArea, remove: api.deleteArea, deleted: 'areaDeleted' },
+  categories: {
+    create: api.createCategory,
+    update: api.updateCategory,
+    remove: api.deleteCategory,
+    deleted: 'categoryDeleted',
+  },
 };
 /** Adding, renaming and deleting areas, or categories: Settings › Areas and › Categories. */
 export function useNamedListSaves(kind: keyof typeof NAMED) {
@@ -64,7 +69,7 @@ export function useNamedListSaves(kind: keyof typeof NAMED) {
   return {
     create: useSave(kind, (name: string) => calls.create({ name })),
     rename: useSave(kind, ({ id, name }: { id: string; name: string }) => calls.update(id, { name })),
-    remove: useSave(kind, calls.remove),
+    remove: useSave(calls.deleted, calls.remove),
   };
 }
 /** An area or category made from a device's form, which then selects it. */
@@ -86,12 +91,15 @@ export const useRestoreBackup = () =>
 
 // The server's settings and its phones: the answer is the new state, so it goes straight into
 // the cache instead of being read again.
-/** Settings › General's lookup switch, and making or rotating the API key (the answer shows it, once). */
+/**
+ * Settings › General's lookup switch, and making or rotating the API key. A new key is in the
+ * answer this once, for the page to show; it's kept out of the cache.
+ */
 export function useUpdateSettings() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (changes: Parameters<typeof api.updateSettings>[0]) => api.updateSettings(changes),
-    onSuccess: (settings) => client.setQueryData(keys.settings, settings),
+    onSuccess: ({ apiKey: _shownOnce, ...settings }) => client.setQueryData(lists.settings.queryKey, settings),
   });
 }
 export function useDisconnectPhone() {
@@ -99,6 +107,6 @@ export function useDisconnectPhone() {
   return useMutation({
     mutationFn: (id: string) => api.revokePhoneKey(id),
     onSuccess: (_answer, id) =>
-      client.setQueryData<PhoneKey[]>(keys.phoneKeys, (phones) => phones?.filter((p) => p.id !== id)),
+      client.setQueryData(lists.phoneKeys.queryKey, (phones) => phones?.filter((p) => p.id !== id)),
   });
 }

@@ -18,7 +18,8 @@ import { usePhoneKeys } from '../../lib/queries.js';
 export function PhonesSection({ banner }: { banner: Banner }) {
   const confirm = useConfirm();
   // None for a server from before phone keys (its list fails).
-  const phones = usePhoneKeys().data ?? null;
+  const phonesQuery = usePhoneKeys();
+  const phones = phonesQuery.data ?? null;
   const disconnectPhone = useDisconnectPhone();
   const pairing = usePairing({ onConnected: (name) => banner.setMessage(`${name} is connected.`) });
   const origin = window.location.origin;
@@ -57,6 +58,7 @@ export function PhonesSection({ banner }: { banner: Banner }) {
           {!pairing.code && (
             <Button
               onClick={() => void banner.runAction('Could not make a QR', pairing.start)}
+              disabled={pairing.starting}
               variant="primary"
               size="sm"
               className="shrink-0">
@@ -103,7 +105,9 @@ export function PhonesSection({ banner }: { banner: Banner }) {
         )}
 
         <div className="border-t border-line pt-2.5">
-          {!phones || phones.length === 0 ? (
+          {phonesQuery.isPending ? (
+            <div className="text-muted">Loading…</div>
+          ) : !phones || phones.length === 0 ? (
             <div className="text-muted">No phones connected yet.</div>
           ) : (
             <ul className="divide-y divide-line">
@@ -116,7 +120,12 @@ export function PhonesSection({ banner }: { banner: Banner }) {
                       {phone.lastUsedAt ? ` · last synced ${new Date(phone.lastUsedAt).toLocaleString()}` : ''}
                     </div>
                   </div>
-                  <Button onClick={() => void disconnect(phone)} variant="danger-soft" size="sm" className="shrink-0">
+                  <Button
+                    onClick={() => void disconnect(phone)}
+                    disabled={disconnectPhone.isPending && disconnectPhone.variables === phone.id}
+                    variant="danger-soft"
+                    size="sm"
+                    className="shrink-0">
                     Disconnect
                   </Button>
                 </li>

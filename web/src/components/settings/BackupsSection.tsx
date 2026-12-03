@@ -5,17 +5,16 @@ import {
   formatWhen,
   type ExportBundle,
   type BackupLogItem,
-  type ImportSummary,
 } from '@pairbasket/shared';
 import { AlertCircle, Download, FileJson, FileSpreadsheet, FileArchive, HardDrive, Upload } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { api } from '../../lib/api.js';
+import { useRef, useState, type ReactNode } from 'react';
 import { ActionMenu } from '../ActionMenu.js';
 import { Button, TextButton, buttonClass } from '../Button.js';
 import { cardClass } from '../Card.js';
+import { Notice } from '../Notice.js';
 import { cx } from '../../lib/cx.js';
 import { useBackUpNow, useRestoreBackup } from '../../lib/mutations.js';
-import { useBackups, useServerSettings } from '../../lib/queries.js';
+import { useBackups, useRestorePreview, useServerSettings } from '../../lib/queries.js';
 
 interface BackupsSectionProps {
   /** The page's error handling: failures land in its banner. */
@@ -70,11 +69,17 @@ export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
   const backUp = useBackUpNow();
   const restore = useRestoreBackup();
   const { data: settings = null } = useServerSettings();
-  const { data: backups = NO_BACKUPS } = useBackups();
+  const backupsQuery = useBackups();
+  const backups = backupsQuery.data ?? NO_BACKUPS;
   const [showAll, setShowAll] = useState(false);
-  const [importFile, setImportFile] = useState<{ name: string; bundle: ExportBundle } | null>(null);
+  // Each chosen file has its own number, so its preview is never another file's.
+  const filesChosen = useRef(0);
+  const [importFile, setImportFile] = useState<{ id: number; name: string; bundle: ExportBundle } | null>(null);
   const [strategy, setStrategy] = useState<'skip' | 'overwrite'>('skip');
-  const [preview, setPreview] = useState<ImportSummary | null>(null);
+  const previewQuery = useRestorePreview(importFile, strategy);
+  const preview = previewQuery.data ?? null;
+  // The preview on show is for the choice made, not the one before it still being replaced.
+  const previewIsCurrent = preview !== null && !previewQuery.isPlaceholderData;
 
   // Successful backups whose files are gone (older than the kept few) aren't worth listing.
   const listed = backups.filter((b) => b.available || b.status !== 'success');
@@ -87,34 +92,19 @@ export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
       setMessage('Backup saved.');
     });
 
-  /** The dry run is what the preview shows, so it's rerun whenever the choice changes. */
-  const runPreview = (bundle: ExportBundle, nextStrategy: 'skip' | 'overwrite') =>
-    runAction('That file couldn’t be checked', async () => {
-      setPreview(await api.importBundle(bundle, { dryRun: true, strategy: nextStrategy }));
-    });
-
   const chooseFile = (file: File) =>
     runAction('That isn’t a PairBasket backup file', async () => {
-      setPreview(null);
       let bundle: ExportBundle;
       try {
         bundle = JSON.parse(await file.text()) as ExportBundle;
       } catch {
         throw new Error(`${file.name} isn’t a PairBasket backup file. Choose a .json file made by Download a copy.`);
       }
-      setImportFile({ name: file.name, bundle });
-      await runPreview(bundle, strategy);
+      filesChosen.current += 1;
+      setImportFile({ id: filesChosen.current, name: file.name, bundle });
     });
 
-  const changeStrategy = (next: 'skip' | 'overwrite') => {
-    setStrategy(next);
-    if (importFile) void runPreview(importFile.bundle, next);
-  };
-
-  const cancelImport = () => {
-    setImportFile(null);
-    setPreview(null);
-  };
+  const cancelImport = () => setImportFile(null);
 
   const runImport = () =>
     runAction('The restore failed', async () => {
@@ -147,7 +137,7 @@ export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
           <HardDrive className="w-3.5 h-3.5" /> {backUp.isPending ? 'Backing up…' : 'Back up now'}
         </Button>
 
-        {listed.length === 0 ? (
+        {backupsQuery.isPending ? null : listed.length === 0 ? (
           <p className="text-muted">No backups yet.</p>
         ) : (
           <ul className="divide-y divide-line border-t border-line">
@@ -271,7 +261,7 @@ export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
                       type="radio"
                       name="import-strategy"
                       checked={strategy === value}
-                      onChange={() => changeStrategy(value)}
+                      onChange={() => setStrategy(value)}
                       className="accent-brand-600"
                     />
                     <span>{label}</span>
@@ -280,6 +270,9 @@ export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
               </fieldset>
             )}
 
+            {previewQuery.error && (
+              <Notice>{previewQuery.error.message || 'That file couldn’t be checked.'}</Notice>
+            )}
             {preview && (
               <ul className="p-3 rounded-xl bg-brand-500/10 border border-brand-500/30 space-y-1 list-disc pl-7">
                 {describeImport(preview).map((line) => (
@@ -289,8 +282,11 @@ export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
             )}
 
             <div className="flex gap-2">
-              <Button disabled={!preview} onClick={() => void runImport()} variant="primary">
-                Restore
+              <Button
+                disabled={!previewIsCurrent || restore.isPending}
+                onClick={() => void runImport()}
+                variant="primary">
+                {restore.isPending ? 'Restoring…' : 'Restore'}
               </Button>
               <Button onClick={cancelImport} variant="secondary">
                 Cancel

@@ -19,6 +19,12 @@ export function TrashSection({ retentionDays, banner }: { retentionDays: number;
   const restoreDevices = useRestoreDevices();
   const purgeTrashed = usePurgeTrashed();
   const emptyTrash = useEmptyTrash();
+  // A device being restored or deleted can't be acted on again until that's done; while
+  // Trash is being emptied, none can.
+  const busy = (id: string) =>
+    emptyTrash.isPending ||
+    (restoreDevices.isPending && restoreDevices.variables.includes(id)) ||
+    (purgeTrashed.isPending && purgeTrashed.variables === id);
 
   const restore = (item: TrashedDevice) =>
     banner.runAction('Restore failed', async () => {
@@ -63,7 +69,11 @@ export function TrashSection({ retentionDays, banner }: { retentionDays: number;
           Deleted devices stay here for {plural(retentionDays, 'day')}, with their photos, then are removed for good.
         </p>
         {items && items.length > 0 && (
-          <Button onClick={() => void emptyAll()} variant="danger-soft" size="sm">
+          <Button
+            onClick={() => void emptyAll()}
+            disabled={emptyTrash.isPending || restoreDevices.isPending || purgeTrashed.isPending}
+            variant="danger-soft"
+            size="sm">
             <Trash2 className="w-3.5 h-3.5" /> Empty Trash
           </Button>
         )}
@@ -71,9 +81,9 @@ export function TrashSection({ retentionDays, banner }: { retentionDays: number;
 
       {trash.error ? (
         <Notice>{trash.error.message || 'Could not load Trash'}</Notice>
-      ) : items === null ? (
+      ) : trash.isPending ? (
         <div className="py-6 text-center text-muted">Loading…</div>
-      ) : items.length === 0 ? (
+      ) : !items || items.length === 0 ? (
         <EmptyState>Trash is empty.</EmptyState>
       ) : (
         <div className="divide-y divide-line border border-line rounded-xl">
@@ -87,11 +97,12 @@ export function TrashSection({ retentionDays, banner }: { retentionDays: number;
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
-                <Button onClick={() => void restore(item)} variant="primary" size="sm">
+                <Button onClick={() => void restore(item)} disabled={busy(item.id)} variant="primary" size="sm">
                   <RotateCcw className="w-3.5 h-3.5" /> Restore
                 </Button>
                 <IconButton
                   onClick={() => void purge(item)}
+                  disabled={busy(item.id)}
                   title="Delete permanently"
                   tone="danger"
                   label={`Delete ${deviceTitle(item)} permanently`}>

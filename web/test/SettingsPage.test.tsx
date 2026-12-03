@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
   return {
     ...actual,
     api: {
+      ...(await import('./apiMock.js')).reads(),
       getSettings: vi.fn(),
       listBackups: vi.fn(),
       listTrash: vi.fn(),
@@ -77,13 +78,13 @@ function renderSettings(devices = [makeDevice()]) {
       />
     );
   }
-  const { unmount } = render(
+  const { unmount, client } = render(
     <ConfirmProvider>
       <Page />
     </ConfirmProvider>,
     { lists: { areas: AREAS, categories: CATEGORIES, tags: [], devices, meta: makeMeta({ trashRetentionDays: 14 }) } }
   );
-  return { onClose, onThemeChange, unmount, user: userEvent.setup() };
+  return { onClose, onThemeChange, unmount, client, user: userEvent.setup() };
 }
 
 const nav = () => within(screen.getByRole('navigation', { name: 'Settings sections' }));
@@ -324,6 +325,51 @@ describe('Settings · Backups', () => {
     expect(refreshed()).toEqual(['areas', 'backups', 'categories', 'devices', 'meta', 'tags', 'trash']);
   });
 
+  it('a preview that answers late never replaces the one for the choice on show', async () => {
+    const summary = (over: Partial<ImportSummary>): ImportSummary => ({
+      dryRun: true,
+      strategy: 'skip',
+      totalInFile: 3,
+      added: 2,
+      updated: 0,
+      skipped: 1,
+      restored: 0,
+      invalid: 0,
+      areasCreated: 0,
+      categoriesCreated: 0,
+      ...over,
+    });
+    let answerOverwrite: (s: ImportSummary) => void = () => {};
+    vi.mocked(api.importBundle).mockImplementation((_bundle, { dryRun, strategy }) =>
+      !dryRun
+        ? Promise.resolve(summary({ dryRun: false }))
+        : strategy === 'skip'
+          ? Promise.resolve(summary({}))
+          : new Promise((resolve) => (answerOverwrite = resolve))
+    );
+    const { user } = await openBackups();
+    const file = new File([JSON.stringify({ schemaVersion: 2, devices: [] })], 'vault.json', {
+      type: 'application/json',
+    });
+    await user.upload(screen.getByLabelText('Choose a backup file'), file);
+    const keep = '1 device you already have will be left as it is.';
+    expect(await screen.findByText(keep)).toBeTruthy();
+
+    // Overwrite is still being checked: Restore waits for it.
+    await user.click(screen.getByRole('radio', { name: 'Replace with the backup’s version' }));
+    expect(screen.getByRole('button', { name: 'Restore' })).toHaveProperty('disabled', true);
+
+    // Back to Keep, whose answer is already known; then Overwrite's answer arrives late.
+    await user.click(screen.getByRole('radio', { name: 'Keep what you have' }));
+    expect(screen.getByRole('button', { name: 'Restore' })).toHaveProperty('disabled', false);
+    await act(async () => answerOverwrite(summary({ strategy: 'overwrite', skipped: 0, updated: 1 })));
+    expect(screen.getByText(keep)).toBeTruthy();
+    expect(screen.queryByText(/will be replaced with the file’s version/)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Restore' }));
+    expect(vi.mocked(api.importBundle).mock.calls.at(-1)![1]).toEqual({ dryRun: false, strategy: 'skip' });
+  });
+
   it('has no vault.json switch: that copy is set on the container', async () => {
     await openBackups();
     await screen.findByText(/keeps the newest 7/);
@@ -479,6 +525,31 @@ describe('Settings · Tags', () => {
     await answer(user, 'Merge');
     expect(api.renameTag).toHaveBeenCalledWith('t1', 'thread');
     expect(await screen.findByText('Merged “Thred” into “Thread”.')).toBeTruthy();
+  });
+});
+
+describe('Settings · API key', () => {
+  it('shows a new key once, and keeps it out of the cache', async () => {
+    vi.mocked(api.updateSettings).mockResolvedValue({
+      authMode: 'none',
+      autoJsonMirror: true,
+      mirrorLastSyncedAt: null,
+      mirrorExists: false,
+      dclLookupEnabled: false,
+      autoBackupCron: '0 3 * * *',
+      autoBackupRetention: 7,
+      hasApiKey: true,
+      apiKey: 'pb.new-secret-key',
+    });
+    const { user, client } = renderSettings();
+    await user.click(nav().getByRole('button', { name: /^API key/ }));
+    await user.click(await screen.findByRole('button', { name: /Generate key/ }));
+
+    expect(api.updateSettings).toHaveBeenCalledWith({ rotateApiKey: true });
+    expect(await screen.findByText('pb.new-secret-key')).toBeTruthy();
+    const cached = client.getQueryData<Record<string, unknown>>(['settings']);
+    expect(cached?.hasApiKey).toBe(true);
+    expect(cached).not.toHaveProperty('apiKey');
   });
 });
 
