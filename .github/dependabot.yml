@@ -13,6 +13,12 @@ updates:
       # eslint-plugin-jsx-a11y and eslint-plugin-react don't support ESLint 10 yet. Lift once they do.
       - dependency-name: 'eslint'
         update-types: ['version-update:semver-major']
+      - dependency-name: '@eslint/js'
+        update-types: ['version-update:semver-major']
+      # TypeScript 7 (the native compiler) is upgraded on purpose, with the mobile app, once
+      # editors and typescript-eslint support it.
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types: [minor, patch]
