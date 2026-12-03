@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { createRoute, z } from '@hono/zod-openapi';
 import { deleteCookie, setCookie } from 'hono/cookie';
 import { NewPhoneKeySchema, PairingCodeResponseSchema, PhoneKeySchema } from '@pairbasket/shared';
@@ -9,6 +8,7 @@ import {
   isHttpsRequest,
   issueSessionToken,
   serverProof,
+  timingSafeEquals,
   type FailureLimiter,
 } from '../middleware/auth.js';
 import { jsonError, errorResponse, jsonResponse, IdParams, OkSchema } from '../http/openapi.js';
@@ -48,10 +48,7 @@ export function registerAuthRoutes(app: App, ctx: RouteContext, credentialFailur
 
       const activeKey = getActiveApiKey(sqlite, config.apiKey);
       const supplied = c.req.valid('json').apiKey.trim();
-      const ok =
-        activeKey !== null &&
-        supplied.length === activeKey.length &&
-        crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(activeKey));
+      const ok = activeKey !== null && timingSafeEquals(supplied, activeKey);
 
       if (!ok) {
         credentialFailures.recordFailure(client);

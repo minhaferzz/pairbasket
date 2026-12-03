@@ -1,7 +1,8 @@
-import { useMutation } from '@tanstack/react-query';
+import type { PhoneKey } from '@pairbasket/shared';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
-import { usePhoneKeys } from '../lib/queries.js';
+import { lists, usePhoneKeys } from '../lib/queries.js';
 import { useLatest } from './useLatest.js';
 
 /**
@@ -12,15 +13,20 @@ import { useLatest } from './useLatest.js';
  * now rather than in 10 minutes.
  */
 export function usePairing({ onConnected }: { onConnected: (name: string) => void }) {
-  const [pairing, setPairing] = useState<{ code: string; expiresAt: string; phonesBefore: number } | null>(null);
+  const queryClient = useQueryClient();
+  // `known`: the phones connected when the QR was made, by id.
+  const [pairing, setPairing] = useState<{ code: string; expiresAt: string; known: string[] } | null>(null);
   const [expired, setExpired] = useState(false);
   const phones = usePhoneKeys({ pollEvery: pairing ? 2000 : false }).data ?? null;
 
-  // A new phone in the list used the code: the QR's done. (Its code is spent, so not ended.)
+  // A phone that wasn't connected before used the code: the QR's done. (Its code is spent, so
+  // not ended.) By id, not by count: the list still loading, or a phone disconnected meanwhile,
+  // can't pass for one connecting.
+  const joined = pairing && phones?.find((p) => !pairing.known.includes(p.id));
   const [connected, setConnected] = useState<{ name: string } | null>(null);
-  if (pairing && phones && phones.length > pairing.phonesBefore) {
+  if (joined) {
     setPairing(null);
-    setConnected({ name: phones[0]?.name ?? 'The phone' });
+    setConnected({ name: joined.name });
   }
   const latest = useLatest({ onConnected });
   useEffect(() => {
@@ -40,15 +46,35 @@ export function usePairing({ onConnected }: { onConnected: (name: string) => voi
     if (current) api.endPairing(current).catch(() => undefined);
   }, []);
 
+  // Still on screen? A code that arrives after Phones was left is ended rather than stranded.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   // A second click while the code is being made doesn't make (and strand) another one.
-  const { mutateAsync: createPairing, isPending: starting } = useMutation({ mutationFn: () => api.createPairing() });
+  const { mutateAsync: createPairing, isPending: starting } = useMutation({
+    mutationFn: async () => {
+      // The phones connected now: from the cache if it's recent, read again otherwise (or if it
+      // hasn't loaded yet).
+      const before = await queryClient.fetchQuery(lists.phoneKeys).catch((): PhoneKey[] => []);
+      return { ...(await api.createPairing()), known: before.map((p) => p.id) };
+    },
+  });
   const start = useCallback(async () => {
     if (starting) return;
     const made = await createPairing();
+    if (!mounted.current) {
+      api.endPairing(made.code).catch(() => undefined);
+      return;
+    }
     setExpired(false);
     setConnected(null);
-    setPairing({ ...made, phonesBefore: phones?.length ?? 0 });
-  }, [phones, starting, createPairing]);
+    setPairing(made);
+  }, [starting, createPairing]);
 
   // Leaving Phones or Settings (this unmounts), or closing the tab, ends the code too.
   useEffect(() => {

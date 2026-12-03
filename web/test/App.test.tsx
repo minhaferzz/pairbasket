@@ -292,6 +292,29 @@ describe('App · loading', () => {
     focusManager.setFocused(undefined);
   });
 
+  it('a refresh that fails keeps the vault and any open dialog on screen, with a note', async () => {
+    const user = await renderApp();
+    await user.click(screen.getByText('Desk Lamp'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+
+    // Later, on flaky Wi-Fi: the tab comes back into focus and the refresh fails.
+    vi.mocked(api.listDevices).mockRejectedValue(new Error('Network down'));
+    const later = Date.now() + 60_000;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(later);
+    try {
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      expect(await screen.findByText(/Couldn’t refresh from the server \(Network down\)/)).toBeTruthy();
+    } finally {
+      now.mockRestore();
+      focusManager.setFocused(undefined);
+    }
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByText("Couldn't reach PairBasket")).toBeNull();
+  });
+
   it('any other load failure is shown as an error, not as an empty vault', async () => {
     vi.mocked(api.getMeta).mockRejectedValue(new Error('Could not reach the server'));
     render(<App />);

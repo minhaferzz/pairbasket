@@ -211,6 +211,26 @@ describe('connecting a phone that already has a vault', () => {
     });
   });
 
+  it('previews a vault bigger than one push takes, in several dry runs', async () => {
+    const fresh = makePhone();
+    const area = await fresh.createArea('Garage');
+    // 520 devices in one area, each tagged: over 500 changes, more than one push may carry.
+    for (let i = 0; i < 520; i++) {
+      const digits = String(10_000_000 + i * 104_729);
+      const code = `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}`;
+      await fresh.createDevice({ codes: [{ payload: code, protocol: 'homekit' }], areaId: area, tagNames: ['Thread'] });
+    }
+    expect(fresh.sync.wholeVaultOps(fresh.store).length).toBeGreaterThan(500);
+
+    // Each dry run carries the area and tag its devices name, so none is refused for them.
+    expect(await fresh.sync.previewMerge(fresh.store, server.transport)).toEqual({
+      added: 520,
+      combined: 0,
+      refused: 0,
+    });
+    expect(server.store.listDevices()).toHaveLength(0);
+  });
+
   it('leaves the server’s device alone when the phone’s copy of it was in Trash', async () => {
     const fresh = makePhone();
     const lamp = await fresh.createDevice({

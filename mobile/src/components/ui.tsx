@@ -132,7 +132,11 @@ export function Button({
         rest.disabled && { opacity: 0.4 },
         style,
       ]}
-      {...rest}>
+      {...rest}
+      // While it's working it can't be pressed again (a second tap would send the request
+      // twice); the spinner shows why, so it isn't dimmed as well.
+      disabled={rest.disabled || busy}
+      accessibilityState={{ ...rest.accessibilityState, disabled: !!(rest.disabled || busy), busy: !!busy }}>
       {busy ? <ActivityIndicator color={t.text} /> : icon}
       <Text style={[styles.buttonText, { color: t.text }]}>{title}</Text>
     </Pressable>

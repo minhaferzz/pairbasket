@@ -592,6 +592,37 @@ describe('Settings · Phones', () => {
     expect(api.endPairing).not.toHaveBeenCalled();
   });
 
+  it('a phone already connected is not taken for the new one, even if the list loads late', async () => {
+    vi.mocked(api.createPairing).mockResolvedValue({
+      code: CODE,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    });
+    // The phones list is slow to arrive: Connect is clicked before it has.
+    vi.mocked(api.listPhoneKeys).mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve([pixel]), 300))
+    );
+    const { user } = renderSettings();
+    await user.click(nav().getByRole('button', { name: /^Phones/ }));
+    await user.click(screen.getByRole('button', { name: /Connect a phone/ }));
+    expect(await screen.findByText('Waiting for the phone…', {}, { timeout: 2000 })).toBeTruthy();
+
+    await new Promise((r) => setTimeout(r, 2500));
+    expect(screen.queryByText('Pixel 9 is connected.')).toBeNull();
+    expect(screen.getByText('Waiting for the phone…')).toBeTruthy();
+  });
+
+  it('leaving Phones while the code is being made ends that code when it arrives', async () => {
+    let answer: (made: { code: string; expiresAt: string }) => void = () => {};
+    vi.mocked(api.createPairing).mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const { user, unmount } = renderSettings();
+    await user.click(nav().getByRole('button', { name: /^Phones/ }));
+    await user.click(screen.getByRole('button', { name: /Connect a phone/ }));
+    unmount();
+
+    answer({ code: CODE, expiresAt: new Date(Date.now() + 600_000).toISOString() });
+    await waitFor(() => expect(api.endPairing).toHaveBeenCalledWith(CODE));
+  });
+
   it('Disconnect asks first, then takes the phone off the list', async () => {
     vi.mocked(api.listPhoneKeys).mockResolvedValue([pixel]);
     vi.mocked(api.revokePhoneKey).mockResolvedValue({ ok: true } as never);

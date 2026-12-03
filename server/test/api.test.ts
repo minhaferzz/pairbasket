@@ -510,6 +510,10 @@ describe('PairBasket Server API', () => {
     expect(ipMatches('172.17.0.5', '172.16.0.0/12')).toBe(true);
     expect(ipMatches('::ffff:172.17.0.5', '172.16.0.0/12')).toBe(true);
     expect(ipMatches('192.168.1.5', '172.16.0.0/12')).toBe(false);
+    // A range without its size is not /0 (which would match every address).
+    expect(ipMatches('203.0.113.9', '10.0.0.1/')).toBe(false);
+    expect(ipMatches('203.0.113.9', '10.0.0.1/8/0')).toBe(false);
+    expect(ipMatches('203.0.113.9', '0.0.0.0/0')).toBe(true);
   });
 
   it('AUTH_MODE=apikey requires the key, and a browser session can be exchanged for it', async () => {

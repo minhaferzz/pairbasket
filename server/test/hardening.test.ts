@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPairBasketServer, type ServerContext } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { FailureLimiter, isAllowedHost } from '../src/middleware/auth.js';
@@ -146,6 +146,18 @@ describe('wrong-key limit', () => {
     ).toBe(429);
   });
 
+  it('a key with multibyte characters is a wrong key (401), and counts toward the limit', async () => {
+    const ctx = createTestServer({ authMode: 'apikey', apiKey: API_KEY });
+    const attacker = fromPeer('192.168.1.67');
+    // As long as the real key in UTF-16 units, but longer in bytes: timingSafeEqual threw on
+    // this (a 500) before the failure was counted.
+    const sameLength = 'é'.repeat(API_KEY.length);
+    for (let i = 0; i < 10; i++) {
+      expect((await ctx.app.request('/api/v1/auth/session', unlock(sameLength), attacker)).status).toBe(401);
+    }
+    expect((await ctx.app.request('/api/v1/auth/session', unlock(sameLength), attacker)).status).toBe(429);
+  });
+
   it('the limit expires after the window', () => {
     let now = 0;
     const limiter = new FailureLimiter(3, 1000, () => now);
@@ -250,5 +262,41 @@ describe('server proof for the mobile app', () => {
     expect((await ctx.app.request('/api/v1/auth/proof', proofRequest('short'))).status).toBe(400);
     const open = createTestServer({ authMode: 'none' });
     expect((await open.app.request('/api/v1/auth/proof', proofRequest('a1B2c3D4e5F6g7H8i9J0'))).status).toBe(409);
+  });
+});
+
+describe('vault.json mirror', () => {
+  it('a failed write is logged and cleaned up, and never ends the server', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pairbasket-mirror-'));
+    tempDirs.push(dir);
+    // vault.json can't replace a folder that has something in it.
+    const blocked = path.join(dir, 'vault.json');
+    fs.mkdirSync(blocked);
+    fs.writeFileSync(path.join(blocked, 'keep'), '');
+    const ctx = createTestServer({ mirrorPath: blocked, autoJsonMirror: true });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      // Someone waiting for it (shutdown) is told.
+      await expect(ctx.mirror.flushNow()).rejects.toThrow();
+      expect(fs.existsSync(`${blocked}.tmp`)).toBe(false);
+
+      // After a change nobody waits: the write fails quietly, and is only logged.
+      const res = await ctx.app.request('/api/v1/areas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Garage' }),
+      });
+      expect(res.status).toBe(201);
+      await new Promise((r) => setTimeout(r, 400));
+      expect(unhandled).toEqual([]);
+      expect(logged).toHaveBeenCalledWith('[VaultMirror] Failed to write vault.json:', expect.anything());
+      expect(fs.existsSync(`${blocked}.tmp`)).toBe(false);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+      logged.mockRestore();
+    }
   });
 });
