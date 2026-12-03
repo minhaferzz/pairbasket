@@ -19,7 +19,8 @@ vi.mock('../src/lib/qrScanner.js', () => ({
 }));
 
 import { AddScanModal } from '../src/components/AddScanModal.js';
-import { ApiClientError, api } from '../src/lib/api.js';
+import { ApiClientError } from '@pairbasket/shared';
+import { api } from '../src/lib/api.js';
 import { decodeQrFromFile, resizeImageForUpload } from '../src/lib/qrScanner.js';
 
 const MANUAL = '3497-011-2332';

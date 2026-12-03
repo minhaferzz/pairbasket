@@ -1,7 +1,7 @@
+import { ApiClientError } from '@pairbasket/shared';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  ApiClientError,
   NetworkError,
   assertSafeConnection,
   createApi,

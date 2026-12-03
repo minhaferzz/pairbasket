@@ -1,4 +1,5 @@
 import {
+  ApiClientError,
   PROTOCOL_LABELS,
   activeFilterCount,
   deviceTitle,
@@ -47,7 +48,7 @@ import { RepairModal } from './components/RepairModal.js';
 import { SettingsPage } from './components/SettingsPage.js';
 import { useTheme } from './hooks/useTheme.js';
 import { UnlockScreen } from './components/UnlockScreen.js';
-import { ApiClientError, api, setUnauthorizedHandler } from './lib/api.js';
+import { api, setUnauthorizedHandler } from './lib/api.js';
 import { useSettingsRoute } from './lib/settingsRoute.js';
 import { ConfirmProvider, useConfirm } from './components/Confirm.js';
 import { ToolbarButton, ToolbarSelect } from './components/ToolbarControl.js';

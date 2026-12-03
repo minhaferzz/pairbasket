@@ -1,27 +1,23 @@
-import type {
-  Category,
-  Device,
-  ExportBundle,
-  MetaResponse,
-  PairingCodeInput,
-  PairingCodeUpdate,
-  ParseResponse,
-  Protocol,
-  Area,
-  Tag,
+import {
+  readApiResponse,
+  type BackupLogItem,
+  type ImportSummary,
+  type PairingCodeResponse,
+  type PhoneKey,
+  type RestoreResponse,
+  type SettingsResponse,
+  type TrashedDevice,
+  type Category,
+  type Device,
+  type ExportBundle,
+  type MetaResponse,
+  type PairingCodeInput,
+  type PairingCodeUpdate,
+  type ParseResponse,
+  type Protocol,
+  type Area,
+  type Tag,
 } from '@pairbasket/shared';
-
-export class ApiClientError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly code: string,
-    message: string,
-    public readonly details?: Record<string, unknown>
-  ) {
-    super(message);
-    this.name = 'ApiClientError';
-  }
-}
 
 /**
  * Called when the server says this browser isn't signed in (401) on any request but the unlock
@@ -34,76 +30,9 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { credentials: 'same-origin', ...init });
-  if (!res.ok) {
-    // A wrong key on the unlock screen is that screen's error, not a reason to show it again.
-    if (res.status === 401 && !url.startsWith('/api/v1/auth/session')) onUnauthorized?.();
-    let code = 'HTTP_ERROR';
-    let message = `Request failed (${res.status})`;
-    let details: Record<string, unknown> | undefined;
-    try {
-      const body = (await res.json()) as {
-        error?: { code?: string; message?: string; details?: Record<string, unknown> };
-      };
-      if (body.error) {
-        code = body.error.code ?? code;
-        message = body.error.message ?? message;
-        details = body.error.details;
-      }
-    } catch {
-      // ignore non-JSON error
-    }
-    throw new ApiClientError(res.status, code, message, details);
-  }
-  // Some answers have no body (204); read them as undefined rather than failing.
-  const text = await res.text();
-  return (text ? JSON.parse(text) : undefined) as T;
-}
-
-export interface BackupLogItem {
-  id: string;
-  kind: string;
-  status: string;
-  filePath: string | null;
-  sizeBytes: number | null;
-  createdAt: string;
-  errorMessage: string | null;
-  /** False once the server has removed the files: only the newest few are kept. */
-  available: boolean;
-}
-
-export interface SettingsState {
-  authMode: 'none' | 'proxy' | 'apikey';
-  autoJsonMirror: boolean;
-  mirrorLastSyncedAt: string | null;
-  mirrorExists: boolean;
-  dclLookupEnabled: boolean;
-  autoBackupCron: string;
-  autoBackupRetention: number;
-  hasApiKey: boolean;
-  apiKey?: string | null;
-}
-
-export interface ImportSummary {
-  dryRun: boolean;
-  strategy: 'skip' | 'overwrite';
-  totalInFile: number;
-  added: number;
-  updated: number;
-  skipped: number;
-  restored: number;
-  invalid: number;
-  areasCreated: number;
-  categoriesCreated: number;
-}
-
-export type TrashedDevice = Device & { deletedAt: string; purgeAt: string };
-
-/** A phone with its own key: made when it connected, revocable on its own. */
-export interface PhoneKey {
-  id: string;
-  name: string;
-  createdAt: string;
-  lastUsedAt: string | null;
+  // A wrong key on the unlock screen is that screen's error, not a reason to show it again.
+  if (res.status === 401 && !url.startsWith('/api/v1/auth/session')) onUnauthorized?.();
+  return readApiResponse<T>(res);
 }
 
 export const api = {
@@ -213,7 +142,7 @@ export const api = {
 
   listTrash: () => request<TrashedDevice[]>('/api/v1/trash'),
   restoreDevices: (ids: string[]) =>
-    request<{ restored: string[]; conflicts: { id: string; existingDeviceId: string }[] }>('/api/v1/trash/restore', {
+    request<RestoreResponse>('/api/v1/trash/restore', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids }),
@@ -283,9 +212,9 @@ export const api = {
   listBackups: () => request<BackupLogItem[]>('/api/v1/backups'),
   runBackupNow: () => request<BackupLogItem>('/api/v1/backups/now', { method: 'POST' }),
 
-  getSettings: () => request<SettingsState>('/api/v1/settings'),
+  getSettings: () => request<SettingsResponse>('/api/v1/settings'),
   /** A one-time code for the Connect a phone QR: traded once for a phone key, within minutes. */
-  createPairing: () => request<{ code: string; expiresAt: string }>('/api/v1/auth/pairing', { method: 'POST' }),
+  createPairing: () => request<PairingCodeResponse>('/api/v1/auth/pairing', { method: 'POST' }),
   /**
    * Ends a pairing code before it's used (the QR was cancelled or closed). `keepalive` lets it
    * go out while the tab is closing.
@@ -300,7 +229,7 @@ export const api = {
   revokePhoneKey: (id: string) =>
     request<{ ok: true }>(`/api/v1/auth/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   updateSettings: (data: { dclLookupEnabled?: boolean; rotateApiKey?: boolean; clearApiKey?: boolean }) =>
-    request<SettingsState>('/api/v1/settings', {
+    request<SettingsResponse>('/api/v1/settings', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),

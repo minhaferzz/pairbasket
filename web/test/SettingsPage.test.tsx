@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BackupLogItem, ImportSummary } from '../src/lib/api.js';
+import type { BackupLogItem, ImportSummary } from '@pairbasket/shared';
 import { CATEGORIES, AREAS, makeDevice, makeTrashed, matterCode } from './fixtures.js';
 
 vi.mock('../src/lib/api.js', async (importOriginal) => {

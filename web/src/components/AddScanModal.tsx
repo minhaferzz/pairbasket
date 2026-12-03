@@ -1,7 +1,7 @@
-import type { Category, Device, ParseResponse, Area } from '@pairbasket/shared';
+import { ApiClientError, type Category, type Device, type ParseResponse, type Area } from '@pairbasket/shared';
 import { AlertTriangle, ArrowLeft, CheckCircle2, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { api, ApiClientError } from '../lib/api.js';
+import { api } from '../lib/api.js';
 import { resizeImageForUpload } from '../lib/qrScanner.js';
 import { httpsScanUrl, navigateTo } from '../lib/secureScan.js';
 import { CodeCapture, NEXT_PROMPT, duplicateNote, type TabMode } from './CodeCapture.js';

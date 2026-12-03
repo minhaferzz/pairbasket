@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiClientError, api, setUnauthorizedHandler } from '../src/lib/api.js';
+import { ApiClientError } from '@pairbasket/shared';
+import { api, setUnauthorizedHandler } from '../src/lib/api.js';
 
 const fetchMock = vi.fn<typeof fetch>();
 

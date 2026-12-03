@@ -1,11 +1,17 @@
-import type {
-  Device,
-  MetaResponse,
-  PairingCodeInput,
-  PairingCodeUpdate,
-  PullResponse,
-  SyncOp,
-  SyncOpResult,
+import {
+  ApiClientError,
+  readApiResponse,
+  type BackupLogItem,
+  type Device,
+  type ImportSummary,
+  type MetaResponse,
+  type NewPhoneKey,
+  type PairingCodeInput,
+  type PairingCodeUpdate,
+  type PullResponse,
+  type SettingsResponse,
+  type SyncOp,
+  type SyncOpResult,
 } from '@pairbasket/shared';
 
 /** Where PairBasket is and the key that opens it, from the web app's Connect a phone QR. */
@@ -15,18 +21,6 @@ export interface Connection {
   apiKey: string;
   /** An address that works away from home, such as Tailscale (100.x or *.ts.net). */
   awayUrl?: string | null;
-}
-
-export class ApiClientError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-    readonly details: Record<string, unknown> = {}
-  ) {
-    super(message);
-    this.name = 'ApiClientError';
-  }
 }
 
 /** The server couldn't be reached at all (offline, wrong address, server down). */
@@ -52,9 +46,6 @@ export interface DeviceFields {
   tagNames?: string[];
 }
 
-/** A device in the server's Trash, with when it was deleted and when it goes for good. */
-export type TrashedDevice = Device & { deletedAt: string; purgeAt: string };
-
 export type CreateDeviceInput = DeviceFields & { codes: PairingCodeInput[] };
 export type UpdateDeviceInput = DeviceFields & { codes?: PairingCodeUpdate[] };
 
@@ -64,12 +55,6 @@ export interface BulkUpdateInput {
   categoryId?: string | null;
   status?: Device['status'];
   addTags?: string[];
-}
-
-/** Devices put back from Trash, and those refused because a live device now has their code. */
-export interface RestoreResult {
-  restored: string[];
-  conflicts: { id: string; existingDeviceId: string }[];
 }
 
 const TIMEOUT_MS = 8000;
@@ -167,40 +152,11 @@ export function parseConnectionLink(params: { server?: unknown; code?: unknown }
   }
 }
 
-/** The server-wide settings the phone shows, as in the web app's Settings (a subset of the response). */
-export interface ServerSettings {
-  dclLookupEnabled: boolean;
-  hasApiKey: boolean;
-  /** When automatic backups run (cron), and how many are kept. Set on the container. */
-  autoBackupCron: string;
-  autoBackupRetention: number;
-}
-
-/** One entry in the server's backup log (Settings › Backups). */
-export interface BackupLogItem {
-  id: string;
-  kind: string;
-  status: string;
-  sizeBytes: number | null;
-  createdAt: string;
-  errorMessage: string | null;
-  /** False once the server has removed the files: only the newest few are kept. */
-  available: boolean;
-}
-
-/** What a restore did, or would do (a dry run). */
-export interface ImportSummary {
-  dryRun: boolean;
-  strategy: 'skip' | 'overwrite';
-  totalInFile: number;
-  added: number;
-  updated: number;
-  skipped: number;
-  restored: number;
-  invalid: number;
-  areasCreated: number;
-  categoriesCreated: number;
-}
+/** The server-wide settings the phone shows, as in the web app's Settings. */
+export type ServerSettings = Pick<
+  SettingsResponse,
+  'dclLookupEnabled' | 'hasApiKey' | 'autoBackupCron' | 'autoBackupRetention'
+>;
 
 export function createApi(connection: Connection, fetchImpl: typeof fetch = fetch) {
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -223,23 +179,7 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
     } finally {
       clearTimeout(timer);
     }
-    if (!res.ok) {
-      let code = 'HTTP_ERROR';
-      let message = `Request failed (${res.status})`;
-      let details: Record<string, unknown> = {};
-      try {
-        const body = (await res.json()) as {
-          error?: { code?: string; message?: string; details?: Record<string, unknown> };
-        };
-        code = body.error?.code ?? code;
-        message = body.error?.message ?? message;
-        details = body.error?.details ?? {};
-      } catch {
-        // not JSON
-      }
-      throw new ApiClientError(res.status, code, message, details);
-    }
-    return (await res.json()) as T;
+    return readApiResponse<T>(res);
   }
 
   const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
@@ -268,8 +208,7 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
      * Asks for a key of this phone's own, with a pairing code from the web app's QR (which it
      * uses up) or the main key, so the phone can be cut off on its own in the web app.
      */
-    createPhoneKey: (name: string) =>
-      request<{ id: string; token: string }>('/api/v1/auth/devices', json('POST', { name })),
+    createPhoneKey: (name: string) => request<NewPhoneKey>('/api/v1/auth/devices', json('POST', { name })),
     /** Revokes this phone's own key: after connecting, then cancelling. */
     revokePhoneKey: (id: string) =>
       request<{ ok: true }>(`/api/v1/auth/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }),

@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { ImportSummary } from '../api.js';
 import { PairingCodeError, parsePairingInput, type ParsedPairingCode } from '../codes.js';
 import { hasProtocol, matchesSearch } from '../deviceFilters.js';
 import {
@@ -84,20 +85,6 @@ export interface PurgedDevice {
 export interface ImportOptions {
   dryRun: boolean;
   strategy: 'skip' | 'overwrite';
-}
-
-export interface ImportSummary {
-  dryRun: boolean;
-  strategy: 'skip' | 'overwrite';
-  totalInFile: number;
-  added: number;
-  updated: number;
-  skipped: number;
-  /** Devices that were in Trash and came back because the file contains them. */
-  restored: number;
-  invalid: number;
-  areasCreated: number;
-  categoriesCreated: number;
 }
 
 export interface VaultStats {

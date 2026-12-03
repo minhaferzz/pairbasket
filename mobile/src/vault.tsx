@@ -1,4 +1,14 @@
-import { lookupIdsFor, parsePairingInput, type Device, type Protocol } from '@pairbasket/shared';
+import {
+  ApiClientError,
+  lookupIdsFor,
+  parsePairingInput,
+  type BackupLogItem,
+  type Device,
+  type ImportSummary,
+  type Protocol,
+  type RestoreResponse,
+  type TrashedDevice,
+} from '@pairbasket/shared';
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import * as PhoneInfo from 'expo-device';
@@ -8,20 +18,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 
 import {
-  ApiClientError,
   NetworkError,
   assertSafeConnection,
   createApi,
   normalizeServerUrl,
   type Api,
-  type BackupLogItem,
   type BulkUpdateInput,
   type Connection,
   type CreateDeviceInput,
-  type ImportSummary,
-  type RestoreResult,
   type ServerSettings,
-  type TrashedDevice,
   type UpdateDeviceInput,
 } from './lib/api';
 import { clearExports } from './lib/exportFiles';
@@ -204,7 +209,7 @@ interface VaultContextValue {
   /** Moves several devices to Trash. Resolves to how many moved. */
   bulkDelete: (ids: string[]) => Promise<number>;
   /** Puts several devices back from Trash (Undo after a bulk delete). */
-  restoreDevices: (ids: string[]) => Promise<RestoreResult>;
+  restoreDevices: (ids: string[]) => Promise<RestoreResponse>;
   /** One device with every selected device's codes; the others go to Trash. */
   mergeDevices: (targetId: string, sourceIds: string[]) => Promise<Device>;
   createArea: (name: string) => Promise<string>;

@@ -1,7 +1,14 @@
-import type { Category, Device, PairingCode, ParseResponse, Area } from '@pairbasket/shared';
+import {
+  ApiClientError,
+  type Category,
+  type Device,
+  type PairingCode,
+  type ParseResponse,
+  type Area,
+} from '@pairbasket/shared';
 import { Plus, Upload, X } from 'lucide-react';
 import { useId, useState } from 'react';
-import { ApiClientError, api } from '../lib/api.js';
+import { api } from '../lib/api.js';
 import { resizeImageForUpload } from '../lib/qrScanner.js';
 import { AddScanModal } from './AddScanModal.js';
 import { duplicateNote } from './CodeCapture.js';

@@ -1,4 +1,16 @@
-import { SOURCE_URL, deviceTitle, plural, type Category, type Device, type Area, type Tag } from '@pairbasket/shared';
+import {
+  SOURCE_URL,
+  deviceTitle,
+  plural,
+  type Category,
+  type Device,
+  type Area,
+  type Tag,
+  type BackupLogItem,
+  type PhoneKey,
+  type SettingsResponse,
+  type TrashedDevice,
+} from '@pairbasket/shared';
 import {
   ArrowLeft,
   BookOpen,
@@ -18,7 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { api, type BackupLogItem, type PhoneKey, type SettingsState, type TrashedDevice } from '../lib/api.js';
+import { api } from '../lib/api.js';
 import type { ThemePreference } from '../hooks/useTheme.js';
 import type { SettingsSection } from '../lib/settingsRoute.js';
 import { BackupsSection } from './BackupsSection.js';
@@ -132,7 +144,7 @@ export function SettingsPage({
   const [editingCategory, setEditingCategory] = useState<{ id: string; name: string } | null>(null);
   const [editingTag, setEditingTag] = useState<{ id: string; name: string } | null>(null);
 
-  const [settings, setSettings] = useState<SettingsState | null>(null);
+  const [settings, setSettings] = useState<SettingsResponse | null>(null);
   const [backups, setBackups] = useState<BackupLogItem[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

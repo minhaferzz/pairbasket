@@ -41,6 +41,14 @@ import {
   ProtocolSchema,
   IMAGE_EXTENSIONS,
   imageType,
+  BackupLogItemSchema,
+  ImportSummarySchema,
+  NewPhoneKeySchema,
+  PairingCodeResponseSchema,
+  PhoneKeySchema,
+  RestoreResponseSchema,
+  SettingsResponseSchema,
+  TrashedDeviceSchema,
   type ParsedPairingCode,
 } from '@pairbasket/shared';
 import { zipSync } from 'fflate';
@@ -83,30 +91,6 @@ const jsonError = (code: string, message: string, details?: Record<string, unkno
     message,
     ...(details ? { details } : {}),
   },
-});
-
-const BackupLogSchema = z.object({
-  id: z.string(),
-  kind: z.string(),
-  status: z.string(),
-  filePath: z.string().nullable(),
-  sizeBytes: z.number().int().nullable(),
-  createdAt: z.string(),
-  errorMessage: z.string().nullable(),
-  /** False once the snapshot's files have been removed (only the newest AUTO_BACKUP_RETENTION are kept). */
-  available: z.boolean(),
-});
-
-const SettingsResponseSchema = z.object({
-  authMode: z.enum(['none', 'proxy', 'apikey']),
-  autoJsonMirror: z.boolean(),
-  mirrorLastSyncedAt: z.string().nullable(),
-  mirrorExists: z.boolean(),
-  dclLookupEnabled: z.boolean(),
-  autoBackupCron: z.string(),
-  autoBackupRetention: z.number().int(),
-  hasApiKey: z.boolean(),
-  apiKey: z.string().nullable().optional(),
 });
 
 export function createPairBasketServer(config: AppConfig): ServerContext {
@@ -466,12 +450,6 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
   );
 
   // Phones' own keys: made when a phone connects, listed and revoked in Settings.
-  const DeviceKeySchema = z.object({
-    id: z.string(),
-    name: z.string(),
-    createdAt: z.string(),
-    lastUsedAt: z.string().nullable(),
-  });
   /**
    * The id of the phone key a request came with (set by the auth middleware), if it came with
    * one. A phone can't make, see or revoke other keys, change server settings, or download the
@@ -496,7 +474,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       responses: {
         201: {
           description: 'The new key',
-          content: { 'application/json': { schema: DeviceKeySchema.extend({ token: z.string() }) } },
+          content: { 'application/json': { schema: NewPhoneKeySchema } },
         },
         403: { description: 'Called with a phone key', content: { 'application/json': { schema: ApiErrorSchema } } },
       },
@@ -514,7 +492,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       tags: ['System'],
       summary: 'Phones with their own key',
       responses: {
-        200: { description: 'Connected phones', content: { 'application/json': { schema: z.array(DeviceKeySchema) } } },
+        200: { description: 'Connected phones', content: { 'application/json': { schema: z.array(PhoneKeySchema) } } },
         403: { description: 'Called with a phone key', content: { 'application/json': { schema: ApiErrorSchema } } },
       },
     }),
@@ -559,7 +537,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       responses: {
         201: {
           description: 'The pairing code',
-          content: { 'application/json': { schema: z.object({ code: z.string(), expiresAt: z.string() }) } },
+          content: { 'application/json': { schema: PairingCodeResponseSchema } },
         },
         403: { description: 'Called with a phone key', content: { 'application/json': { schema: ApiErrorSchema } } },
       },
@@ -1119,10 +1097,6 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
   );
 
   // Trash (soft-deleted devices): list, restore, purge
-  const TrashedDeviceSchema = DeviceSchema.extend({
-    deletedAt: z.string(),
-    purgeAt: z.string().describe('When this device will be permanently removed'),
-  });
 
   app.openapi(
     createRoute({
@@ -1200,10 +1174,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
           description: 'Restore outcome',
           content: {
             'application/json': {
-              schema: z.object({
-                restored: z.array(z.string()),
-                conflicts: z.array(z.object({ id: z.string(), existingDeviceId: z.string() })),
-              }),
+              schema: RestoreResponseSchema,
             },
           },
         },
@@ -1762,18 +1733,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
           description: 'Import summary',
           content: {
             'application/json': {
-              schema: z.object({
-                dryRun: z.boolean(),
-                strategy: z.enum(['skip', 'overwrite']),
-                totalInFile: z.number().int(),
-                added: z.number().int(),
-                updated: z.number().int(),
-                skipped: z.number().int(),
-                restored: z.number().int(),
-                invalid: z.number().int(),
-                areasCreated: z.number().int(),
-                categoriesCreated: z.number().int(),
-              }),
+              schema: ImportSummarySchema,
             },
           },
         },
@@ -1803,7 +1763,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       responses: {
         200: {
           description: 'Backup logs',
-          content: { 'application/json': { schema: z.array(BackupLogSchema) } },
+          content: { 'application/json': { schema: z.array(BackupLogItemSchema) } },
         },
       },
     }),
@@ -1821,7 +1781,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       responses: {
         200: {
           description: 'Backup result',
-          content: { 'application/json': { schema: BackupLogSchema } },
+          content: { 'application/json': { schema: BackupLogItemSchema } },
         },
       },
     }),

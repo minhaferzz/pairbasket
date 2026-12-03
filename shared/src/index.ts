@@ -13,3 +13,4 @@ export * from './vault/index.js';
 export * from './imageType.js';
 export * from './format.js';
 export * from './backupText.js';
+export * from './api.js';

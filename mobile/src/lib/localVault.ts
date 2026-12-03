@@ -1,7 +1,8 @@
 import {
+  ApiClientError,
   VaultError,
-  buildCodesCsv,
   VaultStore,
+  buildCodesCsv,
   uuidv7,
   type Area,
   type Category,
@@ -12,16 +13,11 @@ import {
   type RandomBytes,
   type SqlDb,
   type Tag,
+  type RestoreResponse,
+  type TrashedDevice,
 } from '@pairbasket/shared';
 
-import {
-  ApiClientError,
-  type BulkUpdateInput,
-  type CreateDeviceInput,
-  type RestoreResult,
-  type TrashedDevice,
-  type UpdateDeviceInput,
-} from './api';
+import { type BulkUpdateInput, type CreateDeviceInput, type UpdateDeviceInput } from './api';
 import { PhotoStore, type PhotoFiles } from './photos';
 import { ALL_DEVICE_FIELDS, SyncEngine, deviceFields, type NewOp } from './syncEngine';
 
@@ -192,7 +188,7 @@ export class LocalVault {
     });
   }
 
-  restoreDevices(ids: string[]): Promise<RestoreResult> {
+  restoreDevices(ids: string[]): Promise<RestoreResponse> {
     return this.change(() => {
       const result = this.store.restoreMany(ids);
       return { value: result, ops: result.restored.map((id): NewOp => ({ kind: 'device', op: 'restore', id })) };

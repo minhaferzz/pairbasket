@@ -1,11 +1,20 @@
-import { describeImport, describeSchedule, formatSize, formatWhen, type ExportBundle } from '@pairbasket/shared';
+import {
+  describeImport,
+  describeSchedule,
+  formatSize,
+  formatWhen,
+  type ExportBundle,
+  type BackupLogItem,
+  type ImportSummary,
+  type SettingsResponse,
+} from '@pairbasket/shared';
 import { AlertCircle, Download, FileJson, FileSpreadsheet, FileArchive, HardDrive, Upload } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { api, type BackupLogItem, type ImportSummary, type SettingsState } from '../lib/api.js';
+import { api } from '../lib/api.js';
 import { ActionMenu } from './ActionMenu.js';
 
 interface BackupsSectionProps {
-  settings: SettingsState | null;
+  settings: SettingsResponse | null;
   backups: BackupLogItem[];
   /** Re-reads the list of backups. */
   onBackupsChanged: () => Promise<void>;

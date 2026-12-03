@@ -1,6 +1,7 @@
+import { ApiClientError } from '@pairbasket/shared';
 import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
-import { api, ApiClientError } from '../lib/api.js';
+import { api } from '../lib/api.js';
 import { BrandMark } from './BrandMark.js';
 
 interface UnlockScreenProps {

@@ -1,11 +1,10 @@
-import { deviceTitle, plural } from '@pairbasket/shared';
+import { ApiClientError, deviceTitle, plural, type TrashedDevice } from '@pairbasket/shared';
 import { Stack, useRouter } from 'expo-router';
 import { RotateCcw, Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { Button, HeaderButton, ProtocolChip } from '@/components/ui';
-import { ApiClientError, type TrashedDevice } from '@/lib/api';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
 

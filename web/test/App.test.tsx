@@ -41,7 +41,8 @@ vi.mock('../src/lib/qrScanner.js', () => ({}));
 vi.mock('../src/lib/labelCard.js', () => ({}));
 
 import { App } from '../src/App.js';
-import { ApiClientError, api, setUnauthorizedHandler } from '../src/lib/api.js';
+import { ApiClientError } from '@pairbasket/shared';
+import { api, setUnauthorizedHandler } from '../src/lib/api.js';
 
 const lamp = makeDevice({ id: 'lamp', name: 'Desk Lamp', areaId: 'area-office' });
 const plug = makeDevice({ id: 'plug', name: 'Kettle Plug', areaId: 'area-kitchen' });
