@@ -165,9 +165,7 @@ export function EditDeviceModal({
                       Remove
                     </TextButton>
                   ) : (
-                    <span className="text-[11px] text-muted max-w-[5.5rem] text-right">
-                      Only code: can't be removed
-                    </span>
+                    <span className="text-[11px] text-muted max-w-22 text-right">Only code: can't be removed</span>
                   )
                 }
               />

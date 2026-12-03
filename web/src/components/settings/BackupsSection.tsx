@@ -10,11 +10,11 @@ import {
 } from '@pairbasket/shared';
 import { AlertCircle, Download, FileJson, FileSpreadsheet, FileArchive, HardDrive, Upload } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { api } from '../lib/api.js';
-import { ActionMenu } from './ActionMenu.js';
-import { Button, TextButton, buttonClass } from './Button.js';
-import { cardClass } from './Card.js';
-import { cx } from '../lib/cx.js';
+import { api } from '../../lib/api.js';
+import { ActionMenu } from '../ActionMenu.js';
+import { Button, TextButton, buttonClass } from '../Button.js';
+import { cardClass } from '../Card.js';
+import { cx } from '../../lib/cx.js';
 
 interface BackupsSectionProps {
   settings: SettingsResponse | null;

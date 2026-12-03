@@ -43,12 +43,12 @@ export function ActionMenu({
   // The preferred side, flipped when the menu would run off the screen (the same button sits
   // on the right of a wide footer but on the left once a phone wraps it).
   const [side, setSide] = useState(align);
+  // Closed, it goes back to the preferred side for next time (set while rendering, as React
+  // recommends for state that follows another).
+  if (!open && side !== align) setSide(align);
 
   useLayoutEffect(() => {
-    if (!open) {
-      setSide(align);
-      return;
-    }
+    if (!open) return;
     const rect = menuRef.current?.getBoundingClientRect();
     if (!rect || !rect.width) return;
     if (rect.left < 8 && side === 'right') setSide('left');

@@ -40,12 +40,10 @@ export function MultiSelectDropdown({ label, options, selected, onChange }: Mult
     setMenuPos({ top, left, width });
   }, []);
 
+  // Measured each time it opens, before it's painted; a position left from last time is
+  // never shown, since the menu only renders while open.
   useLayoutEffect(() => {
-    if (!open) {
-      setMenuPos(null);
-      return;
-    }
-    updatePosition();
+    if (open) updatePosition();
   }, [open, updatePosition]);
 
   useEffect(() => {

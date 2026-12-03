@@ -1,5 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { canSwitchToHttps, consumeScanParam, httpsScanUrl, probeHttpsTrusted } from '../src/lib/secureScan.js';
+import {
+  canSwitchToHttps,
+  clearScanParam,
+  httpsScanUrl,
+  probeHttpsTrusted,
+  readScanParam,
+} from '../src/lib/secureScan.js';
+
+/** Reads the request, then tidies the address, as the app does. */
+function takeScanParam() {
+  const request = readScanParam();
+  if (request) clearScanParam();
+  return request;
+}
 
 function setSecureContext(value: boolean) {
   Object.defineProperty(window, 'isSecureContext', { value, configurable: true });
@@ -29,12 +42,12 @@ describe('secureScan', () => {
     expect(canSwitchToHttps(8443)).toBe(false);
   });
 
-  it('reads ?scan=camera once and removes it from the address, keeping everything else', () => {
+  it('reads ?scan=camera, and clearing it removes it from the address, keeping everything else', () => {
     window.history.replaceState(null, '', '/?scan=camera&area=kitchen#top');
-    expect(consumeScanParam()).toEqual({ target: null });
+    expect(takeScanParam()).toEqual({ target: null });
     expect(window.location.search).toBe('?area=kitchen');
     expect(window.location.hash).toBe('#top');
-    expect(consumeScanParam()).toBeNull();
+    expect(takeScanParam()).toBeNull();
   });
 
   it('carries a device and its dialog across the switch, for adding a code', () => {
@@ -45,17 +58,17 @@ describe('secureScan', () => {
     expect(url).toBe('https://tower.local:8443/?scan=camera&device=dev%201&from=edit');
 
     window.history.replaceState(null, '', '/?scan=camera&device=dev%201&from=edit&theme=dark');
-    expect(consumeScanParam()).toEqual({ target: { deviceId: 'dev 1', from: 'edit' } });
+    expect(takeScanParam()).toEqual({ target: { deviceId: 'dev 1', from: 'edit' } });
     expect(window.location.search).toBe('?theme=dark');
 
     // An unknown dialog name opens the plain scanner rather than guessing.
     window.history.replaceState(null, '', '/?scan=camera&device=d1&from=settings');
-    expect(consumeScanParam()).toEqual({ target: null });
+    expect(takeScanParam()).toEqual({ target: null });
   });
 
   it('ignores other values of the flag', () => {
     window.history.replaceState(null, '', '/?scan=nope');
-    expect(consumeScanParam()).toBeNull();
+    expect(takeScanParam()).toBeNull();
     expect(window.location.search).toBe('?scan=nope');
   });
 

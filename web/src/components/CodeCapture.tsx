@@ -16,6 +16,7 @@ import { canSwitchToHttps, httpsScanUrl, type ScanTarget } from '../lib/secureSc
 import { Button, TextButton, buttonClass } from './Button.js';
 import { Segmented } from './Segmented.js';
 import { Field, TextInput } from './Field.js';
+import { useLatest } from '../hooks/useLatest.js';
 
 export type TabMode = 'camera' | 'photo' | 'type';
 
@@ -144,8 +145,7 @@ export function CodeCapture({
   const hasGetUserMedia = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia);
 
   // Read when the camera stops, so the torch can be turned off first (see stopStream).
-  const torchOnRef = useRef(false);
-  torchOnRef.current = torchOn;
+  const torchOnRef = useLatest(torchOn);
 
   const stopCamera = useCallback(() => {
     const stream = streamRef.current;
@@ -153,7 +153,7 @@ export function CodeCapture({
     if (stream) void stopStream(stream, torchOnRef.current);
     setTorchOn(false);
     setHasTorch(false);
-  }, []);
+  }, [torchOnRef]);
 
   // The camera is released while the page is hidden (another tab, the phone locked) and
   // started again when it's back, so it isn't left running, or held from other apps.
@@ -200,16 +200,12 @@ export function CodeCapture({
 
   // The scan loop reads these through refs, so it always sees the latest handler and input
   // without restarting the camera.
-  const handleDetectedRef = useRef(handleDetected);
-  handleDetectedRef.current = handleDetected;
-  const rawInputRef = useRef(rawInput);
-  rawInputRef.current = rawInput;
+  const handleDetectedRef = useLatest(handleDetected);
+  const rawInputRef = useLatest(rawInput);
 
   useEffect(() => {
-    if (!active || tab !== 'camera' || !isSecure || !hasGetUserMedia || !pageVisible) {
-      stopCamera();
-      return;
-    }
+    // Not now: a camera that was running stopped in the cleanup below, when this last changed.
+    if (!active || tab !== 'camera' || !isSecure || !hasGetUserMedia || !pageVisible) return;
     let cancelled = false;
     let scanTimer: number | null = null;
     let busy = false;
@@ -264,7 +260,7 @@ export function CodeCapture({
       if (scanTimer !== null) window.clearInterval(scanTimer);
       stopCamera();
     };
-  }, [active, tab, facingMode, isSecure, hasGetUserMedia, pageVisible, stopCamera]);
+  }, [active, tab, facingMode, isSecure, hasGetUserMedia, pageVisible, stopCamera, handleDetectedRef, rawInputRef]);
 
   const toggleTorch = async () => {
     const track = streamRef.current?.getVideoTracks()[0];
@@ -306,8 +302,7 @@ export function CodeCapture({
   };
 
   // Clipboard paste of an image, subscribed once and reading the latest processFile.
-  const processFileRef = useRef(processFile);
-  processFileRef.current = processFile;
+  const processFileRef = useLatest(processFile);
   useEffect(() => {
     if (!active) return;
     const onPaste = (e: ClipboardEvent) => {
@@ -321,7 +316,7 @@ export function CodeCapture({
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [active]);
+  }, [active, processFileRef]);
 
   // Typed codes stay quiet while you type. When typing pauses, the code is checked: locally
   // first, then with the server (duplicates, DCL), and a stale answer is dropped. A
@@ -463,7 +458,7 @@ export function CodeCapture({
         <div className="space-y-3">
           {isSecure && hasGetUserMedia && !cameraError ? (
             <div className="space-y-2">
-              <div className="relative rounded-xl overflow-hidden bg-slate-950 aspect-[4/3] border border-line">
+              <div className="relative rounded-xl overflow-hidden bg-slate-950 aspect-4/3 border border-line">
                 <video ref={videoRef} playsInline muted className="w-full h-full object-cover" />
                 {/* Sized from the video's height, so it keeps clear margins at any width. */}
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">

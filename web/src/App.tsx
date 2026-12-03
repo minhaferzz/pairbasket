@@ -1,79 +1,52 @@
 import {
   ApiClientError,
-  PROTOCOL_LABELS,
-  activeFilterCount,
+  NO_CRITERIA,
   deviceTitle,
-  filterDevices,
-  isIncomplete,
   plural,
-  sortDevices,
+  type Area,
   type Category,
-  type Criteria,
-  type NameLookup,
-  type SortBy,
   type Device,
   type MetaResponse,
-  type Protocol,
-  type Area,
   type Tag,
 } from '@pairbasket/shared';
-import {
-  AlertCircle,
-  ChevronDown,
-  ChevronRight,
-  GalleryHorizontalEnd,
-  Merge,
-  Pencil,
-  Plus,
-  Printer,
-  QrCode,
-  Search,
-  Settings,
-  SlidersHorizontal,
-  Trash2,
-  X,
-} from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AddScanModal } from './components/AddScanModal.js';
+import { AppHeader, SearchField } from './components/AppHeader.js';
 import { BulkEditModal } from './components/BulkEditModal.js';
-import { DeviceCard, type CardModifiers } from './components/DeviceCard.js';
+import { Button } from './components/Button.js';
+import { ConfirmProvider, useConfirm } from './components/Confirm.js';
+import { DeviceGrid } from './components/DeviceGrid.js';
 import { EditDeviceModal } from './components/EditDeviceModal.js';
-import { MergeModal } from './components/MergeModal.js';
-import { MultiSelectDropdown } from './components/MultiSelectDropdown.js';
+import { FilterBar } from './components/FilterBar.js';
 import { FilterSheet } from './components/FilterSheet.js';
 import { FlipThrough } from './components/FlipThrough.js';
-import { BrandMark } from './components/BrandMark.js';
+import { MergeModal } from './components/MergeModal.js';
 import { PrintSheet } from './components/PrintSheet.js';
 import { RepairModal } from './components/RepairModal.js';
-import { SettingsPage } from './components/SettingsPage.js';
-import { useTheme } from './hooks/useTheme.js';
+import { SelectionBar } from './components/SelectionBar.js';
+import { SettingsPage } from './components/settings/SettingsPage.js';
+import { Toast, type ToastMessage } from './components/Toast.js';
 import { UnlockScreen } from './components/UnlockScreen.js';
+import { useDeviceFilters } from './hooks/useDeviceFilters.js';
+import { useSelection } from './hooks/useSelection.js';
+import { useTheme } from './hooks/useTheme.js';
 import { api, setUnauthorizedHandler } from './lib/api.js';
-import { useSettingsRoute } from './lib/settingsRoute.js';
-import { ConfirmProvider, useConfirm } from './components/Confirm.js';
-import { ToolbarButton, ToolbarSelect } from './components/ToolbarControl.js';
 import {
   canSwitchToHttps,
-  consumeScanParam,
+  clearScanParam,
   httpsScanUrl,
   isTouchDevice,
   navigateTo,
   probeHttpsTrusted,
+  readScanParam,
   type ScanTarget,
 } from './lib/secureScan.js';
-import { Button, TextButton } from './components/Button.js';
-import { Chip, RemoveChip } from './components/Chip.js';
+import { useSettingsRoute } from './lib/settingsRoute.js';
 
 function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }
-
-type Notice = {
-  kind: 'info' | 'error';
-  message: string;
-  /** Offered after a delete: puts the devices back from Trash. */
-  undoIds?: string[];
-};
 
 /** The app, with the confirmation dialogs its screens ask for. */
 export function App() {
@@ -96,67 +69,58 @@ function AppContent() {
   const [locked, setLocked] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [incompleteOnly, setIncompleteOnly] = useState(false);
-  const [showRetired, setShowRetired] = useState(false);
-  const [sortBy, setSortBy] = useState<SortBy>('updated');
-  const [selectedAreaIds, setSelectedAreaIds] = useState<string[]>([]);
-  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
-  const [selectedTagNames, setSelectedTagNames] = useState<string[]>([]);
-  const [selectedProtocols, setSelectedProtocols] = useState<string[]>([]);
-  const [search, setSearch] = useState('');
   const [collapsedAreas, setCollapsedAreas] = useState<Set<string>>(() => new Set());
   const [printMode, setPrintMode] = useState(false);
   const [flippingThrough, setFlippingThrough] = useState(false);
   const [showFilterSheet, setShowFilterSheet] = useState(false);
 
-  const [showAddModal, setShowAddModal] = useState(false);
+  // Arrived from the switch to HTTPS (?scan=camera): open the scanner straight away, or, for a
+  // code being added to a saved device, its Edit dialog with "Add another code" showing once
+  // the devices have loaded. Read once while rendering; the address is tidied after.
+  const [scanRequest] = useState(readScanParam);
+  useEffect(() => {
+    if (scanRequest) clearScanParam();
+  }, [scanRequest]);
+  const [showAddModal, setShowAddModal] = useState(() => scanRequest !== null && !scanRequest.target);
+  const [scanTarget, setScanTarget] = useState<ScanTarget | null>(scanRequest?.target ?? null);
   // Settings is a page with its own address (#settings, #settings/trash), not a dialog.
   const [settingsView, navigateSettings] = useSettingsRoute();
   const [activeDevice, setActiveDevice] = useState<Device | null>(null);
-  const [editingDevice, setEditingDevice] = useState<Device | null>(null);
-  const [selectMode, setSelectMode] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  /** The device in the Edit dialog, and whether it opens adding a code (from the scan switch). */
+  const [editing, setEditing] = useState<{ device: Device; addingCode?: boolean } | null>(null);
   const [showBulkEditModal, setShowBulkEditModal] = useState(false);
   const [showMergeModal, setShowMergeModal] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<ToastMessage | null>(null);
+  const dismissNotice = useCallback(() => setNotice(null), []);
 
-  // Notices dismiss themselves; an undo offer stays a little longer than plain info,
-  // and errors stay until dismissed so they cannot be missed.
-  useEffect(() => {
-    if (!notice || notice.kind === 'error') return;
-    const timer = setTimeout(() => setNotice(null), notice.undoIds ? 10_000 : 5_000);
-    return () => clearTimeout(timer);
-  }, [notice]);
-
-  const refreshAll = useCallback(async () => {
-    try {
-      const [m, d, r, c, t] = await Promise.all([
-        api.getMeta(),
-        api.listDevices(),
-        api.listAreas(),
-        api.listCategories(),
-        api.listTags(),
-      ]);
-      setMeta(m);
-      setDevices(d);
-      setAreas(r);
-      setCategories(c);
-      setTags(t);
-      setLocked(false);
-      setLoadError(null);
-    } catch (err) {
-      // A locked vault is not a failure — it is the normal first contact under
-      // AUTH_MODE=apikey, and must never be mistaken for an empty or broken vault.
-      if (err instanceof ApiClientError && err.status === 401) {
-        setLocked(true);
-        setLoadError(null);
-      } else {
-        setLoadError(err instanceof Error ? err.message : 'Could not reach PairBasket.');
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  /** Loads everything the screens show. State is set in the request's callbacks, once it answers. */
+  const refreshAll = useCallback(
+    () =>
+      Promise.all([api.getMeta(), api.listDevices(), api.listAreas(), api.listCategories(), api.listTags()])
+        .then(
+          ([m, d, r, c, t]) => {
+            setMeta(m);
+            setDevices(d);
+            setAreas(r);
+            setCategories(c);
+            setTags(t);
+            setLocked(false);
+            setLoadError(null);
+          },
+          (err: unknown) => {
+            // A locked vault is not a failure — it is the normal first contact under
+            // AUTH_MODE=apikey, and must never be mistaken for an empty or broken vault.
+            if (err instanceof ApiClientError && err.status === 401) {
+              setLocked(true);
+              setLoadError(null);
+            } else {
+              setLoadError(err instanceof Error ? err.message : 'Could not reach PairBasket.');
+            }
+          }
+        )
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
     void refreshAll();
@@ -186,33 +150,13 @@ function AppContent() {
     };
   }, [shouldProbeHttps, httpsPort]);
 
-  // Arrived from that switch (?scan=camera): open the scanner straight away. A switch made
-  // while adding a code to a saved device reopens its Edit dialog with "Add another code"
-  // showing, once the devices have loaded.
-  const [scanTarget, setScanTarget] = useState<ScanTarget | null>(null);
-  const [addCodeOnOpen, setAddCodeOnOpen] = useState(false);
-  useEffect(() => {
-    const request = consumeScanParam();
-    if (!request) return;
-    if (request.target) setScanTarget(request.target);
-    else setShowAddModal(true);
-  }, []);
-  useEffect(() => {
-    if (!scanTarget || !meta) return;
-    if (devices.length === 0 && meta.deviceCount > 0) return; // still loading
+  const vaultLoaded = meta !== null && !(devices.length === 0 && meta.deviceCount > 0);
+  if (scanTarget && vaultLoaded) {
     setScanTarget(null);
     const device = devices.find((d) => d.id === scanTarget.deviceId);
-    if (!device) {
-      setNotice({ kind: 'error', message: 'That device no longer exists.' });
-      return;
-    }
-    setAddCodeOnOpen(true);
-    setEditingDevice(device);
-  }, [scanTarget, devices, meta]);
-  // The dialog reads the flag when it opens; clear it so the next one opens normally.
-  useEffect(() => {
-    if (addCodeOnOpen && editingDevice) setAddCodeOnOpen(false);
-  }, [addCodeOnOpen, editingDevice]);
+    if (device) setEditing({ device, addingCode: true });
+    else setNotice({ kind: 'error', message: 'That device no longer exists.' });
+  }
 
   const openAddModal = () => {
     if (httpsTrusted && canSwitchToHttps(httpsPort)) {
@@ -222,158 +166,43 @@ function AppContent() {
     setShowAddModal(true);
   };
 
-  const areaMap = useMemo(() => new Map(areas.map((r) => [r.id, r])), [areas]);
-  const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
-
-  const unassignedCount = useMemo(() => devices.filter((d) => !d.areaId).length, [devices]);
-
-  const incompleteCount = useMemo(() => devices.filter(isIncomplete).length, [devices]);
-
-  const retiredCount = useMemo(() => devices.filter((d) => d.status === 'retired').length, [devices]);
-
-  const areaOptions = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const d of devices) {
-      if (d.areaId) counts.set(d.areaId, (counts.get(d.areaId) ?? 0) + 1);
-    }
-    return [
-      { value: '__unassigned__', label: 'Unassigned', count: unassignedCount },
-      ...areas.map((r) => ({ value: r.id, label: r.name, count: counts.get(r.id) ?? 0 })),
-    ];
-  }, [devices, areas, unassignedCount]);
-
-  const categoryOptions = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const d of devices) {
-      if (d.categoryId) counts.set(d.categoryId, (counts.get(d.categoryId) ?? 0) + 1);
-    }
-    return categories.map((c) => ({ value: c.id, label: c.name, count: counts.get(c.id) ?? 0 }));
-  }, [devices, categories]);
-
-  // Only offered once the vault holds more than one protocol.
-  const protocolOptions = useMemo(() => {
-    const counts = new Map<Protocol, number>();
-    for (const d of devices) {
-      for (const p of new Set(d.codes.map((c) => c.protocol))) counts.set(p, (counts.get(p) ?? 0) + 1);
-    }
-    return (Object.keys(PROTOCOL_LABELS) as Protocol[])
-      .filter((p) => counts.has(p))
-      .map((p) => ({ value: p, label: PROTOCOL_LABELS[p], count: counts.get(p) ?? 0 }));
-  }, [devices]);
-
-  const tagOptions = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const d of devices) {
-      for (const t of d.tags) counts.set(t.name, (counts.get(t.name) ?? 0) + 1);
-    }
-    return tags.map((t) => ({ value: t.name, label: t.name, count: counts.get(t.name) ?? 0 }));
-  }, [devices, tags]);
-
-  // The filter state gathered in the shape the shared rules (and the Filters sheet) use.
-  const criteria = useMemo<Criteria>(
-    () => ({
-      search,
-      areaIds: selectedAreaIds,
-      categoryIds: selectedCategoryIds,
-      tagNames: selectedTagNames,
-      protocols: selectedProtocols as Protocol[],
-      incompleteOnly,
-      showRetired,
-    }),
-    [search, selectedAreaIds, selectedCategoryIds, selectedTagNames, selectedProtocols, incompleteOnly, showRetired]
-  );
-
-  const names = useMemo<NameLookup>(
-    () => ({
-      areaName: (id) => areaMap.get(id)?.name,
-      categoryName: (id) => catMap.get(id)?.name,
-    }),
-    [areaMap, catMap]
-  );
+  const filters = useDeviceFilters({ devices, areas, categories, tags });
+  const { criteria, filtered: filteredDevices, areaMap, catMap } = filters;
 
   // Tags with how many devices have each, suggested while typing a device's tags.
-  const tagSuggestions = useMemo(() => tagOptions.map((o) => ({ name: o.label, count: o.count })), [tagOptions]);
-
-  const filteredDevices = useMemo(
-    () => sortDevices(filterDevices(devices, criteria, names), sortBy, names),
-    [devices, criteria, names, sortBy]
+  const tagSuggestions = useMemo(
+    () => filters.choices.tags.map((o) => ({ name: o.label, count: o.count })),
+    [filters.choices.tags]
   );
 
-  const applyCriteria = (c: Criteria) => {
-    setIncompleteOnly(c.incompleteOnly);
-    setShowRetired(c.showRetired);
-    setSelectedAreaIds(c.areaIds);
-    setSelectedCategoryIds(c.categoryIds);
-    setSelectedTagNames(c.tagNames);
-    setSelectedProtocols(c.protocols);
-  };
-
-  const countFor = useCallback((c: Criteria) => filterDevices(devices, c, names).length, [devices, names]);
-
-  const closeFilterSheet = useCallback(() => setShowFilterSheet(false), []);
-
-  const groupedByArea = useMemo(() => {
-    const groups = new Map<string, { key: string; name: string; devices: Device[] }>();
-    for (const d of filteredDevices) {
-      const key = d.areaId ?? '__unassigned__';
-      const name = d.areaId ? (areaMap.get(d.areaId)?.name ?? 'Unknown area') : 'Unassigned';
-      const existing = groups.get(key);
-      if (existing) {
-        existing.devices.push(d);
-      } else {
-        groups.set(key, { key, name, devices: [d] });
-      }
-    }
-    return [...groups.values()].sort((a, b) => {
-      if (a.key === '__unassigned__') return 1;
-      if (b.key === '__unassigned__') return -1;
-      return a.name.localeCompare(b.name);
-    });
-  }, [filteredDevices, areaMap]);
-
-  // Bulk actions are destructive and irreversible, so a selection must never outlive
-  // its visibility: changing a filter, the search, or refreshing after an edit can all
-  // drop a selected device out of view. Prune so the counter can never exceed the list.
-  useEffect(() => {
-    setSelectedIds((prev) => {
-      if (prev.size === 0) return prev;
-      const visible = new Set(filteredDevices.map((d) => d.id));
-      const next = new Set([...prev].filter((id) => visible.has(id)));
-      return next.size === prev.size ? prev : next;
-    });
-  }, [filteredDevices]);
-
-  // The intersection, not the raw Set, is what every bulk action and counter reads from.
-  const selectedDevices = useMemo(
-    () => filteredDevices.filter((d) => selectedIds.has(d.id)),
-    [filteredDevices, selectedIds]
+  // Cards in the order they're on screen, for Shift-click ranges: grouped by area when
+  // that sort is on, and without the cards of collapsed areas.
+  const byArea = filters.sortBy === 'area';
+  const visibleOrder = useMemo(
+    () => (byArea ? filters.groups.flatMap((g) => (collapsedAreas.has(g.key) ? [] : g.devices)) : filteredDevices),
+    [byArea, filters.groups, collapsedAreas, filteredDevices]
   );
+
+  const overlayOpen =
+    showAddModal ||
+    Boolean(activeDevice) ||
+    Boolean(editing) ||
+    showBulkEditModal ||
+    showMergeModal ||
+    showFilterSheet ||
+    flippingThrough;
+  const selection = useSelection({
+    visible: filteredDevices,
+    order: visibleOrder,
+    escapeLeaves: !overlayOpen,
+    onOpen: setActiveDevice,
+  });
+  const selectedDevices = selection.selected;
 
   // Flip through walks through the selection when there is one, otherwise what's on screen.
-  const flipDevices = selectMode && selectedDevices.length > 0 ? selectedDevices : filteredDevices;
-  const flipScope = useMemo(() => {
-    if (selectMode && selectedDevices.length > 0) return `${selectedDevices.length} selected`;
-    const parts = [
-      ...selectedAreaIds.map((id) => (id === '__unassigned__' ? 'Unassigned' : (areaMap.get(id)?.name ?? id))),
-      ...selectedCategoryIds.map((id) => catMap.get(id)?.name ?? id),
-      ...selectedTagNames,
-      ...selectedProtocols.map((p) => PROTOCOL_LABELS[p as Protocol] ?? p),
-      ...(incompleteOnly ? ['Incomplete'] : []),
-      ...(search.trim() ? [`“${search.trim()}”`] : []),
-    ];
-    return parts.length ? parts.join(' · ') : 'All devices';
-  }, [
-    selectMode,
-    selectedDevices.length,
-    selectedAreaIds,
-    selectedCategoryIds,
-    selectedTagNames,
-    selectedProtocols,
-    incompleteOnly,
-    search,
-    areaMap,
-    catMap,
-  ]);
+  const flipSelection = selection.selecting && selectedDevices.length > 0;
+  const flipDevices = flipSelection ? selectedDevices : filteredDevices;
+  const flipScope = flipSelection ? `${selectedDevices.length} selected` : filters.scope;
 
   const toggleAreaCollapse = (areaKey: string) => {
     setCollapsedAreas((prev) => {
@@ -382,23 +211,6 @@ function AppContent() {
       else next.add(areaKey);
       return next;
     });
-  };
-
-  const hasActiveFilters =
-    incompleteOnly ||
-    showRetired ||
-    selectedAreaIds.length > 0 ||
-    selectedCategoryIds.length > 0 ||
-    selectedTagNames.length > 0 ||
-    selectedProtocols.length > 0;
-
-  const clearAllFilters = () => {
-    setIncompleteOnly(false);
-    setShowRetired(false);
-    setSelectedAreaIds([]);
-    setSelectedCategoryIds([]);
-    setSelectedTagNames([]);
-    setSelectedProtocols([]);
   };
 
   const handleUndoDelete = async (ids: string[]) => {
@@ -420,87 +232,6 @@ function AppContent() {
         message: `Undo failed: ${errorMessage(err, 'request failed')}. The devices are still in Trash (Settings → Trash).`,
       });
     }
-  };
-
-  const toggleSelected = (device: Device) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(device.id)) next.delete(device.id);
-      else next.add(device.id);
-      return next;
-    });
-  };
-
-  // The card a Shift-click range starts from: the last one clicked or long-pressed.
-  const selectAnchor = useRef<string | null>(null);
-
-  const exitSelect = useCallback(() => {
-    setSelectMode(false);
-    setSelectedIds(new Set());
-    selectAnchor.current = null;
-  }, []);
-
-  /** Starts selecting with this device picked (Cmd/Ctrl-click or a long-press). */
-  const startSelectWith = (device: Device) => {
-    setSelectMode(true);
-    setSelectedIds(new Set([device.id]));
-    selectAnchor.current = device.id;
-  };
-
-  // Cards in the order they're on screen, for Shift-click ranges: grouped by area when
-  // that sort is on, and without the cards of collapsed areas.
-  const visibleOrder = useMemo(
-    () =>
-      sortBy === 'area' ? groupedByArea.flatMap((g) => (collapsedAreas.has(g.key) ? [] : g.devices)) : filteredDevices,
-    [sortBy, groupedByArea, collapsedAreas, filteredDevices]
-  );
-
-  const handleCardActivate = (device: Device, mods: CardModifiers) => {
-    if (!selectMode) {
-      if (mods.toggle || mods.range) startSelectWith(device);
-      else setActiveDevice(device);
-      return;
-    }
-    const anchorIndex = visibleOrder.findIndex((d) => d.id === selectAnchor.current);
-    const index = visibleOrder.findIndex((d) => d.id === device.id);
-    if (mods.range && anchorIndex >= 0 && index >= 0) {
-      const [from, to] = anchorIndex < index ? [anchorIndex, index] : [index, anchorIndex];
-      setSelectedIds((prev) => {
-        const next = new Set(prev);
-        for (const d of visibleOrder.slice(from, to + 1)) next.add(d.id);
-        return next;
-      });
-    } else {
-      toggleSelected(device);
-    }
-    selectAnchor.current = device.id;
-  };
-
-  // Escape leaves selecting, unless a dialog is open: then Escape belongs to the dialog.
-  const overlayOpen =
-    showAddModal ||
-    Boolean(activeDevice) ||
-    Boolean(editingDevice) ||
-    showBulkEditModal ||
-    showMergeModal ||
-    showFilterSheet ||
-    flippingThrough;
-  useEffect(() => {
-    if (!selectMode || overlayOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) exitSelect();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [selectMode, overlayOpen, exitSelect]);
-
-  const handleCardLongPress = (device: Device) => {
-    if (!selectMode) {
-      startSelectWith(device);
-      return;
-    }
-    setSelectedIds((prev) => new Set(prev).add(device.id));
-    selectAnchor.current = device.id;
   };
 
   const handleBulkDelete = async () => {
@@ -530,7 +261,7 @@ function AppContent() {
     const ids = targets.map((d) => d.id);
     try {
       const res = await api.bulkDeleteDevices(ids);
-      exitSelect();
+      selection.exit();
       setNotice({
         kind: 'info',
         message: `Moved ${plural(res.deleted, 'device')} to Trash.`,
@@ -579,7 +310,7 @@ function AppContent() {
           className="w-full max-w-sm bg-surface border border-line rounded-2xl p-6 shadow-xl space-y-3 text-center">
           <AlertCircle className="w-8 h-8 mx-auto text-amber-500" />
           <h1 className="font-semibold text-sm">Couldn't reach PairBasket</h1>
-          <p className="text-xs text-muted break-words">{loadError}</p>
+          <p className="text-xs text-muted wrap-break-word">{loadError}</p>
           <Button
             onClick={() => {
               setLoadError(null);
@@ -596,90 +327,33 @@ function AppContent() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Top Navbar */}
-      <header className="no-print sticky top-0 z-20 border-b border-line bg-surface/85 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-white shadow-xs bg-brand-600">
-              <BrandMark className="w-6 h-6" />
-            </div>
-            <div className="min-w-0">
-              <div className="font-semibold text-sm leading-tight tracking-tight truncate">PairBasket</div>
-              <div className="text-xs text-muted leading-tight truncate">
-                {meta ? `v${meta.appVersion} · ${meta.deviceCount} devices` : 'Loading...'}
-              </div>
-            </div>
-          </div>
-
-          {/* Search Desktop */}
-          <div className="hidden md:flex flex-1 max-w-md relative">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
-            />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                // Searching is for devices: from Settings it goes back to them.
-                if (settingsView) navigateSettings(null);
-              }}
-              placeholder="Search devices, areas, manual codes, notes..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-line bg-subtle field-focus"
-            />
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <Button
-              onClick={() => setFlippingThrough(true)}
-              disabled={filteredDevices.length === 0}
-              title="Walk through the codes on screen one at a time, to pair them in a row"
-              variant="secondary">
-              <GalleryHorizontalEnd className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Flip through</span>
-            </Button>
-
-            <Button
-              onClick={() => {
-                navigateSettings(null);
-                setPrintMode((p) => !p);
-              }}
-              title="Printable reference sheet"
-              variant="secondary">
-              <Printer className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{printMode && !settingsView ? 'Devices' : 'Print sheet'}</span>
-            </Button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (settingsView) {
-                  navigateSettings(null);
-                  return;
-                }
-                exitSelect();
-                setPrintMode(false);
-                navigateSettings({ section: null });
-              }}
-              aria-pressed={Boolean(settingsView)}
-              className={`p-2 rounded-lg border hover:opacity-90 cursor-pointer ${
-                settingsView
-                  ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-                  : 'border-line-strong bg-raised hover:bg-raised-hover'
-              }`}
-              title="Settings: areas, backups, Trash, the mobile app, appearance"
-              aria-label="Settings">
-              <Settings className="w-4 h-4" />
-            </button>
-
-            <Button onClick={openAddModal} variant="primary" className="shadow-xs">
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add</span>
-            </Button>
-          </div>
-        </div>
-      </header>
+      <AppHeader
+        subtitle={meta ? `v${meta.appVersion} · ${meta.deviceCount} devices` : 'Loading...'}
+        search={criteria.search}
+        onSearch={(search) => {
+          filters.update({ search });
+          // Searching is for devices: from Settings it goes back to them.
+          if (settingsView) navigateSettings(null);
+        }}
+        canFlip={filteredDevices.length > 0}
+        onFlip={() => setFlippingThrough(true)}
+        printing={printMode && !settingsView}
+        onPrint={() => {
+          navigateSettings(null);
+          setPrintMode((p) => !p);
+        }}
+        inSettings={Boolean(settingsView)}
+        onSettings={() => {
+          if (settingsView) {
+            navigateSettings(null);
+            return;
+          }
+          selection.exit();
+          setPrintMode(false);
+          navigateSettings({ section: null });
+        }}
+        onAdd={openAddModal}
+      />
 
       {settingsView ? (
         <SettingsPage
@@ -705,324 +379,56 @@ function AppContent() {
       ) : (
         <main
           className={`no-print flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5 ${
-            selectMode ? 'pb-40 sm:pb-28' : ''
+            selection.selecting ? 'pb-40 sm:pb-28' : ''
           }`}>
-          {/* Filter Bar & View Controls */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              {/* Scrolls sideways when narrow. The padding (taken back by the negative margin) leaves
-                  room for a chip's focus ring, which the scrolling row would otherwise clip. */}
-              <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar min-w-0 p-1 -mx-1 -my-0.5">
-                {/* Phones: every filter in one sheet instead of a row of menus that scrolls
-                    off-screen. Incomplete and Sort stay in the bar. */}
-                <ToolbarButton
-                  onClick={() => setShowFilterSheet(true)}
-                  active={activeFilterCount(criteria) > 0}
-                  className="sm:hidden">
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                  <span>
-                    Filters
-                    {activeFilterCount(criteria) > 0 && ` (${activeFilterCount(criteria)})`}
-                  </span>
-                </ToolbarButton>
+          <FilterBar
+            filters={filters}
+            total={devices.length}
+            hasTags={tags.length > 0}
+            selecting={selection.selecting}
+            onToggleSelect={() => (selection.selecting ? selection.exit() : selection.start())}
+            onOpenSheet={() => setShowFilterSheet(true)}
+          />
 
-                <ToolbarButton onClick={clearAllFilters} pressed={!hasActiveFilters} className="max-sm:hidden">
-                  <span>All</span>
-                  <span className="hidden sm:inline"> ({devices.length})</span>
-                </ToolbarButton>
-
-                {incompleteCount > 0 && (
-                  <ToolbarButton
-                    onClick={() => setIncompleteOnly((prev) => !prev)}
-                    pressed={incompleteOnly}
-                    tone="amber"
-                    title={plural(incompleteCount, 'incomplete device')}
-                    aria-label={plural(incompleteCount, 'incomplete device')}>
-                    <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                    <span className="sm:hidden font-semibold tabular-nums">{incompleteCount}</span>
-                    <span className="hidden sm:inline">Incomplete ({incompleteCount})</span>
-                  </ToolbarButton>
-                )}
-
-                <div className="hidden sm:contents">
-                  <MultiSelectDropdown
-                    label="Areas"
-                    options={areaOptions}
-                    selected={selectedAreaIds}
-                    onChange={setSelectedAreaIds}
-                  />
-
-                  <MultiSelectDropdown
-                    label="Categories"
-                    options={categoryOptions}
-                    selected={selectedCategoryIds}
-                    onChange={setSelectedCategoryIds}
-                  />
-
-                  {tags.length > 0 && (
-                    <MultiSelectDropdown
-                      label="Tags"
-                      options={tagOptions}
-                      selected={selectedTagNames}
-                      onChange={setSelectedTagNames}
-                    />
-                  )}
-
-                  {(protocolOptions.length > 1 || selectedProtocols.length > 0) && (
-                    <MultiSelectDropdown
-                      label="Protocols"
-                      options={protocolOptions}
-                      selected={selectedProtocols}
-                      onChange={setSelectedProtocols}
-                    />
-                  )}
-
-                  {retiredCount > 0 && (
-                    <ToolbarButton onClick={() => setShowRetired((prev) => !prev)} pressed={showRetired}>
-                      Retired ({retiredCount})
-                    </ToolbarButton>
-                  )}
-                </div>
-
-                <ToolbarSelect
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortBy)}
-                  aria-label="Sort devices">
-                  <option value="updated">Sort: Updated</option>
-                  <option value="name">Sort: Name</option>
-                  <option value="newest">Sort: Newest</option>
-                  <option value="area">Group by area</option>
-                </ToolbarSelect>
-              </div>
-
-              <div className="shrink-0 flex items-center gap-1.5">
-                <ToolbarButton
-                  onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
-                  title={
-                    selectMode
-                      ? 'Stop selecting (Esc)'
-                      : `Select devices to edit, merge or delete. Shortcut: ${isTouchDevice() ? 'press and hold a device' : `${navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl'}-click a device`}.`
-                  }
-                  active={selectMode}>
-                  {selectMode ? 'Cancel' : 'Select'}
-                </ToolbarButton>
-              </div>
-            </div>
-
-            {hasActiveFilters && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {incompleteOnly && (
-                  <RemoveChip tone="amber" onRemove={() => setIncompleteOnly(false)}>
-                    Incomplete
-                  </RemoveChip>
-                )}
-                {selectedAreaIds.map((rid) => (
-                  <RemoveChip
-                    key={rid}
-                    onRemove={() =>
-                      setSelectedAreaIds((prev) => prev.filter((id) => id !== rid))
-                    }>{`Area: ${rid === '__unassigned__' ? 'Unassigned' : (areaMap.get(rid)?.name ?? rid)}`}</RemoveChip>
-                ))}
-                {selectedCategoryIds.map((cid) => (
-                  <RemoveChip
-                    key={cid}
-                    onRemove={() =>
-                      setSelectedCategoryIds((prev) => prev.filter((id) => id !== cid))
-                    }>{`Category: ${catMap.get(cid)?.name ?? cid}`}</RemoveChip>
-                ))}
-                {selectedTagNames.map((tname) => (
-                  <RemoveChip
-                    key={tname}
-                    onRemove={() =>
-                      setSelectedTagNames((prev) => prev.filter((t) => t !== tname))
-                    }>{`Tag: ${tname}`}</RemoveChip>
-                ))}
-                {selectedProtocols.map((p) => (
-                  <RemoveChip
-                    key={p}
-                    onRemove={() =>
-                      setSelectedProtocols((prev) => prev.filter((x) => x !== p))
-                    }>{`Protocol: ${PROTOCOL_LABELS[p as Protocol]}`}</RemoveChip>
-                ))}
-                <TextButton onClick={clearAllFilters} tone="muted" className="px-2 py-1 text-[11px]">
-                  Clear all
-                </TextButton>
-              </div>
-            )}
-          </div>
-
-          {/* Mobile Search */}
-          <div className="md:hidden relative">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
-            />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+          <div className="md:hidden">
+            <SearchField
+              value={criteria.search}
+              onChange={(search) => filters.update({ search })}
               placeholder="Search devices, areas, codes..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-line bg-surface field-focus"
             />
           </div>
 
-          {/* Device grid / Empty State */}
-          {loading ? (
-            <div className="py-16 text-center text-sm text-slate-500">Loading your devices...</div>
-          ) : filteredDevices.length === 0 ? (
-            <div className="py-16 px-4 text-center rounded-2xl border border-dashed border-line-strong bg-surface/50 space-y-3">
-              <QrCode className="w-10 h-10 mx-auto text-slate-400" />
-              <div className="text-sm font-semibold">
-                {devices.length === 0 ? 'Your PairBasket is empty' : 'No matching devices'}
-              </div>
-              <p className="text-xs text-muted max-w-md mx-auto">
-                {devices.length === 0
-                  ? 'Scan a Matter QR sticker with your camera, upload a photo of a box label, or type an 11/21-digit setup code to get started.'
-                  : 'Try clearing your search or switching area/category filters.'}
-              </p>
-              {devices.length === 0 && (
-                <Button onClick={openAddModal} variant="primary">
-                  Scan your first code
-                </Button>
-              )}
-            </div>
-          ) : sortBy === 'area' ? (
-            <div className="space-y-5">
-              {groupedByArea.map((group) => {
-                const isCollapsed = collapsedAreas.has(group.key);
-                return (
-                  <section key={group.key} className="space-y-3">
-                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-line">
-                      <button
-                        type="button"
-                        onClick={() => toggleAreaCollapse(group.key)}
-                        className="flex items-center gap-2 text-left cursor-pointer group">
-                        {isCollapsed ? (
-                          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-control" />
-                        ) : (
-                          <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-control" />
-                        )}
-                        <h2 className="text-sm font-semibold">{group.name}</h2>
-                        <Chip className="border border-line">{group.devices.length}</Chip>
-                      </button>
-                      {selectMode && (
-                        <TextButton
-                          onClick={() =>
-                            setSelectedIds((prev) => {
-                              const next = new Set(prev);
-                              for (const d of group.devices) next.add(d.id);
-                              return next;
-                            })
-                          }
-                          className="text-xs">
-                          Select area
-                        </TextButton>
-                      )}
-                    </div>
-                    {!isCollapsed && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {group.devices.map((d) => (
-                          <DeviceCard
-                            key={d.id}
-                            device={d}
-                            area={d.areaId ? areaMap.get(d.areaId) : undefined}
-                            category={d.categoryId ? catMap.get(d.categoryId) : undefined}
-                            selectMode={selectMode}
-                            selected={selectedIds.has(d.id)}
-                            onActivate={handleCardActivate}
-                            onLongPress={handleCardLongPress}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </section>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredDevices.map((d) => (
-                <DeviceCard
-                  key={d.id}
-                  device={d}
-                  area={d.areaId ? areaMap.get(d.areaId) : undefined}
-                  category={d.categoryId ? catMap.get(d.categoryId) : undefined}
-                  selectMode={selectMode}
-                  selected={selectedIds.has(d.id)}
-                  onActivate={handleCardActivate}
-                  onLongPress={handleCardLongPress}
-                />
-              ))}
-            </div>
-          )}
+          <DeviceGrid
+            loading={loading}
+            total={devices.length}
+            devices={filteredDevices}
+            groups={filters.groups}
+            byArea={byArea}
+            collapsed={collapsedAreas}
+            onToggleArea={toggleAreaCollapse}
+            areaMap={areaMap}
+            catMap={catMap}
+            selection={selection}
+            onAdd={openAddModal}
+          />
         </main>
       )}
 
-      {selectMode && !printMode && !settingsView && (
-        // Fades the cards out behind the bar, so it reads as above the page, not part of it.
-        <div
-          aria-hidden="true"
-          className="no-print pointer-events-none fixed inset-x-0 bottom-0 h-32 z-20 bg-linear-to-t from-slate-50 via-slate-50/80 to-transparent dark:from-night-900 dark:via-night-900/80"
+      {selection.selecting && !printMode && !settingsView && (
+        <SelectionBar
+          selection={selection}
+          visible={filteredDevices}
+          onEdit={() => setShowBulkEditModal(true)}
+          onMerge={() => setShowMergeModal(true)}
+          onDelete={() => void handleBulkDelete()}
         />
-      )}
-      {selectMode && !printMode && !settingsView && (
-        <div className="no-print fixed bottom-[max(1rem,env(safe-area-inset-bottom))] inset-x-4 max-w-2xl mx-auto z-30">
-          {/* A raised panel (lighter than the cards, edged like a selected card). */}
-          <div className="bg-raised border border-brand-500/60 dark:border-brand-400/50 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/60 ring-1 ring-black/5 dark:ring-black/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs">
-            <div className="flex items-center gap-3 min-h-7">
-              <span className="text-sm font-semibold" aria-live="polite">
-                {selectedDevices.length > 0
-                  ? `${selectedDevices.length} selected`
-                  : isTouchDevice()
-                    ? 'Tap devices to select them'
-                    : 'Click devices to select them · Shift-click for a range'}
-              </span>
-              {selectedDevices.length < filteredDevices.length && (
-                <TextButton onClick={() => setSelectedIds(new Set(filteredDevices.map((d) => d.id)))}>
-                  Select all ({filteredDevices.length})
-                </TextButton>
-              )}
-              {selectedDevices.length > 0 && (
-                <TextButton onClick={() => setSelectedIds(new Set())} tone="muted">
-                  Clear
-                </TextButton>
-              )}
-            </div>
-
-            {/* Equal widths on a phone, so the bar never wraps unevenly. */}
-            <div className="grid grid-cols-3 sm:flex items-center gap-2">
-              <Button
-                disabled={selectedDevices.length === 0}
-                onClick={() => setShowBulkEditModal(true)}
-                variant="primary">
-                <Pencil className="w-3.5 h-3.5" />
-                <span>Edit</span>
-              </Button>
-              <Button
-                disabled={selectedDevices.length < 2}
-                onClick={() => setShowMergeModal(true)}
-                title="Combine devices saved twice, such as one per sticker"
-                variant="secondary">
-                <Merge className="w-3.5 h-3.5" />
-                <span>Merge</span>
-              </Button>
-              <Button
-                disabled={selectedDevices.length === 0}
-                onClick={() => void handleBulkDelete()}
-                variant="danger-soft">
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Delete</span>
-              </Button>
-            </div>
-          </div>
-        </div>
       )}
 
       {flippingThrough && (
         <FlipThrough
           devices={flipDevices}
           areas={areas}
-          protocols={selectedProtocols}
+          protocols={criteria.protocols}
           scope={flipScope}
           onClose={() => setFlippingThrough(false)}
         />
@@ -1031,17 +437,10 @@ function AppContent() {
       {showFilterSheet && (
         <FilterSheet
           criteria={criteria}
-          choices={{
-            areas: areaOptions,
-            categories: categoryOptions,
-            tags: tagOptions,
-            protocols: protocolOptions,
-            incomplete: incompleteCount,
-            retired: retiredCount,
-          }}
-          countFor={countFor}
-          onApply={applyCriteria}
-          onClose={closeFilterSheet}
+          choices={filters.choices}
+          countFor={filters.countFor}
+          onApply={filters.applyFilters}
+          onClose={() => setShowFilterSheet(false)}
         />
       )}
 
@@ -1054,7 +453,7 @@ function AppContent() {
           onClose={() => setShowBulkEditModal(false)}
           onSaved={() => {
             setShowBulkEditModal(false);
-            exitSelect();
+            selection.exit();
             void refreshAll();
           }}
           onTaxonomyChanged={() => void refreshAll()}
@@ -1072,9 +471,7 @@ function AppContent() {
           onTaxonomyChanged={() => void refreshAll()}
           onReviewIncomplete={() => {
             setShowAddModal(false);
-            clearAllFilters();
-            setSearch('');
-            setIncompleteOnly(true);
+            filters.update({ ...NO_CRITERIA, incompleteOnly: true });
           }}
         />
       )}
@@ -1087,26 +484,26 @@ function AppContent() {
           onClose={() => setActiveDevice(null)}
           onEdit={(dev) => {
             setActiveDevice(null);
-            setEditingDevice(dev);
+            setEditing({ device: dev });
           }}
           onDelete={(dev) => void handleDeleteDevice(dev)}
         />
       )}
 
-      {editingDevice && (
+      {editing && (
         <EditDeviceModal
           tagSuggestions={tagSuggestions}
-          device={editingDevice}
+          device={editing.device}
           areas={areas}
           categories={categories}
-          onClose={() => setEditingDevice(null)}
+          onClose={() => setEditing(null)}
           onSaved={() => {
-            setEditingDevice(null);
+            setEditing(null);
             void refreshAll();
           }}
           onTaxonomyChanged={() => void refreshAll()}
           httpsPort={httpsPort}
-          startAddingCode={addCodeOnOpen}
+          startAddingCode={editing.addingCode ?? false}
         />
       )}
 
@@ -1117,7 +514,7 @@ function AppContent() {
           onClose={() => setShowMergeModal(false)}
           onMerged={(merged, removed) => {
             setShowMergeModal(false);
-            exitSelect();
+            selection.exit();
             setNotice({
               kind: 'info',
               message: `Merged into ${deviceTitle(merged)}. ${
@@ -1129,30 +526,7 @@ function AppContent() {
         />
       )}
 
-      {notice && (
-        <div
-          role={notice.kind === 'error' ? 'alert' : 'status'}
-          className={`no-print fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md flex items-start gap-3 px-4 py-3 rounded-xl shadow-2xl border text-xs ${
-            notice.kind === 'error'
-              ? 'bg-red-50 dark:bg-[#2a1718] border-red-300 dark:border-red-900 text-red-700 dark:text-red-300'
-              : 'bg-surface border-line'
-          }`}>
-          {notice.kind === 'error' && <AlertCircle className="w-4 h-4 shrink-0 mt-px" />}
-          <span className="flex-1 break-words">{notice.message}</span>
-          {notice.undoIds && (
-            <TextButton onClick={() => void handleUndoDelete(notice.undoIds!)} className="shrink-0">
-              Undo
-            </TextButton>
-          )}
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            aria-label="Dismiss"
-            className="shrink-0 text-slate-400 hover:text-slate-600 cursor-pointer">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
+      {notice && <Toast toast={notice} onDismiss={dismissNotice} onUndo={(ids) => void handleUndoDelete(ids)} />}
     </div>
   );
 }
