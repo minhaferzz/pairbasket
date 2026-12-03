@@ -170,10 +170,13 @@ export const SyncOpSchema = z.union([
 ]);
 export type SyncOp = z.infer<typeof SyncOpSchema>;
 
+/** The most changes one push may carry; a client sends more in several. */
+export const SYNC_PUSH_MAX_OPS = 500;
+
 export const PushRequestSchema = z.object({
   /** Stable per installation: with opId, what makes a retried push safe. */
   clientId: z.string().min(1).max(100),
-  ops: z.array(SyncOpSchema).max(500),
+  ops: z.array(SyncOpSchema).max(SYNC_PUSH_MAX_OPS),
 });
 export type PushRequest = z.infer<typeof PushRequestSchema>;
 

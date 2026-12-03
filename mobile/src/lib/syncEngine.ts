@@ -10,6 +10,7 @@ import type {
   Tombstone,
   VaultStore,
 } from '@pairbasket/shared';
+import { SYNC_PUSH_MAX_OPS } from '@pairbasket/shared';
 
 /**
  * Syncs the phone's vault with a PairBasket server.
@@ -211,16 +212,18 @@ export class SyncEngine {
 
   /** A dry run of sending the whole vault: what connecting would do to the devices. */
   async previewMerge(store: VaultStore, transport: SyncTransport): Promise<MergePreview> {
-    const ops = this.wholeVaultOps(store).map((op, i) => ({ ...op, opId: `preview-${i}` }) as SyncOp);
-    const { results } = await transport.push({ clientId: this.clientId(), ops }, true);
     const preview: MergePreview = { added: 0, combined: 0, refused: 0 };
-    results.forEach((r, i) => {
-      const op = ops[i]!;
-      if (op.kind !== 'device' || op.op !== 'upsert') return;
-      if (r.status === 'applied' && r.created) preview.added++;
-      else if (r.status === 'applied' || r.status === 'merged') preview.combined++;
-      else if (r.status === 'invalid') preview.refused++;
-    });
+    for (const chunk of previewChunks(this.wholeVaultOps(store))) {
+      const ops = chunk.map((op, i) => ({ ...op, opId: `preview-${i}` }) as SyncOp);
+      const { results } = await transport.push({ clientId: this.clientId(), ops }, true);
+      results.forEach((r, i) => {
+        const op = ops[i]!;
+        if (op.kind !== 'device' || op.op !== 'upsert') return;
+        if (r.status === 'applied' && r.created) preview.added++;
+        else if (r.status === 'applied' || r.status === 'merged') preview.combined++;
+        else if (r.status === 'invalid') preview.refused++;
+      });
+    }
     return preview;
   }
 
@@ -557,4 +560,46 @@ export class SyncEngine {
       }
     });
   }
+}
+
+/**
+ * The whole vault as dry runs the server takes: at most SYNC_PUSH_MAX_OPS changes each. Every
+ * dry run is rolled back on its own, so each carries the areas, categories and tags its own
+ * devices name (a device naming an area the server hasn't seen is refused), and a device in
+ * Trash keeps its delete with it. Lists no device names don't change what the preview counts.
+ */
+export function previewChunks(ops: NewOp[], max = SYNC_PUSH_MAX_OPS): NewOp[][] {
+  const lists = new Map(ops.filter((op) => op.kind !== 'device').map((op) => [`${op.kind}:${op.id}`, op]));
+  const devices: NewOp[][] = [];
+  for (const op of ops) {
+    if (op.kind !== 'device') continue;
+    if (op.op === 'upsert') devices.push([op]);
+    else devices.at(-1)?.push(op);
+  }
+  const chunks: NewOp[][] = [];
+  let chunk: NewOp[] = [];
+  let carried = new Set<string>();
+  for (const group of devices) {
+    const first = group[0]!;
+    const f = (first.op === 'upsert' ? first.fields : {}) as Partial<DeviceFields>;
+    const needs = [
+      f.areaId ? `area:${f.areaId}` : null,
+      f.categoryId ? `category:${f.categoryId}` : null,
+      ...(f.tagIds ?? []).map((id) => `tag:${id}`),
+    ].filter((key): key is string => key !== null && lists.has(key));
+    let missing = needs.filter((key) => !carried.has(key));
+    if (chunk.length && chunk.length + missing.length + group.length > max) {
+      chunks.push(chunk);
+      chunk = [];
+      carried = new Set();
+      missing = needs;
+    }
+    for (const key of missing) {
+      chunk.push(lists.get(key)!);
+      carried.add(key);
+    }
+    chunk.push(...group);
+  }
+  if (chunk.length) chunks.push(chunk);
+  return chunks;
 }

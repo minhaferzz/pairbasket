@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 
 import {
   ApiClientError,
+  PushRequestSchema,
   SyncService,
   VAULT_SCHEMA_SQL,
   VaultStore,
@@ -41,7 +42,8 @@ export function makeServer() {
   const transport: SyncTransport = {
     async push(request, dryRun) {
       if (down || pushesBeforeFailure-- <= 0) throw new Error('Couldn’t reach PairBasket.');
-      return roundTrip(service.push(roundTrip(request), { dryRun }));
+      // Checked as the server checks it (too many changes in one push is a 400 there).
+      return roundTrip(service.push(PushRequestSchema.parse(roundTrip(request)), { dryRun }));
     },
     async pull(since, limit) {
       if (down) throw new Error('Couldn’t reach PairBasket.');
