@@ -157,6 +157,10 @@ export function isHttpsRequest(c: Context, trustedProxyIps: string[]): boolean {
 /**
  * Counts failed credential attempts per client and blocks a client that keeps failing.
  * Shared by the unlock screen and the Bearer header, so neither is a way around the other.
+ *
+ * Entries are kept oldest first (a client's window restarting moves it to the end), so expired
+ * ones are dropped from the front without scanning the rest, and the map never holds more than
+ * `maxEntries`. Past that, the oldest entry goes first: it's the nearest to expiring anyway.
  */
 export class FailureLimiter {
   private readonly entries = new Map<string, { count: number; firstAt: number }>();
@@ -164,7 +168,8 @@ export class FailureLimiter {
   constructor(
     private readonly maxFailures = 10,
     private readonly windowMs = 5 * 60 * 1000,
-    private readonly now: () => number = Date.now
+    private readonly now: () => number = Date.now,
+    private readonly maxEntries = 10_000
   ) {}
 
   isBlocked(key: string): boolean {
@@ -184,17 +189,29 @@ export class FailureLimiter {
       entry.count += 1;
       return;
     }
-    // Drop expired entries now and then, so a scan from many addresses can't grow the map forever.
-    if (this.entries.size >= 10_000) {
-      for (const [k, e] of this.entries) {
-        if (now - e.firstAt >= this.windowMs) this.entries.delete(k);
-      }
+    this.entries.delete(key);
+    this.dropExpired(now);
+    while (this.entries.size >= this.maxEntries) {
+      const oldest = this.entries.keys().next().value!;
+      this.entries.delete(oldest);
     }
     this.entries.set(key, { count: 1, firstAt: now });
   }
 
   reset(key: string): void {
     this.entries.delete(key);
+  }
+
+  /** How many clients are being counted. For tests. */
+  get size(): number {
+    return this.entries.size;
+  }
+
+  private dropExpired(now: number): void {
+    for (const [key, entry] of this.entries) {
+      if (now - entry.firstAt < this.windowMs) return;
+      this.entries.delete(key);
+    }
   }
 }
 
