@@ -53,3 +53,5 @@ The first public release, in preparation.
 - An `API_KEY` shorter than 20 characters stops the server from starting. The phone app's server check answers with
   a proof keyed by it, and one answer is enough to try guesses offline, so a short key could be found. Keys made with
   Generate key in Settings are long enough.
+- Wrong-key attempts from very many addresses at once can no longer grow the server's memory without limit or slow
+  each check down: it counts at most 10,000 clients, dropping the oldest first.

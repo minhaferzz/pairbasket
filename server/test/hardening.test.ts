@@ -166,6 +166,43 @@ describe('wrong-key limit', () => {
     now = 1000;
     expect(limiter.isBlocked('a')).toBe(false);
   });
+
+  it('never counts more than its cap of clients, dropping the oldest first', () => {
+    const now = 0;
+    const limiter = new FailureLimiter(3, 1000, () => now, 100);
+    for (let i = 0; i < 3; i++) limiter.recordFailure('blocked');
+    for (let i = 0; i < 250; i++) limiter.recordFailure(`10.0.0.${i}`);
+    expect(limiter.size).toBe(100);
+    // The oldest went first; the newest are still counted.
+    expect(limiter.isBlocked('blocked')).toBe(false);
+    for (let i = 0; i < 2; i++) limiter.recordFailure('10.0.0.249');
+    expect(limiter.isBlocked('10.0.0.249')).toBe(true);
+  });
+
+  it('drops expired clients as new ones fail, even below the cap', () => {
+    let now = 0;
+    const limiter = new FailureLimiter(3, 1000, () => now, 100);
+    for (let i = 0; i < 50; i++) limiter.recordFailure(`old-${i}`);
+    now = 600;
+    for (let i = 0; i < 10; i++) limiter.recordFailure(`new-${i}`);
+    now = 1000;
+    limiter.recordFailure('latest');
+    expect(limiter.size).toBe(11);
+  });
+
+  it('a client whose window restarts moves behind older ones, so they still expire', () => {
+    let now = 0;
+    const limiter = new FailureLimiter(3, 1000, () => now, 100);
+    limiter.recordFailure('a');
+    now = 500;
+    limiter.recordFailure('b');
+    now = 1200; // a's window is over; it starts again, newer than b
+    for (let i = 0; i < 3; i++) limiter.recordFailure('a');
+    now = 1600; // b expires and goes; a is still blocked
+    limiter.recordFailure('c');
+    expect(limiter.size).toBe(2);
+    expect(limiter.isBlocked('a')).toBe(true);
+  });
 });
 
 describe('session cookie behind a TLS-terminating proxy', () => {
