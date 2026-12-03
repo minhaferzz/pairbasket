@@ -149,6 +149,8 @@ function Pill({
         selected ? on : 'bg-surface border-line text-control'
       }`}>
       <span>{label}</span>
+      {/* The space isn't drawn (the gap spaces them), but keeps the name "Office 1", not "Office1". */}
+      {count !== undefined && ' '}
       {count !== undefined && <span className={`tabular-nums ${selected ? '' : 'text-slate-400'}`}>{count}</span>}
     </button>
   );
