@@ -65,7 +65,7 @@ const exportDevice = (over: Record<string, unknown>) => ({
   ...over,
 });
 
-describe('DCL lookup caching (MV-10)', () => {
+describe('DCL lookup caching', () => {
   function setup() {
     const sqlite = new Database(':memory:');
     runMigrations(sqlite);
@@ -157,7 +157,7 @@ describe('DCL lookup caching (MV-10)', () => {
   });
 });
 
-describe('Import matches areas and categories by name (MV-05)', () => {
+describe('Import matches areas and categories by name', () => {
   it('maps another instance\'s "Kitchen" onto this vault\'s Kitchen instead of duplicating it', async () => {
     const ctx = createTestServer();
     const kitchen = await post(ctx, '/api/v1/areas', { name: 'Kitchen' });
@@ -199,7 +199,7 @@ describe('Import matches areas and categories by name (MV-05)', () => {
   });
 });
 
-describe('Sync signals cover taxonomy changes (MV-06)', () => {
+describe('Sync signals cover taxonomy changes', () => {
   it('moves lastModified when an area is renamed or a category is added', async () => {
     const ctx = createTestServer();
     const area = await post(ctx, '/api/v1/areas', { name: 'Den' });
@@ -264,7 +264,7 @@ describe('Sync signals cover taxonomy changes (MV-06)', () => {
   });
 });
 
-describe('Tag hydration (MV-09)', () => {
+describe('Tag hydration', () => {
   it('returns the right tags for one device and for a large batch', async () => {
     const ctx = createTestServer();
     const { sqlite } = ctx.dbHandle;
@@ -295,7 +295,7 @@ describe('Tag hydration (MV-09)', () => {
   });
 });
 
-describe('Server filters agree with the web client (MV-14)', () => {
+describe('Server filters agree with the web client', () => {
   it('?q= and ?unsorted= return exactly what the shared predicates select', async () => {
     const ctx = createTestServer();
     const kitchen = await post(ctx, '/api/v1/areas', { name: 'Küche' });

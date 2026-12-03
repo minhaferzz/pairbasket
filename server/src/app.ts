@@ -1261,8 +1261,8 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
   //
   // These three handlers stay plain Hono routes because they take multipart uploads and
   // return raw bytes, which zod request validation adds nothing to. They are still described
-  // in the OpenAPI document (MV-13) so generated clients, such as the Phase 2 mobile app's
-  // photo cache, can see them.
+  // in the OpenAPI document so generated clients, such as the mobile app's photo sync, can
+  // see them.
   const imageParams = z.object({
     id: z.string().openapi({ param: { name: 'id', in: 'path' }, description: 'Device ID' }),
     kind: z.enum(['sticker', 'device']).openapi({
@@ -1668,7 +1668,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
   );
 
   // Export (JSON or ZIP). A plain route for the same reason as the image routes: it streams a
-  // file download. Documented here so it appears in the OpenAPI document (MV-13).
+  // file download. Documented here so it appears in the OpenAPI document.
   app.openAPIRegistry.registerPath({
     method: 'get',
     path: '/api/v1/export',
@@ -1955,7 +1955,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
       }
 
       if (body.rotateApiKey) {
-        const generated = `mv_${crypto.randomBytes(24).toString('base64url')}`;
+        const generated = `pb_${crypto.randomBytes(24).toString('base64url')}`;
         sqlite.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('api_key', ?)").run(generated);
         revealedKey = generated;
       } else if (body.clearApiKey) {

@@ -36,19 +36,13 @@ PairBasket runs as one Docker container (Unraid template included) and stores ev
 
 ## Quick start
 
-From a copy of this repository:
+Save [`docker-compose.yml`](docker-compose.yml) and run:
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
-Then open `http://<your-server>:8484`. Your data is stored in `./data`.
-
-To use the prebuilt image instead of building, replace `build: .` in [`docker-compose.yml`](docker-compose.yml) with:
-
-```yaml
-image: ghcr.io/minhaferzz/pairbasket:latest
-```
+Then open `http://<your-server>:8484`. Your data is stored in `./data`. The compose file uses the published image (`ghcr.io/minhaferzz/pairbasket:latest`); to build from a copy of this repository instead, swap `image:` for `build: .` as its comment says, and run `docker compose up -d --build`.
 
 Before exposing PairBasket beyond devices you trust, read [Access and security](#access-and-security).
 
@@ -106,7 +100,7 @@ Everything lives in `/data`:
 | --- | --- |
 | `pairbasket.db` | The database (SQLite) |
 | `vault.json` | A readable copy of your vault, updated after every change. Turn it off with `AUTO_JSON_MIRROR=false` |
-| `backups/` | Scheduled snapshots (`.db` and `.json`), and a safety copy taken before each upgrade |
+| `backups/` | Snapshots (`.db` and `.json`), scheduled or from **Back up now**, and a safety copy taken before each upgrade |
 | `uploads/` | Sticker and device photos |
 | `certs/` | The built-in HTTPS certificate |
 
@@ -138,7 +132,7 @@ All settings are environment variables, and the defaults suit most installs. If 
 | `DCL_LOOKUP_ENABLED` | `true` | Look up maker and model names in the public CSA DCL |
 | `AUTO_JSON_MIRROR` | `true` | Keep `/data/vault.json` up to date |
 | `AUTO_BACKUP_CRON` | `0 3 * * *` | When to take scheduled snapshots |
-| `AUTO_BACKUP_RETENTION` | `14` | How many scheduled snapshots to keep |
+| `AUTO_BACKUP_RETENTION` | `14` | How many snapshots to keep, scheduled and **Back up now** alike (the oldest go first). The safety copy taken before an upgrade isn't counted |
 | `TRASH_RETENTION_DAYS` | `30` | How long deleted devices stay in Trash |
 | `SYNC_TOMBSTONE_MAX` | `50000` | How many deletions are remembered for the mobile app's sync; an app behind the oldest one downloads everything again |
 | `PUID` / `PGID` | `99` / `100` | Owner of the files in `/data` |

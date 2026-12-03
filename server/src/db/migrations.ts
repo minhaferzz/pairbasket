@@ -113,7 +113,7 @@ export const MIGRATIONS: Migration[] = [
     },
   },
   {
-    // MV-03: soft delete. A deleted device keeps its row (and photos) with a
+    // Soft delete. A deleted device keeps its row (and photos) with a
     // `deleted_at` timestamp so it can be restored from Trash, and so delta-sync
     // clients can learn about the deletion. Rows are purged after the retention window.
     version: 2,
@@ -126,7 +126,7 @@ export const MIGRATIONS: Migration[] = [
     },
   },
   {
-    // MV-15: make "one live device per pairing code" a database guarantee instead of a
+    // Make "one live device per pairing code" a database guarantee instead of a
     // check-then-insert. The indexes are partial on `deleted_at IS NULL` because a device
     // in Trash and its re-added replacement legitimately share a code.
     //
@@ -178,7 +178,7 @@ export const MIGRATIONS: Migration[] = [
     // Z-Wave), so codes move out of `devices` into their own table. Every existing
     // device's Matter code becomes its first row there.
     //
-    // "One live device per code" (MV-15) carries over. A partial index can only see its
+    // "One live device per code" carries over. A partial index can only see its
     // own table, so each code keeps a copy of its device's `deleted_at`, kept current by
     // a trigger. HomeKit setup codes are only unique per QR payload, since some devices
     // ship with the same default code.

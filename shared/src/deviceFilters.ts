@@ -4,7 +4,7 @@ import type { Device, Protocol } from './schemas.js';
  * The single definition of how devices are filtered, shared by the web client (which
  * filters locally for instant search) and the server's `GET /api/v1/devices` (which the
  * mobile app uses). Keeping one implementation means the two can never disagree about
- * which devices a filter returns (MV-14).
+ * which devices a filter returns.
  */
 
 export type MissingField = 'name' | 'area' | 'category';

@@ -37,6 +37,8 @@ if ! getent passwd "$PUID" >/dev/null 2>&1; then
   adduser -D -H -u "$PUID" -G "$(getent group "$PGID" | cut -d: -f1)" pairbasket
 fi
 
-chown -R "$PUID:$PGID" "$DATA_DIR"
+# Give the data folder to PUID:PGID, changing only what isn't already theirs: a recursive
+# chown on every start rewrites every file, which is slow with many photos and backups.
+find "$DATA_DIR" \( ! -user "$PUID" -o ! -group "$PGID" \) -exec chown "$PUID:$PGID" {} +
 
 exec su-exec "$PUID:$PGID" "$@"

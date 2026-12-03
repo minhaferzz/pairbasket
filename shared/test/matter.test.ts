@@ -4,6 +4,7 @@ import {
   decodeBase38,
   deriveManualCodeFromQr,
   encodeBase38,
+  isValidPasscode,
   MatterParseError,
   parseManualCode,
   parseMatterInput,
@@ -128,5 +129,89 @@ describe('Matter QR & Manual Code parsing', () => {
 
   it('derives manual code one-way cleanly', () => {
     expect(deriveManualCodeFromQr({ discriminator: 3840, passcode: 20202021 })).toBe(CHIP_MANUAL);
+  });
+});
+
+describe('Matter manual codes: spec limits and long codes', () => {
+  /** A manual code from its digits before the check digit. */
+  const withCheck = (body: string) => body + computeVerhoeff(body);
+
+  /** A QR payload from its fields, packed least-significant bit first (spec 5.1.3.1). */
+  function qrPayload(fields: {
+    vendorId: number;
+    productId: number;
+    flow: number;
+    discriminator: number;
+    passcode: number;
+  }) {
+    const bytes = new Uint8Array(11);
+    let at = 0;
+    const put = (value: number, bits: number) => {
+      for (let i = 0; i < bits; i++, at++) if ((value >>> i) & 1) bytes[at >> 3] |= 1 << (at & 7);
+    };
+    put(0, 3);
+    put(fields.vendorId, 16);
+    put(fields.productId, 16);
+    put(fields.flow, 2);
+    put(0b100, 8); // on-network discovery
+    put(fields.discriminator, 12);
+    put(fields.passcode, 27);
+    put(0, 4);
+    return `MT:${encodeBase38(bytes)}`;
+  }
+
+  it('rejects a reserved first digit (8 or 9)', () => {
+    for (const first of ['8', '9']) {
+      expect(() => parseManualCode(withCheck(`${first}49701123`.padEnd(10, '3')))).toThrow(/first digit/);
+    }
+  });
+
+  it('rejects digits 2 to 6 above 65535, which would alias another passcode', () => {
+    // 70000 masked to 16 bits would be 4464: same check digit rules, different meaning.
+    expect(() => parseManualCode(withCheck('0700001233'))).toThrow(/out of range/);
+    expect(parseManualCode(withCheck('0655351233')).isLong).toBe(false);
+  });
+
+  it('gives custom-flow devices the 21-digit code with vendor and product', () => {
+    const decoded = parseSingleQrPayload(
+      qrPayload({ vendorId: 0xfff1, productId: 0x8001, flow: 2, discriminator: 3840, passcode: 20202021 })
+    );
+    expect(decoded.commissioningFlow).toBe(2);
+    const manual = parseManualCode(decoded.manualCode);
+    expect(manual).toMatchObject({
+      isLong: true,
+      vendorId: 0xfff1,
+      productId: 0x8001,
+      passcode: 20202021,
+      shortDiscriminator: 15,
+    });
+    // A standard-flow device keeps the 11-digit code.
+    const standard = parseSingleQrPayload(
+      qrPayload({ vendorId: 0xfff1, productId: 0x8001, flow: 0, discriminator: 3840, passcode: 20202021 })
+    );
+    expect(standard.manualCode).toBe('3497-011-2332');
+  });
+
+  it('round-trips every kind of code: what derive makes, parse reads back', () => {
+    // A small seeded generator, so a failure is repeatable.
+    let seed = 0x2f6e2b1;
+    const next = (max: number) => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed % max;
+    };
+    for (let i = 0; i < 1000; i++) {
+      const discriminator = next(4096);
+      const passcode = 1 + next(99999998);
+      if (!isValidPasscode(passcode)) continue;
+      const flow = next(3);
+      const vendorId = next(65536);
+      const productId = next(65536);
+      const code = deriveManualCodeFromQr({ discriminator, passcode, commissioningFlow: flow, vendorId, productId });
+      const parsed = parseManualCode(code);
+      expect(parsed.passcode).toBe(passcode);
+      expect(parsed.shortDiscriminator).toBe(discriminator >>> 8);
+      expect(parsed.isLong).toBe(flow !== 0);
+      if (flow !== 0) expect([parsed.vendorId, parsed.productId]).toEqual([vendorId, productId]);
+    }
   });
 });

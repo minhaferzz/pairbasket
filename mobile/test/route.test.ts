@@ -5,7 +5,7 @@ import { SERVER_PROOF_LABEL, candidates, findServer, hmacSha256Hex } from '../sr
 
 const sha256 = async (data: Uint8Array) => new Uint8Array(crypto.createHash('sha256').update(data).digest());
 const randomBytes = (n: number) => new Uint8Array(crypto.randomBytes(n));
-const KEY = 'mv_test-key-long-enough-to-be-real';
+const KEY = 'pb_test-key-long-enough-to-be-real';
 const HOME = 'http://192.168.1.20:8484';
 const AWAY = 'http://tower.tail1234.ts.net:8484';
 

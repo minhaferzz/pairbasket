@@ -17,12 +17,8 @@ export class VaultMirrorService {
     private readonly sqlite: Database.Database,
     private readonly mirrorPath: string,
     private readonly appVersion: string,
-    private enabled: boolean
+    private readonly enabled: boolean
   ) {}
-
-  setEnabled(enabled: boolean): void {
-    this.enabled = enabled;
-  }
 
   isEnabled(): boolean {
     return this.enabled;

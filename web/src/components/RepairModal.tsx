@@ -1,4 +1,4 @@
-import type { Category, Device, Area } from '@pairbasket/shared';
+import { deviceTitle, type Area, type Category, type Device } from '@pairbasket/shared';
 import { Check, ChevronDown, Copy, Download, Pencil, QrCode, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { PROTOCOL_LABELS } from '../lib/codes.js';
@@ -112,7 +112,7 @@ export function RepairModal({ device, area, category, onClose, onEdit, onDelete 
   const [copyState, setCopyState] = useState<{ what: 'code' | 'qr'; ok: boolean } | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
-  const displayTitle = device.name || device.model || device.manufacturer || 'Unnamed device';
+  const displayTitle = deviceTitle(device);
   // What the device is. Area and category are badges above the name.
   const subtitle = [device.manufacturer, device.model].filter(Boolean).join(' · ');
 

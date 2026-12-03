@@ -41,6 +41,37 @@ describe('localDb', () => {
     expect(sql.get<{ n: number }>('SELECT COUNT(*) AS n FROM categories')?.n).toBe(9);
   });
 
+  it('recovers when a commit fails: the commit’s error is thrown, the work undone, and the next transaction is fine', () => {
+    const real = fakeExpoDb();
+    let failCommit = true;
+    const executed: string[] = [];
+    const db = {
+      ...real,
+      execSync: (source: string) => {
+        executed.push(source);
+        if (source === 'COMMIT' && failCommit) {
+          failCommit = false;
+          throw new Error('database is locked');
+        }
+        real.execSync(source);
+      },
+      runSync: real.runSync,
+      getFirstSync: real.getFirstSync,
+      getAllSync: real.getAllSync,
+    } as unknown as SQLiteDatabase;
+    const sql = toSqlDb(db);
+    sql.run('CREATE TABLE t (v TEXT)');
+
+    expect(() => sql.transaction(() => sql.run("INSERT INTO t VALUES ('lost')"))).toThrow('database is locked');
+    expect(executed.slice(-2)).toEqual(['COMMIT', 'ROLLBACK']);
+    expect(sql.get<{ n: number }>('SELECT COUNT(*) AS n FROM t')?.n).toBe(0);
+
+    // The next transaction starts at the top again (BEGIN, not a savepoint) and commits.
+    sql.transaction(() => sql.run("INSERT INTO t VALUES ('kept')"));
+    expect(executed.slice(-2)).toEqual(['BEGIN', 'COMMIT']);
+    expect(sql.all<{ v: string }>('SELECT v FROM t').map((r) => r.v)).toEqual(['kept']);
+  });
+
   it('nests transactions: an inner failure rolls back only the inner part', () => {
     const db = fakeExpoDb();
     const sql = toSqlDb(db);

@@ -1,4 +1,4 @@
-import { PROTOCOL_LABELS, type Device, type PairingCode } from '@pairbasket/shared';
+import { PROTOCOL_LABELS, deviceTitle, type Device, type PairingCode } from '@pairbasket/shared';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -79,9 +79,7 @@ export default function FlipScreen() {
   };
 
   const area = step?.device.areaId ? snapshot.areas.find((a) => a.id === step.device.areaId) : undefined;
-  const title = step
-    ? step.device.name?.trim() || step.device.model || step.device.manufacturer || 'Unnamed device'
-    : '';
+  const title = step ? deviceTitle(step.device) : '';
   const maker = step ? [step.device.manufacturer, step.device.model].filter(Boolean).join(' · ') : '';
 
   return (

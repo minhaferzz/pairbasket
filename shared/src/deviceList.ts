@@ -20,6 +20,20 @@ export const SORT_LABELS: Readonly<Record<SortBy, string>> = {
 /** Picks a device without an area in the Areas filter. */
 export const UNASSIGNED = '__unassigned__';
 
+/**
+ * What to call a device: its name, else its model or maker, else its first code. A name of
+ * only spaces counts as none.
+ */
+export function deviceTitle(device: Pick<Device, 'name' | 'model' | 'manufacturer' | 'codes'>): string {
+  return (
+    device.name?.trim() ||
+    device.model?.trim() ||
+    device.manufacturer?.trim() ||
+    device.codes[0]?.manualCode ||
+    'Unnamed device'
+  );
+}
+
 export interface Criteria {
   search: string;
   areaIds: string[];

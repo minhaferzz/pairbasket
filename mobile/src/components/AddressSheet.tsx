@@ -30,6 +30,10 @@ const RESULT: Record<Exclude<AddressCheck, 'removed'>, { text: string; good: boo
     text: 'Saved. Something answered, but it needs a newer PairBasket server before the app can use it.',
     good: false,
   },
+  revoked: {
+    text: 'Saved. PairBasket answered there, but this phone was disconnected in the web app: choose Connect again in Settings.',
+    good: false,
+  },
   unrecognized: {
     text: 'Saved, but something else answered there: not your PairBasket, or the key doesn’t match. The key won’t be sent to it.',
     good: false,

@@ -31,6 +31,8 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       listTrash: vi.fn(async () => []),
       listPhoneKeys: vi.fn(async () => []),
     },
+    // Captured so a test can play the part of a 401 arriving mid-session.
+    setUnauthorizedHandler: vi.fn(),
   };
 });
 // Canvas QR rendering and the wasm scanner aren't available in jsdom, and aren't under test.
@@ -39,7 +41,7 @@ vi.mock('../src/lib/qrScanner.js', () => ({}));
 vi.mock('../src/lib/labelCard.js', () => ({}));
 
 import { App } from '../src/App.js';
-import { ApiClientError, api } from '../src/lib/api.js';
+import { ApiClientError, api, setUnauthorizedHandler } from '../src/lib/api.js';
 
 const lamp = makeDevice({ id: 'lamp', name: 'Desk Lamp', areaId: 'area-office' });
 const plug = makeDevice({ id: 'plug', name: 'Kettle Plug', areaId: 'area-kitchen' });
@@ -165,7 +167,7 @@ describe('App · delete and Undo', () => {
   });
 });
 
-describe('App · bulk selection (MV-16)', () => {
+describe('App · bulk selection', () => {
   async function selectDevices(user: ReturnType<typeof userEvent.setup>, names: string[]) {
     await user.click(screen.getByRole('button', { name: 'Select' }));
     for (const n of names) await user.click(screen.getByText(n));
@@ -221,12 +223,43 @@ describe('App · bulk selection (MV-16)', () => {
   });
 });
 
+describe('App · filters', () => {
+  it('All clears every filter, and is only marked on when none is set', async () => {
+    vi.mocked(api.listDevices).mockResolvedValue([
+      lamp,
+      plug,
+      makeDevice({ id: 'old', name: 'Old Hub', status: 'retired' }),
+    ]);
+    const user = await renderApp();
+    const all = screen.getByRole('button', { name: /^All/ });
+    expect(all.getAttribute('aria-pressed')).toBe('true');
+
+    await user.click(screen.getByRole('button', { name: /^Retired/ }));
+    expect(screen.getByText('Old Hub')).toBeTruthy();
+    // A filter is on (one All used to ignore): All is no longer marked.
+    expect(all.getAttribute('aria-pressed')).toBe('false');
+
+    await user.click(all);
+    expect(all.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: /^Retired/ }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByText('Old Hub')).toBeNull();
+  });
+});
+
 describe('App · loading', () => {
   it('a 401 shows the unlock screen, not an empty vault', async () => {
     vi.mocked(api.getMeta).mockRejectedValue(new ApiClientError(401, 'UNAUTHORIZED', 'Locked'));
     render(<App />);
     expect(await screen.findByRole('button', { name: /^unlock$/i })).toBeTruthy();
     expect(screen.queryByText(/no devices/i)).toBeNull();
+  });
+
+  it('signed out mid-session (the key was rotated): back to the unlock screen', async () => {
+    await renderApp();
+    const onUnauthorized = vi.mocked(setUnauthorizedHandler).mock.calls.at(-1)?.[0];
+    expect(onUnauthorized).toBeTypeOf('function');
+    act(() => onUnauthorized!());
+    expect(await screen.findByRole('button', { name: /^unlock$/i })).toBeTruthy();
   });
 
   it('any other load failure is shown as an error, not as an empty vault', async () => {

@@ -6,7 +6,7 @@ export type { RestoreResult };
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Soft delete for devices (MV-03).
+ * Soft delete for devices.
  *
  * Deleting a device stamps `deleted_at` (and bumps `updated_at`, so delta-sync clients
  * polling `?updatedSince=` see the tombstone). The row and its photos are kept until
@@ -52,19 +52,14 @@ export class TrashService {
     return new Date(Date.parse(deletedAt) + this.retentionDays * DAY_MS).toISOString();
   }
 
-  count(): number {
-    return this.store.stats().trashed;
-  }
-
   /** Purges once now, then every 6 hours. The timer never keeps the process alive. */
-  startSchedule(onPurged?: (count: number) => void): void {
+  startSchedule(): void {
     this.stopSchedule();
     const run = () => {
       this.purgeExpired()
         .then((count) => {
           if (count > 0) {
             console.log(`[Trash] Purged ${count} device(s) older than ${this.retentionDays} days`);
-            onPurged?.(count);
           }
         })
         .catch((err) => console.error('[Trash] Purge failed:', err));

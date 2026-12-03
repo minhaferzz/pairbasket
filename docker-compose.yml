@@ -1,6 +1,8 @@
 services:
   pairbasket:
-    build: .
+    image: ghcr.io/minhaferzz/pairbasket:latest
+    # To build from this checkout instead: replace image with
+    # build: .
     container_name: pairbasket
     restart: unless-stopped
     ports:
@@ -11,7 +13,8 @@ services:
     environment:
       - PUID=99
       - PGID=100
-      - TZ=America/Chicago
+      # Your time zone, for backup times and timestamps (the default is UTC)
+      # - TZ=America/Chicago
       # none = open on a trusted LAN | apikey = require the key | proxy = behind an authenticating proxy
       - AUTH_MODE=none
       # Required for AUTH_MODE=proxy — the address(es) your reverse proxy connects from:

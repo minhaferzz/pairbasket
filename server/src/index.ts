@@ -92,13 +92,33 @@ if (config.autoTls) {
   }
 }
 
+/** Stops accepting connections and waits for the ones in progress (closes once all are done). */
+const closeServer = (s: ServerType | null) => new Promise<void>((done) => (s ? s.close(() => done()) : done()));
+
+// In order: stop taking requests and let those in progress finish, so nothing writes after the
+// mirror is saved; save vault.json; then stop the schedules and close the database. A shutdown
+// that hangs (a stuck connection) is cut short rather than left running.
+const SHUTDOWN_TIMEOUT_MS = 10_000;
+let shuttingDown = false;
 const shutdown = async () => {
+  if (shuttingDown) return;
+  shuttingDown = true;
   console.log('[PairBasket] Shutting down...');
-  await ctx.mirror.flushNow();
-  server.close();
-  httpsServer?.close();
-  ctx.close();
-  process.exit(0);
+  setTimeout(() => {
+    console.error('[PairBasket] Shutdown took too long; exiting.');
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS).unref();
+  let code = 0;
+  try {
+    await Promise.all([closeServer(server), closeServer(httpsServer)]);
+    await ctx.mirror.flushNow();
+  } catch (err) {
+    console.error('[PairBasket] Error while shutting down:', err);
+    code = 1;
+  } finally {
+    ctx.close();
+  }
+  process.exit(code);
 };
 
 process.on('SIGINT', () => void shutdown());

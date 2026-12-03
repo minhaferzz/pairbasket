@@ -30,7 +30,7 @@ afterEach(() => {
   while (tempDirs.length) fs.rmSync(tempDirs.pop()!, { recursive: true, force: true });
 });
 
-const API_KEY = 'mv_test-key-long-enough-to-be-real';
+const API_KEY = 'pb_test-key-long-enough-to-be-real';
 const bearer = (key: string, extra: Record<string, string> = {}) => ({
   headers: { Authorization: `Bearer ${key}`, ...extra },
 });
@@ -103,10 +103,10 @@ describe('wrong-key limit', () => {
     const ctx = createTestServer({ authMode: 'apikey', apiKey: API_KEY });
     const attacker = fromPeer('192.168.1.66');
     for (let i = 0; i < 10; i++) {
-      expect((await ctx.app.request('/api/v1/devices', bearer('mv_guess'), attacker)).status).toBe(401);
+      expect((await ctx.app.request('/api/v1/devices', bearer('pb_guess'), attacker)).status).toBe(401);
     }
     // Blocked now, even with the right key, so guessing can't continue...
-    expect((await ctx.app.request('/api/v1/devices', bearer('mv_guess'), attacker)).status).toBe(429);
+    expect((await ctx.app.request('/api/v1/devices', bearer('pb_guess'), attacker)).status).toBe(429);
     expect((await ctx.app.request('/api/v1/devices', bearer(API_KEY), attacker)).status).toBe(429);
     // ...and the unlock screen is no way around it.
     expect((await ctx.app.request('/api/v1/auth/session', unlock(API_KEY), attacker)).status).toBe(429);
@@ -139,10 +139,10 @@ describe('wrong-key limit', () => {
     const ctx = createTestServer({ authMode: 'apikey', apiKey: API_KEY });
     const attacker = fromPeer('192.168.1.66');
     for (let i = 0; i < 10; i++) {
-      await ctx.app.request('/api/v1/devices', bearer('mv_guess', { 'X-Forwarded-For': `1.2.3.${i}` }), attacker);
+      await ctx.app.request('/api/v1/devices', bearer('pb_guess', { 'X-Forwarded-For': `1.2.3.${i}` }), attacker);
     }
     expect(
-      (await ctx.app.request('/api/v1/devices', bearer('mv_guess', { 'X-Forwarded-For': '9.9.9.9' }), attacker)).status
+      (await ctx.app.request('/api/v1/devices', bearer('pb_guess', { 'X-Forwarded-For': '9.9.9.9' }), attacker)).status
     ).toBe(429);
   });
 

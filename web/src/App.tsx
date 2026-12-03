@@ -45,7 +45,7 @@ import { RepairModal } from './components/RepairModal.js';
 import { SettingsPage } from './components/SettingsPage.js';
 import { useTheme } from './hooks/useTheme.js';
 import { UnlockScreen } from './components/UnlockScreen.js';
-import { ApiClientError, api } from './lib/api.js';
+import { ApiClientError, api, setUnauthorizedHandler } from './lib/api.js';
 import { useSettingsRoute } from './lib/settingsRoute.js';
 import {
   canSwitchToHttps,
@@ -148,6 +148,13 @@ export function App() {
   useEffect(() => {
     void refreshAll();
   }, [refreshAll]);
+
+  // Signed out mid-session (the key was rotated, the session expired): back to the unlock
+  // screen, rather than an error on whatever was being done.
+  useEffect(() => {
+    setUnauthorizedHandler(() => setLocked(true));
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   // Live camera on a phone needs HTTPS. When this page is plain HTTP and the phone already
   // trusts the built-in HTTPS port, Add goes straight to the HTTPS scanner; otherwise the
@@ -703,12 +710,10 @@ export function App() {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setIncompleteOnly(false);
-                    setSelectedAreaIds([]);
-                  }}
+                  onClick={clearAllFilters}
+                  aria-pressed={!hasActiveFilters}
                   className={`hidden sm:block shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
-                    !incompleteOnly && selectedAreaIds.length === 0
+                    !hasActiveFilters
                       ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
                       : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-600 dark:text-slate-400'
                   }`}>
@@ -770,6 +775,7 @@ export function App() {
                     <button
                       type="button"
                       onClick={() => setShowRetired((prev) => !prev)}
+                      aria-pressed={showRetired}
                       className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                         showRetired
                           ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
