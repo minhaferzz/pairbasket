@@ -19,12 +19,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Publish
+  # Uploading and deploying are separate jobs on purpose. In one job, deploy-pages can run
+  # before GitHub lists the artifact just uploaded and fail with "No artifacts named
+  # github-pages" (actions/deploy-pages#451); starting a second job gives it time to appear.
+  upload:
+    name: Upload
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
 
@@ -34,5 +34,13 @@ jobs:
         with:
           path: site
 
+  deploy:
+    name: Publish
+    needs: upload
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
