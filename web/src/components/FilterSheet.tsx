@@ -1,7 +1,7 @@
 import { NO_CRITERIA, type Criteria, type FilterChoices, type FilterOption } from '@pairbasket/shared';
-import { X } from 'lucide-react';
 import { useState } from 'react';
-import { Modal } from './Modal.js';
+import { Modal, ModalHeader } from './Modal.js';
+import { Button, TextButton } from './Button.js';
 
 type Multi = 'areaIds' | 'categoryIds' | 'tagNames' | 'protocols';
 
@@ -39,9 +39,7 @@ export function FilterSheet({ criteria, choices, countFor, onApply, onClose }: F
     const hidden = options.length - shown.length;
     return (
       <fieldset className="space-y-2">
-        <legend className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
-          {title}
-        </legend>
+        <legend className="text-[11px] font-semibold uppercase tracking-wide text-muted mb-2">{title}</legend>
         <div className="flex flex-wrap gap-1.5">
           <Pill label="All" selected={picked.length === 0} onClick={() => setDraft((d) => ({ ...d, [key]: [] }))} />
           {shown.map((o) => (
@@ -54,13 +52,12 @@ export function FilterSheet({ criteria, choices, countFor, onApply, onClose }: F
             />
           ))}
           {hidden > 0 && (
-            <button
-              type="button"
+            <TextButton
               onClick={() => setExpanded((e) => [...e, key])}
               aria-label={`Show all ${options.length} ${title.toLowerCase()}, including ${hidden} with no devices`}
-              className="px-2 py-1.5 text-xs font-medium text-brand-600 dark:text-brand-400 cursor-pointer">
+              className="px-2 py-1.5 text-xs">
               Show all {options.length}
-            </button>
+            </TextButton>
           )}
         </div>
       </fieldset>
@@ -69,25 +66,12 @@ export function FilterSheet({ criteria, choices, countFor, onApply, onClose }: F
 
   return (
     <Modal onClose={onClose} labelledBy="filter-sheet-title" align="sheet" className="sm:max-w-lg flex flex-col">
-      <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
-        <h3 id="filter-sheet-title" className="text-base font-semibold">
-          Filters
-        </h3>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer">
-          <X className="w-4 h-4" />
-        </button>
-      </div>
+      <ModalHeader id="filter-sheet-title" title="Filters" onClose={onClose} className="px-5 pt-4 pb-3" />
 
       <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-4 space-y-5">
         {(choices.incomplete > 0 || choices.retired > 0) && (
           <fieldset>
-            <legend className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
-              Show
-            </legend>
+            <legend className="text-[11px] font-semibold uppercase tracking-wide text-muted mb-2">Show</legend>
             <div className="flex flex-wrap gap-1.5">
               {choices.incomplete > 0 && (
                 <Pill
@@ -116,23 +100,24 @@ export function FilterSheet({ criteria, choices, countFor, onApply, onClose }: F
           group('Protocols', 'protocols', choices.protocols)}
       </div>
 
-      <div className="flex gap-2 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-slate-200 dark:border-night-700">
-        <button
-          type="button"
+      <div className="flex gap-2 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-line">
+        <Button
           // The search box isn't in the sheet, so Reset leaves it alone.
           onClick={() => setDraft((d) => ({ ...NO_CRITERIA, search: d.search }))}
-          className="px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-200 cursor-pointer">
+          variant="secondary"
+          size="lg">
           Reset
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
           onClick={() => {
             onApply(draft);
             onClose();
           }}
-          className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white cursor-pointer">
+          variant="primary"
+          size="lg"
+          className="flex-1">
           {count === 0 ? 'No devices match' : `Show ${count} ${count === 1 ? 'device' : 'devices'}`}
-        </button>
+        </Button>
       </div>
     </Modal>
   );
@@ -161,9 +146,7 @@ function Pill({
       aria-pressed={selected}
       onClick={onClick}
       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border cursor-pointer ${
-        selected
-          ? on
-          : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-300'
+        selected ? on : 'bg-surface border-line text-slate-700 dark:text-slate-300'
       }`}>
       <span>{label}</span>
       {count !== undefined && <span className={`tabular-nums ${selected ? '' : 'text-slate-400'}`}>{count}</span>}

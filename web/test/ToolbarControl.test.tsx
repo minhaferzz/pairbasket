@@ -4,7 +4,7 @@ import { ToolbarButton, ToolbarSelect, toolbarControl } from '../src/components/
 
 describe('toolbar controls', () => {
   it('share one look, on or off, in green or amber', () => {
-    expect(toolbarControl()).toContain('border-slate-200');
+    expect(toolbarControl()).toContain('border-line');
     expect(toolbarControl({ active: true })).toContain('border-brand-500');
     expect(toolbarControl({ active: true, tone: 'amber' })).toContain('border-amber-500');
     // None hides its focus: the app's ring shows for every toolbar control.

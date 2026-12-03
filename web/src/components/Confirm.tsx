@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { Button } from './Button.js';
 import { Modal } from './Modal.js';
 
 export interface ConfirmOptions {
@@ -60,27 +61,18 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             {o.title}
           </h3>
           {o.message && (
-            <div id="confirm-message" className="space-y-2 text-slate-600 dark:text-slate-300">
+            <div id="confirm-message" className="space-y-2 text-soft">
               {o.message}
             </div>
           )}
           <div className="flex flex-wrap justify-end gap-2">
             {/* Cancel has focus first: Enter on a confirmation shouldn't be the way to delete. */}
-            <button
-              type="button"
-              data-autofocus
-              onClick={() => answer(false)}
-              className="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium dark:border-night-700 dark:bg-night-800">
+            <Button variant="secondary" data-autofocus onClick={() => answer(false)}>
               {o.cancelLabel ?? 'Cancel'}
-            </button>
-            <button
-              type="button"
-              onClick={() => answer(true)}
-              className={`cursor-pointer rounded-lg px-3 py-1.5 font-semibold text-white ${
-                o.destructive ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-600 hover:bg-brand-700'
-              }`}>
+            </Button>
+            <Button variant={o.destructive ? 'danger' : 'primary'} onClick={() => answer(true)}>
               {o.confirmLabel}
-            </button>
+            </Button>
           </div>
         </Modal>
       )}

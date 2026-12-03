@@ -1,5 +1,5 @@
 import { ApiClientError, type Category, type Device, type ParseResponse, type Area } from '@pairbasket/shared';
-import { AlertTriangle, ArrowLeft, CheckCircle2, Plus, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { resizeImageForUpload } from '../lib/qrScanner.js';
@@ -8,7 +8,12 @@ import { CodeCapture, NEXT_PROMPT, duplicateNote, type TabMode } from './CodeCap
 import { CodeTile } from './CodeTile.js';
 import { TagInput, type TagSuggestion } from './TagInput.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
-import { Modal } from './Modal.js';
+import { Modal, ModalHeader } from './Modal.js';
+import { Button, TextButton } from './Button.js';
+import { Notice } from './Notice.js';
+import { Field, TextArea, TextInput } from './Field.js';
+import { Switch } from './Switch.js';
+import { Panel } from './Card.js';
 
 interface AddScanModalProps {
   /** The vault's tags with how many devices have each, suggested while typing tags. */
@@ -264,8 +269,6 @@ export function AddScanModal({
     }
   };
 
-  const field =
-    'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 hover:border-slate-300 dark:hover:border-night-600 field-focus';
   const isDuplicate = codes.some((c) => c.duplicateDeviceId && c.duplicateBlocking);
 
   if (targetDevice) {
@@ -285,39 +288,15 @@ export function AddScanModal({
     };
     return (
       <Modal onClose={onClose} labelledBy="add-code-title" align="top" className="max-w-lg p-5 space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h3 id="add-code-title" className="text-base font-semibold">
-              Add another code
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              For {deviceName}
-              {targetNote ? ` · ${targetNote}` : ''}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        <ModalHeader
+          id="add-code-title"
+          title="Add another code"
+          subtitle={`For ${deviceName}${targetNote ? ` · ${targetNote}` : ''}`}
+          onClose={onClose}
+        />
 
-        {statusMessage && (
-          <div
-            role="status"
-            className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-600 dark:text-emerald-400">
-            {statusMessage}
-          </div>
-        )}
-        {error && (
-          <div
-            role="alert"
-            className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
-            {error}
-          </div>
-        )}
+        {statusMessage && <Notice tone="success">{statusMessage}</Notice>}
+        {error && <Notice>{error}</Notice>}
 
         <CodeCapture
           active={!saving}
@@ -346,60 +325,43 @@ export function AddScanModal({
       align="top"
       className="max-w-lg p-5 space-y-4"
       panelRef={dialogRef}>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 id="add-device-title" className="text-base font-semibold">
-            {step === 'extra' ? 'Add another code' : 'Add a device'}
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {step === 'code'
-              ? 'Step 1 of 2 · Get the code'
-              : step === 'details'
-                ? 'Step 2 of 2 · Details'
-                : `For ${name.trim() || "the device you're adding"}`}
+      <ModalHeader
+        id="add-device-title"
+        title={step === 'extra' ? 'Add another code' : 'Add a device'}
+        subtitle={
+          step === 'code'
+            ? 'Step 1 of 2 · Get the code'
+            : step === 'details'
+              ? 'Step 2 of 2 · Details'
+              : `For ${name.trim() || "the device you're adding"}`
+        }
+        onClose={onClose}>
+        {batchCount > 0 && (
+          <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+            <span>{batchCount} saved</span>
+            {onReviewIncomplete && (
+              <>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={onReviewIncomplete}
+                  className="font-semibold underline underline-offset-2 hover:no-underline cursor-pointer">
+                  Review
+                </button>
+              </>
+            )}
           </p>
-          {batchCount > 0 && (
-            <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-              <span>{batchCount} saved</span>
-              {onReviewIncomplete && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <button
-                    type="button"
-                    onClick={onReviewIncomplete}
-                    className="font-semibold underline underline-offset-2 hover:no-underline cursor-pointer">
-                    Review
-                  </button>
-                </>
-              )}
-            </p>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer">
-          <X className="w-4 h-4" />
-        </button>
-      </div>
+        )}
+      </ModalHeader>
 
       {statusMessage && (
-        <div
-          role="status"
-          className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-600 dark:text-emerald-400 flex items-start gap-2">
+        <Notice tone="success" className="flex items-start gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{statusMessage}</span>
-        </div>
+        </Notice>
       )}
 
-      {error && (
-        <div
-          role="alert"
-          className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
-          {error}
-        </div>
-      )}
+      {error && <Notice>{error}</Notice>}
 
       {step === 'code' && (
         <CodeCapture
@@ -417,33 +379,24 @@ export function AddScanModal({
             // It sits below the scanner so the camera stays high on a phone and doesn't move
             // when the area picker opens. Typing a code always goes to the details step.
             codes.length > 0 ? null : (
-              <div className="rounded-xl border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 p-3 space-y-3 text-xs">
+              <Panel className="p-3 space-y-3 text-xs">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div id="scan-several-label" className="font-semibold text-sm">
                       Scan several devices
                     </div>
-                    <p id="scan-several-hint" className="text-slate-500 dark:text-slate-400">
+                    <p id="scan-several-hint" className="text-muted">
                       Each code is saved as soon as it's read. Add names later under Incomplete. Device with two
                       stickers? Scan one, then add the other from the device.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={batchMode}
-                    aria-labelledby="scan-several-label"
-                    aria-describedby="scan-several-hint"
-                    onClick={() => setBatchMode((on) => !on)}
-                    className={`relative shrink-0 mt-0.5 w-11 h-6 rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 ${
-                      batchMode ? 'bg-brand-600' : 'bg-slate-300 dark:bg-slate-600'
-                    }`}>
-                    <span
-                      className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
-                        batchMode ? 'translate-x-5' : ''
-                      }`}
-                    />
-                  </button>
+                  <Switch
+                    checked={batchMode}
+                    onChange={setBatchMode}
+                    labelledBy="scan-several-label"
+                    describedBy="scan-several-hint"
+                    className="mt-0.5"
+                  />
                 </div>
                 {batchMode && (
                   <TaxonomySelect
@@ -459,7 +412,7 @@ export function AddScanModal({
                     }}
                   />
                 )}
-              </div>
+              </Panel>
             )
           }
         />
@@ -467,16 +420,15 @@ export function AddScanModal({
 
       {step === 'extra' && (
         <>
-          <button
-            type="button"
+          <TextButton
             onClick={() => {
               setError(null);
               setStep('details');
             }}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
+            className="text-xs">
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             Back to details
-          </button>
+          </TextButton>
           <CodeCapture
             active={step === 'extra'}
             httpsPort={httpsPort}
@@ -503,7 +455,7 @@ export function AddScanModal({
             {codes.length > 1 && (
               <div className="flex items-center justify-between">
                 <span className="font-semibold">Pairing codes</span>
-                <span className="text-slate-500 dark:text-slate-400">{codes.length} codes</span>
+                <span className="text-muted">{codes.length} codes</span>
               </div>
             )}
             {codes.map((c, i) => (
@@ -514,65 +466,54 @@ export function AddScanModal({
                 warning={c.duplicateBlocking ? null : duplicateNote(c)}
                 action={
                   i === 0 ? (
-                    <button
-                      type="button"
-                      onClick={changeCode}
-                      className="px-2 py-2 font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
+                    <TextButton onClick={changeCode} className="px-2 py-2">
                       Change
-                    </button>
+                    </TextButton>
                   ) : (
-                    <button
-                      type="button"
+                    <TextButton
                       onClick={() => setCodes((prev) => prev.filter((_, j) => j !== i))}
-                      className="px-2 py-2 font-semibold text-slate-500 dark:text-slate-400 hover:underline cursor-pointer">
+                      tone="muted"
+                      className="px-2 py-2">
                       Remove
-                    </button>
+                    </TextButton>
                   )
                 }
               />
             ))}
 
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 setError(null);
                 setStatusMessage(null);
                 setStep('extra');
               }}
-              className="h-11 w-full rounded-xl border border-dashed border-slate-300 dark:border-night-600 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-brand-500">
+              variant="dashed"
+              size="lg"
+              block>
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add another code
-            </button>
+            </Button>
             {codes.length === 1 && (
-              <p className="text-slate-500 dark:text-slate-400">
-                For devices with more than one sticker, like Matter and HomeKit.
-              </p>
+              <p className="text-muted">For devices with more than one sticker, like Matter and HomeKit.</p>
             )}
           </div>
 
           {isDuplicate && (
-            <div
-              role="alert"
-              className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 flex items-start gap-2">
+            <Notice tone="warning" className="flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>This code is already saved, so it can't be added again. Change it, or close.</span>
-            </div>
+            </Notice>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="sm:col-span-2 space-y-1">
-              <label htmlFor="device-name" className="block font-semibold">
-                Name
-              </label>
-              <input
+            <Field htmlFor="device-name" label="Name" className="sm:col-span-2">
+              <TextInput
                 id="device-name"
-                type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Optional, defaults to the model"
-                className={field}
               />
-            </div>
+            </Field>
 
             <TaxonomySelect
               label="Area"
@@ -599,52 +540,34 @@ export function AddScanModal({
               }}
             />
 
-            <div className="sm:col-span-2 space-y-1">
-              <label htmlFor="device-location" className="block font-semibold">
-                Location detail
-              </label>
-              <input
+            <Field htmlFor="device-location" label="Location detail" className="sm:col-span-2">
+              <TextInput
                 id="device-location"
-                type="text"
                 value={locationDetail}
                 onChange={(e) => setLocationDetail(e.target.value)}
                 placeholder="e.g. Under desk power strip"
-                className={field}
               />
-            </div>
+            </Field>
 
-            <div className="space-y-1">
-              <label htmlFor="device-manufacturer" className="block font-semibold">
-                Manufacturer
-              </label>
-              <input
+            <Field htmlFor="device-manufacturer" label="Manufacturer">
+              <TextInput
                 id="device-manufacturer"
-                type="text"
                 value={manufacturer}
                 onChange={(e) => setManufacturer(e.target.value)}
                 placeholder="Filled from the DCL if known"
-                className={field}
               />
-            </div>
+            </Field>
 
-            <div className="space-y-1">
-              <label htmlFor="device-model" className="block font-semibold">
-                Model
-              </label>
-              <input
+            <Field htmlFor="device-model" label="Model">
+              <TextInput
                 id="device-model"
-                type="text"
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
                 placeholder="Filled from the DCL if known"
-                className={field}
               />
-            </div>
+            </Field>
 
-            <div className="sm:col-span-2 space-y-1">
-              <label htmlFor="device-tags" className="block font-semibold">
-                Tags
-              </label>
+            <Field htmlFor="device-tags" label="Tags" className="sm:col-span-2">
               <TagInput
                 id="device-tags"
                 value={tags}
@@ -652,29 +575,25 @@ export function AddScanModal({
                 suggestions={tagSuggestions}
                 placeholder="Thread, Home Assistant, Apple Home"
               />
-            </div>
+            </Field>
 
-            <div className="sm:col-span-2 space-y-1">
-              <label htmlFor="device-notes" className="block font-semibold">
-                Notes
-              </label>
-              <textarea
+            <Field htmlFor="device-notes" label="Notes" className="sm:col-span-2">
+              <TextArea
                 id="device-notes"
                 rows={3}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Factory reset: hold the button 5 s until the light flashes"
-                className={field}
               />
-            </div>
+            </Field>
           </div>
 
           {previewUrl && (
-            <label className="flex items-center gap-3 p-2 rounded-xl border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 cursor-pointer">
+            <label className="flex items-center gap-3 p-2 rounded-xl border border-line bg-field cursor-pointer">
               <img
                 src={previewUrl}
                 alt="Your sticker"
-                className="w-12 h-12 object-cover rounded-lg border border-slate-200 dark:border-night-700"
+                className="w-12 h-12 object-cover rounded-lg border border-line"
               />
               <input
                 type="checkbox"
@@ -686,20 +605,17 @@ export function AddScanModal({
             </label>
           )}
 
-          <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-200 dark:border-night-700">
-            <button
-              type="button"
+          <div className="grid grid-cols-2 gap-2 pt-3 border-t border-line">
+            <Button
               onClick={() => void handleSave(true)}
               disabled={saving || isDuplicate}
-              className="h-11 rounded-lg border border-slate-300 dark:border-night-600 bg-slate-50 dark:bg-night-800 font-semibold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed">
+              variant="secondary"
+              size="lg">
               Save &amp; add another
-            </button>
-            <button
-              type="submit"
-              disabled={saving || isDuplicate}
-              className="h-11 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed">
+            </Button>
+            <Button type="submit" disabled={saving || isDuplicate} variant="primary" size="lg">
               {saving ? 'Saving…' : 'Save'}
-            </button>
+            </Button>
           </div>
         </form>
       )}

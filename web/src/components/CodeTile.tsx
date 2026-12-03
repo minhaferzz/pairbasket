@@ -51,7 +51,7 @@ export function CodeTile({ code, isNew, warning, action, testId }: CodeTileProps
             </span>
           )}
         </div>
-        <div data-testid={testId} className="font-mono text-sm text-slate-700 dark:text-slate-200 break-words">
+        <div data-testid={testId} className="font-mono text-sm text-control break-words">
           {code.manualCode}
         </div>
         {warning && (

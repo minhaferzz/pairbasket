@@ -1,6 +1,8 @@
 import { Check, ChevronDown, Search } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { toolbarControl } from './ToolbarControl.js';
+import { TextButton } from './Button.js';
+import { popoverClass } from './Card.js';
 
 export interface MultiSelectOption {
   value: string;
@@ -105,9 +107,9 @@ export function MultiSelectDropdown({ label, options, selected, onChange }: Mult
       {open && menuPos && (
         <div
           style={{ top: menuPos.top, left: menuPos.left, width: menuPos.width }}
-          className="fixed rounded-xl border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 shadow-xl z-50 overflow-hidden">
+          className={`fixed ${popoverClass} z-50 overflow-hidden`}>
           {options.length > 8 && (
-            <div className="p-2 border-b border-slate-200 dark:border-night-700">
+            <div className="p-2 border-b border-line">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -115,7 +117,7 @@ export function MultiSelectDropdown({ label, options, selected, onChange }: Mult
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={`Filter ${label.toLowerCase()}...`}
-                  className="w-full pl-7 pr-2 py-1 text-xs rounded-md border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
+                  className="w-full pl-7 pr-2 py-1 text-xs rounded-md border border-line bg-field field-focus"
                 />
               </div>
             </div>
@@ -123,7 +125,7 @@ export function MultiSelectDropdown({ label, options, selected, onChange }: Mult
 
           <div className="max-h-60 overflow-y-auto py-1">
             {filteredOptions.length === 0 ? (
-              <div className="px-3 py-2 text-xs text-slate-500 dark:text-slate-400">No matches</div>
+              <div className="px-3 py-2 text-xs text-muted">No matches</div>
             ) : (
               filteredOptions.map((opt) => {
                 const checked = selected.includes(opt.value);
@@ -132,7 +134,7 @@ export function MultiSelectDropdown({ label, options, selected, onChange }: Mult
                     key={opt.value}
                     type="button"
                     onClick={() => toggle(opt.value)}
-                    className="w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 hover:bg-slate-100 dark:hover:bg-night-800 cursor-pointer focus-visible:-outline-offset-2">
+                    className="w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 hover:bg-subtle cursor-pointer focus-visible:-outline-offset-2">
                     <span className="flex items-center gap-2 min-w-0">
                       <span
                         className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
@@ -154,13 +156,10 @@ export function MultiSelectDropdown({ label, options, selected, onChange }: Mult
           </div>
 
           {hasSelected && (
-            <div className="px-3 py-1.5 border-t border-slate-200 dark:border-night-700 flex justify-end">
-              <button
-                type="button"
-                onClick={() => onChange([])}
-                className="text-[11px] font-medium text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
+            <div className="px-3 py-1.5 border-t border-line flex justify-end">
+              <TextButton onClick={() => onChange([])} className="text-[11px]">
                 Clear {label.toLowerCase()}
-              </button>
+              </TextButton>
             </div>
           )}
         </div>

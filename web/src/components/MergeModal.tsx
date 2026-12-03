@@ -1,10 +1,12 @@
 import { MAX_CODES_PER_DEVICE, deviceTitle, type Device, type Area } from '@pairbasket/shared';
-import { Merge, X } from 'lucide-react';
+import { Merge } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../lib/api.js';
 import { PROTOCOL_LABELS } from '../lib/codes.js';
 import { ProtocolBadges } from './DeviceCard.js';
-import { Modal } from './Modal.js';
+import { Modal, ModalHeader } from './Modal.js';
+import { Button } from './Button.js';
+import { Notice } from './Notice.js';
 
 interface MergeModalProps {
   devices: Device[];
@@ -53,31 +55,14 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
 
   return (
     <Modal onClose={onClose} labelledBy="merge-title" className="max-w-md p-5 space-y-4 text-xs">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 id="merge-title" className="text-base font-semibold">
-            Merge {devices.length} devices
-          </h3>
-          <p className="text-slate-500 dark:text-slate-400">
-            For one device saved twice, like its Matter and HomeKit stickers scanned separately.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer">
-          <X className="w-4 h-4" />
-        </button>
-      </div>
+      <ModalHeader
+        id="merge-title"
+        title={`Merge ${devices.length} devices`}
+        subtitle="For one device saved twice, like its Matter and HomeKit stickers scanned separately."
+        onClose={onClose}
+      />
 
-      {error && (
-        <div
-          role="alert"
-          className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400">
-          {error}
-        </div>
-      )}
+      {error && <Notice>{error}</Notice>}
 
       <fieldset className="space-y-2">
         <legend className="font-semibold mb-1.5">Keep</legend>
@@ -85,9 +70,7 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
           <label
             key={d.id}
             className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer ${
-              d.id === keepId
-                ? 'border-brand-500 bg-brand-500/10'
-                : 'border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800'
+              d.id === keepId ? 'border-brand-500 bg-brand-500/10' : 'border-line bg-field'
             }`}>
             <input
               type="radio"
@@ -98,7 +81,7 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
             />
             <span className="min-w-0 flex-1">
               <span className="block font-semibold text-sm truncate">{deviceTitle(d)}</span>
-              <span className="block text-slate-500 dark:text-slate-400 truncate">
+              <span className="block text-muted truncate">
                 {[areaName(d.areaId), d.manufacturer, d.model].filter(Boolean).join(' · ') || 'No details yet'}
               </span>
             </span>
@@ -107,12 +90,12 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
         ))}
       </fieldset>
 
-      <div className="rounded-xl p-3 bg-slate-50 dark:bg-night-800 border border-slate-200 dark:border-night-700 space-y-1">
+      <div className="rounded-xl p-3 bg-field border border-line space-y-1">
         <div className="font-semibold">
           {deviceTitle(keep)} will have {codeKeys.size} {codeKeys.size === 1 ? 'code' : 'codes'} (
           {protocols.map((p) => PROTOCOL_LABELS[p]).join(', ')})
         </div>
-        <p className="text-slate-500 dark:text-slate-400">
+        <p className="text-muted">
           Details it's missing come from the {others.length === 1 ? 'other device' : 'others'}, and notes and tags are
           combined. The {others.length === 1 ? 'other device goes' : `other ${others.length} go`} to Trash as a backup.
         </p>
@@ -124,20 +107,13 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
       </div>
 
       <div className="grid grid-cols-2 gap-2 pt-1">
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-11 rounded-lg border border-slate-300 dark:border-night-600 bg-slate-50 dark:bg-night-800 font-semibold cursor-pointer">
+        <Button onClick={onClose} variant="secondary" size="lg">
           Cancel
-        </button>
-        <button
-          type="button"
-          onClick={() => void merge()}
-          disabled={merging || tooMany}
-          className="h-11 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed">
+        </Button>
+        <Button onClick={() => void merge()} disabled={merging || tooMany} variant="primary" size="lg">
           <Merge className="w-4 h-4" aria-hidden="true" />
           {merging ? 'Merging…' : 'Merge'}
-        </button>
+        </Button>
       </div>
     </Modal>
   );

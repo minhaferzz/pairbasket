@@ -1,6 +1,7 @@
 import { deviceTitle, type Category, type Device, type Area } from '@pairbasket/shared';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { CodeLabel } from './CodeLabel.js';
+import { Button } from './Button.js';
 
 interface PrintSheetProps {
   devices: Device[];
@@ -18,25 +19,19 @@ export function PrintSheet({ devices, areas, categories, onBack }: PrintSheetPro
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">Printable reference sheet</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-muted">
             Designed for your electrical panel or home binder — always readable even if your server or Wi-Fi is down.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onBack}
-            className="px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 flex items-center gap-1.5 cursor-pointer">
+          <Button onClick={onBack} variant="secondary">
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to devices</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 flex items-center gap-1.5 cursor-pointer">
+          </Button>
+          <Button onClick={() => window.print()} variant="primary">
             <Printer className="w-3.5 h-3.5" />
             <span>Print / save PDF</span>
-          </button>
+          </Button>
         </div>
       </div>
 

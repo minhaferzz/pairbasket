@@ -80,6 +80,12 @@ match (a test fails until you do). Use `npx expo install <package>` there, which
   and what to do about it.
 - **Accessibility:** controls need labels, dialogs need to work from the keyboard, and the mobile app is checked with
   VoiceOver and TalkBack in mind. The linter catches some of this.
+- **The web app's controls are shared components**, not class strings written out each time: `Button`, `IconButton`,
+  `TextButton`, `Field` and `TextInput`, `Select`, `Chip`, `Card`, `Notice`, `Segmented`, `Switch`, `Modal` and
+  `ModalHeader`, in `web/src/components/`. Colours that change in dark mode are tokens (`border-line`, `bg-surface`,
+  `text-muted`, and others, listed in `web/src/index.css`), so `border-line` rather than
+  `border-slate-200 dark:border-night-700`. If something new is needed in more than one place, add it there.
+- **Code the server, web app and phone app all need** goes in `shared/`: see `shared/README.md`.
 
 ## Pull requests
 

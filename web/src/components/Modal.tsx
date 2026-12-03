@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { CloseButton } from './Button.js';
+import { cx } from '../lib/cx.js';
 
 interface ModalProps {
   /** Closes it: Escape, a click on the dimmed area around it, or its own buttons. */
@@ -99,12 +101,40 @@ export function Modal({
         <div
           ref={panel}
           tabIndex={-1}
-          className={`pointer-events-auto w-full overflow-y-auto focus:outline-none border border-slate-200 bg-white shadow-2xl dark:border-night-700 dark:bg-night-850 ${
+          className={`pointer-events-auto w-full overflow-y-auto focus:outline-none border border-line bg-surface shadow-2xl ${
             align === 'sheet' ? 'max-h-[85dvh] rounded-t-2xl sm:rounded-2xl' : 'max-h-[calc(100dvh-2rem)] rounded-2xl'
           } ${className}`}>
           {children}
         </div>
       </div>
     </dialog>
+  );
+}
+
+interface ModalHeaderProps {
+  /** The heading's id: the same as the Modal's `labelledBy`. */
+  id: string;
+  title: ReactNode;
+  /** A line under the title: what it's for, or which step this is. */
+  subtitle?: ReactNode;
+  /** More below the subtitle, such as a count of what's been saved. */
+  children?: ReactNode;
+  onClose: () => void;
+  className?: string;
+}
+
+/** A dialog's title, with an optional line under it, and the close button. */
+export function ModalHeader({ id, title, subtitle, children, onClose, className }: ModalHeaderProps) {
+  return (
+    <div className={cx('flex items-start justify-between gap-3', className)}>
+      <div className="min-w-0">
+        <h3 id={id} className="text-base font-semibold">
+          {title}
+        </h3>
+        {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
+        {children}
+      </div>
+      <CloseButton onClick={onClose} />
+    </div>
   );
 }

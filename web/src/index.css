@@ -79,6 +79,50 @@
   --color-slate-950: #09090b;
 }
 
+/*
+ * The app's colours by role, each with its light and dark value, so a control says
+ * `border-line` instead of `border-slate-200 dark:border-night-700`. They work with every
+ * utility and variant: bg-, text-, border-, divide-, hover:, opacity (bg-surface/50).
+ *   line         borders and dividers          line-strong  a stronger or hovered border
+ *   surface      cards, the header, menus       field        text fields and inset panels
+ *   subtle       quiet fills (chips, icons)    raised       menus and popovers, above a surface
+ *   muted        secondary text                 soft         body text a step down
+ *   control      the text on buttons and controls
+ */
+@theme inline {
+  --color-line: var(--pb-line);
+  --color-line-strong: var(--pb-line-strong);
+  --color-surface: var(--pb-surface);
+  --color-field: var(--pb-field);
+  --color-subtle: var(--pb-subtle);
+  --color-raised: var(--pb-raised);
+  --color-muted: var(--pb-muted);
+  --color-soft: var(--pb-soft);
+  --color-control: var(--pb-control);
+}
+:root {
+  --pb-line: var(--color-slate-200);
+  --pb-line-strong: var(--color-slate-300);
+  --pb-surface: #ffffff;
+  --pb-field: var(--color-slate-50);
+  --pb-subtle: var(--color-slate-100);
+  --pb-raised: #ffffff;
+  --pb-muted: var(--color-slate-500);
+  --pb-soft: var(--color-slate-600);
+  --pb-control: var(--color-slate-700);
+}
+:root.dark {
+  --pb-line: var(--color-night-700);
+  --pb-line-strong: var(--color-night-600);
+  --pb-surface: var(--color-night-850);
+  --pb-field: var(--color-night-800);
+  --pb-subtle: var(--color-night-800);
+  --pb-raised: var(--color-night-750);
+  --pb-muted: var(--color-slate-400);
+  --pb-soft: var(--color-slate-300);
+  --pb-control: var(--color-slate-200);
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -119,6 +163,20 @@
   &:focus-within {
     border-color: var(--color-brand-500);
     box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-brand-500) 40%, transparent);
+  }
+}
+
+/*
+ * The keyboard ring below, for a label that wraps a hidden file input (Choose file): the input
+ * has the focus, so the label shows the ring for it.
+ */
+@utility focus-ring-within {
+  &:has(:focus-visible) {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+  .dark &:has(:focus-visible) {
+    outline-color: var(--color-brand-400);
   }
 }
 

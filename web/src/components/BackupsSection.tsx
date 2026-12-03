@@ -12,6 +12,9 @@ import { AlertCircle, Download, FileJson, FileSpreadsheet, FileArchive, HardDriv
 import { useState, type ReactNode } from 'react';
 import { api } from '../lib/api.js';
 import { ActionMenu } from './ActionMenu.js';
+import { Button, TextButton, buttonClass } from './Button.js';
+import { cardClass } from './Card.js';
+import { cx } from '../lib/cx.js';
 
 interface BackupsSectionProps {
   settings: SettingsResponse | null;
@@ -30,7 +33,7 @@ const FIRST = 5;
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 p-4 space-y-3">
+    <section className={cx(cardClass, 'p-4 space-y-3')}>
       <h4 className="text-sm font-semibold">{title}</h4>
       {children}
     </section>
@@ -146,26 +149,22 @@ export function BackupsSection({
   return (
     <div className="space-y-4">
       <Group title="Automatic backups">
-        <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+        <p className="text-soft leading-relaxed">
           {settings
             ? `${describeSchedule(settings.autoBackupCron)}, the server saves a backup and keeps the newest ${settings.autoBackupRetention}.`
             : 'The server saves a backup on a schedule.'}{' '}
-          <span className="text-slate-500 dark:text-slate-400">
+          <span className="text-muted">
             Change this with AUTO_BACKUP_CRON and AUTO_BACKUP_RETENTION on the container.
           </span>
         </p>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void backUpNow()}
-          className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+        <Button disabled={busy} onClick={() => void backUpNow()} variant="primary">
           <HardDrive className="w-3.5 h-3.5" /> {busy ? 'Backing up…' : 'Back up now'}
-        </button>
+        </Button>
 
         {listed.length === 0 ? (
-          <p className="text-slate-500 dark:text-slate-400">No backups yet.</p>
+          <p className="text-muted">No backups yet.</p>
         ) : (
-          <ul className="divide-y divide-slate-200 dark:divide-night-700 border-t border-slate-200 dark:border-night-700">
+          <ul className="divide-y divide-line border-t border-line">
             {shown.map((b) => {
               const size = formatSize(b.sizeBytes);
               return (
@@ -173,7 +172,7 @@ export function BackupsSection({
                   <div className="min-w-0">
                     <div className="text-sm font-medium">{formatWhen(b.createdAt)}</div>
                     {b.status === 'success' ? (
-                      <div className="text-slate-500 dark:text-slate-400">
+                      <div className="text-muted">
                         {b.kind === 'scheduled' ? 'Automatic' : 'Made by hand'}
                         {size ? ` · ${size}` : ''}
                       </div>
@@ -211,12 +210,9 @@ export function BackupsSection({
           </ul>
         )}
         {listed.length > FIRST && (
-          <button
-            type="button"
-            onClick={() => setShowAll((v) => !v)}
-            className="font-medium text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
+          <TextButton onClick={() => setShowAll((v) => !v)}>
             {showAll ? 'Show fewer' : `Show all ${listed.length}`}
-          </button>
+          </TextButton>
         )}
       </Group>
 
@@ -227,13 +223,13 @@ export function BackupsSection({
             <li key={d.href}>
               <a
                 href={d.href}
-                className="h-full flex flex-col gap-1 p-3 rounded-xl border border-slate-200 dark:border-night-700 hover:border-brand-500 hover:bg-brand-500/5">
+                className="h-full flex flex-col gap-1 p-3 rounded-xl border border-line hover:border-brand-500 hover:bg-brand-500/5">
                 <span className="flex items-center gap-2 text-sm font-medium">
                   <span className="text-brand-600 dark:text-brand-400">{d.icon}</span>
                   {d.title}
                   <span className="font-normal text-slate-400">{d.type}</span>
                 </span>
-                <span className="text-slate-500 dark:text-slate-400">{d.detail}</span>
+                <span className="text-muted">{d.detail}</span>
               </a>
             </li>
           ))}
@@ -243,11 +239,11 @@ export function BackupsSection({
       <Group title="Restore from a backup">
         {!importFile ? (
           <>
-            <p className="text-slate-600 dark:text-slate-300">
+            <p className="text-soft">
               Choose a Backup .json, or the vault.json inside a With photos .zip (photos aren’t brought back). You’ll
               see what it would change before anything is saved. A Spreadsheet .csv can’t be used here.
             </p>
-            <label className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+            <label className={`${buttonClass()} focus-ring-within`}>
               <Upload className="w-3.5 h-3.5" />
               <span>Choose file</span>
               <input
@@ -268,7 +264,7 @@ export function BackupsSection({
             <div className="text-sm">
               <span className="font-medium">{importFile.name}</span>
               {preview && (
-                <span className="text-slate-500 dark:text-slate-400">
+                <span className="text-muted">
                   {' '}
                   · {preview.totalInFile} {preview.totalInFile === 1 ? 'device' : 'devices'}
                 </span>
@@ -307,19 +303,12 @@ export function BackupsSection({
             )}
 
             <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={!preview}
-                onClick={() => void runImport()}
-                className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold cursor-pointer">
+              <Button disabled={!preview} onClick={() => void runImport()} variant="primary">
                 Restore
-              </button>
-              <button
-                type="button"
-                onClick={cancelImport}
-                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-night-700 font-medium cursor-pointer">
+              </Button>
+              <Button onClick={cancelImport} variant="secondary">
                 Cancel
-              </button>
+              </Button>
             </div>
           </div>
         )}

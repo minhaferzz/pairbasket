@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { inputClass } from '../src/components/Field.js';
 import { Select } from '../src/components/Select.js';
 
 describe('Select', () => {
@@ -14,8 +15,8 @@ describe('Select', () => {
     const select = screen.getByRole('combobox', { name: 'Status' });
     expect(select.tagName).toBe('SELECT');
     expect(select.className).toContain('appearance-none');
-    // Same inset as the text fields beside it, with area on the right for the chevron.
-    expect(select.className).toMatch(/\bpl-3\b/);
+    // The text fields' own look (border, fill, inset, focus), with room on the right for the chevron.
+    expect(select.className).toContain(inputClass());
     expect(select.className).toMatch(/\bpr-9\b/);
     expect(select.parentElement!.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
   });
