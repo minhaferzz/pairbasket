@@ -31,4 +31,6 @@ services:
       # Dashboards allowed to show PairBasket in an iframe (e.g. a Home Assistant panel)
       # - FRAME_ANCESTORS=http://homeassistant.local:8123
       # - TLS_SANS=IP:192.168.1.50,DNS:pairbasket.local
-      # - API_KEY=your-optional-mobile-bearer-token
+      # A fixed key for scripts and browsers (phones get their own). At least 20 random characters,
+      # e.g. from: openssl rand -base64 32. Or leave it out and use Generate key in Settings.
+      # - API_KEY=

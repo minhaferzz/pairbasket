@@ -45,6 +45,9 @@ function splitList(value: string | undefined): string[] {
  * The settings PairBasket couldn't make sense of. It refuses to start rather than guess: a
  * misspelt AUTH_MODE falling back to `none` would leave the vault open.
  */
+/** The shortest API_KEY the server starts with (a generated key is 35 characters). */
+export const MIN_API_KEY_LENGTH = 20;
+
 export class ConfigError extends Error {
   constructor(readonly problems: string[]) {
     super(`PairBasket can't start: fix these settings.\n${problems.map((p) => `  - ${p}`).join('\n')}`);
@@ -152,6 +155,16 @@ export function loadConfig(overrides: Partial<AppConfig> = {}, env: NodeJS.Proce
     }
     return entries;
   };
+  // A key typed into the environment has to be one nobody can guess: the server's proof for
+  // the phone app (/api/v1/auth/proof) is an HMAC keyed with it, and one answer is enough to try
+  // guesses offline. A generated key (Settings › API key) is 24 random bytes.
+  const apiKeyFromEnv = read('API_KEY');
+  if (apiKeyFromEnv !== undefined && apiKeyFromEnv.length < MIN_API_KEY_LENGTH) {
+    problems.push(
+      `API_KEY is ${apiKeyFromEnv.length} characters; it needs at least ${MIN_API_KEY_LENGTH}, random ones. Leave it unset and use Generate key in Settings › API key, or make one with: openssl rand -base64 32`
+    );
+  }
+
   const config: AppConfig = {
     port: overrides.port ?? port('PORT', 3000),
     autoTls: overrides.autoTls ?? bool('AUTO_TLS', false),
@@ -168,7 +181,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}, env: NodeJS.Proce
     trustedProxyIps: overrides.trustedProxyIps ?? trustedProxies(),
     allowedHosts: overrides.allowedHosts ?? splitList(env.ALLOWED_HOSTS),
     frameAncestors,
-    apiKey: overrides.apiKey ?? read('API_KEY'),
+    apiKey: overrides.apiKey ?? apiKeyFromEnv,
     autoJsonMirror: overrides.autoJsonMirror ?? bool('AUTO_JSON_MIRROR', true),
     dclLookupEnabled: overrides.dclLookupEnabled ?? bool('DCL_LOOKUP_ENABLED', true),
     debugErrors: overrides.debugErrors ?? bool('DEBUG_ERRORS', false),

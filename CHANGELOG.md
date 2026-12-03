@@ -50,3 +50,6 @@ The first public release, in preparation.
 - An unlock attempt with a key in non-ASCII characters no longer gets round the wrong-key limit (it was a server
   error, which wasn't counted).
 - A failed `vault.json` write no longer stops the server.
+- An `API_KEY` shorter than 20 characters stops the server from starting. The phone app's server check answers with
+  a proof keyed by it, and one answer is enough to try guesses offline, so a short key could be found. Keys made with
+  Generate key in Settings are long enough.
