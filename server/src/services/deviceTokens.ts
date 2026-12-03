@@ -117,8 +117,7 @@ export class DeviceTokenService {
     return (
       (
         this.sqlite.prepare('SELECT secret_hash AS hash FROM device_tokens WHERE id = ?').get(id) as
-          | { hash: string }
-          | undefined
+          { hash: string } | undefined
       )?.hash ?? null
     );
   }

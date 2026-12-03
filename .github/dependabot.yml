@@ -6,6 +6,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Matches the Node the server runs (Dockerfile, .nvmrc): moved with it, by hand.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -26,6 +30,12 @@ updates:
       - dependency-name: 'react-native-*'
       - dependency-name: '@react-native/*'
       - dependency-name: '@react-navigation/*'
+      # Majors the lint tooling doesn't support yet (eslint-plugin-react on ESLint 10,
+      # typescript-eslint on TypeScript 7). Lift these once it does.
+      - dependency-name: 'eslint'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -39,3 +49,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Node majors are moved by hand, to the next even (long-term support) release, together
+      # with .nvmrc, CI and @types/node. Odd releases are short-lived.
+      - dependency-name: 'node'
+        update-types: ['version-update:semver-major']
