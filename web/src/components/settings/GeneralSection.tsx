@@ -1,11 +1,10 @@
-import { useQueryClient } from '@tanstack/react-query';
 import type { ThemePreference } from '../../hooks/useTheme.js';
-import { api } from '../../lib/api.js';
 import { Card } from '../Card.js';
 import { Segmented } from '../Segmented.js';
 import { Switch } from '../Switch.js';
 import type { Banner } from './useBanner.js';
-import { keys, useServerSettings } from '../../lib/queries.js';
+import { useUpdateSettings } from '../../lib/mutations.js';
+import { useServerSettings } from '../../lib/queries.js';
 
 const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -23,7 +22,7 @@ export function GeneralSection({
   onThemeChange: (theme: ThemePreference) => void;
   banner: Banner;
 }) {
-  const queryClient = useQueryClient();
+  const updateSettings = useUpdateSettings();
   const { data: settings } = useServerSettings();
   return (
     // One list of settings, each a label on the left and its control on the right.
@@ -55,9 +54,10 @@ export function GeneralSection({
           <Switch
             label="Look up maker and model"
             checked={settings.dclLookupEnabled}
+            disabled={updateSettings.isPending}
             onChange={(checked) =>
               void banner.runAction('That setting couldn’t be saved', async () => {
-                queryClient.setQueryData(keys.settings, await api.updateSettings({ dclLookupEnabled: checked }));
+                await updateSettings.mutateAsync({ dclLookupEnabled: checked });
               })
             }
           />

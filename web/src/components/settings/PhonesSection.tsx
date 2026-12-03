@@ -1,7 +1,6 @@
 import type { PhoneKey } from '@pairbasket/shared';
 import { Smartphone } from 'lucide-react';
 import { usePairing } from '../../hooks/usePairing.js';
-import { api } from '../../lib/api.js';
 import { connectLink, isPhoneBrowser } from '../../lib/connectLink.js';
 import { Button, buttonClass } from '../Button.js';
 import { Panel } from '../Card.js';
@@ -9,8 +8,8 @@ import { useConfirm } from '../Confirm.js';
 import { CopyField } from '../CopyField.js';
 import { QrDisplay } from '../QrDisplay.js';
 import type { Banner } from './useBanner.js';
-import { useQueryClient } from '@tanstack/react-query';
-import { keys, usePhoneKeys } from '../../lib/queries.js';
+import { useDisconnectPhone } from '../../lib/mutations.js';
+import { usePhoneKeys } from '../../lib/queries.js';
 
 /**
  * Settings › Phones: the phones with a key of their own, Connect a phone (a one-time QR, or on
@@ -18,15 +17,10 @@ import { keys, usePhoneKeys } from '../../lib/queries.js';
  */
 export function PhonesSection({ banner }: { banner: Banner }) {
   const confirm = useConfirm();
-  const queryClient = useQueryClient();
   // None for a server from before phone keys (its list fails).
   const phones = usePhoneKeys().data ?? null;
-  const setPhones = (list: PhoneKey[]) => queryClient.setQueryData(keys.phoneKeys, list);
-  const pairing = usePairing({
-    phones,
-    onPhones: setPhones,
-    onConnected: (name) => banner.setMessage(`${name} is connected.`),
-  });
+  const disconnectPhone = useDisconnectPhone();
+  const pairing = usePairing({ onConnected: (name) => banner.setMessage(`${name} is connected.`) });
   const origin = window.location.origin;
   const qr = pairing.code ? JSON.stringify({ serverUrl: origin, apiKey: pairing.code }) : null;
   // On a phone, the QR can't be scanned by the phone showing it: the app opens from a link instead.
@@ -41,8 +35,7 @@ export function PhonesSection({ banner }: { banner: Banner }) {
     });
     if (!confirmed) return;
     void banner.runAction('Could not disconnect the phone', async () => {
-      await api.revokePhoneKey(phone.id);
-      setPhones((phones ?? []).filter((p) => p.id !== phone.id));
+      await disconnectPhone.mutateAsync(phone.id);
       banner.setMessage(`${phone.name} was disconnected.`);
     });
   };

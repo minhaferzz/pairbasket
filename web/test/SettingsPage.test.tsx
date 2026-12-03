@@ -16,6 +16,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       listPhoneKeys: vi.fn(),
       createPairing: vi.fn(),
       endPairing: vi.fn(),
+      revokePhoneKey: vi.fn(),
       restoreDevices: vi.fn(),
       purgeTrashedDevice: vi.fn(),
       emptyTrash: vi.fn(),
@@ -505,6 +506,32 @@ describe('Settings · Phones', () => {
     await user.click(screen.getByRole('button', { name: 'Copy code' }));
     expect(writeText).toHaveBeenLastCalledWith(CODE);
     expect(screen.getByRole('button', { name: 'Copy code' }).textContent).toBe('Copied');
+  });
+
+  const pixel = { id: 'k1', name: 'Pixel 9', createdAt: '2026-12-01T10:00:00Z', lastUsedAt: null };
+
+  it('shows the phone that uses the QR, and closes the QR', async () => {
+    await showQr();
+    // The phones are read again every 2 s while the QR is up; this time the phone is there.
+    vi.mocked(api.listPhoneKeys).mockResolvedValue([pixel]);
+    expect(await screen.findByText('Pixel 9 is connected.', {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText('Waiting for the phone…')).toBeNull();
+    expect(screen.getByText('Pixel 9')).toBeTruthy();
+    // Its code was spent by the phone, so it isn't ended.
+    expect(api.endPairing).not.toHaveBeenCalled();
+  });
+
+  it('Disconnect asks first, then takes the phone off the list', async () => {
+    vi.mocked(api.listPhoneKeys).mockResolvedValue([pixel]);
+    vi.mocked(api.revokePhoneKey).mockResolvedValue({ ok: true } as never);
+    const { user } = renderSettings();
+    await user.click(nav().getByRole('button', { name: /^Phones/ }));
+    await user.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    expect(await answer(user, 'Disconnect')).toMatch(/stops syncing/);
+
+    expect(api.revokePhoneKey).toHaveBeenCalledWith('k1');
+    expect(await screen.findByText('Pixel 9 was disconnected.')).toBeTruthy();
+    expect(screen.getByText('No phones connected yet.')).toBeTruthy();
   });
 
   it('Cancel closes the QR and ends its code on the server', async () => {

@@ -63,8 +63,12 @@ export const useTags = () => useQuery({ queryKey: keys.tags, queryFn: api.listTa
 export const useTrash = () => useQuery({ queryKey: keys.trash, queryFn: api.listTrash });
 export const useServerSettings = () => useQuery({ queryKey: keys.settings, queryFn: api.getSettings });
 export const useBackups = () => useQuery({ queryKey: keys.backups, queryFn: api.listBackups });
-/** A server from before phone keys has no list: the query fails, and Phones shows none. */
-export const usePhoneKeys = () => useQuery({ queryKey: keys.phoneKeys, queryFn: api.listPhoneKeys });
+/**
+ * A server from before phone keys has no list: the query fails, and Phones shows none.
+ * `pollEvery` reads it again on a timer (in ms), while waiting for a phone to connect.
+ */
+export const usePhoneKeys = ({ pollEvery = false }: { pollEvery?: number | false } = {}) =>
+  useQuery({ queryKey: keys.phoneKeys, queryFn: api.listPhoneKeys, refetchInterval: pollEvery });
 
 /** The same empty list each time, so a memo over a list still loading holds. */
 const NONE: never[] = [];

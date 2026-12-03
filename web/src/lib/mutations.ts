@@ -1,8 +1,8 @@
-import type { ExportBundle } from '@pairbasket/shared';
-import { useMutation } from '@tanstack/react-query';
+import type { ExportBundle, PhoneKey } from '@pairbasket/shared';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.js';
 import { resizeImageForUpload } from './qrScanner.js';
-import type { Change } from './queries.js';
+import { keys, type Change } from './queries.js';
 
 /**
  * Every change the web app makes to the vault, each saying which lists it touches. The query
@@ -83,3 +83,22 @@ export const useRestoreBackup = () =>
   useSave('vault', ({ bundle, strategy }: { bundle: ExportBundle; strategy: 'skip' | 'overwrite' }) =>
     api.importBundle(bundle, { dryRun: false, strategy })
   );
+
+// The server's settings and its phones: the answer is the new state, so it goes straight into
+// the cache instead of being read again.
+/** Settings › General's lookup switch, and making or rotating the API key (the answer shows it, once). */
+export function useUpdateSettings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: Parameters<typeof api.updateSettings>[0]) => api.updateSettings(changes),
+    onSuccess: (settings) => client.setQueryData(keys.settings, settings),
+  });
+}
+export function useDisconnectPhone() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.revokePhoneKey(id),
+    onSuccess: (_answer, id) =>
+      client.setQueryData<PhoneKey[]>(keys.phoneKeys, (phones) => phones?.filter((p) => p.id !== id)),
+  });
+}
