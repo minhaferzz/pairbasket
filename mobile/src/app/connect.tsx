@@ -11,7 +11,7 @@ import { Scanner } from '@/components/Scanner';
 import { Button } from '@/components/ui';
 import { NetworkError, normalizeServerUrl, parseConnectionLink, parseConnectionQr, type Connection } from '@/lib/api';
 import { type Colors, useStyles, useTheme } from '@/theme';
-import { useVault, type ConnectPlan } from '@/vault';
+import { useSyncStatus, useVault, type ConnectPlan } from '@/vault';
 
 type ReviewTone = 'accent' | 'amber';
 
@@ -80,7 +80,8 @@ export default function ConnectScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const router = useRouter();
-  const { prepareConnect, connect, cancelConnect, snapshot, connection: current, revoked } = useVault();
+  const { prepareConnect, connect, cancelConnect, snapshot, connection: current } = useVault();
+  const { revoked } = useSyncStatus();
   // A phone disconnected in the web app can connect again; one that's connected can't.
   const connection = revoked ? null : current;
   // Devices saved on this phone before connecting: they're merged with the server's.

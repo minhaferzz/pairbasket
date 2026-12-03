@@ -1,0 +1,134 @@
+import { ApiClientError } from '@pairbasket/shared';
+
+import { NetworkError, type Api } from './api';
+import type { LocalVault } from './localVault';
+import type { PhotoTransport } from './photos';
+import { KeyRevokedError, OutdatedServerError, transportFor, type ServerSession } from './serverSession';
+
+/** A change is synced this long after it's made, so a burst of edits goes in one push. */
+export const SYNC_DELAY_MS = 2000;
+
+/** A sync failure in words for Settings and the device list. */
+export function describeSyncError(err: unknown): string {
+  if (err instanceof NetworkError)
+    return 'Couldn’t reach PairBasket. Changes are saved on this phone and will sync later.';
+  if (err instanceof ApiClientError && err.code === 'KEY_REVOKED') return new KeyRevokedError().message;
+  if (err instanceof ApiClientError && err.status === 401) {
+    return 'PairBasket didn’t accept this phone’s key. Connect again with a fresh QR from the web app.';
+  }
+  // A server from before sync has no sync endpoints.
+  if (err instanceof ApiClientError && err.status === 404) return new OutdatedServerError().message;
+  return err instanceof Error ? err.message : 'Sync failed.';
+}
+
+export interface SyncStatus {
+  syncing: boolean;
+  lastSyncError: string | null;
+  /** When the last sync finished (phone clock). */
+  lastSyncedAt: string | null;
+}
+
+export interface SyncDeps {
+  local: LocalVault;
+  session: ServerSession;
+  photoTransport: (api: Api) => PhotoTransport;
+  /** The vault changed (records arrived, or Trash emptied): show it. */
+  onVaultChanged: () => void;
+  delayMs?: number;
+  now?: () => Date;
+}
+
+/**
+ * Runs syncs with the server: one at a time, with a request during a run making it go round
+ * once more; a change syncs SYNC_DELAY_MS after it's made, so a burst of edits goes together.
+ * Each run finds the server afresh, swaps a main key for this phone's own, pushes and pulls the
+ * vault, then the photos. Without a server it only empties expired Trash.
+ */
+export class SyncController {
+  private current: SyncStatus = { syncing: false, lastSyncError: null, lastSyncedAt: null };
+  private readonly listeners = new Set<() => void>();
+  private running = false;
+  private again = false;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(private readonly deps: SyncDeps) {}
+
+  get status(): SyncStatus {
+    return this.current;
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private set(change: Partial<SyncStatus>): void {
+    this.current = { ...this.current, ...change };
+    this.listeners.forEach((l) => l());
+  }
+
+  /** Pushes what's waiting and pulls what changed. `full` pulls everything again (after a restore). */
+  async run(options: { full?: boolean } = {}): Promise<void> {
+    const { local, session } = this.deps;
+    if (!session.connection) {
+      // Nothing to sync with; Trash still empties on schedule.
+      if (local.purgeExpired()) this.deps.onVaultChanged();
+      return;
+    }
+    if (this.running) {
+      this.again = true;
+      return;
+    }
+    this.running = true;
+    this.set({ syncing: true });
+    try {
+      do {
+        this.again = false;
+        const api = await session.ensurePhoneKey(await session.api({ fresh: true }));
+        const summary = await local.sync.run(transportFor(api), options);
+        session.markReached();
+        // Connected before vault ids: learn it now, for connecting again later.
+        if (!local.sync.vaultId) local.sync.vaultId = (await api.getMeta()).vaultId;
+        // Photos after the vault, so new devices are on the server before their photos.
+        this.deps.onVaultChanged();
+        await local.photos.sync(this.deps.photoTransport(api));
+        const refused = summary.refused;
+        this.set({
+          lastSyncedAt: (this.deps.now?.() ?? new Date()).toISOString(),
+          lastSyncError: refused.length
+            ? `${refused.length === 1 ? 'A change' : `${refused.length} changes`} couldn’t be saved on PairBasket, so its version was kept: ${refused[0]}`
+            : null,
+        });
+        this.deps.onVaultChanged();
+      } while (this.again);
+    } catch (err) {
+      session.markFailed(err);
+      this.set({ lastSyncError: describeSyncError(err) });
+      this.deps.onVaultChanged();
+    } finally {
+      this.running = false;
+      this.set({ syncing: false });
+    }
+  }
+
+  /** Syncs a moment after a change, so a burst of edits goes together. */
+  schedule(): void {
+    if (!this.deps.session.connection) return;
+    this.cancel();
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      void this.run();
+    }, this.deps.delayMs ?? SYNC_DELAY_MS);
+  }
+
+  /** Drops a sync scheduled for a change. */
+  cancel(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  /** Forgets the last sync: after connecting to a server, or disconnecting. */
+  reset({ keepLastSynced = false }: { keepLastSynced?: boolean } = {}): void {
+    this.set({ lastSyncError: null, ...(keepLastSynced ? {} : { lastSyncedAt: null }) });
+  }
+}

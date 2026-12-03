@@ -5,6 +5,11 @@ This is an Expo/React Native mobile application. Prioritize mobile-first pattern
 - **The vault runs on the phone.** It's the shared `VaultStore` from `../shared/src/vault/`, over expo-sqlite
   (`src/lib/localDb.ts`, `src/lib/localVault.ts`). A server is optional and only syncs (`src/lib/syncEngine.ts`).
   Change vault rules in `shared/`, not here.
+- **`src/vault.tsx` only wires things up** for React. The server link (connecting, keys, addresses) is
+  `src/lib/serverSession.ts`, sync runs are `src/lib/syncController.ts`, and what screens can do is
+  `src/lib/vaultActions.ts`, all plain TypeScript. `test/vaultSession.test.ts` drives them against a server in memory.
+  Screens read the vault and actions with `useVault()`, and sync status with `useSyncStatus()`, so only screens that
+  show sync status re-render on each sync.
 - **Build `shared` first** (`npm run build --workspace=shared` from the repo root): the app bundles its `dist/`.
 - **Metro** (`metro.config.js`) turns off hierarchical lookup on purpose and falls back to a package's own
   nested `node_modules`. Read the comments there before changing it.
