@@ -11,7 +11,7 @@ import { useLock } from '@/components/AppLock';
 import { Button, Row, Section } from '@/components/ui';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import type { ThemePreference } from '@/lib/storage';
-import { useVault } from '@/vault';
+import { useSyncStatus, useVault } from '@/vault';
 
 /** Where PairBasket's source lives (also in the web app, README and store listing). */
 function when(iso: string | null): string {
@@ -27,24 +27,9 @@ export default function SettingsScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const router = useRouter();
-  const {
-    mode,
-    connection,
-    route,
-    online,
-    snapshot,
-    pendingChanges,
-    lastSyncedAt,
-    syncing,
-    sync,
-    disconnect,
-    setAddress,
-    lastSyncError,
-    revoked,
-    phoneLookup,
-    setPhoneLookup,
-    listBackups,
-  } = useVault();
+  const { mode, connection, snapshot, sync, disconnect, setAddress, phoneLookup, setPhoneLookup, listBackups } =
+    useVault();
+  const { route, online, pendingChanges, lastSyncedAt, syncing, lastSyncError, revoked } = useSyncStatus();
   // The server's backups that can be restored from, for the count beside Backups. Fetched
   // each time Settings shows; none without a server, or while it can't be reached.
   const [backupCount, setBackupCount] = useState<number | null>(null);

@@ -31,7 +31,7 @@ import { onIncompleteReview } from '@/lib/scanSeveral';
 import { idsParam, onSelectionEnded } from '@/lib/selection';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { FirstRun } from '@/components/FirstRun';
-import { useVault } from '@/vault';
+import { useSyncStatus, useVault } from '@/vault';
 
 type Item = { key: string; data: CardData; open: () => void; longPress?: () => void; selected?: boolean };
 
@@ -39,7 +39,8 @@ export default function DevicesScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const router = useRouter();
-  const { snapshot, syncing, sync, lastSyncError, bulkDelete, restoreDevices } = useVault();
+  const { snapshot, sync, bulkDelete, restoreDevices } = useVault();
+  const { syncing, lastSyncError } = useSyncStatus();
   const [criteria, setCriteria] = useState<Criteria>(NO_CRITERIA);
   const [sortBy, setSortBy] = useState<SortBy>('updated');
   const [sheetOpen, setSheetOpen] = useState(false);
