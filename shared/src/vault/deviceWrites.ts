@@ -1,0 +1,248 @@
+import { parsePairingInput, type ParsedPairingCode } from '../codes.js';
+import {
+  CreateDeviceSchema,
+  MAX_CODES_PER_DEVICE,
+  PairingCodeInputSchema,
+  UpdateDeviceSchema,
+  type Device,
+  type PairingCodeInput,
+} from '../schemas.js';
+import { assertDistinct, isForeignKeyError, matterIdentity, parseCodeInputs, reparse } from './codeRules.js';
+import { VaultError, duplicateError, invalidReferenceError } from './errors.js';
+import { type SqlValue } from './sql.js';
+import { DeviceReadStore } from './deviceReads.js';
+import { trimOrNull, parseCodes } from './storeBase.js';
+import type { CreateDeviceInput, UpdateDeviceInput, BulkUpdateInput } from './storeTypes.js';
+
+/** Creating and changing devices: their fields, codes, photos and bulk edits. */
+export abstract class DeviceWriteStore extends DeviceReadStore {
+  // ---------------------------------------------------------------- changing devices
+
+  /**
+   * Saves a new device. `lookup` is the maker and model found for its Matter vendor and
+   * product id (see `lookupIdsFor`); typed values win over it. `id` keeps an id made elsewhere.
+   */
+  createDevice(
+    input: CreateDeviceInput,
+    opts: { id?: string; lookup?: { vendorName: string | null; productName: string | null } | null } = {}
+  ): Device {
+    const body = CreateDeviceSchema.parse(input);
+    const codes = parseCodes(() => parseCodeInputs(body.codes));
+
+    const dupId = this.findBlockingOwner(codes);
+    if (dupId) throw duplicateError(dupId);
+    this.assertReferences(body.areaId, body.categoryId);
+
+    const { vendorId, productId, serialNumber: codeSerial } = matterIdentity(codes);
+    const id = opts.id ?? this.newId();
+    const now = this.now();
+
+    this.guardDuplicates(codes, undefined, () => {
+      this.db.run(
+        `INSERT INTO devices (
+          id, name, vendor_id, product_id,
+          category_id, area_id, location_detail, manufacturer, model, serial_number,
+          status, is_favorite, notes, purchase_date, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id,
+        trimOrNull(body.name),
+        vendorId,
+        productId,
+        body.categoryId ?? null,
+        body.areaId ?? null,
+        trimOrNull(body.locationDetail),
+        trimOrNull(body.manufacturer) ?? opts.lookup?.vendorName ?? null,
+        trimOrNull(body.model) ?? opts.lookup?.productName ?? null,
+        trimOrNull(body.serialNumber) ?? codeSerial,
+        body.status,
+        body.isFavorite ? 1 : 0,
+        body.notes ?? null,
+        body.purchaseDate ?? null,
+        now,
+        now
+      );
+      this.insertCodes(id, codes, 0, now);
+      this.setDeviceTags(id, body.tagNames);
+    });
+    return this.getDevice(id)!;
+  }
+
+  /**
+   * Edits a device. `includeDeleted` lets sync edit a device in Trash (it stays there); the
+   * apps only ever edit live ones.
+   */
+  updateDevice(id: string, input: UpdateDeviceInput, opts: { includeDeleted?: boolean } = {}): Device {
+    const existing = this.requireDevice(id, opts);
+    const body = UpdateDeviceSchema.parse(input);
+
+    // `codes` is the device's full new set: kept codes by id, new ones by payload.
+    const newCodes: ParsedPairingCode[] = [];
+    let keptIds: string[] | null = null;
+    if (body.codes !== undefined) {
+      const existingIds = new Set(existing.codes.map((code) => code.id));
+      keptIds = [];
+      for (const entry of body.codes) {
+        if ('id' in entry) {
+          if (!existingIds.has(entry.id)) {
+            throw new VaultError('NOT_FOUND', 'That code is not on this device', { codeId: entry.id });
+          }
+          keptIds.push(entry.id);
+        } else {
+          newCodes.push(parseCodes(() => parsePairingInput(entry.payload, entry.protocol)));
+        }
+      }
+      // The same code twice, among new codes or a new copy of a kept one.
+      const kept = existing.codes.filter((code) => keptIds!.includes(code.id));
+      parseCodes(() => assertDistinct([...kept, ...newCodes]));
+    }
+
+    this.assertReferences(body.areaId, body.categoryId);
+    const dupId = this.findBlockingOwner(newCodes, id);
+    if (dupId) throw duplicateError(dupId);
+
+    // The Matter vendor/product id follow the codes when they change.
+    let { vendorId, productId } = existing;
+    if (keptIds) {
+      const kept = parseCodes(() => existing.codes.filter((code) => keptIds!.includes(code.id)).map(reparse));
+      ({ vendorId, productId } = matterIdentity([...kept, ...newCodes]));
+    }
+
+    const pick = <K extends keyof typeof body>(key: K, current: unknown) =>
+      body[key] !== undefined ? body[key] : current;
+    const now = this.after(existing.updatedAt);
+    this.guardDuplicates(newCodes, id, () => {
+      this.db.run(
+        `UPDATE devices SET
+          name = ?, vendor_id = ?, product_id = ?,
+          category_id = ?, area_id = ?, location_detail = ?, manufacturer = ?, model = ?,
+          serial_number = ?, status = ?, is_favorite = ?, notes = ?, purchase_date = ?, updated_at = ?
+        WHERE id = ?`,
+        body.name !== undefined ? trimOrNull(body.name) : existing.name,
+        vendorId,
+        productId,
+        pick('categoryId', existing.categoryId) as string | null,
+        pick('areaId', existing.areaId) as string | null,
+        body.locationDetail !== undefined ? trimOrNull(body.locationDetail) : existing.locationDetail,
+        body.manufacturer !== undefined ? trimOrNull(body.manufacturer) : existing.manufacturer,
+        body.model !== undefined ? trimOrNull(body.model) : existing.model,
+        body.serialNumber !== undefined ? trimOrNull(body.serialNumber) : existing.serialNumber,
+        body.status ?? existing.status,
+        (body.isFavorite ?? existing.isFavorite) ? 1 : 0,
+        pick('notes', existing.notes) as string | null,
+        pick('purchaseDate', existing.purchaseDate) as string | null,
+        now,
+        id
+      );
+      if (keptIds) {
+        for (const code of existing.codes.filter((c) => !keptIds!.includes(c.id))) {
+          this.db.run('DELETE FROM pairing_codes WHERE id = ? AND device_id = ?', code.id, id);
+        }
+        // Kept codes take the order the client sent; new ones follow.
+        keptIds.forEach((codeId, i) => this.db.run('UPDATE pairing_codes SET sort_order = ? WHERE id = ?', i, codeId));
+        this.insertCodes(id, newCodes, keptIds.length, now);
+      }
+      if (body.tagNames !== undefined) this.setDeviceTags(id, body.tagNames);
+    });
+    return this.getDevice(id, opts)!;
+  }
+
+  /** Adds one code to a device (the Re-pair view's "Add a code"). */
+  addCode(id: string, input: PairingCodeInput): Device {
+    const existing = this.requireDevice(id);
+    if (existing.codes.length >= MAX_CODES_PER_DEVICE) {
+      throw new VaultError('TOO_MANY_CODES', `A device can hold up to ${MAX_CODES_PER_DEVICE} codes.`);
+    }
+    const { payload, protocol } = PairingCodeInputSchema.parse(input);
+    const code = parseCodes(() => parsePairingInput(payload, protocol));
+    // Here the device itself counts too: the same code twice on one device is a mistake.
+    const owner = this.findCodeOwner(code);
+    if (owner?.blocking || (owner && owner.deviceId === id)) throw duplicateError(owner.deviceId);
+
+    const now = this.after(existing.updatedAt);
+    this.guardDuplicates([code], undefined, () => {
+      this.insertCodes(id, [code], existing.codes.length, now);
+      if (existing.vendorId == null && code.protocol === 'matter') {
+        const { vendorId, productId } = matterIdentity([code]);
+        this.db.run('UPDATE devices SET vendor_id = ?, product_id = ? WHERE id = ?', vendorId, productId, id);
+      }
+      this.db.run('UPDATE devices SET updated_at = ? WHERE id = ?', now, id);
+    });
+    return this.getDevice(id)!;
+  }
+
+  /** Removes one code. A device keeps at least one: delete the device instead. */
+  removeCode(id: string, codeId: string): Device {
+    const existing = this.requireDevice(id);
+    if (!existing.codes.some((code) => code.id === codeId)) {
+      throw new VaultError('NOT_FOUND', 'That code is not on this device');
+    }
+    if (existing.codes.length === 1) {
+      throw new VaultError('LAST_CODE', 'A device needs at least one code. Delete the device instead.');
+    }
+    const now = this.after(existing.updatedAt);
+    this.db.transaction(() => {
+      this.db.run('DELETE FROM pairing_codes WHERE id = ? AND device_id = ?', codeId, id);
+      const { vendorId, productId } = matterIdentity(existing.codes.filter((c) => c.id !== codeId).map(reparse));
+      this.db.run(
+        'UPDATE devices SET vendor_id = ?, product_id = ?, updated_at = ? WHERE id = ?',
+        vendorId,
+        productId,
+        now,
+        id
+      );
+    });
+    return this.getDevice(id)!;
+  }
+
+  /** Sets a device's photo path (null removes it). Returns the path it replaced. */
+  setPhotoPath(id: string, kind: 'sticker' | 'device', path: string | null): string | null {
+    const existing = this.requireDevice(id);
+    const col = kind === 'sticker' ? 'sticker_image_path' : 'device_image_path';
+    this.db.run(`UPDATE devices SET ${col} = ?, updated_at = ? WHERE id = ?`, path, this.after(existing.updatedAt), id);
+    return kind === 'sticker' ? existing.stickerImagePath : existing.deviceImagePath;
+  }
+
+  /** Area, category or status for several devices, and tags added to them. Returns how many changed. */
+  bulkUpdate(ids: string[], changes: BulkUpdateInput): number {
+    this.assertReferences(changes.areaId, changes.categoryId);
+    const sets = ['updated_at = ?'];
+    const values: SqlValue[] = [this.now()];
+    if (changes.areaId !== undefined) {
+      sets.push('area_id = ?');
+      values.push(changes.areaId);
+    }
+    if (changes.categoryId !== undefined) {
+      sets.push('category_id = ?');
+      values.push(changes.categoryId);
+    }
+    if (changes.status !== undefined) {
+      sets.push('status = ?');
+      values.push(changes.status);
+    }
+    const tagNames = [...new Set((changes.addTags ?? []).map((t) => t.trim()).filter(Boolean))];
+
+    try {
+      return this.db.transaction(() => {
+        const tagIds = tagNames.map((name) => this.tagIdFor(name));
+        let updated = 0;
+        for (const id of ids) {
+          if (!this.db.get('SELECT id FROM devices WHERE id = ? AND deleted_at IS NULL', id)) continue;
+          this.db.run(`UPDATE devices SET ${sets.join(', ')} WHERE id = ?`, ...values, id);
+          for (const tid of tagIds) {
+            this.db.run('INSERT OR IGNORE INTO device_tags (device_id, tag_id) VALUES (?, ?)', id, tid);
+          }
+          updated++;
+        }
+        return updated;
+      });
+    } catch (err) {
+      // An area or category deleted between the check and the write.
+      if (isForeignKeyError(err)) {
+        throw changes.areaId
+          ? invalidReferenceError('areaId', changes.areaId)
+          : invalidReferenceError('categoryId', changes.categoryId ?? '');
+      }
+      throw err;
+    }
+  }
+}
