@@ -306,27 +306,23 @@ export class SyncService {
 
       const records: SyncRecord[] = [
         ...this.store.getDevices(ids('device')).map((d) => deviceRecord(d, this.seqOf('devices', d.id))),
-        ...this.rows('areas', ids('area')).map(
-          (r): SyncRecord => ({
-            kind: 'area',
-            id: r.id,
-            seq: r.seq,
-            name: r.name,
-            floor: r.floor ?? null,
-            icon: r.icon ?? null,
-            sortOrder: r.sort_order,
-          })
-        ),
-        ...this.rows('categories', ids('category')).map(
-          (r): SyncRecord => ({
-            kind: 'category',
-            id: r.id,
-            seq: r.seq,
-            name: r.name,
-            icon: r.icon ?? null,
-            color: r.color ?? null,
-          })
-        ),
+        ...this.rows('areas', ids('area')).map((r): SyncRecord => ({
+          kind: 'area',
+          id: r.id,
+          seq: r.seq,
+          name: r.name,
+          floor: r.floor ?? null,
+          icon: r.icon ?? null,
+          sortOrder: r.sort_order,
+        })),
+        ...this.rows('categories', ids('category')).map((r): SyncRecord => ({
+          kind: 'category',
+          id: r.id,
+          seq: r.seq,
+          name: r.name,
+          icon: r.icon ?? null,
+          color: r.color ?? null,
+        })),
         ...this.rows('tags', ids('tag')).map((r): SyncRecord => ({ kind: 'tag', id: r.id, seq: r.seq, name: r.name })),
       ].sort((a, b) => a.seq - b.seq);
 
