@@ -15,7 +15,8 @@ export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-brand-600 text-white hover:bg-brand-700',
-  secondary: 'border border-line bg-field text-control hover:border-line-strong',
+  // Raised, with a stronger border: it stands out on a card, a dialog or a panel alike.
+  secondary: 'border border-line-strong bg-raised text-control hover:bg-raised-hover',
   danger: 'bg-red-600 text-white hover:bg-red-700',
   'danger-soft': 'bg-red-600/10 text-red-600 hover:bg-red-600/20 dark:text-red-400',
   dashed: 'border border-dashed border-line-strong text-control hover:border-brand-500',

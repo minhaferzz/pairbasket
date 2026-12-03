@@ -53,9 +53,9 @@ export default tseslint.config(
             message: 'Use the line-strong token (border-line-strong) instead of a light/dark pair.',
           },
           {
-            classes: 'bg-night-(750|800|850)',
+            classes: 'bg-night-(650|750|800|850)',
             message:
-              'Use a surface token instead of a light/dark pair: bg-surface (cards), bg-field (fields, inset panels), bg-subtle (quiet fills) or bg-raised (menus).',
+              'Use a surface token instead of a light/dark pair: bg-surface (cards), bg-field (fields, inset panels), bg-subtle (quiet fills), bg-raised (menus, secondary buttons) or bg-raised-hover.',
           },
           {
             classes: 'text-slate-(200|300|400)',

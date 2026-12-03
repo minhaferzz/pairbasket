@@ -85,7 +85,8 @@
  * utility and variant: bg-, text-, border-, divide-, hover:, opacity (bg-surface/50).
  *   line         borders and dividers          line-strong  a stronger or hovered border
  *   surface      cards, the header, menus       field        text fields and inset panels
- *   subtle       quiet fills (chips, icons)    raised       menus and popovers, above a surface
+ *   subtle       quiet fills (chips, icons)    raised       above whatever is behind it: menus,
+ *                                               secondary buttons (raised-hover when hovered)
  *   muted        secondary text                 soft         body text a step down
  *   control      the text on buttons and controls
  */
@@ -96,6 +97,7 @@
   --color-field: var(--pb-field);
   --color-subtle: var(--pb-subtle);
   --color-raised: var(--pb-raised);
+  --color-raised-hover: var(--pb-raised-hover);
   --color-muted: var(--pb-muted);
   --color-soft: var(--pb-soft);
   --color-control: var(--pb-control);
@@ -107,6 +109,7 @@
   --pb-field: var(--color-slate-50);
   --pb-subtle: var(--color-slate-100);
   --pb-raised: #ffffff;
+  --pb-raised-hover: var(--color-slate-100);
   --pb-muted: var(--color-slate-500);
   --pb-soft: var(--color-slate-600);
   --pb-control: var(--color-slate-700);
@@ -118,6 +121,7 @@
   --pb-field: var(--color-night-800);
   --pb-subtle: var(--color-night-800);
   --pb-raised: var(--color-night-750);
+  --pb-raised-hover: var(--color-night-650);
   --pb-muted: var(--color-slate-400);
   --pb-soft: var(--color-slate-300);
   --pb-control: var(--color-slate-200);

@@ -78,7 +78,7 @@ export function ActionMenu({
   }, [open]);
 
   const itemClass = (separated?: boolean) =>
-    `block w-full px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-night-650 cursor-pointer ${
+    `block w-full px-3 py-2 text-left hover:bg-raised-hover cursor-pointer ${
       separated ? 'border-t border-line-strong' : ''
     }`;
   const body = (item: ActionMenuItem) => (

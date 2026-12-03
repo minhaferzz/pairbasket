@@ -666,7 +666,7 @@ function AppContent() {
               className={`p-2 rounded-lg border hover:opacity-90 cursor-pointer ${
                 settingsView
                   ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-                  : 'border-line bg-subtle'
+                  : 'border-line-strong bg-raised hover:bg-raised-hover'
               }`}
               title="Settings: areas, backups, Trash, the mobile app, appearance"
               aria-label="Settings">
