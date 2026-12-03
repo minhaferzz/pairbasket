@@ -83,6 +83,15 @@ describe('loadConfig', () => {
       expect(problems.join('\n')).toContain(`"${bad}"`);
   });
 
+  it('refuses an API_KEY short enough to guess', () => {
+    const problems = problemsOf({ API_KEY: 'hunter2' });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/API_KEY is 7 characters; it needs at least 20/);
+    // Long enough, and not set at all, are both fine.
+    expect(problemsOf({ API_KEY: 'pb_' + 'x'.repeat(17) })).toEqual([]);
+    expect(problemsOf({})).toEqual([]);
+  });
+
   it('lists every problem at once', () => {
     const err = (() => {
       try {
