@@ -47,6 +47,8 @@ import { useTheme } from './hooks/useTheme.js';
 import { UnlockScreen } from './components/UnlockScreen.js';
 import { ApiClientError, api, setUnauthorizedHandler } from './lib/api.js';
 import { useSettingsRoute } from './lib/settingsRoute.js';
+import { ConfirmProvider, useConfirm } from './components/Confirm.js';
+import { ToolbarButton, ToolbarSelect } from './components/ToolbarControl.js';
 import {
   canSwitchToHttps,
   consumeScanParam,
@@ -72,7 +74,17 @@ type Notice = {
   undoIds?: string[];
 };
 
+/** The app, with the confirmation dialogs its screens ask for. */
 export function App() {
+  return (
+    <ConfirmProvider>
+      <AppContent />
+    </ConfirmProvider>
+  );
+}
+
+function AppContent() {
+  const confirm = useConfirm();
   const { preference, setPreference } = useTheme();
   const [meta, setMeta] = useState<MetaResponse | null>(null);
   const [devices, setDevices] = useState<Device[]>([]);
@@ -494,14 +506,24 @@ export function App() {
     const targets = selectedDevices;
     if (targets.length === 0) return;
 
-    const shown = targets.slice(0, 5).map((d) => `  • ${describeDevice(d)}`);
-    const rest = targets.length > shown.length ? `\n  …and ${targets.length - shown.length} more` : '';
+    const shown = targets.slice(0, 5);
     const retention = meta?.trashRetentionDays ?? 30;
-    const confirmed = window.confirm(
-      `Move ${targets.length} device${targets.length === 1 ? '' : 's'} to Trash?\n\n` +
-        `${shown.join('\n')}${rest}\n\n` +
-        `You can restore them from Settings → Trash for ${retention} days. After that they are deleted for good.`
-    );
+    const confirmed = await confirm({
+      title: `Move ${targets.length} device${targets.length === 1 ? '' : 's'} to Trash?`,
+      message: (
+        <>
+          <ul className="list-disc pl-5">
+            {shown.map((d) => (
+              <li key={d.id}>{describeDevice(d)}</li>
+            ))}
+            {targets.length > shown.length && <li>…and {targets.length - shown.length} more</li>}
+          </ul>
+          <p>You can restore them from Settings › Trash for {retention} days. After that they’re deleted for good.</p>
+        </>
+      ),
+      confirmLabel: 'Move to Trash',
+      destructive: true,
+    });
     if (!confirmed) return;
 
     const ids = targets.map((d) => d.id);
@@ -524,13 +546,13 @@ export function App() {
 
   const handleDeleteDevice = async (device: Device) => {
     const retention = meta?.trashRetentionDays ?? 30;
-    if (
-      !window.confirm(
-        `Move ${describeDevice(device)} to Trash?\n\nYou can restore it from Settings → Trash for ${retention} days.`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirm({
+      title: `Move ${describeDevice(device)} to Trash?`,
+      message: `You can restore it from Settings › Trash for ${retention} days.`,
+      confirmLabel: 'Move to Trash',
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       await api.deleteDevice(device.id);
       setActiveDevice(null);
@@ -591,7 +613,10 @@ export function App() {
 
           {/* Search Desktop */}
           <div className="hidden md:flex flex-1 max-w-md relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+            />
             <input
               type="text"
               value={search}
@@ -601,7 +626,7 @@ export function App() {
                 if (settingsView) navigateSettings(null);
               }}
               placeholder="Search devices, areas, manual codes, notes..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800 field-focus"
             />
           </div>
 
@@ -690,52 +715,38 @@ export function App() {
           {/* Filter Bar & View Controls */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar min-w-0 py-0.5">
+              {/* Scrolls sideways when narrow. The padding (taken back by the negative margin) leaves
+                  room for a chip's focus ring, which the scrolling row would otherwise clip. */}
+              <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar min-w-0 p-1 -mx-1 -my-0.5">
                 {/* Phones: every filter in one sheet instead of a row of menus that scrolls
                     off-screen. Incomplete and Sort stay in the bar. */}
-                <button
-                  type="button"
+                <ToolbarButton
                   onClick={() => setShowFilterSheet(true)}
-                  className={`sm:hidden shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border inline-flex items-center gap-1.5 cursor-pointer ${
-                    activeFilterCount(criteria) > 0
-                      ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-                      : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-200'
-                  }`}>
+                  active={activeFilterCount(criteria) > 0}
+                  className="sm:hidden">
                   <SlidersHorizontal className="w-3.5 h-3.5" />
                   <span>
                     Filters
                     {activeFilterCount(criteria) > 0 && ` (${activeFilterCount(criteria)})`}
                   </span>
-                </button>
+                </ToolbarButton>
 
-                <button
-                  type="button"
-                  onClick={clearAllFilters}
-                  aria-pressed={!hasActiveFilters}
-                  className={`hidden sm:block shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
-                    !hasActiveFilters
-                      ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-                      : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-600 dark:text-slate-400'
-                  }`}>
+                <ToolbarButton onClick={clearAllFilters} pressed={!hasActiveFilters} className="max-sm:hidden">
                   <span>All</span>
                   <span className="hidden sm:inline"> ({devices.length})</span>
-                </button>
+                </ToolbarButton>
 
                 {incompleteCount > 0 && (
-                  <button
-                    type="button"
+                  <ToolbarButton
                     onClick={() => setIncompleteOnly((prev) => !prev)}
+                    pressed={incompleteOnly}
+                    tone="amber"
                     title={`${incompleteCount} incomplete device${incompleteCount === 1 ? '' : 's'}`}
-                    aria-label={`${incompleteCount} incomplete device${incompleteCount === 1 ? '' : 's'}`}
-                    className={`shrink-0 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium border flex items-center gap-1 cursor-pointer ${
-                      incompleteOnly
-                        ? 'bg-amber-500/15 border-amber-500 text-amber-600 dark:text-amber-400'
-                        : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-600 dark:text-slate-400'
-                    }`}>
+                    aria-label={`${incompleteCount} incomplete device${incompleteCount === 1 ? '' : 's'}`}>
                     <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                     <span className="sm:hidden font-semibold tabular-nums">{incompleteCount}</span>
                     <span className="hidden sm:inline">Incomplete ({incompleteCount})</span>
-                  </button>
+                  </ToolbarButton>
                 )}
 
                 <div className="hidden sm:contents">
@@ -772,51 +783,34 @@ export function App() {
                   )}
 
                   {retiredCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowRetired((prev) => !prev)}
-                      aria-pressed={showRetired}
-                      className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
-                        showRetired
-                          ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-                          : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-600 dark:text-slate-400'
-                      }`}>
+                    <ToolbarButton onClick={() => setShowRetired((prev) => !prev)} pressed={showRetired}>
                       Retired ({retiredCount})
-                    </button>
+                    </ToolbarButton>
                   )}
                 </div>
 
-                <div className="relative shrink-0">
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value as SortBy)}
-                    aria-label="Sort devices"
-                    className="appearance-none pl-2.5 pr-7 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none">
-                    <option value="updated">Sort: Updated</option>
-                    <option value="name">Sort: Name</option>
-                    <option value="newest">Sort: Newest</option>
-                    <option value="area">Group by area</option>
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
-                </div>
+                <ToolbarSelect
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortBy)}
+                  aria-label="Sort devices">
+                  <option value="updated">Sort: Updated</option>
+                  <option value="name">Sort: Name</option>
+                  <option value="newest">Sort: Newest</option>
+                  <option value="area">Group by area</option>
+                </ToolbarSelect>
               </div>
 
               <div className="shrink-0 flex items-center gap-1.5">
-                <button
-                  type="button"
+                <ToolbarButton
                   onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
                   title={
                     selectMode
                       ? 'Stop selecting (Esc)'
                       : `Select devices to edit, merge or delete. Shortcut: ${isTouchDevice() ? 'press and hold a device' : `${navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl'}-click a device`}.`
                   }
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
-                    selectMode
-                      ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-                      : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-200'
-                  }`}>
+                  active={selectMode}>
                   {selectMode ? 'Cancel' : 'Select'}
-                </button>
+                </ToolbarButton>
               </div>
             </div>
 
@@ -883,13 +877,16 @@ export function App() {
 
           {/* Mobile Search */}
           <div className="md:hidden relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+            />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search devices, areas, codes..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 field-focus"
             />
           </div>
 

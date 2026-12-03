@@ -34,6 +34,34 @@ if (!window.PointerEvent) {
   Object.defineProperty(window, 'PointerEvent', { configurable: true, value: PointerEventPolyfill });
 }
 
+// jsdom has <dialog> but not showModal() or close(). Enough of them for the app's Modal: open
+// is the attribute, close() fires "close", and Escape sends "cancel" to the top open dialog, as
+// a browser does.
+if (!HTMLDialogElement.prototype.showModal) {
+  // Like the browser's default action: after the key event has run its course, and only if
+  // nothing marked it handled (preventDefault).
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key !== 'Escape') return;
+      queueMicrotask(() => {
+        if (e.defaultPrevented) return;
+        const open = [...document.querySelectorAll('dialog[open]')];
+        open.at(-1)?.dispatchEvent(new Event('cancel', { cancelable: true }));
+      });
+    },
+    true
+  );
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    if (!this.hasAttribute('open')) return;
+    this.removeAttribute('open');
+    this.dispatchEvent(new Event('close'));
+  };
+}
+
 // jsdom's Blob has no text() (every current browser does); restoring a backup reads the
 // chosen file with it.
 if (!Blob.prototype.text) {

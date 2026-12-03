@@ -61,6 +61,9 @@ export function ActionMenu({
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      // Handled here: not by a dialog the menu is in (preventDefault stops a native <dialog>
+      // from closing on this Escape) nor by the app's own Escape handling.
+      e.preventDefault();
       e.stopPropagation();
       setOpen(false);
       ref.current?.querySelector<HTMLButtonElement>('button[aria-haspopup]')?.focus();

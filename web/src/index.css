@@ -99,3 +99,40 @@
     display: block !important;
   }
 }
+
+/*
+ * Focus has two looks, by what a control is:
+ *  - Something you click (a button, chip, menu, toolbar control): the green ring below, for the
+ *    keyboard only.
+ *  - Something you type in (a text field, text area, a form's select): `field-focus`, a green
+ *    border and glow whenever it has focus, since that's where you're typing. A box that holds
+ *    a borderless field (the tag field) takes `field-focus-within`.
+ */
+@utility field-focus {
+  &:focus {
+    outline: none;
+    border-color: var(--color-brand-500);
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-brand-500) 40%, transparent);
+  }
+}
+@utility field-focus-within {
+  &:focus-within {
+    border-color: var(--color-brand-500);
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-brand-500) 40%, transparent);
+  }
+}
+
+/*
+ * Keyboard focus: a PairBasket green ring on whatever has focus, instead of each browser's
+ * own (Chrome's blue). :focus-visible shows it for the keyboard, not for mouse clicks. Fields
+ * that draw their own focus ring (focus:ring-*) keep it; utilities override this base rule.
+ */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+  .dark :focus-visible {
+    outline-color: var(--color-brand-400);
+  }
+}

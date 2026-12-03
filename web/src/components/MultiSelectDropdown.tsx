@@ -1,5 +1,6 @@
 import { Check, ChevronDown, Search } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { toolbarControl } from './ToolbarControl.js';
 
 export interface MultiSelectOption {
   value: string;
@@ -96,11 +97,7 @@ export function MultiSelectDropdown({ label, options, selected, onChange }: Mult
         ref={buttonRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-          hasSelected
-            ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-            : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'
-        }`}>
+        className={toolbarControl({ active: hasSelected })}>
         <span>{hasSelected ? `${label} (${selected.length})` : label}</span>
         <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
@@ -118,7 +115,7 @@ export function MultiSelectDropdown({ label, options, selected, onChange }: Mult
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={`Filter ${label.toLowerCase()}...`}
-                  className="w-full pl-7 pr-2 py-1 text-xs rounded-md border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 focus:outline-none"
+                  className="w-full pl-7 pr-2 py-1 text-xs rounded-md border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
                 />
               </div>
             </div>
@@ -135,7 +132,7 @@ export function MultiSelectDropdown({ label, options, selected, onChange }: Mult
                     key={opt.value}
                     type="button"
                     onClick={() => toggle(opt.value)}
-                    className="w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 hover:bg-slate-100 dark:hover:bg-night-800 cursor-pointer">
+                    className="w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 hover:bg-slate-100 dark:hover:bg-night-800 cursor-pointer focus-visible:-outline-offset-2">
                     <span className="flex items-center gap-2 min-w-0">
                       <span
                         className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${

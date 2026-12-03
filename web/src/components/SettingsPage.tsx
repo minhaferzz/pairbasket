@@ -26,6 +26,7 @@ import { CopyField } from './CopyField.js';
 import { connectLink, isPhoneBrowser } from '../lib/connectLink.js';
 import { Switch } from './Switch.js';
 import { QrDisplay } from './QrDisplay.js';
+import { useConfirm } from './Confirm.js';
 
 interface SettingsPageProps {
   areas: Area[];
@@ -129,6 +130,7 @@ export function SettingsPage({
   onClose,
   onChanged,
 }: SettingsPageProps) {
+  const confirm = useConfirm();
   // Wider screens always show a section; a phone shows the list until one is chosen.
   const shown: SettingsSection = section ?? 'general';
   const [newArea, setNewArea] = useState('');
@@ -187,26 +189,36 @@ export function SettingsPage({
   };
   const current = SECTIONS.find((s) => s.key === shown)!;
 
-  const handleDeleteArea = (area: Area) => {
+  const handleDeleteArea = async (area: Area) => {
     const affected = devices.filter((d) => d.areaId === area.id).length;
-    const detail =
-      affected > 0
-        ? `\n\n${plural(affected, 'device')} in it will become unassigned. The devices themselves are kept.`
-        : '\n\nNo devices are in this area.';
-    if (!window.confirm(`Delete the area "${area.name}"?${detail}`)) return;
+    const confirmed = await confirm({
+      title: `Delete the area “${area.name}”?`,
+      message:
+        affected > 0
+          ? `${plural(affected, 'device')} in it will become unassigned. The devices themselves are kept.`
+          : 'No devices are in this area.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    });
+    if (!confirmed) return;
     void runAction('Failed to delete area', async () => {
       await api.deleteArea(area.id);
       onChanged();
     });
   };
 
-  const handleDeleteCategory = (category: Category) => {
+  const handleDeleteCategory = async (category: Category) => {
     const affected = devices.filter((d) => d.categoryId === category.id).length;
-    const detail =
-      affected > 0
-        ? `\n\n${plural(affected, 'device')} will lose this category. The devices themselves are kept.`
-        : '\n\nNo devices use this category.';
-    if (!window.confirm(`Delete the category "${category.name}"?${detail}`)) return;
+    const confirmed = await confirm({
+      title: `Delete the category “${category.name}”?`,
+      message:
+        affected > 0
+          ? `${plural(affected, 'device')} will lose this category. The devices themselves are kept.`
+          : 'No devices use this category.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    });
+    if (!confirmed) return;
     void runAction('Failed to delete category', async () => {
       await api.deleteCategory(category.id);
       onChanged();
@@ -216,7 +228,7 @@ export function SettingsPage({
   const tagCount = (tag: Tag) => devices.filter((d) => d.tags.some((t) => t.id === tag.id)).length;
 
   /** Renames a tag. Onto another tag's name it merges the two, which asks first. */
-  const handleRenameTag = (tag: Tag, raw: string) => {
+  const handleRenameTag = async (tag: Tag, raw: string) => {
     const name = raw.trim();
     if (!name || name === tag.name) {
       setEditingTag(null);
@@ -225,10 +237,11 @@ export function SettingsPage({
     const target = tags.find((t) => t.id !== tag.id && t.name.toLowerCase() === name.toLowerCase());
     if (
       target &&
-      !window.confirm(
-        `Merge “${tag.name}” into “${target.name}”?\n\n` +
-          `${plural(tagCount(tag), 'device')} tagged “${tag.name}” will be tagged “${target.name}” instead, and “${tag.name}” goes away.`
-      )
+      !(await confirm({
+        title: `Merge “${tag.name}” into “${target.name}”?`,
+        message: `${plural(tagCount(tag), 'device')} tagged “${tag.name}” will be tagged “${target.name}” instead, and “${tag.name}” goes away.`,
+        confirmLabel: 'Merge',
+      }))
     ) {
       return;
     }
@@ -240,10 +253,15 @@ export function SettingsPage({
     });
   };
 
-  const handleDeleteTag = (tag: Tag) => {
+  const handleDeleteTag = async (tag: Tag) => {
     const affected = devices.filter((d) => d.tags.some((t) => t.id === tag.id)).length;
-    const detail = affected > 0 ? `\n\nIt will be removed from ${plural(affected, 'device')}.` : '';
-    if (!window.confirm(`Delete the tag "${tag.name}"?${detail}`)) return;
+    const confirmed = await confirm({
+      title: `Delete the tag “${tag.name}”?`,
+      message: affected > 0 ? `It will be removed from ${plural(affected, 'device')}.` : undefined,
+      confirmLabel: 'Delete',
+      destructive: true,
+    });
+    if (!confirmed) return;
     void runAction('Failed to delete tag', async () => {
       await api.deleteTag(tag.id);
       onChanged();
@@ -263,14 +281,14 @@ export function SettingsPage({
       onChanged();
     });
 
-  const handlePurge = (item: TrashedDevice) => {
-    if (
-      !window.confirm(
-        `Permanently delete ${describeDevice(item)}?\n\nIts pairing code and photos will be gone for good. This cannot be undone.`
-      )
-    ) {
-      return;
-    }
+  const handlePurge = async (item: TrashedDevice) => {
+    const confirmed = await confirm({
+      title: `Permanently delete ${describeDevice(item)}?`,
+      message: 'Its pairing code and photos will be gone for good. This cannot be undone.',
+      confirmLabel: 'Delete for good',
+      destructive: true,
+    });
+    if (!confirmed) return;
     void runAction('Delete failed', async () => {
       await api.purgeTrashedDevice(item.id);
       setTrashItems(await api.listTrash());
@@ -278,15 +296,15 @@ export function SettingsPage({
     });
   };
 
-  const handleEmptyTrash = () => {
+  const handleEmptyTrash = async () => {
     const count = trashItems?.length ?? 0;
-    if (
-      !window.confirm(
-        `Permanently delete all ${plural(count, 'device')} in Trash?\n\nTheir pairing codes and photos will be gone for good. This cannot be undone.`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirm({
+      title: `Permanently delete all ${plural(count, 'device')} in Trash?`,
+      message: 'Their pairing codes and photos will be gone for good. This cannot be undone.',
+      confirmLabel: 'Empty Trash',
+      destructive: true,
+    });
+    if (!confirmed) return;
     void runAction('Could not empty Trash', async () => {
       const res = await api.emptyTrash();
       setMessage(`Permanently deleted ${plural(res.purged, 'device')}.`);
@@ -309,14 +327,14 @@ export function SettingsPage({
     api.listTrash().then(setTrashItems, () => undefined);
   };
 
-  const revokePhone = (phone: PhoneKey) => {
-    if (
-      !window.confirm(
-        `Disconnect ${phone.name}? It stops syncing until it’s connected again. Its codes stay on the phone.`
-      )
-    ) {
-      return;
-    }
+  const revokePhone = async (phone: PhoneKey) => {
+    const confirmed = await confirm({
+      title: `Disconnect ${phone.name}?`,
+      message: 'It stops syncing until it’s connected again. Its codes stay on the phone.',
+      confirmLabel: 'Disconnect',
+      destructive: true,
+    });
+    if (!confirmed) return;
     void runAction('Could not disconnect the phone', async () => {
       await api.revokePhoneKey(phone.id);
       setPhones((list) => (list ?? []).filter((p) => p.id !== phone.id));
@@ -446,7 +464,8 @@ export function SettingsPage({
                     type="button"
                     onClick={() => go(s.key)}
                     aria-current={section === s.key ? 'page' : undefined}
-                    className={`w-full flex items-center gap-3 px-4 py-3 md:px-3 md:py-2 md:rounded-lg text-sm text-left cursor-pointer ${
+                    // The ring sits inside: the list clips anything outside its rounded edge.
+                    className={`w-full flex items-center gap-3 px-4 py-3 md:px-3 md:py-2 md:rounded-lg text-sm text-left cursor-pointer focus-visible:-outline-offset-2 ${
                       active
                         ? // On a phone's list nothing is chosen yet, so only wider screens mark it.
                           `${section ? 'bg-brand-500/10 text-brand-600 dark:text-brand-400' : ''} md:bg-brand-500/10 md:text-brand-600 md:dark:text-brand-400 font-medium`
@@ -526,7 +545,7 @@ export function SettingsPage({
                   value={newArea}
                   onChange={(e) => setNewArea(e.target.value)}
                   placeholder="Area name (e.g., Home Office)"
-                  className="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
+                  className="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
                 />
                 <button
                   type="submit"
@@ -602,7 +621,7 @@ export function SettingsPage({
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteArea(r)}
+                          onClick={() => void handleDeleteArea(r)}
                           className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
                           title="Delete area">
                           <Trash2 className="w-4 h-4" />
@@ -623,7 +642,7 @@ export function SettingsPage({
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
                   placeholder="New category name"
-                  className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
+                  className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
                 />
                 <button
                   type="submit"
@@ -703,7 +722,7 @@ export function SettingsPage({
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteCategory(c)}
+                          onClick={() => void handleDeleteCategory(c)}
                           className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
                           title="Delete category">
                           <Trash2 className="w-4 h-4" />
@@ -740,7 +759,12 @@ export function SettingsPage({
                             onChange={(e) => setEditingTag({ id: t.id, name: e.target.value })}
                             onKeyDown={(e) => {
                               if (e.key === 'Escape') setEditingTag(null);
-                              if (e.key === 'Enter') handleRenameTag(t, editingTag.name);
+                              if (e.key === 'Enter') {
+                                // Ends the key press here: renaming onto another tag opens a
+                                // confirmation, whose Cancel takes focus and would get the Enter.
+                                e.preventDefault();
+                                void handleRenameTag(t, editingTag.name);
+                              }
                             }}
                             aria-label={`New name for ${t.name}`}
                             autoFocus
@@ -760,7 +784,7 @@ export function SettingsPage({
                             <>
                               <button
                                 type="button"
-                                onClick={() => handleRenameTag(t, editingTag.name)}
+                                onClick={() => void handleRenameTag(t, editingTag.name)}
                                 className="p-2 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
                                 title="Save">
                                 <Check className="w-4 h-4" />
@@ -785,7 +809,7 @@ export function SettingsPage({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleDeleteTag(t)}
+                                onClick={() => void handleDeleteTag(t)}
                                 className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
                                 title="Delete tag"
                                 aria-label={`Delete tag ${t.name}`}>
@@ -823,7 +847,7 @@ export function SettingsPage({
                 {trashItems && trashItems.length > 0 && (
                   <button
                     type="button"
-                    onClick={handleEmptyTrash}
+                    onClick={() => void handleEmptyTrash()}
                     className="px-3 py-1.5 rounded-lg bg-red-600/10 hover:bg-red-600/20 text-red-600 dark:text-red-400 font-semibold inline-flex items-center gap-1.5 cursor-pointer">
                     <Trash2 className="w-3.5 h-3.5" /> Empty Trash
                   </button>
@@ -856,7 +880,7 @@ export function SettingsPage({
                         </button>
                         <button
                           type="button"
-                          onClick={() => handlePurge(item)}
+                          onClick={() => void handlePurge(item)}
                           className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
                           title="Delete permanently"
                           aria-label={`Delete ${describeDevice(item)} permanently`}>
@@ -952,7 +976,7 @@ export function SettingsPage({
                           </div>
                           <button
                             type="button"
-                            onClick={() => revokePhone(phone)}
+                            onClick={() => void revokePhone(phone)}
                             className="px-3 py-1.5 rounded-lg border border-red-500/30 text-red-600 dark:text-red-400 font-medium cursor-pointer shrink-0">
                             Disconnect
                           </button>
@@ -981,12 +1005,16 @@ export function SettingsPage({
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       if (
                         settings?.hasApiKey &&
-                        !window.confirm(
-                          'Rotate the API key? Scripts using it stop working until given the new one, and every browser is signed out. Connected phones keep working.'
-                        )
+                        !(await confirm({
+                          title: 'Rotate the API key?',
+                          message:
+                            'Scripts using it stop working until given the new one, and every browser is signed out. Connected phones keep working.',
+                          confirmLabel: 'Rotate key',
+                          destructive: true,
+                        }))
                       ) {
                         return;
                       }

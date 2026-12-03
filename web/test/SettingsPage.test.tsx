@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackupLogItem, ImportSummary } from '../src/lib/api.js';
 import { CATEGORIES, AREAS, makeDevice, makeTrashed, matterCode } from './fixtures.js';
 
@@ -33,11 +33,10 @@ import { SettingsPage } from '../src/components/SettingsPage.js';
 import type { ThemePreference } from '../src/hooks/useTheme.js';
 import type { SettingsSection } from '../src/lib/settingsRoute.js';
 import { api } from '../src/lib/api.js';
+import { ConfirmProvider } from '../src/components/Confirm.js';
 
 const lamp = makeTrashed({ id: 'lamp', name: 'Desk Lamp', codes: [matterCode('3497-011-2332')] });
 const plug = makeTrashed({ id: 'plug', name: 'Kettle Plug' });
-
-let confirmSpy: MockInstance<(message?: string) => boolean>;
 
 beforeEach(() => {
   vi.mocked(api.getSettings).mockResolvedValue({
@@ -54,7 +53,6 @@ beforeEach(() => {
   vi.mocked(api.listPhoneKeys).mockResolvedValue([]);
   vi.mocked(api.endPairing).mockResolvedValue({ ok: true });
   vi.mocked(api.listTrash).mockResolvedValue([lamp, plug]);
-  confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
 
 function renderSettings(devices = [makeDevice()]) {
@@ -84,11 +82,23 @@ function renderSettings(devices = [makeDevice()]) {
       />
     );
   }
-  const { unmount } = render(<Page />);
+  const { unmount } = render(
+    <ConfirmProvider>
+      <Page />
+    </ConfirmProvider>
+  );
   return { onChanged, onClose, onThemeChange, unmount, user: userEvent.setup() };
 }
 
 const nav = () => within(screen.getByRole('navigation', { name: 'Settings sections' }));
+
+/** Answers the confirmation that's open with one of its buttons; returns what it said. */
+async function answer(user: ReturnType<typeof userEvent.setup>, button: string): Promise<string> {
+  const dialog = await screen.findByRole('alertdialog');
+  const text = dialog.textContent ?? '';
+  await user.click(within(dialog).getByRole('button', { name: button }));
+  return text;
+}
 
 async function openTrash(user: ReturnType<typeof userEvent.setup>) {
   await user.click(nav().getByRole('button', { name: /^Trash/ }));
@@ -145,12 +155,12 @@ describe('Settings · Trash', () => {
     const { user } = renderSettings();
     await openTrash(user);
 
-    confirmSpy.mockReturnValueOnce(false);
     await user.click(screen.getByRole('button', { name: 'Delete Desk Lamp permanently' }));
+    await answer(user, 'Cancel');
     expect(api.purgeTrashedDevice).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Delete Desk Lamp permanently' }));
-    expect(String(confirmSpy.mock.calls[1]![0])).toContain('cannot be undone');
+    expect(await answer(user, 'Delete for good')).toContain('cannot be undone');
     expect(api.purgeTrashedDevice).toHaveBeenCalledWith('lamp');
   });
 
@@ -162,7 +172,7 @@ describe('Settings · Trash', () => {
 
     await user.click(screen.getByRole('button', { name: /Empty Trash/ }));
 
-    expect(String(confirmSpy.mock.calls[0]![0])).toContain('Permanently delete all 2 devices in Trash?');
+    expect(await answer(user, 'Empty Trash')).toContain('Permanently delete all 2 devices in Trash?');
     expect(await screen.findByText('Permanently deleted 2 devices.')).toBeTruthy();
     expect(await screen.findByText('Trash is empty.')).toBeTruthy();
   });
@@ -172,6 +182,7 @@ describe('Settings · Trash', () => {
     const { user } = renderSettings();
     await openTrash(user);
     await user.click(screen.getByRole('button', { name: /Empty Trash/ }));
+    await answer(user, 'Empty Trash');
     expect(await screen.findByText('Disk full')).toBeTruthy();
   });
 });
@@ -187,12 +198,12 @@ describe('Settings · deleting an area', () => {
     const { user, onChanged } = renderSettings(devices);
     await user.click(nav().getByRole('button', { name: /^Areas/ }));
 
-    confirmSpy.mockReturnValueOnce(false);
     await user.click(screen.getAllByTitle('Delete area')[0]!); // Kitchen
-    expect(String(confirmSpy.mock.calls[0]![0])).toContain('2 devices in it will become unassigned');
+    expect(await answer(user, 'Cancel')).toContain('2 devices in it will become unassigned');
     expect(api.deleteArea).not.toHaveBeenCalled();
 
     await user.click(screen.getAllByTitle('Delete area')[0]!);
+    await answer(user, 'Delete');
     expect(api.deleteArea).toHaveBeenCalledWith('area-kitchen');
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
@@ -347,6 +358,7 @@ describe('Settings · the page', () => {
     const { user } = renderSettings();
     await openTrash(user);
     await user.click(screen.getByRole('button', { name: /Empty Trash/ }));
+    await answer(user, 'Empty Trash');
     expect(await screen.findByText('Disk full')).toBeTruthy();
     await user.click(nav().getByRole('button', { name: /^Backups/ }));
     expect(screen.queryByText('Disk full')).toBeNull();
@@ -416,7 +428,11 @@ describe('Settings · Tags', () => {
         />
       );
     }
-    render(<Page />);
+    render(
+      <ConfirmProvider>
+        <Page />
+      </ConfirmProvider>
+    );
     return { onChanged, user: userEvent.setup() };
   }
 
@@ -436,7 +452,7 @@ describe('Settings · Tags', () => {
     await user.clear(field);
     await user.type(field, 'Legacy{Enter}');
     expect(api.renameTag).toHaveBeenCalledWith('t3', 'Legacy');
-    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(await screen.findByText('Renamed “Old” to “Legacy”.')).toBeTruthy();
     expect(onChanged).toHaveBeenCalled();
   });
@@ -448,13 +464,15 @@ describe('Settings · Tags', () => {
     const field = screen.getByRole('textbox', { name: 'New name for Thred' });
     await user.clear(field);
 
-    confirmSpy.mockReturnValueOnce(false);
     await user.type(field, 'thread{Enter}');
-    expect(String(confirmSpy.mock.calls[0]![0])).toContain('Merge “Thred” into “Thread”?');
-    expect(String(confirmSpy.mock.calls[0]![0])).toContain('2 devices tagged “Thred” will be tagged “Thread” instead');
+    const question = await answer(user, 'Cancel');
+    expect(question).toContain('Merge “Thred” into “Thread”?');
+    expect(question).toContain('2 devices tagged “Thred” will be tagged “Thread” instead');
     expect(api.renameTag).not.toHaveBeenCalled();
 
+    // Focus is back in the field, so Enter asks again.
     await user.keyboard('{Enter}');
+    await answer(user, 'Merge');
     expect(api.renameTag).toHaveBeenCalledWith('t1', 'thread');
     expect(await screen.findByText('Merged “Thred” into “Thread”.')).toBeTruthy();
   });

@@ -1,10 +1,11 @@
 import type { Category, Area } from '@pairbasket/shared';
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { api } from '../lib/api.js';
 import { Select } from './Select.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
 import { TagInput, type TagSuggestion } from './TagInput.js';
+import { Modal } from './Modal.js';
 
 interface BulkEditModalProps {
   /** The vault's tags with how many devices have each, suggested while typing tags. */
@@ -29,6 +30,7 @@ export function BulkEditModal({
   onTaxonomyChanged,
   tagSuggestions = [],
 }: BulkEditModalProps) {
+  const fieldId = useId();
   const [areaValue, setAreaValue] = useState<string>(UNCHANGED);
   const [categoryValue, setCategoryValue] = useState<string>(UNCHANGED);
   const [statusValue, setStatusValue] = useState<string>(UNCHANGED);
@@ -76,17 +78,11 @@ export function BulkEditModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}>
-      <form
-        onSubmit={handleApply}
-        className="bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+    <Modal onClose={onClose} labelledBy="bulk-edit-title" className="max-w-md">
+      <form onSubmit={handleApply} className="p-5 space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-base font-semibold">
+            <h3 id="bulk-edit-title" className="text-base font-semibold">
               Bulk edit ({selectedIds.length} device{selectedIds.length === 1 ? '' : 's'})
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">Only fields you change will be updated.</p>
@@ -128,8 +124,10 @@ export function BulkEditModal({
 
           {/* Status */}
           <div>
-            <label className="block font-medium mb-1">Status</label>
-            <Select value={statusValue} onChange={(e) => setStatusValue(e.target.value)} aria-label="Status">
+            <label htmlFor={`${fieldId}-status`} className="block font-medium mb-1">
+              Status
+            </label>
+            <Select id={`${fieldId}-status`} value={statusValue} onChange={(e) => setStatusValue(e.target.value)}>
               <option value={UNCHANGED}>Keep unchanged</option>
               <option value="active">Active</option>
               <option value="storage">In storage</option>
@@ -168,6 +166,6 @@ export function BulkEditModal({
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }
