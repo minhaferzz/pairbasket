@@ -1,15 +1,6 @@
-import {
-  ApiClientError,
-  NO_CRITERIA,
-  deviceTitle,
-  plural,
-  type Area,
-  type Category,
-  type Device,
-  type MetaResponse,
-  type Tag,
-} from '@pairbasket/shared';
+import { ApiClientError, NO_CRITERIA, deviceTitle, plural, type Device } from '@pairbasket/shared';
 import { AlertCircle } from 'lucide-react';
+import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AddScanModal } from './components/AddScanModal.js';
 import { AppHeader, SearchField } from './components/AppHeader.js';
@@ -32,6 +23,7 @@ import { useDeviceFilters } from './hooks/useDeviceFilters.js';
 import { useSelection } from './hooks/useSelection.js';
 import { useTheme } from './hooks/useTheme.js';
 import { api, setUnauthorizedHandler } from './lib/api.js';
+import { createQueryClient, useAreas, useCategories, useDevices, useMeta, useTags } from './lib/queries.js';
 import {
   canSwitchToHttps,
   clearScanParam,
@@ -44,30 +36,49 @@ import {
 } from './lib/secureScan.js';
 import { useSettingsRoute } from './lib/settingsRoute.js';
 
+/** An empty list that stays the same object, so memos over a list don't rerun while it loads. */
+const NONE: never[] = [];
+
 function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }
 
 /** The app, with the confirmation dialogs its screens ask for. */
 export function App() {
+  // One cache per app: the tests render several, and each starts empty.
+  const [queryClient] = useState(createQueryClient);
   return (
-    <ConfirmProvider>
-      <AppContent />
-    </ConfirmProvider>
+    <QueryClientProvider client={queryClient}>
+      <ConfirmProvider>
+        <AppContent />
+      </ConfirmProvider>
+    </QueryClientProvider>
   );
 }
 
 function AppContent() {
   const confirm = useConfirm();
   const { preference, setPreference } = useTheme();
-  const [meta, setMeta] = useState<MetaResponse | null>(null);
-  const [devices, setDevices] = useState<Device[]>([]);
-  const [areas, setAreas] = useState<Area[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [tags, setTags] = useState<Tag[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [locked, setLocked] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const metaQuery = useMeta();
+  const devicesQuery = useDevices();
+  const areasQuery = useAreas();
+  const categoriesQuery = useCategories();
+  const tagsQuery = useTags();
+  const meta = metaQuery.data ?? null;
+  const devices = devicesQuery.data ?? NONE;
+  const areas = areasQuery.data ?? NONE;
+  const categories = categoriesQuery.data ?? NONE;
+  const tags = tagsQuery.data ?? NONE;
+  const loading = devicesQuery.isPending;
+
+  // A locked vault is not a failure — it is the normal first contact under AUTH_MODE=apikey,
+  // and must never be mistaken for an empty or broken vault. Signed out mid-session (the key
+  // was rotated, the session expired), any request says so too.
+  const [signedOut, setSignedOut] = useState(false);
+  const failed = [metaQuery, devicesQuery, areasQuery, categoriesQuery, tagsQuery].find((q) => q.error)?.error;
+  const locked = signedOut || (failed instanceof ApiClientError && failed.status === 401);
+  const loadError = failed && !locked ? errorMessage(failed, 'Could not reach PairBasket.') : null;
 
   const [collapsedAreas, setCollapsedAreas] = useState<Set<string>>(() => new Set());
   const [printMode, setPrintMode] = useState(false);
@@ -93,43 +104,13 @@ function AppContent() {
   const [notice, setNotice] = useState<ToastMessage | null>(null);
   const dismissNotice = useCallback(() => setNotice(null), []);
 
-  /** Loads everything the screens show. State is set in the request's callbacks, once it answers. */
-  const refreshAll = useCallback(
-    () =>
-      Promise.all([api.getMeta(), api.listDevices(), api.listAreas(), api.listCategories(), api.listTags()])
-        .then(
-          ([m, d, r, c, t]) => {
-            setMeta(m);
-            setDevices(d);
-            setAreas(r);
-            setCategories(c);
-            setTags(t);
-            setLocked(false);
-            setLoadError(null);
-          },
-          (err: unknown) => {
-            // A locked vault is not a failure — it is the normal first contact under
-            // AUTH_MODE=apikey, and must never be mistaken for an empty or broken vault.
-            if (err instanceof ApiClientError && err.status === 401) {
-              setLocked(true);
-              setLoadError(null);
-            } else {
-              setLoadError(err instanceof Error ? err.message : 'Could not reach PairBasket.');
-            }
-          }
-        )
-        .finally(() => setLoading(false)),
-    []
-  );
-
-  useEffect(() => {
-    void refreshAll();
-  }, [refreshAll]);
+  /** Reads every list again. (The next steps replace this with a refresh of just what changed.) */
+  const refreshAll = useCallback(() => queryClient.invalidateQueries(), [queryClient]);
 
   // Signed out mid-session (the key was rotated, the session expired): back to the unlock
   // screen, rather than an error on whatever was being done.
   useEffect(() => {
-    setUnauthorizedHandler(() => setLocked(true));
+    setUnauthorizedHandler(() => setSignedOut(true));
     return () => setUnauthorizedHandler(null);
   }, []);
 
@@ -299,7 +280,14 @@ function AppContent() {
   };
 
   if (locked) {
-    return <UnlockScreen onUnlocked={() => void refreshAll()} />;
+    return (
+      <UnlockScreen
+        onUnlocked={() => {
+          setSignedOut(false);
+          void queryClient.resetQueries();
+        }}
+      />
+    );
   }
 
   if (loadError) {
@@ -311,13 +299,7 @@ function AppContent() {
           <AlertCircle className="w-8 h-8 mx-auto text-amber-500" />
           <h1 className="font-semibold text-sm">Couldn't reach PairBasket</h1>
           <p className="text-xs text-muted wrap-break-word">{loadError}</p>
-          <Button
-            onClick={() => {
-              setLoadError(null);
-              setLoading(true);
-              void refreshAll();
-            }}
-            variant="primary">
+          <Button onClick={() => void queryClient.resetQueries()} variant="primary">
             Retry
           </Button>
         </div>
