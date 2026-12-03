@@ -36,9 +36,12 @@ COPY shared/package.json ./shared/package.json
 COPY server/package.json ./server/package.json
 COPY web/package.json ./web/package.json
 
-# Workspaces can get their own node_modules when versions differ; make sure the
-# folders exist so the runtime stage can copy them either way.
-RUN npm ci --omit=dev && mkdir -p shared/node_modules server/node_modules
+# Only what the server runs: its own production dependencies and shared's. The web app is
+# served as built files, so its packages (React, the scanner's wasm, icons) stay out.
+# Workspaces can get their own node_modules when versions differ; make sure the folders
+# exist so the runtime stage can copy them either way.
+RUN npm ci --omit=dev --workspace=server --workspace=shared \
+  && mkdir -p shared/node_modules server/node_modules
 
 FROM node:24-alpine AS runner
 WORKDIR /app

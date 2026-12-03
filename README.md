@@ -36,19 +36,13 @@ PairBasket runs as one Docker container (Unraid template included) and stores ev
 
 ## Quick start
 
-From a copy of this repository:
+Save [`docker-compose.yml`](docker-compose.yml) and run:
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
-Then open `http://<your-server>:8484`. Your data is stored in `./data`.
-
-To use the prebuilt image instead of building, replace `build: .` in [`docker-compose.yml`](docker-compose.yml) with:
-
-```yaml
-image: ghcr.io/minhaferzz/pairbasket:latest
-```
+Then open `http://<your-server>:8484`. Your data is stored in `./data`. The compose file uses the published image (`ghcr.io/minhaferzz/pairbasket:latest`); to build from a copy of this repository instead, swap `image:` for `build: .` as its comment says, and run `docker compose up -d --build`.
 
 Before exposing PairBasket beyond devices you trust, read [Access and security](#access-and-security).
 
