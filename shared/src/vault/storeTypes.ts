@@ -45,9 +45,7 @@ export interface CodeOwner {
 }
 
 export type RestoreResult =
-  | { ok: true }
-  | { ok: false; reason: 'not_found' }
-  | { ok: false; reason: 'duplicate'; existingDeviceId: string };
+  { ok: true } | { ok: false; reason: 'not_found' } | { ok: false; reason: 'duplicate'; existingDeviceId: string };
 
 /** A device removed for good, with the photo files the caller should now delete. */
 export interface PurgedDevice {
