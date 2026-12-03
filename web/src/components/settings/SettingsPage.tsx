@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ThemePreference } from '../../hooks/useTheme.js';
-import { api } from '../../lib/api.js';
 import {
   useAreaList,
   useBackups,
@@ -239,10 +238,7 @@ export function SettingsPage({
                   ? `${plural(affected, 'device')} in it will become unassigned. The devices themselves are kept.`
                   : 'No devices are in this area.';
               }}
-              refreshes="areas"
-              create={(name) => api.createArea({ name })}
-              rename={(id, name) => api.updateArea(id, { name })}
-              remove={(id) => api.deleteArea(id)}
+              kind="areas"
               banner={banner}
             />
           )}
@@ -257,10 +253,7 @@ export function SettingsPage({
                   ? `${plural(affected, 'device')} will lose this category. The devices themselves are kept.`
                   : 'No devices use this category.';
               }}
-              refreshes="categories"
-              create={(name) => api.createCategory({ name })}
-              rename={(id, name) => api.updateCategory(id, { name })}
-              remove={(id) => api.deleteCategory(id)}
+              kind="categories"
               banner={banner}
             />
           )}

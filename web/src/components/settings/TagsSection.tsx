@@ -1,12 +1,12 @@
 import { plural, type Tag } from '@pairbasket/shared';
 import { Check, Pencil, X } from 'lucide-react';
 import { useState } from 'react';
-import { api } from '../../lib/api.js';
 import { IconButton } from '../Button.js';
 import { EmptyState } from '../Card.js';
 import { useConfirm } from '../Confirm.js';
 import type { Banner } from './useBanner.js';
-import { useDeviceList, useRefresh, useTagList } from '../../lib/queries.js';
+import { useDeleteTag, useRenameTag } from '../../lib/mutations.js';
+import { useDeviceList, useTagList } from '../../lib/queries.js';
 
 /**
  * Settings › Tags: each tag with how many devices carry it. Renaming one onto another tag's
@@ -16,7 +16,8 @@ export function TagsSection({ banner }: { banner: Banner }) {
   const tags = useTagList();
   const devices = useDeviceList();
   const confirm = useConfirm();
-  const refresh = useRefresh();
+  const renameTag = useRenameTag();
+  const deleteTag = useDeleteTag();
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const countOf = (tag: Tag) => devices.filter((d) => d.tags.some((t) => t.id === tag.id)).length;
 
@@ -38,12 +39,11 @@ export function TagsSection({ banner }: { banner: Banner }) {
       return;
     }
     void banner.runAction('Failed to rename tag', async () => {
-      const res = await api.renameTag(tag.id, name);
+      const res = await renameTag.mutateAsync({ id: tag.id, name });
       setEditing(null);
       banner.setMessage(
         res.merged ? `Merged “${tag.name}” into “${res.name}”.` : `Renamed “${tag.name}” to “${res.name}”.`
       );
-      void refresh('tags');
     });
   };
 
@@ -57,8 +57,7 @@ export function TagsSection({ banner }: { banner: Banner }) {
     });
     if (!confirmed) return;
     void banner.runAction('Failed to delete tag', async () => {
-      await api.deleteTag(tag.id);
-      void refresh('tags');
+      await deleteTag.mutateAsync(tag.id);
     });
   };
 

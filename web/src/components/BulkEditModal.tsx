@@ -1,6 +1,5 @@
 import { plural } from '@pairbasket/shared';
 import { useId, useState } from 'react';
-import { api } from '../lib/api.js';
 import { Select } from './Select.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
 import { TagInput } from './TagInput.js';
@@ -8,7 +7,8 @@ import { Modal, ModalHeader } from './Modal.js';
 import { Button } from './Button.js';
 import { Notice } from './Notice.js';
 import { Field } from './Field.js';
-import { useAreaList, useCategoryList, useRefresh, useTagSuggestions } from '../lib/queries.js';
+import { useBulkUpdateDevices, useCreateArea, useCreateCategory } from '../lib/mutations.js';
+import { useAreaList, useCategoryList, useTagSuggestions } from '../lib/queries.js';
 
 interface BulkEditModalProps {
   selectedIds: string[];
@@ -24,7 +24,6 @@ export function BulkEditModal({
   onClose,
   onSaved,
 }: BulkEditModalProps) {
-  const refresh = useRefresh();
   const areas = useAreaList();
   const categories = useCategoryList();
   const tagSuggestions = useTagSuggestions();
@@ -34,46 +33,30 @@ export function BulkEditModal({
   const [statusValue, setStatusValue] = useState<string>(UNCHANGED);
   const [addTags, setAddTags] = useState<string[]>([]);
 
-  const [saving, setSaving] = useState(false);
+  const update = useBulkUpdateDevices();
+  const createArea = useCreateArea();
+  const createCategory = useCreateCategory();
+  // "Choose at least one field" is checked here; a failed update is the save's own error.
   const [error, setError] = useState<string | null>(null);
+  const shownError = error ?? (update.error ? update.error.message || 'Bulk update failed' : null);
 
-  // TaxonomySelect selects the new entry and shows any error inline.
-  const handleCreateArea = async (name: string) => {
-    const created = await api.createArea({ name });
-    void refresh('areas');
-    return created;
-  };
-
-  const handleCreateCategory = async (name: string) => {
-    const created = await api.createCategory({ name });
-    void refresh('categories');
-    return created;
-  };
-
-  const handleApply = async (e: React.FormEvent) => {
+  const handleApply = (e: React.FormEvent) => {
     e.preventDefault();
     if (areaValue === UNCHANGED && categoryValue === UNCHANGED && statusValue === UNCHANGED && addTags.length === 0) {
       setError('Choose at least one field to update.');
       return;
     }
-
-    setSaving(true);
     setError(null);
-    try {
-      await api.bulkUpdateDevices({
+    update.mutate(
+      {
         ids: selectedIds,
         ...(areaValue !== UNCHANGED ? { areaId: areaValue || null } : {}),
         ...(categoryValue !== UNCHANGED ? { categoryId: categoryValue || null } : {}),
         ...(statusValue !== UNCHANGED ? { status: statusValue as 'active' | 'storage' | 'retired' } : {}),
         ...(addTags.length > 0 ? { addTags } : {}),
-      });
-      void refresh('devices');
-      onSaved();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Bulk update failed');
-    } finally {
-      setSaving(false);
-    }
+      },
+      { onSuccess: onSaved }
+    );
   };
 
   return (
@@ -86,7 +69,7 @@ export function BulkEditModal({
           onClose={onClose}
         />
 
-        {error && <Notice>{error}</Notice>}
+        {shownError && <Notice>{shownError}</Notice>}
 
         <div className="space-y-3 text-xs">
           <TaxonomySelect
@@ -96,7 +79,7 @@ export function BulkEditModal({
             options={areas}
             value={areaValue}
             onChange={setAreaValue}
-            onCreate={handleCreateArea}
+            onCreate={createArea.mutateAsync}
           />
 
           <TaxonomySelect
@@ -106,7 +89,7 @@ export function BulkEditModal({
             options={categories}
             value={categoryValue}
             onChange={setCategoryValue}
-            onCreate={handleCreateCategory}
+            onCreate={createCategory.mutateAsync}
           />
 
           {/* Status */}
@@ -135,8 +118,8 @@ export function BulkEditModal({
           <Button onClick={onClose} variant="secondary">
             Cancel
           </Button>
-          <Button type="submit" disabled={saving} variant="primary">
-            {saving ? 'Applying...' : 'Apply changes'}
+          <Button type="submit" disabled={update.isPending} variant="primary">
+            {update.isPending ? 'Applying...' : 'Apply changes'}
           </Button>
         </div>
       </form>

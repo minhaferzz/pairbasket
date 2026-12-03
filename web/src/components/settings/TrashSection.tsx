@@ -1,11 +1,11 @@
 import { deviceTitle, plural, type TrashedDevice } from '@pairbasket/shared';
 import { RotateCcw, Trash2 } from 'lucide-react';
-import { api } from '../../lib/api.js';
 import { Button, IconButton } from '../Button.js';
 import { EmptyState } from '../Card.js';
 import { useConfirm } from '../Confirm.js';
 import type { Banner } from './useBanner.js';
-import { useRefresh, useTrash } from '../../lib/queries.js';
+import { useEmptyTrash, usePurgeTrashed, useRestoreDevices } from '../../lib/mutations.js';
+import { useTrash } from '../../lib/queries.js';
 import { Notice } from '../Notice.js';
 
 const formatDate = (iso: string) =>
@@ -16,17 +16,17 @@ export function TrashSection({ retentionDays, banner }: { retentionDays: number;
   const confirm = useConfirm();
   const trash = useTrash();
   const items = trash.data ?? null;
-  // Restoring or purging changes Trash, the devices and the counts.
-  const refresh = useRefresh();
+  const restoreDevices = useRestoreDevices();
+  const purgeTrashed = usePurgeTrashed();
+  const emptyTrash = useEmptyTrash();
 
   const restore = (item: TrashedDevice) =>
     banner.runAction('Restore failed', async () => {
-      const res = await api.restoreDevices([item.id]);
+      const res = await restoreDevices.mutateAsync([item.id]);
       if (res.conflicts.length > 0) {
         throw new Error(`${deviceTitle(item)} can't be restored: another device already uses the same pairing code.`);
       }
       banner.setMessage(`Restored ${deviceTitle(item)}.`);
-      await refresh('trash');
     });
 
   const purge = async (item: TrashedDevice) => {
@@ -38,8 +38,7 @@ export function TrashSection({ retentionDays, banner }: { retentionDays: number;
     });
     if (!confirmed) return;
     void banner.runAction('Delete failed', async () => {
-      await api.purgeTrashedDevice(item.id);
-      await refresh('trash');
+      await purgeTrashed.mutateAsync(item.id);
     });
   };
 
@@ -52,9 +51,8 @@ export function TrashSection({ retentionDays, banner }: { retentionDays: number;
     });
     if (!confirmed) return;
     void banner.runAction('Could not empty Trash', async () => {
-      const res = await api.emptyTrash();
+      const res = await emptyTrash.mutateAsync();
       banner.setMessage(`Permanently deleted ${plural(res.purged, 'device')}.`);
-      await refresh('trash');
     });
   };
 

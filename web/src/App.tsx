@@ -22,8 +22,9 @@ import { UnlockScreen } from './components/UnlockScreen.js';
 import { useDeviceFilters } from './hooks/useDeviceFilters.js';
 import { useSelection } from './hooks/useSelection.js';
 import { useTheme } from './hooks/useTheme.js';
-import { api, setUnauthorizedHandler } from './lib/api.js';
-import { createQueryClient, useAreas, useCategories, useDevices, useMeta, useRefresh, useTags } from './lib/queries.js';
+import { setUnauthorizedHandler } from './lib/api.js';
+import { useBulkDeleteDevices, useDeleteDevice, useRestoreDevices } from './lib/mutations.js';
+import { createQueryClient, useAreas, useCategories, useDevices, useMeta, useTags } from './lib/queries.js';
 import {
   canSwitchToHttps,
   clearScanParam,
@@ -104,7 +105,9 @@ function AppContent() {
   const [notice, setNotice] = useState<ToastMessage | null>(null);
   const dismissNotice = useCallback(() => setNotice(null), []);
 
-  const refresh = useRefresh();
+  const restoreDevices = useRestoreDevices();
+  const bulkDeleteDevices = useBulkDeleteDevices();
+  const deleteDevice = useDeleteDevice();
 
   // Signed out mid-session (the key was rotated, the session expired): back to the unlock
   // screen, rather than an error on whatever was being done.
@@ -190,8 +193,7 @@ function AppContent() {
   const handleUndoDelete = async (ids: string[]) => {
     setNotice(null);
     try {
-      const res = await api.restoreDevices(ids);
-      await refresh('trash');
+      const res = await restoreDevices.mutateAsync(ids);
       if (res.conflicts.length > 0) {
         setNotice({
           kind: 'error',
@@ -234,7 +236,7 @@ function AppContent() {
 
     const ids = targets.map((d) => d.id);
     try {
-      const res = await api.bulkDeleteDevices(ids);
+      const res = await bulkDeleteDevices.mutateAsync(ids);
       selection.exit();
       setNotice({
         kind: 'info',
@@ -247,7 +249,6 @@ function AppContent() {
         message: `Delete failed: ${errorMessage(err, 'request failed')}. Nothing was moved.`,
       });
     }
-    await refresh('trash');
   };
 
   const handleDeleteDevice = async (device: Device) => {
@@ -260,7 +261,7 @@ function AppContent() {
     });
     if (!confirmed) return;
     try {
-      await api.deleteDevice(device.id);
+      await deleteDevice.mutateAsync(device.id);
       setActiveDevice(null);
       setNotice({ kind: 'info', message: `Moved ${deviceTitle(device)} to Trash.`, undoIds: [device.id] });
     } catch (err) {
@@ -269,7 +270,6 @@ function AppContent() {
         message: `Couldn't delete ${deviceTitle(device)}: ${errorMessage(err, 'request failed')}`,
       });
     }
-    await refresh('trash');
   };
 
   if (locked) {

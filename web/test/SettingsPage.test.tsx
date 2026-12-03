@@ -154,7 +154,8 @@ describe('Settings · Trash', () => {
 
     expect(await screen.findByText(/Desk Lamp can't be restored: another device .* same pairing code/)).toBeTruthy();
     expect(screen.getByText('Desk Lamp')).toBeTruthy();
-    expect(refreshed()).toEqual([]);
+    // Every restore reads Trash again once it's done, even one that brought nothing back.
+    expect(refreshed()).toEqual(['devices', 'meta', 'tags', 'trash']);
   });
 
   it('permanent delete asks first and warns it cannot be undone', async () => {

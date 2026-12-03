@@ -1,13 +1,13 @@
-import { QueryClient, useQuery, useQueryClient, type QueryClient as Client } from '@tanstack/react-query';
+import { MutationCache, QueryClient, useQuery, type QueryClient as Client } from '@tanstack/react-query';
 import type { Area, Category, Device, Tag } from '@pairbasket/shared';
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { TagSuggestion } from '../components/TagInput.js';
 import { api } from './api.js';
 
 /**
  * What the web app reads from the server, each list its own cached query. A component asks for
- * the lists it shows; a change says which lists it touched (`refresh` below), and only those
- * are read again. Lists are also read again when the tab comes back into focus, so a change
+ * the lists it shows; a save says which lists it touches (`meta.touches`, see `mutations.ts`),
+ * and only those are read again once it's done. Lists are also read again when the tab comes back into focus, so a change
  * made on a phone shows up without reloading the page.
  */
 
@@ -25,7 +25,16 @@ export const keys = {
 } as const;
 
 export function createQueryClient(): Client {
-  return new QueryClient({
+  const client: Client = new QueryClient({
+    // Every save (a `useMutation` with `meta.touches`) reads again what it touched once it's
+    // done, and is done only when they're read. Failed saves too: one that was two requests
+    // (a device, then its photo) may have changed the vault before it failed.
+    mutationCache: new MutationCache({
+      onSettled: (_data, _error, _variables, _context, mutation) => {
+        const what = mutation.meta?.touches;
+        return what ? refresh(client, what) : undefined;
+      },
+    }),
     defaultOptions: {
       queries: {
         // A list read in the last few seconds is used as it is (opening Settings doesn't read
@@ -37,6 +46,13 @@ export function createQueryClient(): Client {
       },
     },
   });
+  return client;
+}
+
+declare module '@tanstack/react-query' {
+  interface Register {
+    mutationMeta: { touches?: Change };
+  }
 }
 
 export const useMeta = () => useQuery({ queryKey: keys.meta, queryFn: api.getMeta });
@@ -83,23 +99,15 @@ export const touches = {
   areas: [keys.areas, keys.devices, keys.meta],
   categories: [keys.categories, keys.devices, keys.meta],
   tags: [keys.tags, keys.devices, keys.meta],
+  backups: [keys.backups],
   /** A restore can change anything in the vault, and makes a backup. */
   vault: [keys.devices, keys.meta, keys.areas, keys.categories, keys.tags, keys.trash, keys.backups],
 } as const;
 
 /** Reads again the lists a kind of change touched. */
-export function refresh(client: Client, what: Change): Promise<void> {
+function refresh(client: Client, what: Change): Promise<void> {
   return Promise.all(touches[what].map((queryKey) => client.invalidateQueries({ queryKey }))).then(() => undefined);
 }
 
 /** What a kind of change refreshes: the key of `touches`. */
 export type Change = keyof typeof touches;
-
-/**
- * For a component that changes the vault: `refresh('trash')` after deleting a device reads
- * again the lists that changed (devices, Trash, the counts), and nothing else.
- */
-export function useRefresh(): (what: Change) => Promise<void> {
-  const client = useQueryClient();
-  return useCallback((what: Change) => refresh(client, what), [client]);
-}

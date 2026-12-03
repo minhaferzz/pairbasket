@@ -14,8 +14,8 @@ import { ActionMenu } from '../ActionMenu.js';
 import { Button, TextButton, buttonClass } from '../Button.js';
 import { cardClass } from '../Card.js';
 import { cx } from '../../lib/cx.js';
-import { useQueryClient } from '@tanstack/react-query';
-import { keys, refresh, useBackups, useServerSettings } from '../../lib/queries.js';
+import { useBackUpNow, useRestoreBackup } from '../../lib/mutations.js';
+import { useBackups, useServerSettings } from '../../lib/queries.js';
 
 interface BackupsSectionProps {
   /** The page's error handling: failures land in its banner. */
@@ -67,14 +67,14 @@ const DOWNLOADS = [
  * set on the container, with AUTO_JSON_MIRROR, not here.)
  */
 export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
-  const queryClient = useQueryClient();
+  const backUp = useBackUpNow();
+  const restore = useRestoreBackup();
   const { data: settings = null } = useServerSettings();
   const { data: backups = NO_BACKUPS } = useBackups();
   const [showAll, setShowAll] = useState(false);
   const [importFile, setImportFile] = useState<{ name: string; bundle: ExportBundle } | null>(null);
   const [strategy, setStrategy] = useState<'skip' | 'overwrite'>('skip');
   const [preview, setPreview] = useState<ImportSummary | null>(null);
-  const [busy, setBusy] = useState(false);
 
   // Successful backups whose files are gone (older than the kept few) aren't worth listing.
   const listed = backups.filter((b) => b.available || b.status !== 'success');
@@ -82,15 +82,9 @@ export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
 
   const backUpNow = () =>
     runAction('The backup failed', async () => {
-      setBusy(true);
-      try {
-        const res = await api.runBackupNow();
-        if (res.status !== 'success') throw new Error(`The backup failed: ${res.errorMessage ?? 'unknown error'}`);
-        setMessage('Backup saved.');
-        await queryClient.invalidateQueries({ queryKey: keys.backups });
-      } finally {
-        setBusy(false);
-      }
+      const res = await backUp.mutateAsync();
+      if (res.status !== 'success') throw new Error(`The backup failed: ${res.errorMessage ?? 'unknown error'}`);
+      setMessage('Backup saved.');
     });
 
   /** The dry run is what the preview shows, so it's rerun whenever the choice changes. */
@@ -125,7 +119,7 @@ export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
   const runImport = () =>
     runAction('The restore failed', async () => {
       if (!importFile) return;
-      const res = await api.importBundle(importFile.bundle, { dryRun: false, strategy });
+      const res = await restore.mutateAsync({ bundle: importFile.bundle, strategy });
       const done = [
         res.added ? `${res.added} added` : null,
         res.updated ? `${res.updated} updated` : null,
@@ -134,8 +128,6 @@ export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
       ].filter(Boolean);
       setMessage(`Restored from ${importFile.name}${done.length ? `: ${done.join(', ')}` : ''}.`);
       cancelImport();
-      // A restore can change anything in the vault.
-      void refresh(queryClient, 'vault');
     });
 
   const existing = preview ? preview.updated + preview.skipped : 0;
@@ -151,8 +143,8 @@ export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
             Change this with AUTO_BACKUP_CRON and AUTO_BACKUP_RETENTION on the container.
           </span>
         </p>
-        <Button disabled={busy} onClick={() => void backUpNow()} variant="primary">
-          <HardDrive className="w-3.5 h-3.5" /> {busy ? 'Backing up…' : 'Back up now'}
+        <Button disabled={backUp.isPending} onClick={() => void backUpNow()} variant="primary">
+          <HardDrive className="w-3.5 h-3.5" /> {backUp.isPending ? 'Backing up…' : 'Back up now'}
         </Button>
 
         {listed.length === 0 ? (

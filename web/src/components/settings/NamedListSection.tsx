@@ -4,7 +4,7 @@ import { Button, IconButton } from '../Button.js';
 import { useConfirm } from '../Confirm.js';
 import { TextInput } from '../Field.js';
 import type { Banner } from './useBanner.js';
-import { useRefresh, type Change } from '../../lib/queries.js';
+import { useNamedListSaves } from '../../lib/mutations.js';
 
 interface Named {
   id: string;
@@ -18,11 +18,8 @@ interface NamedListSectionProps<T extends Named> {
   placeholder: string;
   /** What deleting one does to its devices, for the confirmation: "2 devices in it will become unassigned…". */
   describeDelete: (item: T) => string;
-  create: (name: string) => Promise<unknown>;
-  rename: (id: string, name: string) => Promise<unknown>;
-  remove: (id: string) => Promise<unknown>;
-  /** What a change here refreshes: 'areas' or 'categories'. */
-  refreshes: Change;
+  /** Which list this is, for its saves. */
+  kind: 'areas' | 'categories';
   banner: Banner;
 }
 
@@ -35,14 +32,11 @@ export function NamedListSection<T extends Named>({
   one,
   placeholder,
   describeDelete,
-  create,
-  rename,
-  remove,
-  refreshes,
+  kind,
   banner,
 }: NamedListSectionProps<T>) {
   const confirm = useConfirm();
-  const refresh = useRefresh();
+  const { create, rename, remove } = useNamedListSaves(kind);
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
 
@@ -51,9 +45,8 @@ export function NamedListSection<T extends Named>({
     const name = draft.trim();
     if (!name) return;
     void banner.runAction(`Failed to create ${one}`, async () => {
-      await create(name);
+      await create.mutateAsync(name);
       setDraft('');
-      void refresh(refreshes);
     });
   };
 
@@ -61,9 +54,8 @@ export function NamedListSection<T extends Named>({
     const name = editing?.name.trim();
     if (!editing || !name) return;
     void banner.runAction(`Failed to rename ${one}`, async () => {
-      await rename(editing.id, name);
+      await rename.mutateAsync({ id: editing.id, name });
       setEditing(null);
-      void refresh(refreshes);
     });
   };
 
@@ -76,8 +68,7 @@ export function NamedListSection<T extends Named>({
     });
     if (!confirmed) return;
     void banner.runAction(`Failed to delete ${one}`, async () => {
-      await remove(item.id);
-      void refresh(refreshes);
+      await remove.mutateAsync(item.id);
     });
   };
 
