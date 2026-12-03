@@ -14,6 +14,9 @@ import {
 import { jsonError, errorResponse, jsonResponse, IdParams, OkSchema } from '../http/openapi.js';
 import { fromPhoneKey, phoneKeyIdOf, phoneKeyForbidden, type App, type RouteContext } from './context.js';
 
+/** A phone's name: what the app sends when it connects, or what it's renamed to. */
+const PhoneNameSchema = z.string().trim().min(1).max(100);
+
 /** Unlocking the web app, the server proof apps check, phones' own keys and pairing codes. */
 export function registerAuthRoutes(app: App, ctx: RouteContext, credentialFailures: FailureLimiter): void {
   const { config, sqlite, deviceTokens } = ctx;
@@ -145,7 +148,7 @@ export function registerAuthRoutes(app: App, ctx: RouteContext, credentialFailur
       description:
         'Called by the mobile app when it connects, with a pairing code from Settings (which this uses up) or the main API key. The returned `token` is that phone’s own key, so it can be revoked on its own. It is shown only here.',
       request: {
-        body: { content: { 'application/json': { schema: z.object({ name: z.string().trim().min(1).max(100) }) } } },
+        body: { content: { 'application/json': { schema: z.object({ name: PhoneNameSchema }) } } },
       },
       responses: {
         201: jsonResponse('The new key', NewPhoneKeySchema),
@@ -172,6 +175,31 @@ export function registerAuthRoutes(app: App, ctx: RouteContext, credentialFailur
     (c) => {
       if (fromPhoneKey(c)) return c.json(phoneKeyForbidden(), 403);
       return c.json(deviceTokens.list(), 200);
+    }
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/api/v1/auth/devices/{id}',
+      tags: ['System'],
+      summary: 'Rename a phone',
+      description: 'The name shown in Settings › Phones. It is only a label: the key is unchanged.',
+      request: {
+        params: IdParams,
+        body: { content: { 'application/json': { schema: z.object({ name: PhoneNameSchema }) } } },
+      },
+      responses: {
+        200: jsonResponse('Renamed', PhoneKeySchema),
+        403: errorResponse('Called with a phone key'),
+        404: errorResponse('No such key'),
+      },
+    }),
+    (c) => {
+      if (fromPhoneKey(c)) return c.json(phoneKeyForbidden(), 403);
+      const renamed = deviceTokens.rename(c.req.valid('param').id, c.req.valid('json').name);
+      if (!renamed) return c.json(jsonError('NOT_FOUND', 'No such phone key.'), 404);
+      return c.json(renamed, 200);
     }
   );
 

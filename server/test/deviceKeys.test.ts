@@ -64,6 +64,40 @@ describe('phone keys', () => {
     expect(JSON.stringify(list.body)).not.toContain(made.body.token.split('.')[2]);
   });
 
+  it('number a name another phone already has', async () => {
+    const ctx = server();
+    const make = async (name: string) =>
+      (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name })).body.name;
+    expect(await make('iPhone 15')).toBe('iPhone 15');
+    expect(await make('iPhone 15')).toBe('iPhone 15 (2)');
+    expect(await make('iPhone 15')).toBe('iPhone 15 (3)');
+    expect(await make('Pixel 9')).toBe('Pixel 9');
+    // Still within 100 characters with the number.
+    const long = 'x'.repeat(100);
+    expect(await make(long)).toBe(long);
+    expect(await make(long)).toBe(`${'x'.repeat(96)} (2)`);
+  });
+
+  it('can be renamed with the main key, keeping the key working', async () => {
+    const ctx = server();
+    const made = (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'iPhone 15' })).body;
+    const renamed = await call(ctx, 'PATCH', `/api/v1/auth/devices/${made.id}`, MAIN_KEY, { name: '  Kitchen iPad ' });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toMatchObject({ id: made.id, name: 'Kitchen iPad', createdAt: made.createdAt });
+    expect((await call(ctx, 'GET', '/api/v1/auth/devices', MAIN_KEY)).body[0].name).toBe('Kitchen iPad');
+    expect((await call(ctx, 'GET', '/api/v1/meta', made.token)).status).toBe(200);
+
+    expect((await call(ctx, 'PATCH', `/api/v1/auth/devices/${made.id}`, MAIN_KEY, { name: '   ' })).status).toBe(400);
+    expect(
+      (await call(ctx, 'PATCH', `/api/v1/auth/devices/${made.id}`, MAIN_KEY, { name: 'x'.repeat(101) })).status
+    ).toBe(400);
+    expect((await call(ctx, 'PATCH', '/api/v1/auth/devices/nope', MAIN_KEY, { name: 'Any' })).status).toBe(404);
+    // Not by a phone, even itself.
+    expect((await call(ctx, 'PATCH', `/api/v1/auth/devices/${made.id}`, made.token, { name: 'Mine' })).status).toBe(
+      403
+    );
+  });
+
   it('can’t make, list or revoke keys themselves', async () => {
     const ctx = server();
     const { token } = (await call(ctx, 'POST', '/api/v1/auth/devices', MAIN_KEY, { name: 'Phone' })).body;

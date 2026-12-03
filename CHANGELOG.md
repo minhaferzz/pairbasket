@@ -26,6 +26,8 @@ The first public release, in preparation.
 - **Connect a phone:** the web app shows a one-time QR code that a phone trades for a key of its own. The code works
   once, for 10 minutes. On the phone itself, an **Open in the PairBasket app** link does the same. Each phone can be
   disconnected on its own, and a disconnected phone can **Connect again** without losing changes made meanwhile.
+  Phones can be renamed in Settings › Phones, and a second phone of the same model connects as, say,
+  "iPhone 15 (2)".
 - **Home and away addresses:** the app checks both at once and prefers home, so it needs no Wi-Fi name or location
   permission.
 - Open-source notices in the web app, the Docker image and the mobile app.

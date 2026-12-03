@@ -54,8 +54,12 @@ export class DeviceTokenService {
     private readonly now: () => number = Date.now
   ) {}
 
-  /** Makes a key for a phone. The full key is returned only here, once. */
-  create(name: string): DeviceTokenInfo & { token: string } {
+  /**
+   * Makes a key for a phone. The full key is returned only here, once. A name another phone
+   * already has gets a number ("iPhone 15 (2)"), so two of the same model can be told apart.
+   */
+  create(requestedName: string): DeviceTokenInfo & { token: string } {
+    const name = this.unusedName(requestedName);
     const id = newId();
     const secret = crypto.randomBytes(32).toString('base64url');
     const createdAt = new Date(this.now()).toISOString();
@@ -71,6 +75,28 @@ export class DeviceTokenService {
         'SELECT id, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM device_tokens ORDER BY created_at DESC'
       )
       .all() as DeviceTokenInfo[];
+  }
+
+  /** Gives a phone a name of the user's choosing. Null when there's no such key. */
+  rename(id: string, name: string): DeviceTokenInfo | null {
+    if (this.sqlite.prepare('UPDATE device_tokens SET name = ? WHERE id = ?').run(name, id).changes === 0) return null;
+    return this.sqlite
+      .prepare('SELECT id, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM device_tokens WHERE id = ?')
+      .get(id) as DeviceTokenInfo;
+  }
+
+  /** The name, or the name with the first number no other phone has: "iPhone 15 (2)". */
+  private unusedName(name: string): string {
+    const taken = new Set(
+      (this.sqlite.prepare('SELECT name FROM device_tokens').all() as { name: string }[]).map((r) => r.name)
+    );
+    if (!taken.has(name)) return name;
+    for (let n = 2; ; n++) {
+      const suffix = ` (${n})`;
+      // Still within the 100 characters a name may have.
+      const candidate = `${name.slice(0, 100 - suffix.length)}${suffix}`;
+      if (!taken.has(candidate)) return candidate;
+    }
   }
 
   /** Cuts a phone off. Returns whether there was such a key. */

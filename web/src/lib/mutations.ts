@@ -105,6 +105,16 @@ export function useUpdateSettings() {
     onSuccess: ({ apiKey: _shownOnce, ...settings }) => client.setQueryData(lists.settings.queryKey, settings),
   });
 }
+export function useRenamePhone() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) => api.renamePhoneKey(id, name),
+    onSuccess: (renamed) =>
+      client.setQueryData(lists.phoneKeys.queryKey, (phones) =>
+        phones?.map((p) => (p.id === renamed.id ? renamed : p))
+      ),
+  });
+}
 export function useDisconnectPhone() {
   const client = useQueryClient();
   return useMutation({
