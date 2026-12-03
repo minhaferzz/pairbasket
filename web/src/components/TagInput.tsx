@@ -82,7 +82,10 @@ export function TagInput({ id, value, onChange, suggestions, placeholder }: TagI
 
   return (
     <div className="space-y-1">
+      {/* A click anywhere in the box puts the cursor in the field (a mouse convenience; the
+          keyboard reaches the field directly), so the box itself is only presentation. */}
       <div
+        role="presentation"
         className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 focus-within:ring-2 focus-within:ring-brand-500/40 cursor-text"
         onClick={() => inputRef.current?.focus()}>
         {value.map((name) => (

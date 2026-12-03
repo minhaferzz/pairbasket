@@ -47,6 +47,7 @@ import { useTheme } from './hooks/useTheme.js';
 import { UnlockScreen } from './components/UnlockScreen.js';
 import { ApiClientError, api, setUnauthorizedHandler } from './lib/api.js';
 import { useSettingsRoute } from './lib/settingsRoute.js';
+import { ConfirmProvider, useConfirm } from './components/Confirm.js';
 import {
   canSwitchToHttps,
   consumeScanParam,
@@ -72,7 +73,17 @@ type Notice = {
   undoIds?: string[];
 };
 
+/** The app, with the confirmation dialogs its screens ask for. */
 export function App() {
+  return (
+    <ConfirmProvider>
+      <AppContent />
+    </ConfirmProvider>
+  );
+}
+
+function AppContent() {
+  const confirm = useConfirm();
   const { preference, setPreference } = useTheme();
   const [meta, setMeta] = useState<MetaResponse | null>(null);
   const [devices, setDevices] = useState<Device[]>([]);
@@ -494,14 +505,24 @@ export function App() {
     const targets = selectedDevices;
     if (targets.length === 0) return;
 
-    const shown = targets.slice(0, 5).map((d) => `  • ${describeDevice(d)}`);
-    const rest = targets.length > shown.length ? `\n  …and ${targets.length - shown.length} more` : '';
+    const shown = targets.slice(0, 5);
     const retention = meta?.trashRetentionDays ?? 30;
-    const confirmed = window.confirm(
-      `Move ${targets.length} device${targets.length === 1 ? '' : 's'} to Trash?\n\n` +
-        `${shown.join('\n')}${rest}\n\n` +
-        `You can restore them from Settings → Trash for ${retention} days. After that they are deleted for good.`
-    );
+    const confirmed = await confirm({
+      title: `Move ${targets.length} device${targets.length === 1 ? '' : 's'} to Trash?`,
+      message: (
+        <>
+          <ul className="list-disc pl-5">
+            {shown.map((d) => (
+              <li key={d.id}>{describeDevice(d)}</li>
+            ))}
+            {targets.length > shown.length && <li>…and {targets.length - shown.length} more</li>}
+          </ul>
+          <p>You can restore them from Settings › Trash for {retention} days. After that they’re deleted for good.</p>
+        </>
+      ),
+      confirmLabel: 'Move to Trash',
+      destructive: true,
+    });
     if (!confirmed) return;
 
     const ids = targets.map((d) => d.id);
@@ -524,13 +545,13 @@ export function App() {
 
   const handleDeleteDevice = async (device: Device) => {
     const retention = meta?.trashRetentionDays ?? 30;
-    if (
-      !window.confirm(
-        `Move ${describeDevice(device)} to Trash?\n\nYou can restore it from Settings → Trash for ${retention} days.`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirm({
+      title: `Move ${describeDevice(device)} to Trash?`,
+      message: `You can restore it from Settings › Trash for ${retention} days.`,
+      confirmLabel: 'Move to Trash',
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       await api.deleteDevice(device.id);
       setActiveDevice(null);

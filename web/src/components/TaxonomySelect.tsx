@@ -86,6 +86,8 @@ export function TaxonomySelect({
                   e.preventDefault();
                   void handleCreate();
                 } else if (e.key === 'Escape') {
+                  // Backs out of the new name only, not the dialog the picker is in.
+                  e.preventDefault();
                   setCreating(false);
                 }
               }}

@@ -85,6 +85,21 @@ describe('BulkEditModal', () => {
     expect(api.bulkUpdateDevices).toHaveBeenCalledWith({ ids: ['d1', 'd2'], areaId: 'r9' });
   });
 
+  it('is a dialog named by its heading; Escape backs out of a new area first, then closes it', async () => {
+    const { user, props } = setup();
+    expect(screen.getByRole('dialog', { name: /Bulk edit \(2 devices\)/ })).toBeTruthy();
+
+    const areaField = screen.getByText('Area', { selector: 'label' }).closest('div')!.parentElement!;
+    await user.click(within(areaField).getByRole('button', { name: /new/i }));
+    await user.type(screen.getByPlaceholderText('New area...'), 'Gar');
+    await user.keyboard('{Escape}');
+    await vi.waitFor(() => expect(screen.queryByPlaceholderText('New area...')).toBeNull());
+    expect(props.onClose).not.toHaveBeenCalled();
+
+    await user.keyboard('{Escape}');
+    await vi.waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
+  });
+
   it('shows the server error and stays open when the update fails', async () => {
     vi.mocked(api.bulkUpdateDevices).mockRejectedValue(new Error('Vault is read-only'));
     const { user, props } = setup();

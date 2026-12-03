@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES, AREAS, makeDevice, makeMeta } from './fixtures.js';
 
 vi.mock('../src/lib/api.js', async (importOriginal) => {
@@ -47,8 +47,6 @@ const lamp = makeDevice({ id: 'lamp', name: 'Desk Lamp', areaId: 'area-office' }
 const plug = makeDevice({ id: 'plug', name: 'Kettle Plug', areaId: 'area-kitchen' });
 const sensor = makeDevice({ id: 'sensor', name: 'Fridge Sensor', areaId: 'area-kitchen' });
 
-let confirmSpy: MockInstance<(message?: string) => boolean>;
-
 beforeEach(() => {
   vi.mocked(api.getMeta).mockResolvedValue(makeMeta({ deviceCount: 3, trashRetentionDays: 14 }));
   vi.mocked(api.listDevices).mockResolvedValue([lamp, plug, sensor]);
@@ -57,7 +55,6 @@ beforeEach(() => {
   vi.mocked(api.listTags).mockResolvedValue([]);
   vi.mocked(api.deleteDevice).mockResolvedValue({ ok: true });
   vi.mocked(api.restoreDevices).mockResolvedValue({ restored: ['lamp'], conflicts: [] });
-  confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
 
 async function renderApp(user = userEvent.setup()) {
@@ -66,19 +63,26 @@ async function renderApp(user = userEvent.setup()) {
   return user;
 }
 
-/** Opens a device's details and presses its Delete button. */
-async function deleteFromDetails(user: ReturnType<typeof userEvent.setup>, name: string) {
+/** Answers the confirmation that's open with one of its buttons; returns what it said. */
+async function answer(user: ReturnType<typeof userEvent.setup>, button: string): Promise<string> {
+  const dialog = await screen.findByRole('alertdialog');
+  const text = dialog.textContent ?? '';
+  await user.click(within(dialog).getByRole('button', { name: button }));
+  return text;
+}
+
+/** Opens a device's details, presses its Delete button, and answers the confirmation. */
+async function deleteFromDetails(user: ReturnType<typeof userEvent.setup>, name: string, reply = 'Move to Trash') {
   await user.click(screen.getByText(name));
   await user.click(screen.getByRole('button', { name: 'Delete' }));
+  return answer(user, reply);
 }
 
 describe('App · delete and Undo', () => {
   it('asks first, moves the device to Trash, and offers Undo', async () => {
     const user = await renderApp();
-    await deleteFromDetails(user, 'Desk Lamp');
+    const question = await deleteFromDetails(user, 'Desk Lamp');
 
-    expect(confirmSpy).toHaveBeenCalledTimes(1);
-    const question = String(confirmSpy.mock.calls[0]![0]);
     expect(question).toContain('Move Desk Lamp to Trash?');
     expect(question).toContain('14 days'); // the server's retention, not a hard-coded 30
     expect(api.deleteDevice).toHaveBeenCalledWith('lamp');
@@ -89,9 +93,8 @@ describe('App · delete and Undo', () => {
   });
 
   it('does nothing when the confirmation is cancelled', async () => {
-    confirmSpy.mockReturnValue(false);
     const user = await renderApp();
-    await deleteFromDetails(user, 'Desk Lamp');
+    await deleteFromDetails(user, 'Desk Lamp', 'Cancel');
 
     expect(api.deleteDevice).not.toHaveBeenCalled();
     expect(screen.queryByRole('status')).toBeNull();
@@ -192,7 +195,7 @@ describe('App · bulk selection', () => {
     expect(screen.getByText('1 selected')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: /^Delete$/ }));
-    const question = String(confirmSpy.mock.calls[0]![0]);
+    const question = await answer(user, 'Move to Trash');
     expect(question).toContain('Move 1 device to Trash?');
     expect(question).toContain('Kettle Plug');
     expect(question).not.toContain('Desk Lamp');
@@ -205,6 +208,7 @@ describe('App · bulk selection', () => {
     const user = await renderApp();
     await selectDevices(user, ['Kettle Plug', 'Fridge Sensor']);
     await user.click(screen.getByRole('button', { name: /^Delete$/ }));
+    await answer(user, 'Move to Trash');
 
     const toast = await screen.findByRole('status');
     expect(toast.textContent).toContain('Moved 2 devices to Trash.');
@@ -217,6 +221,7 @@ describe('App · bulk selection', () => {
     const user = await renderApp();
     await selectDevices(user, ['Kettle Plug']);
     await user.click(screen.getByRole('button', { name: /^Delete$/ }));
+    await answer(user, 'Move to Trash');
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Delete failed: Server busy. Nothing was moved.');
