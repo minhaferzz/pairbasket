@@ -24,4 +24,9 @@ npm test --workspace=shared
 
 The phone app is not an npm workspace: it links this folder (`file:../shared`), and Metro bundles it from `dist/`. Rebuild after changing anything here.
 
+`VaultStore` (`src/vault/store.ts`) is built in layers, one file per area, each adding to the one before:
+`storeBase` (the database, ids and clock), `lists` (areas, categories, tags), `deviceReads`, `deviceWrites`,
+`trashAndMerge`, and `store` itself (export and import). Its types are in `storeTypes.ts`. A new rule goes in the file
+for its area.
+
 When you add something the server's API answers with, put its schema in `src/api.ts`. The server builds its OpenAPI document from these schemas, and both apps take their types from them.
