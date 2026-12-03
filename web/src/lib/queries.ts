@@ -1,4 +1,5 @@
-import { QueryClient, useQuery, type QueryClient as Client } from '@tanstack/react-query';
+import { QueryClient, useQuery, useQueryClient, type QueryClient as Client } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import { api } from './api.js';
 
 /**
@@ -62,6 +63,18 @@ export const touches = {
 } as const;
 
 /** Reads again the lists a kind of change touched. */
-export function refresh(client: Client, what: keyof typeof touches): Promise<void> {
+export function refresh(client: Client, what: Change): Promise<void> {
   return Promise.all(touches[what].map((queryKey) => client.invalidateQueries({ queryKey }))).then(() => undefined);
+}
+
+/** What a kind of change refreshes: the key of `touches`. */
+export type Change = keyof typeof touches;
+
+/**
+ * For a component that changes the vault: `refresh('trash')` after deleting a device reads
+ * again the lists that changed (devices, Trash, the counts), and nothing else.
+ */
+export function useRefresh(): (what: Change) => Promise<void> {
+  const client = useQueryClient();
+  return useCallback((what: Change) => refresh(client, what), [client]);
 }

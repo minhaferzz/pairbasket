@@ -15,14 +15,12 @@ import { Button, TextButton, buttonClass } from '../Button.js';
 import { cardClass } from '../Card.js';
 import { cx } from '../../lib/cx.js';
 import { useQueryClient } from '@tanstack/react-query';
-import { keys, useBackups, useServerSettings } from '../../lib/queries.js';
+import { keys, refresh, useBackups, useServerSettings } from '../../lib/queries.js';
 
 interface BackupsSectionProps {
   /** The page's error handling: failures land in its banner. */
   runAction: (fallback: string, fn: () => Promise<void>) => Promise<void>;
   setMessage: (message: string | null) => void;
-  /** The vault changed (an import): the app reloads its devices. */
-  onChanged: () => void;
 }
 
 const NO_BACKUPS: BackupLogItem[] = [];
@@ -68,7 +66,7 @@ const DOWNLOADS = [
  * download a copy, and how to restore one. (The vault.json mirror for other backup tools is
  * set on the container, with AUTO_JSON_MIRROR, not here.)
  */
-export function BackupsSection({ runAction, setMessage, onChanged }: BackupsSectionProps) {
+export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
   const queryClient = useQueryClient();
   const { data: settings = null } = useServerSettings();
   const { data: backups = NO_BACKUPS } = useBackups();
@@ -136,7 +134,8 @@ export function BackupsSection({ runAction, setMessage, onChanged }: BackupsSect
       ].filter(Boolean);
       setMessage(`Restored from ${importFile.name}${done.length ? `: ${done.join(', ')}` : ''}.`);
       cancelImport();
-      onChanged();
+      // A restore can change anything in the vault.
+      void refresh(queryClient, 'vault');
     });
 
   const existing = preview ? preview.updated + preview.skipped : 0;

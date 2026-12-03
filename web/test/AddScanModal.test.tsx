@@ -1,5 +1,6 @@
 import type { ParseResponse } from '@pairbasket/shared';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
+import { refreshed, render } from './queries.js';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES, AREAS, makeDevice } from './fixtures.js';
@@ -69,8 +70,6 @@ function setup() {
     areas: AREAS,
     categories: CATEGORIES,
     onClose: vi.fn(),
-    onSaved: vi.fn(),
-    onTaxonomyChanged: vi.fn(),
   };
   render(<AddScanModal {...props} />);
   return { user, props };
@@ -255,7 +254,7 @@ describe('AddScanModal · step 2, Details', () => {
     expect(api.createDevice).toHaveBeenCalledWith(
       expect.objectContaining({ codes: [{ payload: '34970112332', protocol: 'matter' }], name: 'Desk Lamp' })
     );
-    expect(props.onSaved).toHaveBeenCalled();
+    expect(refreshed()).toEqual(['devices', 'meta', 'tags']);
     expect(props.onClose).toHaveBeenCalled();
   });
 
@@ -272,7 +271,7 @@ describe('AddScanModal · step 2, Details', () => {
     expect(api.createDevice).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Desk Lamp', areaId: 'area-office', categoryId: 'cat-light' })
     );
-    expect(props.onSaved).toHaveBeenCalled();
+    expect(refreshed()).toEqual(['devices', 'meta', 'tags']);
     expect(props.onClose).not.toHaveBeenCalled();
     expect(onCodeStep()).toBe(true);
     expect(screen.getByRole('status').textContent).toContain('Saved Desk Lamp to Office. Type the next code.');
@@ -303,16 +302,7 @@ describe('AddScanModal · step 2, Details', () => {
 describe('AddScanModal · camera tab over plain HTTP', () => {
   function renderModal(httpsPort: number | null) {
     Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true });
-    render(
-      <AddScanModal
-        areas={AREAS}
-        categories={CATEGORIES}
-        httpsPort={httpsPort}
-        onClose={vi.fn()}
-        onSaved={vi.fn()}
-        onTaxonomyChanged={vi.fn()}
-      />
-    );
+    render(<AddScanModal areas={AREAS} categories={CATEGORIES} httpsPort={httpsPort} onClose={vi.fn()} />);
   }
 
   it('offers photo and the HTTPS switch as equal choices when an HTTPS port exists', () => {
@@ -354,8 +344,6 @@ describe('AddScanModal · scan several devices', () => {
       areas: AREAS,
       categories: CATEGORIES,
       onClose: vi.fn(),
-      onSaved: vi.fn(),
-      onTaxonomyChanged: vi.fn(),
       onReviewIncomplete: vi.fn(),
     };
     render(<AddScanModal {...props} />);
@@ -406,7 +394,7 @@ describe('AddScanModal · scan several devices', () => {
 
     await user.click(screen.getByRole('button', { name: 'Review' }));
     expect(props.onReviewIncomplete).toHaveBeenCalled();
-    expect(props.onSaved).toHaveBeenCalled();
+    expect(refreshed()).toEqual(['devices', 'meta', 'tags']);
   });
 
   it('with no area chosen, saves with no area', async () => {

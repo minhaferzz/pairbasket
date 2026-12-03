@@ -14,6 +14,7 @@ import { Notice } from './Notice.js';
 import { Field, TextArea, TextInput } from './Field.js';
 import { Switch } from './Switch.js';
 import { Panel } from './Card.js';
+import { useRefresh } from '../lib/queries.js';
 
 interface AddScanModalProps {
   /** The vault's tags with how many devices have each, suggested while typing tags. */
@@ -22,8 +23,6 @@ interface AddScanModalProps {
   categories?: Category[];
   httpsPort?: number | null;
   onClose: () => void;
-  onSaved?: () => void;
-  onTaxonomyChanged?: () => void;
   /**
    * Add a code to this existing device instead of creating a device (Edit's "Add another
    * code"): the same scanner as step 1, handing each code to `onAddCode`, which holds it until
@@ -70,8 +69,6 @@ export function AddScanModal({
   categories = [],
   httpsPort,
   onClose,
-  onSaved = () => {},
-  onTaxonomyChanged = () => {},
   onReviewIncomplete,
   targetDevice,
   onAddCode,
@@ -79,6 +76,7 @@ export function AddScanModal({
   switchNote,
   tagSuggestions = [],
 }: AddScanModalProps) {
+  const refresh = useRefresh();
   const [step, setStep] = useState<Step>('code');
   const [tab, setTab] = useState<TabMode>('camera');
   // "Scan several devices": each code is saved as soon as it is read (into the chosen area,
@@ -148,7 +146,7 @@ export function AddScanModal({
       setBatchCount((c) => c + 1);
       const areaName = areas.find((r) => r.id === batchAreaId)?.name;
       setStatusMessage(`Saved ${res.code.manualCode}${areaName ? ` to ${areaName}` : ''}. Ready for the next one.`);
-      onSaved();
+      void refresh('devices');
       return;
     }
     fillFromDcl(res);
@@ -220,7 +218,7 @@ export function AddScanModal({
     setError(null);
     try {
       const created = await createFromForm();
-      onSaved();
+      void refresh('devices');
       navigateTo(httpsScanUrl(httpsPort, undefined, undefined, { deviceId: created.id, from: 'edit' }));
     } catch (err) {
       setError(saveErrorMessage(err));
@@ -239,7 +237,7 @@ export function AddScanModal({
     try {
       await createFromForm();
 
-      onSaved();
+      void refresh('devices');
       if (!addAnother) {
         onClose();
         return;
@@ -407,7 +405,7 @@ export function AddScanModal({
                     onChange={setBatchAreaId}
                     onCreate={async (areaName) => {
                       const created = await api.createArea({ name: areaName });
-                      onTaxonomyChanged();
+                      void refresh('areas');
                       return created;
                     }}
                   />
@@ -522,7 +520,7 @@ export function AddScanModal({
               onChange={setAreaId}
               onCreate={async (areaName) => {
                 const created = await api.createArea({ name: areaName });
-                onTaxonomyChanged();
+                void refresh('areas');
                 return created;
               }}
             />
@@ -535,7 +533,7 @@ export function AddScanModal({
               onChange={setCategoryId}
               onCreate={async (catName) => {
                 const created = await api.createCategory({ name: catName });
-                onTaxonomyChanged();
+                void refresh('categories');
                 return created;
               }}
             />

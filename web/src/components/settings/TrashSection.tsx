@@ -5,28 +5,19 @@ import { Button, IconButton } from '../Button.js';
 import { EmptyState } from '../Card.js';
 import { useConfirm } from '../Confirm.js';
 import type { Banner } from './useBanner.js';
-import { useQueryClient } from '@tanstack/react-query';
-import { keys, useTrash } from '../../lib/queries.js';
+import { useRefresh, useTrash } from '../../lib/queries.js';
 import { Notice } from '../Notice.js';
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
 /** Settings › Trash: restore a device, delete one for good, or empty it. */
-export function TrashSection({
-  retentionDays,
-  banner,
-  onChanged,
-}: {
-  retentionDays: number;
-  banner: Banner;
-  onChanged: () => void;
-}) {
+export function TrashSection({ retentionDays, banner }: { retentionDays: number; banner: Banner }) {
   const confirm = useConfirm();
-  const queryClient = useQueryClient();
   const trash = useTrash();
   const items = trash.data ?? null;
-  const reload = () => queryClient.invalidateQueries({ queryKey: keys.trash });
+  // Restoring or purging changes Trash, the devices and the counts.
+  const refresh = useRefresh();
 
   const restore = (item: TrashedDevice) =>
     banner.runAction('Restore failed', async () => {
@@ -35,8 +26,7 @@ export function TrashSection({
         throw new Error(`${deviceTitle(item)} can't be restored: another device already uses the same pairing code.`);
       }
       banner.setMessage(`Restored ${deviceTitle(item)}.`);
-      await reload();
-      onChanged();
+      await refresh('trash');
     });
 
   const purge = async (item: TrashedDevice) => {
@@ -49,8 +39,7 @@ export function TrashSection({
     if (!confirmed) return;
     void banner.runAction('Delete failed', async () => {
       await api.purgeTrashedDevice(item.id);
-      await reload();
-      onChanged();
+      await refresh('trash');
     });
   };
 
@@ -65,8 +54,7 @@ export function TrashSection({
     void banner.runAction('Could not empty Trash', async () => {
       const res = await api.emptyTrash();
       banner.setMessage(`Permanently deleted ${plural(res.purged, 'device')}.`);
-      await reload();
-      onChanged();
+      await refresh('trash');
     });
   };
 

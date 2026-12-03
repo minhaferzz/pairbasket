@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,7 +34,7 @@ import type { ThemePreference } from '../src/hooks/useTheme.js';
 import type { SettingsSection } from '../src/lib/settingsRoute.js';
 import { api } from '../src/lib/api.js';
 import { ConfirmProvider } from '../src/components/Confirm.js';
-import { WithQueries } from './queries.js';
+import { refreshed, render } from './queries.js';
 
 const lamp = makeTrashed({ id: 'lamp', name: 'Desk Lamp', codes: [matterCode('3497-011-2332')] });
 const plug = makeTrashed({ id: 'plug', name: 'Kettle Plug' });
@@ -57,7 +57,6 @@ beforeEach(() => {
 });
 
 function renderSettings(devices = [makeDevice()]) {
-  const onChanged = vi.fn();
   const onClose = vi.fn();
   const onThemeChange = vi.fn();
   // The app keeps the section in the address; here it's plain state.
@@ -79,20 +78,15 @@ function renderSettings(devices = [makeDevice()]) {
         section={section}
         onNavigate={setSection}
         onClose={onClose}
-        onChanged={onChanged}
       />
     );
   }
   const { unmount } = render(
-    <WithQueries>
-      <WithQueries>
-        <ConfirmProvider>
-          <Page />
-        </ConfirmProvider>
-      </WithQueries>
-    </WithQueries>
+    <ConfirmProvider>
+      <Page />
+    </ConfirmProvider>
   );
-  return { onChanged, onClose, onThemeChange, unmount, user: userEvent.setup() };
+  return { onClose, onThemeChange, unmount, user: userEvent.setup() };
 }
 
 const nav = () => within(screen.getByRole('navigation', { name: 'Settings sections' }));
@@ -140,7 +134,7 @@ describe('Settings · Trash', () => {
 
   it('restore brings a device back, refreshes the list, and tells the app', async () => {
     vi.mocked(api.restoreDevices).mockResolvedValue({ restored: ['lamp'], conflicts: [] });
-    const { user, onChanged } = renderSettings();
+    const { user } = renderSettings();
     await openTrash(user);
     vi.mocked(api.listTrash).mockResolvedValue([plug]);
 
@@ -149,7 +143,8 @@ describe('Settings · Trash', () => {
     expect(api.restoreDevices).toHaveBeenCalledWith(['lamp']);
     expect(await screen.findByText('Restored Desk Lamp.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByText('Desk Lamp')).toBeNull());
-    expect(onChanged).toHaveBeenCalled();
+    // Restoring changes Trash, the devices and the counts (tags came back with it too).
+    expect(refreshed()).toEqual(['devices', 'meta', 'tags', 'trash']);
   });
 
   it('restore explains a pairing-code conflict and leaves the device in Trash', async () => {
@@ -157,13 +152,13 @@ describe('Settings · Trash', () => {
       restored: [],
       conflicts: [{ id: 'lamp', existingDeviceId: 'other' }],
     });
-    const { user, onChanged } = renderSettings();
+    const { user } = renderSettings();
     await openTrash(user);
     await user.click(screen.getAllByRole('button', { name: /Restore/ })[0]!);
 
     expect(await screen.findByText(/Desk Lamp can't be restored: another device .* same pairing code/)).toBeTruthy();
     expect(screen.getByText('Desk Lamp')).toBeTruthy();
-    expect(onChanged).not.toHaveBeenCalled();
+    expect(refreshed()).toEqual([]);
   });
 
   it('permanent delete asks first and warns it cannot be undone', async () => {
@@ -211,7 +206,7 @@ describe('Settings · deleting an area', () => {
       makeDevice({ areaId: 'area-kitchen' }),
       makeDevice({ areaId: 'area-office' }),
     ];
-    const { user, onChanged } = renderSettings(devices);
+    const { user } = renderSettings(devices);
     await user.click(nav().getByRole('button', { name: /^Areas/ }));
 
     await user.click(screen.getAllByTitle('Delete area')[0]!); // Kitchen
@@ -221,7 +216,7 @@ describe('Settings · deleting an area', () => {
     await user.click(screen.getAllByTitle('Delete area')[0]!);
     await answer(user, 'Delete');
     expect(api.deleteArea).toHaveBeenCalledWith('area-kitchen');
-    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    await waitFor(() => expect(refreshed()).toEqual(['areas', 'devices', 'meta']));
   });
 });
 
@@ -310,7 +305,7 @@ describe('Settings · Backups', () => {
       .mockResolvedValueOnce(summary({}))
       .mockResolvedValueOnce(summary({ strategy: 'overwrite', skipped: 0, updated: 1 }))
       .mockResolvedValueOnce(summary({ dryRun: false, strategy: 'overwrite', skipped: 0, updated: 1 }));
-    const { user, onChanged } = await openBackups();
+    const { user } = await openBackups();
 
     const file = new File([JSON.stringify({ schemaVersion: 2, devices: [] })], 'vault.json', {
       type: 'application/json',
@@ -327,7 +322,8 @@ describe('Settings · Backups', () => {
     await user.click(screen.getByRole('button', { name: 'Restore' }));
     expect(vi.mocked(api.importBundle).mock.calls[2]![1]).toEqual({ dryRun: false, strategy: 'overwrite' });
     expect(await screen.findByText('Restored from vault.json: 2 added, 1 updated.')).toBeTruthy();
-    expect(onChanged).toHaveBeenCalled();
+    // A restore can change anything in the vault.
+    expect(refreshed()).toEqual(['areas', 'backups', 'categories', 'devices', 'meta', 'tags', 'trash']);
   });
 
   it('has no vault.json switch: that copy is set on the container', async () => {
@@ -420,7 +416,6 @@ describe('Settings · Tags', () => {
     { id: 't3', name: 'Old' },
   ];
   function renderTags() {
-    const onChanged = vi.fn();
     const devices = [
       makeDevice({ tags: [TAGS[0]!] }),
       makeDevice({ tags: [TAGS[0]!, TAGS[1]!] }),
@@ -440,18 +435,15 @@ describe('Settings · Tags', () => {
           section={section}
           onNavigate={setSection}
           onClose={vi.fn()}
-          onChanged={onChanged}
         />
       );
     }
     render(
-      <WithQueries>
-        <ConfirmProvider>
-          <Page />
-        </ConfirmProvider>
-      </WithQueries>
+      <ConfirmProvider>
+        <Page />
+      </ConfirmProvider>
     );
-    return { onChanged, user: userEvent.setup() };
+    return { user: userEvent.setup() };
   }
 
   it('shows how many devices have each tag, and marks unused ones', () => {
@@ -464,7 +456,7 @@ describe('Settings · Tags', () => {
 
   it('renames a tag', async () => {
     vi.mocked(api.renameTag).mockResolvedValue({ id: 't3', name: 'Legacy', merged: false });
-    const { user, onChanged } = renderTags();
+    const { user } = renderTags();
     await user.click(screen.getByRole('button', { name: 'Rename tag Old' }));
     const field = screen.getByRole('textbox', { name: 'New name for Old' });
     await user.clear(field);
@@ -472,7 +464,7 @@ describe('Settings · Tags', () => {
     expect(api.renameTag).toHaveBeenCalledWith('t3', 'Legacy');
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(await screen.findByText('Renamed “Old” to “Legacy”.')).toBeTruthy();
-    expect(onChanged).toHaveBeenCalled();
+    expect(refreshed()).toEqual(['devices', 'meta', 'tags']);
   });
 
   it('asks before renaming onto another tag, which merges them', async () => {

@@ -4,6 +4,7 @@ import { Button, IconButton } from '../Button.js';
 import { useConfirm } from '../Confirm.js';
 import { TextInput } from '../Field.js';
 import type { Banner } from './useBanner.js';
+import { useRefresh, type Change } from '../../lib/queries.js';
 
 interface Named {
   id: string;
@@ -20,9 +21,9 @@ interface NamedListSectionProps<T extends Named> {
   create: (name: string) => Promise<unknown>;
   rename: (id: string, name: string) => Promise<unknown>;
   remove: (id: string) => Promise<unknown>;
+  /** What a change here refreshes: 'areas' or 'categories'. */
+  refreshes: Change;
   banner: Banner;
-  /** The list changed: the app reloads it. */
-  onChanged: () => void;
 }
 
 /**
@@ -37,10 +38,11 @@ export function NamedListSection<T extends Named>({
   create,
   rename,
   remove,
+  refreshes,
   banner,
-  onChanged,
 }: NamedListSectionProps<T>) {
   const confirm = useConfirm();
+  const refresh = useRefresh();
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
 
@@ -51,7 +53,7 @@ export function NamedListSection<T extends Named>({
     void banner.runAction(`Failed to create ${one}`, async () => {
       await create(name);
       setDraft('');
-      onChanged();
+      void refresh(refreshes);
     });
   };
 
@@ -61,7 +63,7 @@ export function NamedListSection<T extends Named>({
     void banner.runAction(`Failed to rename ${one}`, async () => {
       await rename(editing.id, name);
       setEditing(null);
-      onChanged();
+      void refresh(refreshes);
     });
   };
 
@@ -75,7 +77,7 @@ export function NamedListSection<T extends Named>({
     if (!confirmed) return;
     void banner.runAction(`Failed to delete ${one}`, async () => {
       await remove(item.id);
-      onChanged();
+      void refresh(refreshes);
     });
   };
 

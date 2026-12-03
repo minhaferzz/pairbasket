@@ -1,5 +1,6 @@
 import type { Device, ParseResponse } from '@pairbasket/shared';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import { render } from './queries.js';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES, AREAS, homekitCode, makeDevice, matterCode } from './fixtures.js';
@@ -95,15 +96,7 @@ beforeEach(() => {
 
 describe('Typed codes: the protocol choice', () => {
   function renderAdd() {
-    render(
-      <AddScanModal
-        areas={AREAS}
-        categories={CATEGORIES}
-        onClose={vi.fn()}
-        onSaved={vi.fn()}
-        onTaxonomyChanged={vi.fn()}
-      />
-    );
+    render(<AddScanModal areas={AREAS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} />);
     return userEvent.setup();
   }
 
@@ -161,15 +154,7 @@ describe('Add: a second code on the same device', () => {
   it('adds a HomeKit code under the Matter one and saves both', async () => {
     vi.mocked(api.createDevice).mockResolvedValue(makeDevice());
     const onClose = vi.fn();
-    render(
-      <AddScanModal
-        areas={AREAS}
-        categories={CATEGORIES}
-        onClose={onClose}
-        onSaved={vi.fn()}
-        onTaxonomyChanged={vi.fn()}
-      />
-    );
+    render(<AddScanModal areas={AREAS} categories={CATEGORIES} onClose={onClose} onSaved={vi.fn()} />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
     await typeCode(user, '34970112332');
@@ -195,15 +180,7 @@ describe('Add: a second code on the same device', () => {
   });
 
   it('refuses a second code already saved, and the same code twice', async () => {
-    render(
-      <AddScanModal
-        areas={AREAS}
-        categories={CATEGORIES}
-        onClose={vi.fn()}
-        onSaved={vi.fn()}
-        onTaxonomyChanged={vi.fn()}
-      />
-    );
+    render(<AddScanModal areas={AREAS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
     await typeCode(user, '34970112332');
@@ -229,15 +206,7 @@ describe('Add: a second code on the same device', () => {
     vi.mocked(api.parsePayload).mockResolvedValue(
       parsed('homekit', HOMEKIT, { duplicateDeviceId: 'other', duplicateBlocking: false })
     );
-    render(
-      <AddScanModal
-        areas={AREAS}
-        categories={CATEGORIES}
-        onClose={vi.fn()}
-        onSaved={vi.fn()}
-        onTaxonomyChanged={vi.fn()}
-      />
-    );
+    render(<AddScanModal areas={AREAS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
     await typeCode(user, '48291357');
@@ -250,15 +219,7 @@ describe('Add: a second code on the same device', () => {
 
 describe('Another code uses the full-size scanner, not an inline panel', () => {
   it('Add: the details give way to the scanner, and Back returns with what was typed', async () => {
-    render(
-      <AddScanModal
-        areas={AREAS}
-        categories={CATEGORIES}
-        onClose={vi.fn()}
-        onSaved={vi.fn()}
-        onTaxonomyChanged={vi.fn()}
-      />
-    );
+    render(<AddScanModal areas={AREAS} categories={CATEGORIES} onClose={vi.fn()} onSaved={vi.fn()} />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
     await typeCode(user, '34970112332');
@@ -287,7 +248,6 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
         categories={CATEGORIES}
         onClose={vi.fn()}
         onSaved={vi.fn()}
-        onTaxonomyChanged={vi.fn()}
       />
     );
     const user = userEvent.setup();
@@ -319,7 +279,6 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
         categories={CATEGORIES}
         onClose={vi.fn()}
         onSaved={vi.fn()}
-        onTaxonomyChanged={vi.fn()}
       />
     );
     const user = userEvent.setup();
@@ -339,14 +298,7 @@ describe('Edit: pairing codes', () => {
   function renderEdit(device: Device) {
     const onSaved = vi.fn();
     render(
-      <EditDeviceModal
-        device={device}
-        areas={AREAS}
-        categories={CATEGORIES}
-        onClose={vi.fn()}
-        onSaved={onSaved}
-        onTaxonomyChanged={vi.fn()}
-      />
+      <EditDeviceModal device={device} areas={AREAS} categories={CATEGORIES} onClose={vi.fn()} onSaved={onSaved} />
     );
     return { user: userEvent.setup(), onSaved };
   }
@@ -540,16 +492,7 @@ describe('Device card', () => {
 describe("A new device's second code over plain HTTP", () => {
   async function toSecondCodeScreen() {
     Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true });
-    render(
-      <AddScanModal
-        areas={AREAS}
-        categories={CATEGORIES}
-        httpsPort={8443}
-        onClose={vi.fn()}
-        onSaved={vi.fn()}
-        onTaxonomyChanged={vi.fn()}
-      />
-    );
+    render(<AddScanModal areas={AREAS} categories={CATEGORIES} httpsPort={8443} onClose={vi.fn()} onSaved={vi.fn()} />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
     await typeCode(user, '34970112332');

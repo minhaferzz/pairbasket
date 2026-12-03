@@ -44,7 +44,6 @@ interface SettingsPageProps {
   onNavigate: (section: SettingsSection | null) => void;
   /** Back to the devices. */
   onClose: () => void;
-  onChanged: () => void;
 }
 
 const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: string }[] = [
@@ -110,7 +109,6 @@ export function SettingsPage({
   section,
   onNavigate,
   onClose,
-  onChanged,
 }: SettingsPageProps) {
   // Wider screens always show a section; a phone shows the list until one is chosen.
   const shown: SettingsSection = section ?? 'general';
@@ -236,11 +234,11 @@ export function SettingsPage({
                   ? `${plural(affected, 'device')} in it will become unassigned. The devices themselves are kept.`
                   : 'No devices are in this area.';
               }}
+              refreshes="areas"
               create={(name) => api.createArea({ name })}
               rename={(id, name) => api.updateArea(id, { name })}
               remove={(id) => api.deleteArea(id)}
               banner={banner}
-              onChanged={onChanged}
             />
           )}
           {shown === 'categories' && (
@@ -254,20 +252,16 @@ export function SettingsPage({
                   ? `${plural(affected, 'device')} will lose this category. The devices themselves are kept.`
                   : 'No devices use this category.';
               }}
+              refreshes="categories"
               create={(name) => api.createCategory({ name })}
               rename={(id, name) => api.updateCategory(id, { name })}
               remove={(id) => api.deleteCategory(id)}
               banner={banner}
-              onChanged={onChanged}
             />
           )}
-          {shown === 'tags' && <TagsSection tags={tags} devices={devices} banner={banner} onChanged={onChanged} />}
-          {shown === 'backups' && (
-            <BackupsSection runAction={banner.runAction} setMessage={banner.setMessage} onChanged={onChanged} />
-          )}
-          {shown === 'trash' && (
-            <TrashSection retentionDays={trashRetentionDays} banner={banner} onChanged={onChanged} />
-          )}
+          {shown === 'tags' && <TagsSection tags={tags} devices={devices} banner={banner} />}
+          {shown === 'backups' && <BackupsSection runAction={banner.runAction} setMessage={banner.setMessage} />}
+          {shown === 'trash' && <TrashSection retentionDays={trashRetentionDays} banner={banner} />}
           {shown === 'phones' && <PhonesSection banner={banner} />}
           {shown === 'api' && <ApiKeySection banner={banner} />}
         </section>

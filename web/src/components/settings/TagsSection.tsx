@@ -6,23 +6,15 @@ import { IconButton } from '../Button.js';
 import { EmptyState } from '../Card.js';
 import { useConfirm } from '../Confirm.js';
 import type { Banner } from './useBanner.js';
+import { useRefresh } from '../../lib/queries.js';
 
 /**
  * Settings › Tags: each tag with how many devices carry it. Renaming one onto another tag's
  * name merges the two, which asks first.
  */
-export function TagsSection({
-  tags,
-  devices,
-  banner,
-  onChanged,
-}: {
-  tags: Tag[];
-  devices: Device[];
-  banner: Banner;
-  onChanged: () => void;
-}) {
+export function TagsSection({ tags, devices, banner }: { tags: Tag[]; devices: Device[]; banner: Banner }) {
   const confirm = useConfirm();
+  const refresh = useRefresh();
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const countOf = (tag: Tag) => devices.filter((d) => d.tags.some((t) => t.id === tag.id)).length;
 
@@ -49,7 +41,7 @@ export function TagsSection({
       banner.setMessage(
         res.merged ? `Merged “${tag.name}” into “${res.name}”.` : `Renamed “${tag.name}” to “${res.name}”.`
       );
-      onChanged();
+      void refresh('tags');
     });
   };
 
@@ -64,7 +56,7 @@ export function TagsSection({
     if (!confirmed) return;
     void banner.runAction('Failed to delete tag', async () => {
       await api.deleteTag(tag.id);
-      onChanged();
+      void refresh('tags');
     });
   };
 

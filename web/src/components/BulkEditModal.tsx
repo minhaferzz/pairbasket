@@ -8,6 +8,7 @@ import { Modal, ModalHeader } from './Modal.js';
 import { Button } from './Button.js';
 import { Notice } from './Notice.js';
 import { Field } from './Field.js';
+import { useRefresh } from '../lib/queries.js';
 
 interface BulkEditModalProps {
   /** The vault's tags with how many devices have each, suggested while typing tags. */
@@ -17,7 +18,6 @@ interface BulkEditModalProps {
   categories: Category[];
   onClose: () => void;
   onSaved: () => void;
-  onTaxonomyChanged: () => void;
 }
 
 const UNCHANGED = '__unchanged__';
@@ -29,9 +29,9 @@ export function BulkEditModal({
   categories,
   onClose,
   onSaved,
-  onTaxonomyChanged,
   tagSuggestions = [],
 }: BulkEditModalProps) {
+  const refresh = useRefresh();
   const fieldId = useId();
   const [areaValue, setAreaValue] = useState<string>(UNCHANGED);
   const [categoryValue, setCategoryValue] = useState<string>(UNCHANGED);
@@ -44,13 +44,13 @@ export function BulkEditModal({
   // TaxonomySelect selects the new entry and shows any error inline.
   const handleCreateArea = async (name: string) => {
     const created = await api.createArea({ name });
-    onTaxonomyChanged();
+    void refresh('areas');
     return created;
   };
 
   const handleCreateCategory = async (name: string) => {
     const created = await api.createCategory({ name });
-    onTaxonomyChanged();
+    void refresh('categories');
     return created;
   };
 
@@ -71,6 +71,7 @@ export function BulkEditModal({
         ...(statusValue !== UNCHANGED ? { status: statusValue as 'active' | 'storage' | 'retired' } : {}),
         ...(addTags.length > 0 ? { addTags } : {}),
       });
+      void refresh('devices');
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Bulk update failed');

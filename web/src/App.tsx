@@ -23,7 +23,7 @@ import { useDeviceFilters } from './hooks/useDeviceFilters.js';
 import { useSelection } from './hooks/useSelection.js';
 import { useTheme } from './hooks/useTheme.js';
 import { api, setUnauthorizedHandler } from './lib/api.js';
-import { createQueryClient, useAreas, useCategories, useDevices, useMeta, useTags } from './lib/queries.js';
+import { createQueryClient, useAreas, useCategories, useDevices, useMeta, useRefresh, useTags } from './lib/queries.js';
 import {
   canSwitchToHttps,
   clearScanParam,
@@ -104,8 +104,7 @@ function AppContent() {
   const [notice, setNotice] = useState<ToastMessage | null>(null);
   const dismissNotice = useCallback(() => setNotice(null), []);
 
-  /** Reads every list again. (The next steps replace this with a refresh of just what changed.) */
-  const refreshAll = useCallback(() => queryClient.invalidateQueries(), [queryClient]);
+  const refresh = useRefresh();
 
   // Signed out mid-session (the key was rotated, the session expired): back to the unlock
   // screen, rather than an error on whatever was being done.
@@ -198,7 +197,7 @@ function AppContent() {
     setNotice(null);
     try {
       const res = await api.restoreDevices(ids);
-      await refreshAll();
+      await refresh('trash');
       if (res.conflicts.length > 0) {
         setNotice({
           kind: 'error',
@@ -254,7 +253,7 @@ function AppContent() {
         message: `Delete failed: ${errorMessage(err, 'request failed')}. Nothing was moved.`,
       });
     }
-    await refreshAll();
+    await refresh('trash');
   };
 
   const handleDeleteDevice = async (device: Device) => {
@@ -276,7 +275,7 @@ function AppContent() {
         message: `Couldn't delete ${deviceTitle(device)}: ${errorMessage(err, 'request failed')}`,
       });
     }
-    await refreshAll();
+    await refresh('trash');
   };
 
   if (locked) {
@@ -349,7 +348,6 @@ function AppContent() {
           section={settingsView.section}
           onNavigate={(section) => navigateSettings({ section })}
           onClose={() => navigateSettings(null)}
-          onChanged={() => void refreshAll()}
         />
       ) : printMode ? (
         <PrintSheet
@@ -436,9 +434,7 @@ function AppContent() {
           onSaved={() => {
             setShowBulkEditModal(false);
             selection.exit();
-            void refreshAll();
           }}
-          onTaxonomyChanged={() => void refreshAll()}
         />
       )}
 
@@ -449,8 +445,6 @@ function AppContent() {
           categories={categories}
           httpsPort={httpsPort}
           onClose={() => setShowAddModal(false)}
-          onSaved={() => void refreshAll()}
-          onTaxonomyChanged={() => void refreshAll()}
           onReviewIncomplete={() => {
             setShowAddModal(false);
             filters.update({ ...NO_CRITERIA, incompleteOnly: true });
@@ -481,9 +475,7 @@ function AppContent() {
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
-            void refreshAll();
           }}
-          onTaxonomyChanged={() => void refreshAll()}
           httpsPort={httpsPort}
           startAddingCode={editing.addingCode ?? false}
         />
@@ -503,7 +495,6 @@ function AppContent() {
                 removed === 1 ? 'The other device is' : `The other ${removed} are`
               } in Trash as a backup.`,
             });
-            void refreshAll();
           }}
         />
       )}

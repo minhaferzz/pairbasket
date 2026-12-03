@@ -20,6 +20,7 @@ import { Modal, ModalHeader } from './Modal.js';
 import { Button, TextButton } from './Button.js';
 import { Notice } from './Notice.js';
 import { Field, TextArea, TextInput } from './Field.js';
+import { useRefresh } from '../lib/queries.js';
 
 interface EditDeviceModalProps {
   /** The vault's tags with how many devices have each, suggested while typing tags. */
@@ -29,7 +30,6 @@ interface EditDeviceModalProps {
   categories: Category[];
   onClose: () => void;
   onSaved: () => void;
-  onTaxonomyChanged: () => void;
   /** The built-in HTTPS port, for the live camera when adding a code over plain HTTP. */
   httpsPort?: number | null;
   /** Open with "Add a code" showing (after switching to HTTPS from here). */
@@ -42,11 +42,11 @@ export function EditDeviceModal({
   categories,
   onClose,
   onSaved,
-  onTaxonomyChanged,
   httpsPort,
   startAddingCode = false,
   tagSuggestions = [],
 }: EditDeviceModalProps) {
+  const refresh = useRefresh();
   // Ties each label to its field, so a screen reader reads the label and a click focuses the field.
   const fieldId = useId();
   const [name, setName] = useState(device.name ?? '');
@@ -122,6 +122,7 @@ export function EditDeviceModal({
         await api.uploadDeviceImage(device.id, 'sticker', resized, 'sticker.jpg');
       }
 
+      void refresh('devices');
       onSaved();
     } catch (err) {
       setError(
@@ -216,7 +217,7 @@ export function EditDeviceModal({
               onChange={setAreaId}
               onCreate={async (areaName) => {
                 const created = await api.createArea({ name: areaName });
-                onTaxonomyChanged();
+                void refresh('areas');
                 return created;
               }}
             />
@@ -228,7 +229,7 @@ export function EditDeviceModal({
               onChange={setCategoryId}
               onCreate={async (catName) => {
                 const created = await api.createCategory({ name: catName });
-                onTaxonomyChanged();
+                void refresh('categories');
                 return created;
               }}
             />

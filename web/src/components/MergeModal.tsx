@@ -7,6 +7,7 @@ import { ProtocolBadges } from './DeviceCard.js';
 import { Modal, ModalHeader } from './Modal.js';
 import { Button } from './Button.js';
 import { Notice } from './Notice.js';
+import { useRefresh } from '../lib/queries.js';
 
 interface MergeModalProps {
   devices: Device[];
@@ -27,6 +28,7 @@ const completeness = (d: Device) =>
  * it's missing; the others go to Trash as a backup.
  */
 export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProps) {
+  const refresh = useRefresh();
   const [keepId, setKeepId] = useState(() => [...devices].sort((a, b) => completeness(b) - completeness(a))[0]!.id);
   const [merging, setMerging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +48,8 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
         keepId,
         others.map((d) => d.id)
       );
+      // The others go to Trash, as a backup.
+      void refresh('trash');
       onMerged(merged, others.length);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not merge these devices');
