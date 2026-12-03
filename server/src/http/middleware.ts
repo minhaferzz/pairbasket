@@ -111,6 +111,54 @@ export function allowedHostsOnly(config: AppConfig): MiddlewareHandler {
 }
 
 /**
+ * Refuses a change sent by another website. A page elsewhere (or another app on this
+ * address, on another port) can make the browser send a form, an upload or a bodiless POST to
+ * the vault, and without a key (AUTH_MODE=none), or with a proxy's cookie, it would be obeyed.
+ *
+ * Only changes are checked: a read sent this way can't be seen by the site that sent it.
+ * Requests with an Authorization header are left alone, since no website can make a browser
+ * add one without the server's leave (CORS), which this server never gives: that's the phones
+ * and scripts. For the rest, the browser says where the request came from, and it must be
+ * this page: Sec-Fetch-Site (every current browser), or else Origin, which must name the
+ * address the request was sent to. A request with neither didn't come from a browser.
+ */
+export function sameOriginChanges(): MiddlewareHandler {
+  return async (c, next) => {
+    const method = c.req.method;
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS' || c.req.header('authorization')) {
+      return next();
+    }
+    const site = c.req.header('sec-fetch-site');
+    const origin = c.req.header('origin');
+    // "none": typed in or opened from a bookmark, which a page can't do.
+    const allowed = site
+      ? site === 'same-origin' || site === 'none'
+      : // Behind a proxy, the address the browser used. (A page can't set this header itself:
+        // the browser would ask the server first, as for Authorization.)
+        !origin || sameHost(origin, c.req.header('x-forwarded-host') ?? c.req.header('host'));
+    if (allowed) return next();
+    return c.json(
+      jsonError(
+        'CROSS_SITE_REQUEST',
+        'This change came from another website, so it was refused. Make it from PairBasket itself.'
+      ),
+      403
+    );
+  };
+}
+
+/** Whether an Origin header names the host (and port) a request was sent to. */
+function sameHost(origin: string, host: string | undefined): boolean {
+  if (!host) return false;
+  try {
+    return new URL(origin).host.toLowerCase() === host.split(',')[0]!.trim().toLowerCase();
+  } catch {
+    // "null" (a sandboxed frame, a file) or junk: not this page.
+    return false;
+  }
+}
+
+/**
  * Keeps vault.json up to date: after any request that changed the vault, the mirror is
  * scheduled. A change is anything that moved the sync sequence, which every write to devices,
  * codes, areas, categories and tags does (shared/src/vault/syncSchema.ts), so a route needn't

@@ -10,6 +10,7 @@ import { openDatabase, type DbHandle } from './db/index.js';
 import { createVaultStore } from './db/vaultStore.js';
 import {
   allowedHostsOnly,
+  sameOriginChanges,
   handleErrors,
   mirrorVaultChanges,
   requestSizeLimits,
@@ -124,6 +125,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
   app.use('*', securityHeaders(config));
   app.use('/api/*', requestSizeLimits());
   if (config.authMode === 'none') app.use('/api/*', allowedHostsOnly(config));
+  app.use('/api/*', sameOriginChanges());
 
   // Open to anyone: the health check and the API document.
   registerSystemRoutes(app, ctx);

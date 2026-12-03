@@ -88,6 +88,7 @@ Always on:
 - 10 wrong keys within 5 minutes block that address for the rest of the 5 minutes. Behind a trusted proxy, this applies per visitor.
 - The login cookie is `HttpOnly`, `SameSite=Strict`, and `Secure` over HTTPS, including behind a TLS-terminating proxy in `TRUSTED_PROXY_IPS`.
 - Other websites can't frame PairBasket. Allow your own dashboards with `FRAME_ANCESTORS`.
+- Other websites can't make changes through your browser: a change has to come from PairBasket's own page (the browser says where a request came from), or carry a key in the `Authorization` header, as phones and scripts do.
 - In `none` mode, the API only answers to IP addresses, local names (`tower`, `*.local`, `*.lan`, `*.home.arpa`, `*.internal`, `*.ts.net`) and `ALLOWED_HOSTS`. This blocks DNS rebinding attacks from other websites.
 
 `.db` backups contain your pairing codes and the stored API key, so keep them as private as PairBasket itself.

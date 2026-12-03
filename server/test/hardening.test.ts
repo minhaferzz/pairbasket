@@ -300,3 +300,63 @@ describe('vault.json mirror', () => {
     }
   });
 });
+
+describe('changes sent by another website', () => {
+  const HOST = '192.168.1.20:3000';
+  const from = (headers: Record<string, string>) => ({ headers: { Host: HOST, ...headers } });
+  const newArea = (headers: Record<string, string>) => ({
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Host: HOST, ...headers },
+    body: JSON.stringify({ name: `Area ${Math.random()}` }),
+  });
+
+  it('with no key (AUTH_MODE=none), another site can’t make changes, but the app and scripts can', async () => {
+    const ctx = createTestServer({ authMode: 'none' });
+    // A form or bodiless POST from a page elsewhere (no preflight needed for these).
+    const crossSite = await ctx.app.request('/api/v1/backups/now', {
+      method: 'POST',
+      ...from({ 'Sec-Fetch-Site': 'cross-site' }),
+    });
+    expect(crossSite.status).toBe(403);
+    expect(((await crossSite.json()) as { error: { code: string } }).error.code).toBe('CROSS_SITE_REQUEST');
+    // Another app on this address, another port: same site, not the same page.
+    expect((await ctx.app.request('/api/v1/areas', newArea({ 'Sec-Fetch-Site': 'same-site' }))).status).toBe(403);
+    // A browser without Sec-Fetch-Site: its Origin has to be this address.
+    expect((await ctx.app.request('/api/v1/areas', newArea({ Origin: 'https://evil.example' }))).status).toBe(403);
+    expect((await ctx.app.request('/api/v1/areas', newArea({ Origin: 'null' }))).status).toBe(403);
+
+    // The web app itself, an older browser on this page, and a script.
+    expect((await ctx.app.request('/api/v1/areas', newArea({ 'Sec-Fetch-Site': 'same-origin' }))).status).toBe(201);
+    expect((await ctx.app.request('/api/v1/areas', newArea({ Origin: `http://${HOST}` }))).status).toBe(201);
+    expect((await ctx.app.request('/api/v1/areas', newArea({}))).status).toBe(201);
+    // Behind a proxy, the address the browser used.
+    expect(
+      (
+        await ctx.app.request(
+          '/api/v1/areas',
+          newArea({ Origin: 'https://vault.example.com', 'X-Forwarded-Host': 'vault.example.com' })
+        )
+      ).status
+    ).toBe(201);
+    // Reads are left alone: the site that asked can't see the answer.
+    expect((await ctx.app.request('/api/v1/areas', from({ 'Sec-Fetch-Site': 'cross-site' }))).status).toBe(200);
+  });
+
+  it('a key in the Authorization header is never another site’s doing; a session cookie can be', async () => {
+    const ctx = createTestServer({ authMode: 'apikey', apiKey: API_KEY });
+    const viaHeader = await ctx.app.request(
+      '/api/v1/areas',
+      newArea({ Authorization: `Bearer ${API_KEY}`, 'Sec-Fetch-Site': 'cross-site' })
+    );
+    expect(viaHeader.status).toBe(201);
+
+    const unlocked = await ctx.app.request('/api/v1/auth/session', unlock(API_KEY));
+    const cookie = unlocked.headers.get('set-cookie')!.split(';')[0]!;
+    expect(
+      (await ctx.app.request('/api/v1/areas', newArea({ Cookie: cookie, 'Sec-Fetch-Site': 'same-site' }))).status
+    ).toBe(403);
+    expect(
+      (await ctx.app.request('/api/v1/areas', newArea({ Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' }))).status
+    ).toBe(201);
+  });
+});
