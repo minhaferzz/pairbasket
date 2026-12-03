@@ -1,18 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
-  computeVerhoeff,
-  decodeBase38,
   deriveManualCodeFromQr,
-  encodeBase38,
   isValidPasscode,
   MatterParseError,
   parseManualCode,
   parseMatterInput,
-  parseOptionalTlv,
   parseQrPayloads,
   parseSingleQrPayload,
-  validateVerhoeff,
 } from '../src/index.js';
+import { computeVerhoeff, validateVerhoeff } from '../src/matter/verhoeff.js';
+import { decodeBase38, encodeBase38 } from '../src/matter/base38.js';
+import { parseOptionalTlv } from '../src/matter/tlv.js';
 
 describe('Verhoeff check digits', () => {
   it('computes and validates canonical Matter manual code check digit', () => {

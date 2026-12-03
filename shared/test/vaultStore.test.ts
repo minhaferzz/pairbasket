@@ -6,13 +6,13 @@ import {
   VaultError,
   VaultStore,
   betterSqliteDb,
-  computeVerhoeff,
   lookupIdsFor,
   parsePairingInput,
   seedDefaultCategories,
   uuidv7,
   type SqlDb,
 } from '../src/index.js';
+import { computeVerhoeff } from '../src/matter/verhoeff.js';
 
 const CHIP_QR = 'MT:Y.K9042C00KA0648G00';
 const CHIP_MANUAL = '3497-011-2332';

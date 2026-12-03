@@ -7,13 +7,13 @@ import {
   VaultStore,
   addSyncSchema,
   betterSqliteDb,
-  computeVerhoeff,
   parsePairingInput,
   seedDefaultCategories,
   uuidv7,
   type SqlDb,
   type SyncOp,
 } from '../src/index.js';
+import { computeVerhoeff } from '../src/matter/verhoeff.js';
 
 const CHIP_QR = 'MT:Y.K9042C00KA0648G00';
 

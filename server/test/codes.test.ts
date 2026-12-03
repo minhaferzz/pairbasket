@@ -1,4 +1,4 @@
-import { decodeBase38, deriveManualCodeFromQr, encodeBase38, encodeHomeKitQr, encodeZWaveQr } from '@pairbasket/shared';
+import { deriveManualCodeFromQr, encodeHomeKitQr, encodeZWaveQr } from '@pairbasket/shared';
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,12 +15,8 @@ const DSK = '18234-50219-33781-04456-29903-61127-08845-52390';
 const ZW_QR = encodeZWaveQr({ dsk: DSK, manufacturerId: 0x0371, productType: 2, productId: 7 });
 const OTHER_MANUAL = deriveManualCodeFromQr({ discriminator: 1024, passcode: 11223344 });
 // The same commissioning data as CHIP_QR plus a serial number: a different QR payload.
-const CHIP_QR_WITH_SERIAL = (() => {
-  const base = decodeBase38(CHIP_QR.slice(3));
-  const serial = new TextEncoder().encode('SN1');
-  const tlv = new Uint8Array([0x15, 0x2c, 0x00, serial.length, ...serial, 0x18]);
-  return `MT:${encodeBase38(new Uint8Array([...base, ...tlv]))}`;
-})();
+// (CHIP_QR's bytes with the TLV 15 2c 00 03 'SN1' 18 appended, in base38.)
+const CHIP_QR_WITH_SERIAL = 'MT:Y.K9042C00KA064IJ3P027M30NSXK1O0';
 
 const tempDirs: string[] = [];
 const contexts: ServerContext[] = [];
