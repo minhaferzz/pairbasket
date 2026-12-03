@@ -45,7 +45,9 @@ export function Field({ htmlFor, label, hint, className, children }: FieldProps)
     <div className={className}>
       <label htmlFor={htmlFor} className="mb-1 block font-medium">
         {label}
-        {hint && <span className="font-normal text-muted"> {hint}</span>}
+        {/* The space outside the span, so the name is "Serial number (optional)", not "…number(optional)". */}
+        {hint && ' '}
+        {hint && <span className="font-normal text-muted">{hint}</span>}
       </label>
       {children}
     </div>
