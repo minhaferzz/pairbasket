@@ -34,11 +34,12 @@ import { useTheme } from './hooks/useTheme.js';
 import { api, setUnauthorizedHandler } from './lib/api.js';
 import {
   canSwitchToHttps,
-  consumeScanParam,
+  clearScanParam,
   httpsScanUrl,
   isTouchDevice,
   navigateTo,
   probeHttpsTrusted,
+  readScanParam,
   type ScanTarget,
 } from './lib/secureScan.js';
 import { useSettingsRoute } from './lib/settingsRoute.js';
@@ -73,45 +74,53 @@ function AppContent() {
   const [flippingThrough, setFlippingThrough] = useState(false);
   const [showFilterSheet, setShowFilterSheet] = useState(false);
 
-  const [showAddModal, setShowAddModal] = useState(false);
+  // Arrived from the switch to HTTPS (?scan=camera): open the scanner straight away, or, for a
+  // code being added to a saved device, its Edit dialog with "Add another code" showing once
+  // the devices have loaded. Read once while rendering; the address is tidied after.
+  const [scanRequest] = useState(readScanParam);
+  useEffect(() => {
+    if (scanRequest) clearScanParam();
+  }, [scanRequest]);
+  const [showAddModal, setShowAddModal] = useState(() => scanRequest !== null && !scanRequest.target);
+  const [scanTarget, setScanTarget] = useState<ScanTarget | null>(scanRequest?.target ?? null);
   // Settings is a page with its own address (#settings, #settings/trash), not a dialog.
   const [settingsView, navigateSettings] = useSettingsRoute();
   const [activeDevice, setActiveDevice] = useState<Device | null>(null);
-  const [editingDevice, setEditingDevice] = useState<Device | null>(null);
+  /** The device in the Edit dialog, and whether it opens adding a code (from the scan switch). */
+  const [editing, setEditing] = useState<{ device: Device; addingCode?: boolean } | null>(null);
   const [showBulkEditModal, setShowBulkEditModal] = useState(false);
   const [showMergeModal, setShowMergeModal] = useState(false);
   const [notice, setNotice] = useState<ToastMessage | null>(null);
   const dismissNotice = useCallback(() => setNotice(null), []);
 
-  const refreshAll = useCallback(async () => {
-    try {
-      const [m, d, r, c, t] = await Promise.all([
-        api.getMeta(),
-        api.listDevices(),
-        api.listAreas(),
-        api.listCategories(),
-        api.listTags(),
-      ]);
-      setMeta(m);
-      setDevices(d);
-      setAreas(r);
-      setCategories(c);
-      setTags(t);
-      setLocked(false);
-      setLoadError(null);
-    } catch (err) {
-      // A locked vault is not a failure — it is the normal first contact under
-      // AUTH_MODE=apikey, and must never be mistaken for an empty or broken vault.
-      if (err instanceof ApiClientError && err.status === 401) {
-        setLocked(true);
-        setLoadError(null);
-      } else {
-        setLoadError(err instanceof Error ? err.message : 'Could not reach PairBasket.');
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  /** Loads everything the screens show. State is set in the request's callbacks, once it answers. */
+  const refreshAll = useCallback(
+    () =>
+      Promise.all([api.getMeta(), api.listDevices(), api.listAreas(), api.listCategories(), api.listTags()])
+        .then(
+          ([m, d, r, c, t]) => {
+            setMeta(m);
+            setDevices(d);
+            setAreas(r);
+            setCategories(c);
+            setTags(t);
+            setLocked(false);
+            setLoadError(null);
+          },
+          (err: unknown) => {
+            // A locked vault is not a failure — it is the normal first contact under
+            // AUTH_MODE=apikey, and must never be mistaken for an empty or broken vault.
+            if (err instanceof ApiClientError && err.status === 401) {
+              setLocked(true);
+              setLoadError(null);
+            } else {
+              setLoadError(err instanceof Error ? err.message : 'Could not reach PairBasket.');
+            }
+          }
+        )
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
     void refreshAll();
@@ -141,33 +150,13 @@ function AppContent() {
     };
   }, [shouldProbeHttps, httpsPort]);
 
-  // Arrived from that switch (?scan=camera): open the scanner straight away. A switch made
-  // while adding a code to a saved device reopens its Edit dialog with "Add another code"
-  // showing, once the devices have loaded.
-  const [scanTarget, setScanTarget] = useState<ScanTarget | null>(null);
-  const [addCodeOnOpen, setAddCodeOnOpen] = useState(false);
-  useEffect(() => {
-    const request = consumeScanParam();
-    if (!request) return;
-    if (request.target) setScanTarget(request.target);
-    else setShowAddModal(true);
-  }, []);
-  useEffect(() => {
-    if (!scanTarget || !meta) return;
-    if (devices.length === 0 && meta.deviceCount > 0) return; // still loading
+  const vaultLoaded = meta !== null && !(devices.length === 0 && meta.deviceCount > 0);
+  if (scanTarget && vaultLoaded) {
     setScanTarget(null);
     const device = devices.find((d) => d.id === scanTarget.deviceId);
-    if (!device) {
-      setNotice({ kind: 'error', message: 'That device no longer exists.' });
-      return;
-    }
-    setAddCodeOnOpen(true);
-    setEditingDevice(device);
-  }, [scanTarget, devices, meta]);
-  // The dialog reads the flag when it opens; clear it so the next one opens normally.
-  useEffect(() => {
-    if (addCodeOnOpen && editingDevice) setAddCodeOnOpen(false);
-  }, [addCodeOnOpen, editingDevice]);
+    if (device) setEditing({ device, addingCode: true });
+    else setNotice({ kind: 'error', message: 'That device no longer exists.' });
+  }
 
   const openAddModal = () => {
     if (httpsTrusted && canSwitchToHttps(httpsPort)) {
@@ -197,7 +186,7 @@ function AppContent() {
   const overlayOpen =
     showAddModal ||
     Boolean(activeDevice) ||
-    Boolean(editingDevice) ||
+    Boolean(editing) ||
     showBulkEditModal ||
     showMergeModal ||
     showFilterSheet ||
@@ -495,26 +484,26 @@ function AppContent() {
           onClose={() => setActiveDevice(null)}
           onEdit={(dev) => {
             setActiveDevice(null);
-            setEditingDevice(dev);
+            setEditing({ device: dev });
           }}
           onDelete={(dev) => void handleDeleteDevice(dev)}
         />
       )}
 
-      {editingDevice && (
+      {editing && (
         <EditDeviceModal
           tagSuggestions={tagSuggestions}
-          device={editingDevice}
+          device={editing.device}
           areas={areas}
           categories={categories}
-          onClose={() => setEditingDevice(null)}
+          onClose={() => setEditing(null)}
           onSaved={() => {
-            setEditingDevice(null);
+            setEditing(null);
             void refreshAll();
           }}
           onTaxonomyChanged={() => void refreshAll()}
           httpsPort={httpsPort}
-          startAddingCode={addCodeOnOpen}
+          startAddingCode={editing.addingCode ?? false}
         />
       )}
 

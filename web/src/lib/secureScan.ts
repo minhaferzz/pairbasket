@@ -89,20 +89,25 @@ export async function probeHttpsTrusted(
 
 /**
  * The scanner to reopen when the page was opened with `?scan=camera` (and, for a code on a
- * saved device, `&device=…&from=edit`), or null. The flags are removed from the
- * address bar so a reload or a bookmark doesn't reopen the scanner.
+ * saved device, `&device=…&from=edit`), or null. Only reads the address, so it can run while
+ * rendering; clearScanParam removes the flags afterwards.
  */
-export function consumeScanParam(): ScanRequest | null {
+export function readScanParam(): ScanRequest | null {
   const url = new URL(window.location.href);
   if (url.searchParams.get(SCAN_PARAM) !== SCAN_CAMERA) return null;
   const deviceId = url.searchParams.get(DEVICE_PARAM);
   const from = url.searchParams.get(FROM_PARAM);
-  for (const key of [SCAN_PARAM, DEVICE_PARAM, FROM_PARAM]) url.searchParams.delete(key);
-  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
   return {
     // `repair` is from links made before adding codes moved to Edit only; it opens Edit too.
     target: deviceId && (from === 'edit' || from === 'repair') ? { deviceId, from: 'edit' } : null,
   };
+}
+
+/** Takes the scan request out of the address, so a reload doesn't open the scanner again. */
+export function clearScanParam(): void {
+  const url = new URL(window.location.href);
+  for (const key of [SCAN_PARAM, DEVICE_PARAM, FROM_PARAM]) url.searchParams.delete(key);
+  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
 }
 
 /** Leaves for another address. Its own function so tests can intercept it. */

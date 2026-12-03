@@ -27,10 +27,6 @@ export default tseslint.config(
     rules: {
       // Inputs in a dialog take focus when it opens, which is what a dialog should do.
       'jsx-a11y/no-autofocus': 'off',
-      // Known gaps (React Compiler-style effect and ref patterns), to fix when App, SettingsPage
-      // and CodeCapture are split up. Warnings until then, so new code is still checked.
-      'react-hooks/set-state-in-effect': 'warn',
-      'react-hooks/refs': 'warn',
     },
   },
   {

@@ -1,6 +1,7 @@
 import type { PhoneKey } from '@pairbasket/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
+import { useLatest } from './useLatest.js';
 
 /**
  * Connect a phone: a one-time pairing code, shown as a QR until a phone uses it. While it's up,
@@ -53,10 +54,7 @@ export function usePairing({
   }, []);
 
   // While the QR is up, watch for the phone that uses it, and for the QR running out.
-  const latest = useRef({ onPhones, onConnected });
-  useEffect(() => {
-    latest.current = { onPhones, onConnected };
-  });
+  const latest = useLatest({ onPhones, onConnected });
   useEffect(() => {
     if (!pairing) return;
     const timer = setInterval(() => {
@@ -77,7 +75,7 @@ export function usePairing({
       );
     }, 2000);
     return () => clearInterval(timer);
-  }, [pairing]);
+  }, [pairing, latest]);
 
   return { code: pairing?.code ?? null, expired, start, cancel };
 }

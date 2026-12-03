@@ -130,28 +130,41 @@ export function SettingsPage({
   const [trashItems, setTrashItems] = useState<TrashedDevice[] | null>(null);
   const [phones, setPhones] = useState<PhoneKey[] | null>(null);
 
-  const { setError, runAction, clear } = banner;
-  const loadData = useCallback(async () => {
-    try {
-      const [s, b] = await Promise.all([api.getSettings(), api.listBackups()]);
-      setSettings(s);
-      setBackups(b);
-    } catch (err) {
-      setError(`Couldn’t load the server’s settings${err instanceof Error && err.message ? `: ${err.message}` : '.'}`);
-    }
-    // A server from before phone keys has no list; the card stays hidden.
-    api.listPhoneKeys().then(setPhones, () => setPhones(null));
-    // For the count beside Trash. Trash itself loads again, with errors shown, when opened.
-    api.listTrash().then(setTrashItems, () => undefined);
-  }, [setError]);
-  const reloadTrash = useCallback(async () => setTrashItems(await api.listTrash()), []);
+  const { setError, clear } = banner;
+  /** Loads what the sections share. State is set in each request's callbacks, once it answers. */
+  const loadData = useCallback(
+    () =>
+      Promise.all([
+        Promise.all([api.getSettings(), api.listBackups()]).then(
+          ([s, b]) => {
+            setSettings(s);
+            setBackups(b);
+          },
+          (err: unknown) =>
+            setError(
+              `Couldn’t load the server’s settings${err instanceof Error && err.message ? `: ${err.message}` : '.'}`
+            )
+        ),
+        // A server from before phone keys has no list; the card stays hidden.
+        api.listPhoneKeys().then(setPhones, () => setPhones(null)),
+        // For the count beside Trash. Trash itself loads again, with errors shown, when opened.
+        api.listTrash().then(setTrashItems, () => undefined),
+      ]).then(() => undefined),
+    [setError]
+  );
+  const reloadTrash = useCallback(() => api.listTrash().then(setTrashItems), []);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
   useEffect(() => {
-    if (shown === 'trash') void runAction('Could not load Trash', reloadTrash);
-  }, [shown, runAction, reloadTrash]);
+    if (shown !== 'trash') return;
+    api
+      .listTrash()
+      .then(setTrashItems, (err: unknown) =>
+        setError(err instanceof Error && err.message ? err.message : 'Could not load Trash')
+      );
+  }, [shown, setError]);
 
   /** A banner belongs to the section it came from. */
   const go = (next: SettingsSection | null) => {

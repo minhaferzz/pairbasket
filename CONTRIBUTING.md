@@ -57,7 +57,7 @@ CI runs these on every pull request, so it saves a round trip to run them first.
 
 ```bash
 npm run typecheck
-npm run lint
+npm run lint           # ESLint, and Tailwind classes in their canonical form; npm run lint:fix fixes most
 npm run format:check   # npm run format fixes it
 npm test
 ```

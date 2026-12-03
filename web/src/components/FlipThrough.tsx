@@ -47,7 +47,9 @@ export function FlipThrough({ devices, areas, protocols, scope, onClose }: FlipT
   const areaName = useMemo(() => new Map(areas.map((a) => [a.id, a.name])), [areas]);
   const [index, setIndex] = useState(0);
   const [paired, setPaired] = useState<Set<string>>(() => new Set());
-  const [copied, setCopied] = useState<'ok' | 'failed' | null>(null);
+  // "Copied" belongs to the card it was copied from: moving on shows the next card without it.
+  const [copiedAt, setCopiedAt] = useState<{ index: number; result: 'ok' | 'failed' } | null>(null);
+  const copied = copiedAt?.index === index ? copiedAt.result : null;
   const closeRef = useRef<HTMLButtonElement>(null);
 
   const step = steps[Math.min(index, steps.length - 1)];
@@ -61,15 +63,14 @@ export function FlipThrough({ devices, areas, protocols, scope, onClose }: FlipT
     // Z-Wave: the S2 PIN is what a controller asks you to type, as on the device screen.
     const { code } = step;
     const ok = await copyText(code.protocol === 'zwave' && code.decoded ? code.decoded.pin : code.manualCode);
-    setCopied(ok ? 'ok' : 'failed');
-  }, [step]);
+    setCopiedAt({ index, result: ok ? 'ok' : 'failed' });
+  }, [step, index]);
 
   useEffect(() => {
     if (!copied) return;
-    const t = setTimeout(() => setCopied(null), 1500);
+    const t = setTimeout(() => setCopiedAt(null), 1500);
     return () => clearTimeout(t);
   }, [copied]);
-  useEffect(() => setCopied(null), [index]);
 
   const togglePaired = useCallback(() => {
     if (!step) return;
@@ -218,7 +219,7 @@ export function FlipThrough({ devices, areas, protocols, scope, onClose }: FlipT
                 type="button"
                 onClick={togglePaired}
                 aria-pressed={isPaired}
-                className={`hidden sm:inline-flex h-9 px-3.5 text-xs !rounded-lg ${markClass(isPaired)}`}>
+                className={`hidden sm:inline-flex h-9 px-3.5 text-xs rounded-lg! ${markClass(isPaired)}`}>
                 <Check className="w-3.5 h-3.5" />
                 {isPaired ? 'Paired' : 'Mark paired'}
               </button>
