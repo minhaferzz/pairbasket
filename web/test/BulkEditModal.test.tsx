@@ -1,4 +1,4 @@
-import type { Category, Area } from '@pairbasket/shared';
+import type { Area, Category } from '@pairbasket/shared';
 import { screen, within } from '@testing-library/react';
 import { refreshed, render } from './queries.js';
 import userEvent from '@testing-library/user-event';
@@ -21,13 +21,10 @@ const categories = [{ id: 'c1', name: 'Lights' }] as Category[];
 function setup() {
   const props = {
     selectedIds: ['d1', 'd2'],
-    areas,
-    categories,
     onClose: vi.fn(),
     onSaved: vi.fn(),
-    tagSuggestions: [{ name: 'Thread', count: 4 }],
   };
-  render(<BulkEditModal {...props} />);
+  render(<BulkEditModal {...props} />, { lists: { areas, categories, tags: [{ id: 't1', name: 'Thread' }], devices: [] } });
   return { props, user: userEvent.setup() };
 }
 

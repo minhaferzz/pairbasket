@@ -149,12 +149,6 @@ function AppContent() {
   const filters = useDeviceFilters({ devices, areas, categories, tags });
   const { criteria, filtered: filteredDevices, areaMap, catMap } = filters;
 
-  // Tags with how many devices have each, suggested while typing a device's tags.
-  const tagSuggestions = useMemo(
-    () => filters.choices.tags.map((o) => ({ name: o.label, count: o.count })),
-    [filters.choices.tags]
-  );
-
   // Cards in the order they're on screen, for Shift-click ranges: grouped by area when
   // that sort is on, and without the cards of collapsed areas.
   const byArea = filters.sortBy === 'area';
@@ -338,11 +332,6 @@ function AppContent() {
 
       {settingsView ? (
         <SettingsPage
-          areas={areas}
-          categories={categories}
-          tags={tags}
-          devices={devices}
-          trashRetentionDays={meta?.trashRetentionDays ?? 30}
           theme={preference}
           onThemeChange={setPreference}
           section={settingsView.section}
@@ -352,8 +341,6 @@ function AppContent() {
       ) : printMode ? (
         <PrintSheet
           devices={filteredDevices}
-          areas={areas}
-          categories={categories}
           onBack={() => setPrintMode(false)}
         />
       ) : (
@@ -407,7 +394,6 @@ function AppContent() {
       {flippingThrough && (
         <FlipThrough
           devices={flipDevices}
-          areas={areas}
           protocols={criteria.protocols}
           scope={flipScope}
           onClose={() => setFlippingThrough(false)}
@@ -426,10 +412,7 @@ function AppContent() {
 
       {showBulkEditModal && (
         <BulkEditModal
-          tagSuggestions={tagSuggestions}
           selectedIds={selectedDevices.map((d) => d.id)}
-          areas={areas}
-          categories={categories}
           onClose={() => setShowBulkEditModal(false)}
           onSaved={() => {
             setShowBulkEditModal(false);
@@ -440,9 +423,6 @@ function AppContent() {
 
       {showAddModal && (
         <AddScanModal
-          tagSuggestions={tagSuggestions}
-          areas={areas}
-          categories={categories}
           httpsPort={httpsPort}
           onClose={() => setShowAddModal(false)}
           onReviewIncomplete={() => {
@@ -468,10 +448,7 @@ function AppContent() {
 
       {editing && (
         <EditDeviceModal
-          tagSuggestions={tagSuggestions}
           device={editing.device}
-          areas={areas}
-          categories={categories}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
@@ -484,7 +461,6 @@ function AppContent() {
       {showMergeModal && selectedDevices.length >= 2 && (
         <MergeModal
           devices={selectedDevices}
-          areas={areas}
           onClose={() => setShowMergeModal(false)}
           onMerged={(merged, removed) => {
             setShowMergeModal(false);

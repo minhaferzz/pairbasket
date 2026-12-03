@@ -1,10 +1,8 @@
 import {
   ApiClientError,
-  type Category,
   type Device,
   type PairingCode,
   type ParseResponse,
-  type Area,
 } from '@pairbasket/shared';
 import { Plus, Upload } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -15,19 +13,15 @@ import { duplicateNote } from './CodeCapture.js';
 import { CodeTile } from './CodeTile.js';
 import { Select } from './Select.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
-import { TagInput, type TagSuggestion } from './TagInput.js';
+import { TagInput } from './TagInput.js';
 import { Modal, ModalHeader } from './Modal.js';
 import { Button, TextButton } from './Button.js';
 import { Notice } from './Notice.js';
 import { Field, TextArea, TextInput } from './Field.js';
-import { useRefresh } from '../lib/queries.js';
+import { useAreaList, useCategoryList, useRefresh, useTagSuggestions } from '../lib/queries.js';
 
 interface EditDeviceModalProps {
-  /** The vault's tags with how many devices have each, suggested while typing tags. */
-  tagSuggestions?: TagSuggestion[];
   device: Device;
-  areas: Area[];
-  categories: Category[];
   onClose: () => void;
   onSaved: () => void;
   /** The built-in HTTPS port, for the live camera when adding a code over plain HTTP. */
@@ -38,15 +32,15 @@ interface EditDeviceModalProps {
 
 export function EditDeviceModal({
   device,
-  areas,
-  categories,
   onClose,
   onSaved,
   httpsPort,
   startAddingCode = false,
-  tagSuggestions = [],
 }: EditDeviceModalProps) {
   const refresh = useRefresh();
+  const areas = useAreaList();
+  const categories = useCategoryList();
+  const tagSuggestions = useTagSuggestions();
   // Ties each label to its field, so a screen reader reads the label and a click focuses the field.
   const fieldId = useId();
   const [name, setName] = useState(device.name ?? '');

@@ -1,4 +1,4 @@
-import { SOURCE_URL, plural, type Area, type Category, type Device, type Tag } from '@pairbasket/shared';
+import { SOURCE_URL, plural } from '@pairbasket/shared';
 import {
   ArrowLeft,
   ChevronRight,
@@ -14,7 +14,17 @@ import {
 import type { ReactNode } from 'react';
 import type { ThemePreference } from '../../hooks/useTheme.js';
 import { api } from '../../lib/api.js';
-import { useBackups, usePhoneKeys, useServerSettings, useTrash } from '../../lib/queries.js';
+import {
+  useAreaList,
+  useBackups,
+  useCategoryList,
+  useDeviceList,
+  useMeta,
+  usePhoneKeys,
+  useServerSettings,
+  useTagList,
+  useTrash,
+} from '../../lib/queries.js';
 import type { SettingsSection } from '../../lib/settingsRoute.js';
 import { Button, TextButton } from '../Button.js';
 import { cardClass } from '../Card.js';
@@ -29,12 +39,6 @@ import { TrashSection } from './TrashSection.js';
 import { useBanner } from './useBanner.js';
 
 interface SettingsPageProps {
-  areas: Area[];
-  categories: Category[];
-  tags: Tag[];
-  /** Live devices, used to show how many an area/category/tag delete will affect. */
-  devices: Device[];
-  trashRetentionDays: number;
   /** Light, dark, or following the device: kept in this browser. */
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
@@ -99,11 +103,6 @@ const linkClass = 'underline hover:text-brand-600 dark:hover:text-brand-400';
  * section) and the message at the top.
  */
 export function SettingsPage({
-  areas,
-  categories,
-  tags,
-  devices,
-  trashRetentionDays,
   theme,
   onThemeChange,
   section,
@@ -113,6 +112,12 @@ export function SettingsPage({
   // Wider screens always show a section; a phone shows the list until one is chosen.
   const shown: SettingsSection = section ?? 'general';
   const banner = useBanner();
+  const areas = useAreaList();
+  const categories = useCategoryList();
+  const tags = useTagList();
+  // Live devices, to say how many an area or category delete will affect.
+  const devices = useDeviceList();
+  const trashRetentionDays = useMeta().data?.trashRetentionDays ?? 30;
   // The sections read these themselves; here they give the counts beside each section.
   const settingsQuery = useServerSettings();
   const backups = useBackups().data;
@@ -259,7 +264,7 @@ export function SettingsPage({
               banner={banner}
             />
           )}
-          {shown === 'tags' && <TagsSection tags={tags} devices={devices} banner={banner} />}
+          {shown === 'tags' && <TagsSection banner={banner} />}
           {shown === 'backups' && <BackupsSection runAction={banner.runAction} setMessage={banner.setMessage} />}
           {shown === 'trash' && <TrashSection retentionDays={trashRetentionDays} banner={banner} />}
           {shown === 'phones' && <PhonesSection banner={banner} />}

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackupLogItem, ImportSummary } from '@pairbasket/shared';
-import { CATEGORIES, AREAS, makeDevice, makeTrashed, matterCode } from './fixtures.js';
+import { CATEGORIES, AREAS, makeDevice, makeMeta, makeTrashed, matterCode } from './fixtures.js';
 
 vi.mock('../src/lib/api.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/api.js')>();
@@ -65,11 +65,6 @@ function renderSettings(devices = [makeDevice()]) {
     const [theme, setTheme] = useState<ThemePreference>('system');
     return (
       <SettingsPage
-        areas={AREAS}
-        categories={CATEGORIES}
-        tags={[]}
-        devices={devices}
-        trashRetentionDays={14}
         theme={theme}
         onThemeChange={(t) => {
           onThemeChange(t);
@@ -84,7 +79,8 @@ function renderSettings(devices = [makeDevice()]) {
   const { unmount } = render(
     <ConfirmProvider>
       <Page />
-    </ConfirmProvider>
+    </ConfirmProvider>,
+    { lists: { areas: AREAS, categories: CATEGORIES, tags: [], devices, meta: makeMeta({ trashRetentionDays: 14 }) } }
   );
   return { onClose, onThemeChange, unmount, user: userEvent.setup() };
 }
@@ -425,11 +421,6 @@ describe('Settings · Tags', () => {
       const [section, setSection] = useState<SettingsSection | null>('tags');
       return (
         <SettingsPage
-          areas={AREAS}
-          categories={CATEGORIES}
-          tags={TAGS}
-          devices={devices}
-          trashRetentionDays={14}
           theme="system"
           onThemeChange={vi.fn()}
           section={section}
@@ -441,7 +432,8 @@ describe('Settings · Tags', () => {
     render(
       <ConfirmProvider>
         <Page />
-      </ConfirmProvider>
+      </ConfirmProvider>,
+      { lists: { areas: AREAS, categories: CATEGORIES, tags: TAGS, devices } }
     );
     return { user: userEvent.setup() };
   }

@@ -1,4 +1,4 @@
-import { ApiClientError, type Category, type Device, type ParseResponse, type Area } from '@pairbasket/shared';
+import { ApiClientError, type Device, type ParseResponse } from '@pairbasket/shared';
 import { AlertTriangle, ArrowLeft, CheckCircle2, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
@@ -6,7 +6,7 @@ import { resizeImageForUpload } from '../lib/qrScanner.js';
 import { httpsScanUrl, navigateTo } from '../lib/secureScan.js';
 import { CodeCapture, NEXT_PROMPT, duplicateNote, type TabMode } from './CodeCapture.js';
 import { CodeTile } from './CodeTile.js';
-import { TagInput, type TagSuggestion } from './TagInput.js';
+import { TagInput } from './TagInput.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
 import { Modal, ModalHeader } from './Modal.js';
 import { Button, TextButton } from './Button.js';
@@ -14,13 +14,9 @@ import { Notice } from './Notice.js';
 import { Field, TextArea, TextInput } from './Field.js';
 import { Switch } from './Switch.js';
 import { Panel } from './Card.js';
-import { useRefresh } from '../lib/queries.js';
+import { useAreaList, useCategoryList, useRefresh, useTagSuggestions } from '../lib/queries.js';
 
 interface AddScanModalProps {
-  /** The vault's tags with how many devices have each, suggested while typing tags. */
-  tagSuggestions?: TagSuggestion[];
-  areas?: Area[];
-  categories?: Category[];
   httpsPort?: number | null;
   onClose: () => void;
   /**
@@ -65,8 +61,6 @@ const serialFrom = (codes: ParseResponse[]) => {
 };
 
 export function AddScanModal({
-  areas = [],
-  categories = [],
   httpsPort,
   onClose,
   onReviewIncomplete,
@@ -74,9 +68,11 @@ export function AddScanModal({
   onAddCode,
   targetNote,
   switchNote,
-  tagSuggestions = [],
 }: AddScanModalProps) {
   const refresh = useRefresh();
+  const areas = useAreaList();
+  const categories = useCategoryList();
+  const tagSuggestions = useTagSuggestions();
   const [step, setStep] = useState<Step>('code');
   const [tab, setTab] = useState<TabMode>('camera');
   // "Scan several devices": each code is saved as soon as it is read (into the chosen area,

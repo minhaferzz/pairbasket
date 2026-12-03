@@ -1,4 +1,4 @@
-import { plural, type Device, type Tag } from '@pairbasket/shared';
+import { plural, type Tag } from '@pairbasket/shared';
 import { Check, Pencil, X } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../../lib/api.js';
@@ -6,13 +6,15 @@ import { IconButton } from '../Button.js';
 import { EmptyState } from '../Card.js';
 import { useConfirm } from '../Confirm.js';
 import type { Banner } from './useBanner.js';
-import { useRefresh } from '../../lib/queries.js';
+import { useDeviceList, useRefresh, useTagList } from '../../lib/queries.js';
 
 /**
  * Settings › Tags: each tag with how many devices carry it. Renaming one onto another tag's
  * name merges the two, which asks first.
  */
-export function TagsSection({ tags, devices, banner }: { tags: Tag[]; devices: Device[]; banner: Banner }) {
+export function TagsSection({ banner }: { banner: Banner }) {
+  const tags = useTagList();
+  const devices = useDeviceList();
   const confirm = useConfirm();
   const refresh = useRefresh();
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);

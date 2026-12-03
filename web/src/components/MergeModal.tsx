@@ -1,4 +1,4 @@
-import { MAX_CODES_PER_DEVICE, deviceTitle, type Device, type Area } from '@pairbasket/shared';
+import { MAX_CODES_PER_DEVICE, deviceTitle, type Device } from '@pairbasket/shared';
 import { Merge } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../lib/api.js';
@@ -7,11 +7,10 @@ import { ProtocolBadges } from './DeviceCard.js';
 import { Modal, ModalHeader } from './Modal.js';
 import { Button } from './Button.js';
 import { Notice } from './Notice.js';
-import { useRefresh } from '../lib/queries.js';
+import { useAreaList, useRefresh } from '../lib/queries.js';
 
 interface MergeModalProps {
   devices: Device[];
-  areas: Area[];
   onClose: () => void;
   /** The merged device, and how many others went to Trash. */
   onMerged: (device: Device, removed: number) => void;
@@ -27,7 +26,8 @@ const completeness = (d: Device) =>
  * say) while scanning several at once. The kept device gains the others' codes and anything
  * it's missing; the others go to Trash as a backup.
  */
-export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProps) {
+export function MergeModal({ devices, onClose, onMerged }: MergeModalProps) {
+  const areas = useAreaList();
   const refresh = useRefresh();
   const [keepId, setKeepId] = useState(() => [...devices].sort((a, b) => completeness(b) - completeness(a))[0]!.id);
   const [merging, setMerging] = useState(false);

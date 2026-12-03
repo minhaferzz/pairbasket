@@ -1,21 +1,17 @@
-import { plural, type Category, type Area } from '@pairbasket/shared';
+import { plural } from '@pairbasket/shared';
 import { useId, useState } from 'react';
 import { api } from '../lib/api.js';
 import { Select } from './Select.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
-import { TagInput, type TagSuggestion } from './TagInput.js';
+import { TagInput } from './TagInput.js';
 import { Modal, ModalHeader } from './Modal.js';
 import { Button } from './Button.js';
 import { Notice } from './Notice.js';
 import { Field } from './Field.js';
-import { useRefresh } from '../lib/queries.js';
+import { useAreaList, useCategoryList, useRefresh, useTagSuggestions } from '../lib/queries.js';
 
 interface BulkEditModalProps {
-  /** The vault's tags with how many devices have each, suggested while typing tags. */
-  tagSuggestions?: TagSuggestion[];
   selectedIds: string[];
-  areas: Area[];
-  categories: Category[];
   onClose: () => void;
   onSaved: () => void;
 }
@@ -25,13 +21,13 @@ const KEEP_UNCHANGED = [{ id: UNCHANGED, name: 'Keep unchanged' }];
 
 export function BulkEditModal({
   selectedIds,
-  areas,
-  categories,
   onClose,
   onSaved,
-  tagSuggestions = [],
 }: BulkEditModalProps) {
   const refresh = useRefresh();
+  const areas = useAreaList();
+  const categories = useCategoryList();
+  const tagSuggestions = useTagSuggestions();
   const fieldId = useId();
   const [areaValue, setAreaValue] = useState<string>(UNCHANGED);
   const [categoryValue, setCategoryValue] = useState<string>(UNCHANGED);

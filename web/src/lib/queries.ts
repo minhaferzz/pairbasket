@@ -1,5 +1,7 @@
 import { QueryClient, useQuery, useQueryClient, type QueryClient as Client } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import type { Area, Category, Device, Tag } from '@pairbasket/shared';
+import { useCallback, useMemo } from 'react';
+import type { TagSuggestion } from '../components/TagInput.js';
 import { api } from './api.js';
 
 /**
@@ -47,6 +49,29 @@ export const useServerSettings = () => useQuery({ queryKey: keys.settings, query
 export const useBackups = () => useQuery({ queryKey: keys.backups, queryFn: api.listBackups });
 /** A server from before phone keys has no list: the query fails, and Phones shows none. */
 export const usePhoneKeys = () => useQuery({ queryKey: keys.phoneKeys, queryFn: api.listPhoneKeys });
+
+/** The same empty list each time, so a memo over a list still loading holds. */
+const NONE: never[] = [];
+
+/**
+ * The lists themselves, for a component that only shows them: empty while they load or if
+ * they fail (App shows the load error and the unlock screen).
+ */
+export const useDeviceList = (): Device[] => useDevices().data ?? NONE;
+export const useAreaList = (): Area[] => useAreas().data ?? NONE;
+export const useCategoryList = (): Category[] => useCategories().data ?? NONE;
+export const useTagList = (): Tag[] => useTags().data ?? NONE;
+
+/** The vault's tags with how many devices have each, suggested while typing a device's tags. */
+export function useTagSuggestions(): TagSuggestion[] {
+  const tags = useTagList();
+  const devices = useDeviceList();
+  return useMemo(
+    () =>
+      tags.map((t) => ({ name: t.name, count: devices.filter((d) => d.tags.some((x) => x.name === t.name)).length })),
+    [tags, devices]
+  );
+}
 
 /**
  * What a kind of change touches, so a save reads again only those lists. A device change
