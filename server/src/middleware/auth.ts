@@ -21,11 +21,15 @@ export function getActiveApiKey(sqlite: Database.Database, envApiKey?: string): 
   return row?.value?.trim() || envApiKey?.trim() || null;
 }
 
-function timingSafeEquals(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
+/**
+ * Compares two secrets in constant time, whatever they are. Their SHA-256 digests are what's
+ * compared: always 32 bytes each, so a key of another length (or one whose characters take
+ * more bytes) can't make timingSafeEqual throw, and the time taken doesn't say how long the
+ * right key is.
+ */
+export function timingSafeEquals(a: string, b: string): boolean {
+  const digest = (s: string) => crypto.createHash('sha256').update(s, 'utf8').digest();
+  return crypto.timingSafeEqual(digest(a), digest(b));
 }
 
 /**
@@ -88,9 +92,12 @@ export function ipMatches(peer: string, entry: string): boolean {
   if (!normalizedEntry.includes('/')) {
     return normalizedPeer === normalizedEntry;
   }
-  const [network, bitsRaw] = normalizedEntry.split('/');
+  const [network, bitsRaw, ...extra] = normalizedEntry.split('/');
+  // Only digits: Number('') is 0, and a /0 range matches every address, so "10.0.0.1/" would
+  // trust everyone. (Config refuses such entries at startup too.)
+  if (extra.length || !/^\d{1,2}$/.test(bitsRaw ?? '')) return false;
   const bits = Number(bitsRaw);
-  if (!Number.isInteger(bits) || bits < 0 || bits > 32) return false;
+  if (bits > 32) return false;
   const peerInt = ipv4ToInt(normalizedPeer);
   const netInt = ipv4ToInt(network);
   if (peerInt === null || netInt === null) return false;

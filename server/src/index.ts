@@ -50,7 +50,7 @@ if (config.authMode === 'apikey' && !activeKey) {
 
 // Initial atomic JSON mirror sync & backup scheduler startup
 if (ctx.mirror.isEnabled()) {
-  void ctx.mirror.flushNow();
+  ctx.mirror.flushInBackground();
 }
 ctx.backup.startSchedule(config.autoBackupCron);
 // Purge devices that have been in Trash longer than TRASH_RETENTION_DAYS (now, then every 6h).

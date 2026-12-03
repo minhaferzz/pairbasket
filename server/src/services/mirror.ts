@@ -33,8 +33,17 @@ export class VaultMirrorService {
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = null;
-      void this.flushNow();
+      this.flushInBackground();
     }, 150);
+  }
+
+  /**
+   * Writes the mirror without anyone waiting for it (after a change, and at startup). A failed
+   * write is logged (see flushNow) and the next change tries again; it must not become an
+   * unhandled rejection, which ends the server.
+   */
+  flushInBackground(): void {
+    this.flushNow().catch(() => undefined);
   }
 
   async flushNow(): Promise<void> {
@@ -50,14 +59,20 @@ export class VaultMirrorService {
       const dir = path.dirname(this.mirrorPath);
       await fsp.mkdir(dir, { recursive: true });
       const tmpPath = `${this.mirrorPath}.tmp`;
-      const fh = await fsp.open(tmpPath, 'w');
       try {
-        await fh.writeFile(json, 'utf8');
-        await fh.sync();
-      } finally {
-        await fh.close();
+        const fh = await fsp.open(tmpPath, 'w');
+        try {
+          await fh.writeFile(json, 'utf8');
+          await fh.sync();
+        } finally {
+          await fh.close();
+        }
+        await fsp.rename(tmpPath, this.mirrorPath);
+      } catch (err) {
+        // No half-written copy left beside vault.json.
+        await fsp.rm(tmpPath, { force: true }).catch(() => undefined);
+        throw err;
       }
-      await fsp.rename(tmpPath, this.mirrorPath);
       this.lastSyncedAt = bundle.exportedAt;
     });
 

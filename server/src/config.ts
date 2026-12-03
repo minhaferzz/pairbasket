@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import cron from 'node-cron';
 
@@ -133,6 +134,24 @@ export function loadConfig(overrides: Partial<AppConfig> = {}, env: NodeJS.Proce
   })();
 
   const dataDir = path.resolve(overrides.dataDir ?? read('DATA_DIR') ?? './data');
+  // Each one an IP address or an IPv4 range such as 172.16.0.0/12. A typo can't be let
+  // through: requests from a trusted proxy are believed about who sent them.
+  const trustedProxies = () => {
+    const entries = splitList(env.TRUSTED_PROXY_IPS);
+    for (const entry of entries) {
+      const [address, bits, ...extra] = entry.split('/');
+      const valid =
+        bits === undefined
+          ? net.isIP(address!) !== 0
+          : !extra.length && net.isIPv4(address!) && /^\d{1,2}$/.test(bits) && Number(bits) <= 32;
+      if (!valid) {
+        problems.push(
+          `TRUSTED_PROXY_IPS has "${entry}", which isn't an IP address or an IPv4 range (for example 172.16.0.0/12).`
+        );
+      }
+    }
+    return entries;
+  };
   const config: AppConfig = {
     port: overrides.port ?? port('PORT', 3000),
     autoTls: overrides.autoTls ?? bool('AUTO_TLS', false),
@@ -146,7 +165,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}, env: NodeJS.Proce
     uploadsDir: overrides.uploadsDir ?? path.join(dataDir, 'uploads'),
     backupsDir: overrides.backupsDir ?? path.join(dataDir, 'backups'),
     authMode,
-    trustedProxyIps: overrides.trustedProxyIps ?? splitList(env.TRUSTED_PROXY_IPS),
+    trustedProxyIps: overrides.trustedProxyIps ?? trustedProxies(),
     allowedHosts: overrides.allowedHosts ?? splitList(env.ALLOWED_HOSTS),
     frameAncestors,
     apiKey: overrides.apiKey ?? read('API_KEY'),

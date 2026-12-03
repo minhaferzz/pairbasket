@@ -74,6 +74,15 @@ describe('loadConfig', () => {
     expect(problems.join('\n')).toContain('*, script-src');
   });
 
+  it('refuses a TRUSTED_PROXY_IPS entry that isn’t an address or range, rather than trusting everyone', () => {
+    const problems = problemsOf({
+      TRUSTED_PROXY_IPS: '10.0.0.1/, 172.16.0.0/12, 10.0.0.0/33, fd00::1, proxy.lan, 1.2.3.4/8/8',
+    });
+    expect(problems).toHaveLength(4);
+    for (const bad of ['10.0.0.1/', '10.0.0.0/33', 'proxy.lan', '1.2.3.4/8/8'])
+      expect(problems.join('\n')).toContain(`"${bad}"`);
+  });
+
   it('lists every problem at once', () => {
     const err = (() => {
       try {
