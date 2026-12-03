@@ -7,15 +7,6 @@ import { exportFile } from './exportFiles';
 
 const ALBUM = 'PairBasket';
 
-/** Same rule as the web app's file names (web/src/lib/labelCard.ts, sanitizeFilename). */
-export function sanitizeFilename(name: string): string {
-  const cleaned = name
-    .trim()
-    .replace(/[^a-z0-9-_]+/gi, '_')
-    .replace(/^_+|_+$/g, '');
-  return cleaned || 'device';
-}
-
 /** A copy of the capture under a readable name, so the saved or shared file is called that. */
 function named(tmpUri: string, filename: string): File {
   const target = exportFile(filename);

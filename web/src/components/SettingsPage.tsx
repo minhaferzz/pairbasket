@@ -1,4 +1,4 @@
-import type { Category, Device, Area, Tag } from '@pairbasket/shared';
+import { SOURCE_URL, deviceTitle, plural, type Category, type Device, type Area, type Tag } from '@pairbasket/shared';
 import {
   ArrowLeft,
   BookOpen,
@@ -48,7 +48,6 @@ interface SettingsPageProps {
 }
 
 /** Where PairBasket's source lives (also in the README and the store listing). */
-const SOURCE_URL = 'https://github.com/minhaferzz/pairbasket';
 
 const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: string }[] = [
   {
@@ -103,12 +102,6 @@ const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ];
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
-function describeDevice(d: Device): string {
-  return d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
-}
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -272,18 +265,16 @@ export function SettingsPage({
     runAction('Restore failed', async () => {
       const res = await api.restoreDevices([item.id]);
       if (res.conflicts.length > 0) {
-        throw new Error(
-          `${describeDevice(item)} can't be restored: another device already uses the same pairing code.`
-        );
+        throw new Error(`${deviceTitle(item)} can't be restored: another device already uses the same pairing code.`);
       }
-      setMessage(`Restored ${describeDevice(item)}.`);
+      setMessage(`Restored ${deviceTitle(item)}.`);
       setTrashItems(await api.listTrash());
       onChanged();
     });
 
   const handlePurge = async (item: TrashedDevice) => {
     const confirmed = await confirm({
-      title: `Permanently delete ${describeDevice(item)}?`,
+      title: `Permanently delete ${deviceTitle(item)}?`,
       message: 'Its pairing code and photos will be gone for good. This cannot be undone.',
       confirmLabel: 'Delete for good',
       destructive: true,
@@ -865,7 +856,7 @@ export function SettingsPage({
                   {trashItems.map((item) => (
                     <div key={item.id} className="px-3 py-2.5 flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="font-medium truncate">{describeDevice(item)}</div>
+                        <div className="font-medium truncate">{deviceTitle(item)}</div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400">
                           {item.codes[0] && <span className="font-mono">{item.codes[0].manualCode} · </span>}
                           Deleted {formatDate(item.deletedAt)} · removed for good {formatDate(item.purgeAt)}
@@ -883,7 +874,7 @@ export function SettingsPage({
                           onClick={() => void handlePurge(item)}
                           className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
                           title="Delete permanently"
-                          aria-label={`Delete ${describeDevice(item)} permanently`}>
+                          aria-label={`Delete ${deviceTitle(item)} permanently`}>
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>

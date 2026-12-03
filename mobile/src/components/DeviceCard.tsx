@@ -1,4 +1,4 @@
-import { getMissingFields, type Device, type Protocol } from '@pairbasket/shared';
+import { deviceTitle, getMissingFields, type Device, type Protocol } from '@pairbasket/shared';
 import { Check } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -26,7 +26,7 @@ export interface CardData {
 export function cardFromDevice(d: Device, areaName: string | null, categoryName: string | null): CardData {
   const missing = getMissingFields(d);
   return {
-    title: d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device',
+    title: deviceTitle(d),
     subtitle: [d.manufacturer, d.model].filter(Boolean).join(' · ') || null,
     areaName,
     categoryName,

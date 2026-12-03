@@ -1,3 +1,4 @@
+import { SOURCE_URL } from '@pairbasket/shared';
 import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -13,8 +14,6 @@ import type { ThemePreference } from '@/lib/storage';
 import { useVault } from '@/vault';
 
 /** Where PairBasket's source lives (also in the web app, README and store listing). */
-const SOURCE_URL = 'https://github.com/minhaferzz/pairbasket';
-
 function when(iso: string | null): string {
   if (!iso) return 'not yet';
   const d = new Date(iso);

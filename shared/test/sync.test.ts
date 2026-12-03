@@ -6,6 +6,7 @@ import {
   VAULT_SCHEMA_SQL,
   VaultStore,
   addSyncSchema,
+  betterSqliteDb,
   computeVerhoeff,
   parsePairingInput,
   seedDefaultCategories,
@@ -20,12 +21,7 @@ function openSyncedDb() {
   const sqlite = new Database(':memory:');
   sqlite.pragma('foreign_keys = ON');
   sqlite.exec(VAULT_SCHEMA_SQL);
-  const db: SqlDb = {
-    run: (sql, ...params) => ({ changes: sqlite.prepare(sql).run(...params).changes }),
-    get: (sql, ...params) => sqlite.prepare(sql).get(...params) as never,
-    all: (sql, ...params) => sqlite.prepare(sql).all(...params) as never,
-    transaction: (fn) => sqlite.transaction(fn)(),
-  };
+  const db = betterSqliteDb(sqlite);
   seedDefaultCategories(db);
   sqlite.transaction(() => addSyncSchema(db, (s) => sqlite.exec(s)))();
   return { sqlite, db };

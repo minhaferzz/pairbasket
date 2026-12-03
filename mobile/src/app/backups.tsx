@@ -1,10 +1,10 @@
+import { describeImport, describeSchedule, formatSize, formatWhen } from '@pairbasket/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AlertCircle, Download, FileArchive, FileJson, FileSpreadsheet, Upload } from 'lucide-react-native';
 
 import { Button } from '@/components/ui';
 import { NetworkError, type BackupLogItem, type ImportSummary, type ServerSettings } from '@/lib/api';
-import { describeImport, describeSchedule, formatSize, formatWhen } from '@/lib/backupText';
 import { chooseBackupFile } from '@/lib/serverFiles';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { describeImport, describeSchedule, formatSize, formatWhen } from '../src/lib/backupText.js';
+import { describeImport, describeSchedule, formatSize, formatWhen } from '../src/index.js';
 
 const time = (h: number, m: number) =>
   new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });

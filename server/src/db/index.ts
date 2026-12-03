@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { seedDefaultCategories } from '@pairbasket/shared';
+import { betterSqliteDb, seedDefaultCategories } from '@pairbasket/shared';
 import Database from 'better-sqlite3';
 import { runMigrations } from './migrations.js';
-import { toSqlDb } from './vaultStore.js';
 
 export interface DbHandle {
   sqlite: Database.Database;
@@ -35,7 +34,7 @@ export function openDatabase(dbPath: string, options: OpenDatabaseOptions = {}):
     );
   }
 
-  seedDefaultCategories(toSqlDb(sqlite));
+  seedDefaultCategories(betterSqliteDb(sqlite));
 
   return { sqlite };
 }

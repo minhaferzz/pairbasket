@@ -5,6 +5,7 @@ import {
   VAULT_SCHEMA_SQL,
   VaultStore,
   addSyncSchema,
+  betterSqliteDb,
   seedDefaultCategories,
   uuidv7,
   type SqlDb,
@@ -21,21 +22,12 @@ import type { SyncTransport } from '../src/lib/syncEngine';
 export const randomBytes = (n: number) => new Uint8Array(crypto.randomBytes(n));
 export const newId = () => uuidv7(randomBytes);
 
-export function betterSqlite(sqlite: Database.Database): SqlDb {
-  return {
-    run: (sql, ...params) => ({ changes: sqlite.prepare(sql).run(...params).changes }),
-    get: (sql, ...params) => sqlite.prepare(sql).get(...params) as never,
-    all: (sql, ...params) => sqlite.prepare(sql).all(...params) as never,
-    transaction: (fn) => sqlite.transaction(fn)(),
-  };
-}
-
 /** A PairBasket server in memory, reached as over the network (JSON both ways). */
 export function makeServer() {
   const sqlite = new Database(':memory:');
   sqlite.pragma('foreign_keys = ON');
   sqlite.exec(VAULT_SCHEMA_SQL);
-  const db = betterSqlite(sqlite);
+  const db = betterSqliteDb(sqlite);
   seedDefaultCategories(db);
   sqlite.transaction(() => addSyncSchema(db, (s) => sqlite.exec(s)))();
   const store = new VaultStore(db, { newId });

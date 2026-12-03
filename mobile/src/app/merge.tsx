@@ -1,4 +1,4 @@
-import { MAX_CODES_PER_DEVICE, PROTOCOL_LABELS, type Device } from '@pairbasket/shared';
+import { MAX_CODES_PER_DEVICE, PROTOCOL_LABELS, deviceTitle, type Device } from '@pairbasket/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -7,9 +7,6 @@ import { HeaderButton, ProtocolBadge, Section } from '@/components/ui';
 import { endSelection, idsFromParam } from '@/lib/selection';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
-
-const titleOf = (d: Device) =>
-  d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
 
 /** How much a device already has filled in: the best one to keep by default (as on the web). */
 const completeness = (d: Device) =>
@@ -57,7 +54,7 @@ export default function MergeScreen() {
       endSelection();
       router.back();
       Alert.alert(
-        `Merged into ${titleOf(merged)}`,
+        `Merged into ${deviceTitle(merged)}`,
         `The ${others.length === 1 ? 'other device is' : `other ${others.length} are`} in Settings › Trash as a backup.`
       );
     } catch (err) {
@@ -114,7 +111,7 @@ export default function MergeScreen() {
                 <View style={[styles.radio, on && styles.radioOn]}>{on ? <View style={styles.radioDot} /> : null}</View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.optionTitle} numberOfLines={1}>
-                    {titleOf(d)}
+                    {deviceTitle(d)}
                   </Text>
                   <Text style={styles.optionDetail} numberOfLines={1}>
                     {detail || 'No details yet'}
@@ -131,7 +128,7 @@ export default function MergeScreen() {
         </Section>
         <View style={styles.summary}>
           <Text style={styles.summaryTitle}>
-            {titleOf(keep)} will have {codeKeys.size} {codeKeys.size === 1 ? 'code' : 'codes'} (
+            {deviceTitle(keep)} will have {codeKeys.size} {codeKeys.size === 1 ? 'code' : 'codes'} (
             {protocols.map((p) => PROTOCOL_LABELS[p]).join(', ')})
           </Text>
           <Text style={styles.summaryText}>

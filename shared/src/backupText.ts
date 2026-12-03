@@ -1,4 +1,6 @@
-/** Plain-language wording for Settings › Backups. A copy of web/src/lib/backupText.ts; keep the two in step. */
+/** Plain-language wording for Settings › Backups, in the web app and the phone app. */
+
+import { plural } from './format.js';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -48,8 +50,6 @@ export function formatSize(bytes: number | null): string | null {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
 /** What an import would do, from its dry run, one plain sentence per outcome. */
 export function describeImport(s: {
   added: number;
@@ -72,7 +72,7 @@ export function describeImport(s: {
   if (s.invalid) lines.push(`${plural(s.invalid, 'device')} in the file can’t be read and will be skipped.`);
   const created = [
     s.areasCreated ? plural(s.areasCreated, 'area') : null,
-    s.categoriesCreated ? (s.categoriesCreated === 1 ? '1 category' : `${s.categoriesCreated} categories`) : null,
+    s.categoriesCreated ? plural(s.categoriesCreated, 'category', 'categories') : null,
   ].filter(Boolean);
   if (created.length) lines.push(`${created.join(' and ')} will be created.`);
   if (!lines.length) lines.push('Nothing in this file would change what you have.');

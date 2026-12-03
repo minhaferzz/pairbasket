@@ -1,8 +1,10 @@
 import {
   PROTOCOL_LABELS,
   activeFilterCount,
+  deviceTitle,
   filterDevices,
   isIncomplete,
+  plural,
   sortDevices,
   type Category,
   type Criteria,
@@ -58,10 +60,6 @@ import {
   probeHttpsTrusted,
   type ScanTarget,
 } from './lib/secureScan.js';
-
-function describeDevice(d: Device): string {
-  return d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
-}
 
 function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
@@ -509,12 +507,12 @@ function AppContent() {
     const shown = targets.slice(0, 5);
     const retention = meta?.trashRetentionDays ?? 30;
     const confirmed = await confirm({
-      title: `Move ${targets.length} device${targets.length === 1 ? '' : 's'} to Trash?`,
+      title: `Move ${plural(targets.length, 'device')} to Trash?`,
       message: (
         <>
           <ul className="list-disc pl-5">
             {shown.map((d) => (
-              <li key={d.id}>{describeDevice(d)}</li>
+              <li key={d.id}>{deviceTitle(d)}</li>
             ))}
             {targets.length > shown.length && <li>…and {targets.length - shown.length} more</li>}
           </ul>
@@ -532,7 +530,7 @@ function AppContent() {
       exitSelect();
       setNotice({
         kind: 'info',
-        message: `Moved ${res.deleted} device${res.deleted === 1 ? '' : 's'} to Trash.`,
+        message: `Moved ${plural(res.deleted, 'device')} to Trash.`,
         undoIds: ids,
       });
     } catch (err) {
@@ -547,7 +545,7 @@ function AppContent() {
   const handleDeleteDevice = async (device: Device) => {
     const retention = meta?.trashRetentionDays ?? 30;
     const confirmed = await confirm({
-      title: `Move ${describeDevice(device)} to Trash?`,
+      title: `Move ${deviceTitle(device)} to Trash?`,
       message: `You can restore it from Settings › Trash for ${retention} days.`,
       confirmLabel: 'Move to Trash',
       destructive: true,
@@ -556,11 +554,11 @@ function AppContent() {
     try {
       await api.deleteDevice(device.id);
       setActiveDevice(null);
-      setNotice({ kind: 'info', message: `Moved ${describeDevice(device)} to Trash.`, undoIds: [device.id] });
+      setNotice({ kind: 'info', message: `Moved ${deviceTitle(device)} to Trash.`, undoIds: [device.id] });
     } catch (err) {
       setNotice({
         kind: 'error',
-        message: `Couldn't delete ${describeDevice(device)}: ${errorMessage(err, 'request failed')}`,
+        message: `Couldn't delete ${deviceTitle(device)}: ${errorMessage(err, 'request failed')}`,
       });
     }
     await refreshAll();
@@ -741,8 +739,8 @@ function AppContent() {
                     onClick={() => setIncompleteOnly((prev) => !prev)}
                     pressed={incompleteOnly}
                     tone="amber"
-                    title={`${incompleteCount} incomplete device${incompleteCount === 1 ? '' : 's'}`}
-                    aria-label={`${incompleteCount} incomplete device${incompleteCount === 1 ? '' : 's'}`}>
+                    title={plural(incompleteCount, 'incomplete device')}
+                    aria-label={plural(incompleteCount, 'incomplete device')}>
                     <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                     <span className="sm:hidden font-semibold tabular-nums">{incompleteCount}</span>
                     <span className="hidden sm:inline">Incomplete ({incompleteCount})</span>
@@ -1159,7 +1157,7 @@ function AppContent() {
             exitSelect();
             setNotice({
               kind: 'info',
-              message: `Merged into ${describeDevice(merged)}. ${
+              message: `Merged into ${deviceTitle(merged)}. ${
                 removed === 1 ? 'The other device is' : `The other ${removed} are`
               } in Trash as a backup.`,
             });

@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { addSyncSchema, parseMatterInput } from '@pairbasket/shared';
+import { addSyncSchema, betterSqliteDb, parseMatterInput } from '@pairbasket/shared';
 import type Database from 'better-sqlite3';
 import { newId } from '../utils/id.js';
-import { toSqlDb } from './vaultStore.js';
 
 /**
  * Numbered, forward-only schema migrations tracked in SQLite's `PRAGMA user_version`.
@@ -275,7 +274,7 @@ export const MIGRATIONS: Migration[] = [
     // The tables and triggers are defined once, in shared/src/vault/syncSchema.ts.
     version: 6,
     name: 'sync',
-    up: (sqlite) => addSyncSchema(toSqlDb(sqlite), (sql) => sqlite.exec(sql)),
+    up: (sqlite) => addSyncSchema(betterSqliteDb(sqlite), (sql) => sqlite.exec(sql)),
   },
   {
     // A key of its own for each phone, so one can be cut off without changing the key every

@@ -1,4 +1,4 @@
-import { PROTOCOL_LABELS, type Device } from '@pairbasket/shared';
+import { PROTOCOL_LABELS, deviceTitle, plural, type Device } from '@pairbasket/shared';
 import { Stack, useRouter } from 'expo-router';
 import {
   ArrowUpDown,
@@ -34,8 +34,6 @@ import { FirstRun } from '@/components/FirstRun';
 import { useVault } from '@/vault';
 
 type Item = { key: string; data: CardData; open: () => void; longPress?: () => void; selected?: boolean };
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export default function DevicesScreen() {
   const { colors } = useTheme();
@@ -188,9 +186,6 @@ export default function DevicesScreen() {
     });
   };
 
-  const describe = (d: Device) =>
-    d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
-
   const undoDelete = async (ids: string[]) => {
     try {
       const { restored, conflicts } = await restoreDevices(ids);
@@ -211,7 +206,7 @@ export default function DevicesScreen() {
   const confirmDelete = () => {
     if (!selected.length) return;
     const ids = selected.map((d) => d.id);
-    const names = selected.slice(0, 5).map((d) => `• ${describe(d)}`);
+    const names = selected.slice(0, 5).map((d) => `• ${deviceTitle(d)}`);
     const more = selected.length > names.length ? `\n…and ${selected.length - names.length} more` : '';
     Alert.alert(
       `Move ${plural(selected.length, 'device')} to Trash?`,

@@ -1,4 +1,4 @@
-import type { Category, Area } from '@pairbasket/shared';
+import { plural, type Category, type Area } from '@pairbasket/shared';
 import { X } from 'lucide-react';
 import { useId, useState } from 'react';
 import { api } from '../lib/api.js';
@@ -83,7 +83,7 @@ export function BulkEditModal({
         <div className="flex items-center justify-between">
           <div>
             <h3 id="bulk-edit-title" className="text-base font-semibold">
-              Bulk edit ({selectedIds.length} device{selectedIds.length === 1 ? '' : 's'})
+              Bulk edit ({plural(selectedIds.length, 'device')})
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">Only fields you change will be updated.</p>
           </div>

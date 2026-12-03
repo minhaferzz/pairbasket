@@ -1,4 +1,4 @@
-import { MAX_CODES_PER_DEVICE, type Device, type Area } from '@pairbasket/shared';
+import { MAX_CODES_PER_DEVICE, deviceTitle, type Device, type Area } from '@pairbasket/shared';
 import { Merge, X } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../lib/api.js';
@@ -13,9 +13,6 @@ interface MergeModalProps {
   /** The merged device, and how many others went to Trash. */
   onMerged: (device: Device, removed: number) => void;
 }
-
-const titleOf = (d: Device) =>
-  d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
 
 /** How much a device already has filled in: the best one to keep by default. */
 const completeness = (d: Device) =>
@@ -100,7 +97,7 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
               className="accent-brand-600"
             />
             <span className="min-w-0 flex-1">
-              <span className="block font-semibold text-sm truncate">{titleOf(d)}</span>
+              <span className="block font-semibold text-sm truncate">{deviceTitle(d)}</span>
               <span className="block text-slate-500 dark:text-slate-400 truncate">
                 {[areaName(d.areaId), d.manufacturer, d.model].filter(Boolean).join(' · ') || 'No details yet'}
               </span>
@@ -112,7 +109,7 @@ export function MergeModal({ devices, areas, onClose, onMerged }: MergeModalProp
 
       <div className="rounded-xl p-3 bg-slate-50 dark:bg-night-800 border border-slate-200 dark:border-night-700 space-y-1">
         <div className="font-semibold">
-          {titleOf(keep)} will have {codeKeys.size} {codeKeys.size === 1 ? 'code' : 'codes'} (
+          {deviceTitle(keep)} will have {codeKeys.size} {codeKeys.size === 1 ? 'code' : 'codes'} (
           {protocols.map((p) => PROTOCOL_LABELS[p]).join(', ')})
         </div>
         <p className="text-slate-500 dark:text-slate-400">

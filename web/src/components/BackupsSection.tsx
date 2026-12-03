@@ -1,8 +1,7 @@
-import type { ExportBundle } from '@pairbasket/shared';
+import { describeImport, describeSchedule, formatSize, formatWhen, type ExportBundle } from '@pairbasket/shared';
 import { AlertCircle, Download, FileJson, FileSpreadsheet, FileArchive, HardDrive, Upload } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { api, type BackupLogItem, type ImportSummary, type SettingsState } from '../lib/api.js';
-import { describeImport, describeSchedule, formatSize, formatWhen } from '../lib/backupText.js';
 import { ActionMenu } from './ActionMenu.js';
 
 interface BackupsSectionProps {

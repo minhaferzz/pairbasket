@@ -1,4 +1,4 @@
-import type { Category, Device, Area } from '@pairbasket/shared';
+import { deviceTitle, type Category, type Device, type Area } from '@pairbasket/shared';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { CodeLabel } from './CodeLabel.js';
 
@@ -59,7 +59,7 @@ export function PrintSheet({ devices, areas, categories, onBack }: PrintSheetPro
             {devices.map((d) => {
               const area = d.areaId ? areaMap.get(d.areaId) : undefined;
               const cat = d.categoryId ? catMap.get(d.categoryId) : undefined;
-              const title = d.name || d.model || d.manufacturer || 'Unnamed device';
+              const title = deviceTitle(d);
               return (
                 <div key={d.id} className="border border-slate-300 rounded-lg p-3 space-y-2 break-inside-avoid">
                   <div className="min-w-0 text-center">
