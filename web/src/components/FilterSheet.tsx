@@ -146,7 +146,7 @@ function Pill({
       aria-pressed={selected}
       onClick={onClick}
       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border cursor-pointer ${
-        selected ? on : 'bg-surface border-line text-slate-700 dark:text-slate-300'
+        selected ? on : 'bg-surface border-line text-control'
       }`}>
       <span>{label}</span>
       {count !== undefined && <span className={`tabular-nums ${selected ? '' : 'text-slate-400'}`}>{count}</span>}

@@ -43,7 +43,7 @@ import { Button, IconButton, TextButton, buttonClass } from './Button.js';
 import { Segmented } from './Segmented.js';
 import { Notice } from './Notice.js';
 import { TextInput } from './Field.js';
-import { Card, EmptyState, cardClass } from './Card.js';
+import { Card, EmptyState, Panel, cardClass } from './Card.js';
 
 interface SettingsPageProps {
   areas: Area[];
@@ -848,7 +848,7 @@ export function SettingsPage({
 
           {shown === 'phones' && (
             <div className="space-y-4 text-xs">
-              <div className="p-4 rounded-xl border border-line space-y-3">
+              <Panel className="p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 flex-1 basis-56">
                     <div className="font-semibold text-sm flex items-center gap-1.5">
@@ -930,13 +930,13 @@ export function SettingsPage({
                     </ul>
                   )}
                 </div>
-              </div>
+              </Panel>
             </div>
           )}
 
           {shown === 'api' && (
             <div className="space-y-4 text-xs">
-              <div className="p-4 rounded-xl border border-line space-y-3">
+              <Panel className="p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 flex-1 basis-56">
                     <div className="font-semibold text-sm flex items-center gap-1.5">
@@ -1012,8 +1012,8 @@ export function SettingsPage({
                     Lock this browser
                   </Button>
                 )}
-              </div>
-              <div className="p-3.5 rounded-xl bg-subtle border border-line flex flex-wrap items-center justify-between gap-3">
+              </Panel>
+              <Panel className="p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 flex-1 basis-56">
                   <div className="font-semibold text-sm flex items-center gap-1.5">
                     <BookOpen className="w-4 h-4 text-brand-500" />
@@ -1039,7 +1039,7 @@ export function SettingsPage({
                     openapi.json
                   </a>
                 </div>
-              </div>
+              </Panel>
             </div>
           )}
           {shown === 'general' && (

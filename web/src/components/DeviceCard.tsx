@@ -152,9 +152,7 @@ export function DeviceCard({
   const selectionBox = selectMode ? (
     <span
       className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
-        selected
-          ? 'bg-brand-600 border-brand-600 text-white'
-          : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-night-800'
+        selected ? 'bg-brand-600 border-brand-600 text-white' : 'border-line-strong bg-surface'
       }`}>
       {selected && <Check className="w-3.5 h-3.5" />}
     </span>

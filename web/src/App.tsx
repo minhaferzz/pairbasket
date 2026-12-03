@@ -898,9 +898,9 @@ function AppContent() {
                         onClick={() => toggleAreaCollapse(group.key)}
                         className="flex items-center gap-2 text-left cursor-pointer group">
                         {isCollapsed ? (
-                          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200" />
+                          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-control" />
                         ) : (
-                          <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200" />
+                          <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-control" />
                         )}
                         <h2 className="text-sm font-semibold">{group.name}</h2>
                         <Chip className="border border-line">{group.devices.length}</Chip>
@@ -968,7 +968,7 @@ function AppContent() {
       {selectMode && !printMode && !settingsView && (
         <div className="no-print fixed bottom-[max(1rem,env(safe-area-inset-bottom))] inset-x-4 max-w-2xl mx-auto z-30">
           {/* A raised panel (lighter than the cards, edged like a selected card). */}
-          <div className="bg-white dark:bg-night-750 border border-brand-500/60 dark:border-brand-400/50 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/60 ring-1 ring-black/5 dark:ring-black/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs">
+          <div className="bg-raised border border-brand-500/60 dark:border-brand-400/50 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/60 ring-1 ring-black/5 dark:ring-black/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs">
             <div className="flex items-center gap-3 min-h-7">
               <span className="text-sm font-semibold" aria-live="polite">
                 {selectedDevices.length > 0

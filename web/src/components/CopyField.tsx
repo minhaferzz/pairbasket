@@ -17,9 +17,7 @@ export function CopyField({ label, value }: { label: string; value: string }) {
     <div className="flex items-center gap-2 p-2 rounded-lg bg-field border border-line">
       <div className="min-w-0 flex-1">
         <div className="text-[11px] text-muted">{label}</div>
-        <code className="block font-mono text-[11px] break-all select-all text-slate-700 dark:text-slate-300">
-          {value}
-        </code>
+        <code className="block font-mono text-[11px] break-all select-all text-control">{value}</code>
       </div>
       <Button
         aria-label={`Copy ${label.toLowerCase()}`}
