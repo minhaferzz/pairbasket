@@ -86,7 +86,7 @@ export function TagInput({ id, value, onChange, suggestions, placeholder }: TagI
           keyboard reaches the field directly), so the box itself is only presentation. */}
       <div
         role="presentation"
-        className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 focus-within:ring-2 focus-within:ring-brand-500/40 cursor-text"
+        className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus-within cursor-text"
         onClick={() => inputRef.current?.focus()}>
         {value.map((name) => (
           <span

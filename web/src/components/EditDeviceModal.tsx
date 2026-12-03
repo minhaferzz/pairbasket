@@ -215,7 +215,7 @@ export function EditDeviceModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Optional — defaults to device model"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
               />
             </div>
 
@@ -253,7 +253,7 @@ export function EditDeviceModal({
                 value={locationDetail}
                 onChange={(e) => setLocationDetail(e.target.value)}
                 placeholder="e.g., Behind TV console, top outlet"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
               />
             </div>
 
@@ -266,7 +266,7 @@ export function EditDeviceModal({
                 type="text"
                 value={manufacturer}
                 onChange={(e) => setManufacturer(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
               />
             </div>
 
@@ -279,7 +279,7 @@ export function EditDeviceModal({
                 type="text"
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
               />
             </div>
 
@@ -292,7 +292,7 @@ export function EditDeviceModal({
                 type="text"
                 value={serialNumber}
                 onChange={(e) => setSerialNumber(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 font-mono"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 font-mono field-focus"
               />
             </div>
 
@@ -334,7 +334,7 @@ export function EditDeviceModal({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Hold button 5s until LED flashes..."
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
               />
             </div>
 

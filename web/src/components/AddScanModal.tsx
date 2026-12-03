@@ -265,7 +265,7 @@ export function AddScanModal({
   };
 
   const field =
-    'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 hover:border-slate-300 dark:hover:border-night-600 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500';
+    'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 hover:border-slate-300 dark:hover:border-night-600 field-focus';
   const isDuplicate = codes.some((c) => c.duplicateDeviceId && c.duplicateBlocking);
 
   if (targetDevice) {

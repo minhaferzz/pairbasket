@@ -65,7 +65,7 @@ export function UnlockScreen({ onUnlocked }: UnlockScreenProps) {
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
             placeholder="pb_..."
-            className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+            className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
           />
         </div>
 

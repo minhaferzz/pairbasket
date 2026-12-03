@@ -545,7 +545,7 @@ export function SettingsPage({
                   value={newArea}
                   onChange={(e) => setNewArea(e.target.value)}
                   placeholder="Area name (e.g., Home Office)"
-                  className="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
+                  className="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
                 />
                 <button
                   type="submit"
@@ -642,7 +642,7 @@ export function SettingsPage({
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
                   placeholder="New category name"
-                  className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800"
+                  className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
                 />
                 <button
                   type="submit"

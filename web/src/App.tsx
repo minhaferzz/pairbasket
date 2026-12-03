@@ -48,6 +48,7 @@ import { UnlockScreen } from './components/UnlockScreen.js';
 import { ApiClientError, api, setUnauthorizedHandler } from './lib/api.js';
 import { useSettingsRoute } from './lib/settingsRoute.js';
 import { ConfirmProvider, useConfirm } from './components/Confirm.js';
+import { ToolbarButton, ToolbarSelect } from './components/ToolbarControl.js';
 import {
   canSwitchToHttps,
   consumeScanParam,
@@ -612,7 +613,10 @@ function AppContent() {
 
           {/* Search Desktop */}
           <div className="hidden md:flex flex-1 max-w-md relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+            />
             <input
               type="text"
               value={search}
@@ -622,7 +626,7 @@ function AppContent() {
                 if (settingsView) navigateSettings(null);
               }}
               placeholder="Search devices, areas, manual codes, notes..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800 field-focus"
             />
           </div>
 
@@ -716,49 +720,33 @@ function AppContent() {
               <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar min-w-0 p-1 -mx-1 -my-0.5">
                 {/* Phones: every filter in one sheet instead of a row of menus that scrolls
                     off-screen. Incomplete and Sort stay in the bar. */}
-                <button
-                  type="button"
+                <ToolbarButton
                   onClick={() => setShowFilterSheet(true)}
-                  className={`sm:hidden shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border inline-flex items-center gap-1.5 cursor-pointer ${
-                    activeFilterCount(criteria) > 0
-                      ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-                      : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-200'
-                  }`}>
+                  active={activeFilterCount(criteria) > 0}
+                  className="sm:hidden">
                   <SlidersHorizontal className="w-3.5 h-3.5" />
                   <span>
                     Filters
                     {activeFilterCount(criteria) > 0 && ` (${activeFilterCount(criteria)})`}
                   </span>
-                </button>
+                </ToolbarButton>
 
-                <button
-                  type="button"
-                  onClick={clearAllFilters}
-                  aria-pressed={!hasActiveFilters}
-                  className={`hidden sm:block shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
-                    !hasActiveFilters
-                      ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-                      : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-600 dark:text-slate-400'
-                  }`}>
+                <ToolbarButton onClick={clearAllFilters} pressed={!hasActiveFilters} className="max-sm:hidden">
                   <span>All</span>
                   <span className="hidden sm:inline"> ({devices.length})</span>
-                </button>
+                </ToolbarButton>
 
                 {incompleteCount > 0 && (
-                  <button
-                    type="button"
+                  <ToolbarButton
                     onClick={() => setIncompleteOnly((prev) => !prev)}
+                    pressed={incompleteOnly}
+                    tone="amber"
                     title={`${incompleteCount} incomplete device${incompleteCount === 1 ? '' : 's'}`}
-                    aria-label={`${incompleteCount} incomplete device${incompleteCount === 1 ? '' : 's'}`}
-                    className={`shrink-0 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium border flex items-center gap-1 cursor-pointer ${
-                      incompleteOnly
-                        ? 'bg-amber-500/15 border-amber-500 text-amber-600 dark:text-amber-400'
-                        : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-600 dark:text-slate-400'
-                    }`}>
+                    aria-label={`${incompleteCount} incomplete device${incompleteCount === 1 ? '' : 's'}`}>
                     <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                     <span className="sm:hidden font-semibold tabular-nums">{incompleteCount}</span>
                     <span className="hidden sm:inline">Incomplete ({incompleteCount})</span>
-                  </button>
+                  </ToolbarButton>
                 )}
 
                 <div className="hidden sm:contents">
@@ -795,51 +783,34 @@ function AppContent() {
                   )}
 
                   {retiredCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowRetired((prev) => !prev)}
-                      aria-pressed={showRetired}
-                      className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
-                        showRetired
-                          ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-                          : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-600 dark:text-slate-400'
-                      }`}>
+                    <ToolbarButton onClick={() => setShowRetired((prev) => !prev)} pressed={showRetired}>
                       Retired ({retiredCount})
-                    </button>
+                    </ToolbarButton>
                   )}
                 </div>
 
-                <div className="relative shrink-0">
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value as SortBy)}
-                    aria-label="Sort devices"
-                    className="appearance-none pl-2.5 pr-7 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500">
-                    <option value="updated">Sort: Updated</option>
-                    <option value="name">Sort: Name</option>
-                    <option value="newest">Sort: Newest</option>
-                    <option value="area">Group by area</option>
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
-                </div>
+                <ToolbarSelect
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortBy)}
+                  aria-label="Sort devices">
+                  <option value="updated">Sort: Updated</option>
+                  <option value="name">Sort: Name</option>
+                  <option value="newest">Sort: Newest</option>
+                  <option value="area">Group by area</option>
+                </ToolbarSelect>
               </div>
 
               <div className="shrink-0 flex items-center gap-1.5">
-                <button
-                  type="button"
+                <ToolbarButton
                   onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
                   title={
                     selectMode
                       ? 'Stop selecting (Esc)'
                       : `Select devices to edit, merge or delete. Shortcut: ${isTouchDevice() ? 'press and hold a device' : `${navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl'}-click a device`}.`
                   }
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
-                    selectMode
-                      ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-                      : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-200'
-                  }`}>
+                  active={selectMode}>
                   {selectMode ? 'Cancel' : 'Select'}
-                </button>
+                </ToolbarButton>
               </div>
             </div>
 
@@ -906,13 +877,16 @@ function AppContent() {
 
           {/* Mobile Search */}
           <div className="md:hidden relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+            />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search devices, areas, codes..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 field-focus"
             />
           </div>
 
