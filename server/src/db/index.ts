@@ -2,16 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { seedDefaultCategories } from '@pairbasket/shared';
 import Database from 'better-sqlite3';
-import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { runMigrations } from './migrations.js';
 import { toSqlDb } from './vaultStore.js';
-import * as schema from './schema.js';
-
-export type AppDatabase = BetterSQLite3Database<typeof schema>;
 
 export interface DbHandle {
   sqlite: Database.Database;
-  db: AppDatabase;
 }
 
 export interface OpenDatabaseOptions {
@@ -42,6 +37,5 @@ export function openDatabase(dbPath: string, options: OpenDatabaseOptions = {}):
 
   seedDefaultCategories(toSqlDb(sqlite));
 
-  const db = drizzle(sqlite, { schema });
-  return { sqlite, db };
+  return { sqlite };
 }
