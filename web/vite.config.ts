@@ -73,6 +73,10 @@ export default defineConfig({
       '/api': {
         target: 'http://127.0.0.1:3000',
         changeOrigin: true,
+        // Passes on the address the browser used (X-Forwarded-Host). Over plain http to a LAN
+        // address the browser sends no Sec-Fetch-Site, so the server's same-origin check
+        // compares Origin with it: without this, it sees 127.0.0.1:3000 and refuses every change.
+        xfwd: true,
       },
     },
   },

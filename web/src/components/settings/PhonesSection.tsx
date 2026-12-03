@@ -1,19 +1,22 @@
 import type { PhoneKey } from '@pairbasket/shared';
-import { Smartphone } from 'lucide-react';
+import { Check, Pencil, Smartphone, X } from 'lucide-react';
+import { useState } from 'react';
 import { usePairing } from '../../hooks/usePairing.js';
 import { connectLink, isPhoneBrowser } from '../../lib/connectLink.js';
-import { Button, buttonClass } from '../Button.js';
+import { Button, IconButton, buttonClass } from '../Button.js';
 import { Panel } from '../Card.js';
 import { useConfirm } from '../Confirm.js';
 import { CopyField } from '../CopyField.js';
+import { TextInput } from '../Field.js';
 import { QrDisplay } from '../QrDisplay.js';
 import type { Banner } from './useBanner.js';
-import { useDisconnectPhone } from '../../lib/mutations.js';
+import { useDisconnectPhone, useRenamePhone } from '../../lib/mutations.js';
 import { usePhoneKeys } from '../../lib/queries.js';
 
 /**
  * Settings › Phones: the phones with a key of their own, Connect a phone (a one-time QR, or on
- * a phone itself a link that opens the app), and Disconnect.
+ * a phone itself a link that opens the app), Rename (two of the same model connect as
+ * "iPhone 15" and "iPhone 15 (2)") and Disconnect.
  */
 export function PhonesSection({ banner }: { banner: Banner }) {
   const confirm = useConfirm();
@@ -21,11 +24,27 @@ export function PhonesSection({ banner }: { banner: Banner }) {
   const phonesQuery = usePhoneKeys();
   const phones = phonesQuery.data ?? null;
   const disconnectPhone = useDisconnectPhone();
+  const renamePhone = useRenamePhone();
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const pairing = usePairing({ onConnected: (name) => banner.setMessage(`${name} is connected.`) });
   const origin = window.location.origin;
   const qr = pairing.code ? JSON.stringify({ serverUrl: origin, apiKey: pairing.code }) : null;
   // On a phone, the QR can't be scanned by the phone showing it: the app opens from a link instead.
   const link = pairing.code ? connectLink(origin, pairing.code) : null;
+
+  const rename = (phone: PhoneKey, raw: string) => {
+    const name = raw.trim();
+    if (renamePhone.isPending) return;
+    if (!name || name === phone.name) {
+      setEditing(null);
+      return;
+    }
+    void banner.runAction('Could not rename the phone', async () => {
+      const renamed = await renamePhone.mutateAsync({ id: phone.id, name });
+      setEditing(null);
+      banner.setMessage(`Renamed ${phone.name} to ${renamed.name}.`);
+    });
+  };
 
   const disconnect = async (phone: PhoneKey) => {
     const confirmed = await confirm({
@@ -111,25 +130,68 @@ export function PhonesSection({ banner }: { banner: Banner }) {
             <div className="text-muted">No phones connected yet.</div>
           ) : (
             <ul className="divide-y divide-line">
-              {phones.map((phone) => (
-                <li key={phone.id} className="flex items-center justify-between gap-3 py-2 first:pt-0">
-                  <div className="min-w-0">
-                    <div className="font-medium text-sm truncate">{phone.name}</div>
-                    <div className="text-muted">
-                      Connected {new Date(phone.createdAt).toLocaleDateString()}
-                      {phone.lastUsedAt ? ` · last synced ${new Date(phone.lastUsedAt).toLocaleString()}` : ''}
+              {phones.map((phone) => {
+                const isEditing = editing?.id === phone.id;
+                return (
+                  <li key={phone.id} className="flex items-center justify-between gap-3 py-2 first:pt-0">
+                    <div className="min-w-0 flex-1">
+                      {isEditing ? (
+                        <div className="flex items-center gap-1">
+                          <TextInput
+                            size="sm"
+                            value={editing.name}
+                            maxLength={100}
+                            onChange={(e) => setEditing({ id: phone.id, name: e.target.value })}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') setEditing(null);
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                rename(phone, editing.name);
+                              }
+                            }}
+                            aria-label={`New name for ${phone.name}`}
+                            autoFocus
+                            className="text-sm"
+                          />
+                          <IconButton
+                            onClick={() => rename(phone, editing.name)}
+                            disabled={renamePhone.isPending}
+                            tone="success"
+                            label="Save">
+                            <Check className="w-4 h-4" />
+                          </IconButton>
+                          <IconButton onClick={() => setEditing(null)} label="Cancel">
+                            <X className="w-4 h-4" />
+                          </IconButton>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1 min-w-0">
+                          <span className="font-medium text-sm truncate">{phone.name}</span>
+                          <IconButton
+                            onClick={() => setEditing({ id: phone.id, name: phone.name })}
+                            title="Rename phone"
+                            tone="brand"
+                            label={`Rename ${phone.name}`}>
+                            <Pencil className="w-3.5 h-3.5" />
+                          </IconButton>
+                        </div>
+                      )}
+                      <div className="text-muted">
+                        Connected {new Date(phone.createdAt).toLocaleDateString()}
+                        {phone.lastUsedAt ? ` · last synced ${new Date(phone.lastUsedAt).toLocaleString()}` : ''}
+                      </div>
                     </div>
-                  </div>
-                  <Button
-                    onClick={() => void disconnect(phone)}
-                    disabled={disconnectPhone.isPending && disconnectPhone.variables === phone.id}
-                    variant="danger-soft"
-                    size="sm"
-                    className="shrink-0">
-                    Disconnect
-                  </Button>
-                </li>
-              ))}
+                    <Button
+                      onClick={() => void disconnect(phone)}
+                      disabled={disconnectPhone.isPending && disconnectPhone.variables === phone.id}
+                      variant="danger-soft"
+                      size="sm"
+                      className="shrink-0">
+                      Disconnect
+                    </Button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

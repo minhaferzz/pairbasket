@@ -6,7 +6,7 @@
     <title>Privacy policy · PairBasket</title>
     <meta
       name="description"
-      content="PairBasket collects nothing: no accounts, analytics, crash reports or ads. What leaves your phone or server, and why." />
+      content="PairBasket collects nothing: no accounts, analytics, crash reports, or ads. Here's what leaves your phone or server, and why." />
     <link rel="canonical" href="https://pairbasket.com/privacy/" />
     <meta name="theme-color" content="#f9faf9" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0c0c0e" media="(prefers-color-scheme: dark)" />
@@ -43,77 +43,82 @@
         <div class="summary">
           <p><strong>The short version:</strong> we don't collect anything.</p>
           <ul>
-            <li>No accounts, analytics, crash reports, tracking or ads.</li>
+            <li>No accounts, analytics, crash reports, tracking, or ads.</li>
             <li>Your pairing codes stay on your phone, or on a server you run yourself. We never see them.</li>
-            <li>
-              The few things that leave your device are listed below, along with how to turn them off where you can.
-            </li>
+            <li>The only exceptions are listed below, along with how to turn them off.</li>
           </ul>
         </div>
 
         <p>
-          This policy covers the PairBasket app for iPhone and Android, the PairBasket server you can run at home, and
-          this website. PairBasket is free, open-source software maintained by volunteers. "We" means its maintainers.
+          This policy covers the PairBasket app (iPhone and Android), the self-hosted server, and this website.
+          PairBasket is free, open-source software maintained by volunteers ("we").
         </p>
 
         <h2>What we collect</h2>
         <p>
-          Nothing. We don't run a service that the app or the server reports to, and we have no database of users. We
-          can't see your devices, your codes, or whether you use PairBasket at all.
+          Nothing. We don't run a service that the app or server reports to, and we have no user database. We can't see
+          your devices, your codes, or whether you use PairBasket at all.
         </p>
 
         <h2>Where your data is kept</h2>
         <h3>On your phone</h3>
         <p>
-          The app saves your devices, codes, photos, rooms, categories and tags on your phone. If you add a server, its
-          address and the key the phone uses for it are kept in the phone's secure storage (the iOS Keychain or the
-          Android Keystore).
+          The app stores your devices, codes, photos, rooms, categories, and tags on your phone. If you connect a
+          server, your server address and API key are kept in your phone's secure storage (iOS Keychain or Android
+          Keystore).
         </p>
         <ul>
           <li>
-            <strong>iPhone:</strong> the app's data can be included in your iCloud or computer backup, depending on your
+            <strong>iPhone:</strong> app data can be included in your iCloud or computer backup, depending on your
             backup settings. That backup is between you and Apple.
           </li>
-          <li><strong>Android:</strong> the app turns off Android's own backup, so its data isn't copied to Google.</li>
           <li>
-            Backups and spreadsheets you save from the app go wherever you choose to put them, such as Files or a cloud
-            drive.
+            <strong>Android:</strong> the app turns off Android's built-in backup, so your data isn't copied to Google.
+          </li>
+          <li>
+            <strong>Exports:</strong> backups and spreadsheets you save go wherever you choose to put them, such as
+            Files or cloud storage.
           </li>
         </ul>
 
         <h3>On your own server</h3>
         <p>
-          If you run the PairBasket server, your data is stored on that server and nowhere else. When you connect the
-          app to it, the app and the server talk directly to each other. Nothing goes through us.
+          If you run the PairBasket server, your data stays on that server and nowhere else. When you connect the app,
+          it talks directly to your server. Nothing goes through us.
         </p>
 
         <h2>What leaves your phone or server</h2>
 
         <h3>Maker and model lookup</h3>
         <p>
-          To fill in a Matter device's maker and model, the app and the server look it up in the Connectivity Standards
-          Alliance's public product list at <code>on.dcl.csa-iot.org</code>. The request only contains the vendor and
-          product numbers from the code, which say what kind of product it is, not which one you own. Your codes aren't
-          sent, and neither is anything about you or your phone.
+          To fill in a Matter device's maker and model, the app and server look it up in the Connectivity Standards
+          Alliance's public product list at <code>on.dcl.csa-iot.org</code>. Only the generic vendor and product IDs are
+          sent (identifying the device model, not your specific unit). Your pairing codes and personal details are never
+          sent.
         </p>
-        <p>Turn it off in the app's Settings, or on the server with <code>DCL_LOOKUP_ENABLED=false</code>.</p>
+        <p>
+          <strong>How to turn it off:</strong> Disable it in app Settings, or set
+          <code>DCL_LOOKUP_ENABLED=false</code> on your server.
+        </p>
 
         <h3>Barcode scanning on Android</h3>
         <p>
-          On Android, the camera reads QR codes with Google's ML Kit. ML Kit itself sends Google diagnostic and usage
-          information: the device's maker, model and Android version, the app's name and version, a per-installation ID
-          that isn't meant to identify you or your device, and performance and error data. It does not send camera
-          images or what the codes say. This happens inside Google's library, and there's no setting to turn it off.
-          Google describes it in its
-          <a href="https://developers.google.com/ml-kit/android-data-disclosure">ML Kit data disclosure</a>.
+          On Android, the camera reads QR codes using Google's ML Kit. ML Kit sends Google diagnostic and usage data:
+          your device's maker, model, and Android version; the app's name and version; a per-installation ID that isn't
+          meant to identify you or your device; and performance and error data.
         </p>
-        <p>On iPhone, codes are read on the phone and nothing is sent.</p>
+        <p>
+          It never sends camera images or the contents of your codes. This happens inside Google's library and can't be
+          turned off; see Google's
+          <a href="https://developers.google.com/ml-kit/android-data-disclosure">ML Kit data disclosure</a> for details.
+        </p>
+        <p>On iPhone, codes are read locally on the phone and nothing is sent.</p>
 
         <h3>Your own server</h3>
         <p>
-          If you connect the app to a PairBasket server, it sends your vault to that server to keep the two in sync. The
-          app only sends its key to a server that first proves it already holds it, and it only uses plain
-          <code>http://</code> for addresses on your home network or Tailscale.
+          If you connect the app to a PairBasket server, it syncs your vault directly with that server. Your API key is
+          only sent after the server verifies it matches, and unencrypted <code>http://</code> is only used on your home
+          network or Tailscale.
         </p>
 
         <h2>Permissions the app asks for</h2>
@@ -131,7 +136,7 @@
                 <td>Reads the QR code on a device's pairing sticker</td>
               </tr>
               <tr>
-                <td>Photos (a photo you choose)</td>
+                <td>Photos (selected photo)</td>
                 <td>Reads a QR code from a photo you pick</td>
               </tr>
               <tr>
@@ -140,7 +145,7 @@
               </tr>
               <tr>
                 <td>Face ID or fingerprint</td>
-                <td>The optional app lock</td>
+                <td>Unlocks the app when biometric lock is enabled</td>
               </tr>
               <tr>
                 <td>Local network (iPhone)</td>
@@ -150,13 +155,13 @@
           </table>
         </div>
         <p>
-          Each one is asked for only when you first use the feature, and you can turn any of them off in your phone's
+          Permissions are requested only when you use each feature, and you can revoke them anytime in your phone's
           settings.
         </p>
 
         <h2>This website</h2>
         <p>
-          This site has no cookies, analytics or tracking, and loads nothing from other websites. It's hosted on GitHub
+          This site has no cookies, analytics, or tracking, and loads nothing from third parties. It's hosted on GitHub
           Pages, and GitHub may log visitors' IP addresses for security, as described in the
           <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"
             >GitHub Privacy Statement</a
@@ -168,16 +173,16 @@
 
         <h2>Changes to this policy</h2>
         <p>
-          If what PairBasket sends changes, we'll update this page and the date at the top before that version is
-          released. Past versions are in the
+          If what PairBasket sends ever changes, we'll update this page and the date at the top before that version
+          ships. Past versions are in the
           <a href="https://github.com/minhaferzz/pairbasket/commits/main/site/privacy/index.html">project's history</a>.
         </p>
 
         <h2>Contact</h2>
         <p>
-          Questions about privacy: email <a href="mailto:support@pairbasket.com">support@pairbasket.com</a>, or
+          Privacy questions: email <a href="mailto:support@pairbasket.com">support@pairbasket.com</a> or
           <a href="https://github.com/minhaferzz/pairbasket/issues">open an issue on GitHub</a>. To report a security
-          problem, see the <a href="https://github.com/minhaferzz/pairbasket/blob/main/SECURITY.md">security policy</a>.
+          issue, see the <a href="https://github.com/minhaferzz/pairbasket/blob/main/SECURITY.md">security policy</a>.
         </p>
       </article>
     </main>
@@ -192,7 +197,7 @@
           <a href="https://github.com/minhaferzz/pairbasket/blob/main/LICENSE">Apache 2.0 license</a>
         </nav>
         <p class="fine">
-          Matter, HomeKit and Z-Wave are trademarks of their respective owners. PairBasket isn't affiliated with or
+          Matter, HomeKit, and Z-Wave are trademarks of their respective owners. PairBasket isn't affiliated with or
           certified by any of them.
         </p>
       </div>

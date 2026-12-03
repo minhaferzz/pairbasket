@@ -235,6 +235,12 @@ export const api = {
     }),
   /** Phones connected with a key of their own (Settings › Phones). */
   listPhoneKeys: (signal?: AbortSignal) => request<PhoneKey[]>('/api/v1/auth/devices', { signal }),
+  renamePhoneKey: (id: string, name: string) =>
+    request<PhoneKey>(`/api/v1/auth/devices/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    }),
   revokePhoneKey: (id: string) =>
     request<{ ok: true }>(`/api/v1/auth/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   updateSettings: (data: { dclLookupEnabled?: boolean; rotateApiKey?: boolean; clearApiKey?: boolean }) =>
