@@ -167,7 +167,7 @@ describe('App · delete and Undo', () => {
   });
 });
 
-describe('App · bulk selection (MV-16)', () => {
+describe('App · bulk selection', () => {
   async function selectDevices(user: ReturnType<typeof userEvent.setup>, names: string[]) {
     await user.click(screen.getByRole('button', { name: 'Select' }));
     for (const n of names) await user.click(screen.getByText(n));

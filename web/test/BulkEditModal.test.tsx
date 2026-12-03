@@ -70,7 +70,7 @@ describe('BulkEditModal', () => {
     expect(api.bulkUpdateDevices).toHaveBeenCalledWith({ ids: ['d1', 'd2'], areaId: null });
   });
 
-  it('an area created inline is selected, applied, and refreshes the taxonomy (MV-23)', async () => {
+  it('an area created inline is selected, applied, and refreshes the taxonomy', async () => {
     vi.mocked(api.createArea).mockResolvedValue({ id: 'r9', name: 'Garage' } as Area);
     const { user, props } = setup();
 

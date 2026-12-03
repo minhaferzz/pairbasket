@@ -36,7 +36,7 @@ interface CacheRow {
  * Looks up Vendor ID and Product ID via local SQLite cache and optional CSA DCL REST API.
  * Never transmits passcode or discriminator.
  *
- * Caching (MV-10):
+ * Caching:
  *  - hits are cached for DCL_HIT_TTL_MS, misses (DCL answered "not found") for
  *    DCL_MISS_TTL_MS, so an unknown product no longer costs two HTTP calls per parse;
  *  - a network failure is never cached as a miss, but starts a short in-memory backoff

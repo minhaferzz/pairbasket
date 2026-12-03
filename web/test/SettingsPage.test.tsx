@@ -176,7 +176,7 @@ describe('Settings · Trash', () => {
   });
 });
 
-describe('Settings · deleting an area (MV-22)', () => {
+describe('Settings · deleting an area', () => {
   it('says how many devices will become unassigned, and deletes only after a yes', async () => {
     vi.mocked(api.deleteArea).mockResolvedValue({ ok: true });
     const devices = [

@@ -102,7 +102,7 @@ beforeEach(() => {
   vi.mocked(api.parsePayload).mockResolvedValue(parseResult());
 });
 
-describe('AddScanModal · step 1, Type code (MV-10)', () => {
+describe('AddScanModal · step 1, Type code', () => {
   it('starts on step 1 with three ways to get the code', () => {
     setup();
     expect(onCodeStep()).toBe(true);

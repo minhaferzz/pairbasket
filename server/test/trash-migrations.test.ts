@@ -50,7 +50,7 @@ afterEach(() => {
   while (tempDirs.length > 0) fs.rmSync(tempDirs.pop()!, { recursive: true, force: true });
 });
 
-describe('Schema migrations (MV-08)', () => {
+describe('Schema migrations', () => {
   it('builds a fresh database at the latest version without a safety snapshot', () => {
     const ctx = createTestServer();
     const { sqlite } = ctx.dbHandle;
@@ -128,7 +128,7 @@ describe('Schema migrations (MV-08)', () => {
   });
 });
 
-describe('Trash / soft delete (MV-03)', () => {
+describe('Trash / soft delete', () => {
   it('moves a deleted device to Trash, hides it everywhere, and restores it intact', async () => {
     const ctx = createTestServer();
     const d = await createDevice(ctx, { name: 'Desk Lamp', codes: [{ payload: CHIP_MANUAL }], tagNames: ['Thread'] });
@@ -291,7 +291,7 @@ describe('Trash / soft delete (MV-03)', () => {
   });
 });
 
-describe('Unique live pairing codes (MV-15)', () => {
+describe('Unique live pairing codes', () => {
   const insert = (db: Database.Database, row: Record<string, unknown>) =>
     db
       .prepare(
@@ -456,7 +456,7 @@ describe('Unique live pairing codes (MV-15)', () => {
   });
 });
 
-describe('Snapshot download (MV-20)', () => {
+describe('Snapshot download', () => {
   it('streams the snapshot with a Content-Length matching the file', async () => {
     const ctx = createTestServer();
     await createDevice(ctx, { codes: [{ payload: CHIP_MANUAL }] });

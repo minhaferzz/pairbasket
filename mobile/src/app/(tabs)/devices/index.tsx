@@ -97,7 +97,7 @@ export default function DevicesScreen() {
       return next;
     });
 
-  // A selection never outlives its visibility (as on the web, MV-16): a device that a filter
+  // A selection never outlives its visibility (as on the web): a device that a filter
   // or the search hides drops out, and doesn't come back selected when it reappears.
   useEffect(() => {
     // Pruning follows the list; it can't be computed during render without losing that rule.

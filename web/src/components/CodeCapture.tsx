@@ -196,7 +196,7 @@ export function CodeCapture({
   );
 
   // The scan loop reads these through refs, so it always sees the latest handler and input
-  // without restarting the camera (MV-04).
+  // without restarting the camera.
   const handleDetectedRef = useRef(handleDetected);
   handleDetectedRef.current = handleDetected;
   const rawInputRef = useRef(rawInput);
@@ -321,7 +321,7 @@ export function CodeCapture({
   }, [active]);
 
   // Typed codes stay quiet while you type. When typing pauses, the code is checked: locally
-  // first, then with the server (duplicates, DCL), and a stale answer is dropped (MV-10). A
+  // first, then with the server (duplicates, DCL), and a stale answer is dropped. A
   // mistake is only pointed out after a longer pause, or straight away on Continue, so a
   // half-typed code is never called wrong.
   const isDigits = (val: string) => /^[\d\s-]+$/.test(val.trim()) && /\d/.test(val);

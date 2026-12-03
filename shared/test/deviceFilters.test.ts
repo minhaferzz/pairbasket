@@ -33,7 +33,7 @@ const base = {
   tags: [{ id: 't1', name: 'Thread' }],
 };
 
-describe('device filters (MV-14 / MV-21)', () => {
+describe('device filters', () => {
   it('treats a blank name as missing, and never counts retired devices as incomplete', () => {
     expect(getMissingFields({ ...base, name: '   ', areaId: null })).toEqual(['name', 'area']);
     expect(isIncomplete({ ...base, categoryId: null })).toBe(true);

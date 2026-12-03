@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 describe('PairBasket Server API', () => {
-  it('documents every /api/v1 route in the OpenAPI spec, with auth declared (MV-13)', async () => {
+  it('documents every /api/v1 route in the OpenAPI spec, with auth declared', async () => {
     const ctx = createTestServer();
     const spec = (await (await ctx.app.request('/api/v1/openapi.json')).json()) as {
       security?: unknown[];
@@ -513,7 +513,7 @@ describe('PairBasket Server API', () => {
   });
 
   it('AUTH_MODE=apikey requires the key, and a browser session can be exchanged for it', async () => {
-    const apiKey = 'mv_test-key-long-enough-to-be-real';
+    const apiKey = 'pb_test-key-long-enough-to-be-real';
     const ctx = createTestServer({ authMode: 'apikey', apiKey });
 
     // Every route that was reachable anonymously under AUTH_MODE=none is now closed.
@@ -564,7 +564,7 @@ describe('PairBasket Server API', () => {
   });
 
   it('never returns the API key, or a slice of it, on a settings read', async () => {
-    const apiKey = 'mv_test-key-long-enough-to-be-real';
+    const apiKey = 'pb_test-key-long-enough-to-be-real';
     const ctx = createTestServer({ apiKey }); // AUTH_MODE=none: this read is unauthenticated
     const body = (await (await ctx.app.request('/api/v1/settings')).json()) as any;
     expect(body.hasApiKey).toBe(true);
