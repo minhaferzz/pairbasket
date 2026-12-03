@@ -711,7 +711,9 @@ function AppContent() {
           {/* Filter Bar & View Controls */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar min-w-0 py-0.5">
+              {/* Scrolls sideways when narrow. The padding (taken back by the negative margin) leaves
+                  room for a chip's focus ring, which the scrolling row would otherwise clip. */}
+              <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar min-w-0 p-1 -mx-1 -my-0.5">
                 {/* Phones: every filter in one sheet instead of a row of menus that scrolls
                     off-screen. Incomplete and Sort stay in the bar. */}
                 <button

@@ -135,7 +135,7 @@ export function MultiSelectDropdown({ label, options, selected, onChange }: Mult
                     key={opt.value}
                     type="button"
                     onClick={() => toggle(opt.value)}
-                    className="w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 hover:bg-slate-100 dark:hover:bg-night-800 cursor-pointer">
+                    className="w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 hover:bg-slate-100 dark:hover:bg-night-800 cursor-pointer focus-visible:-outline-offset-2">
                     <span className="flex items-center gap-2 min-w-0">
                       <span
                         className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${

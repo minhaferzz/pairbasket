@@ -464,7 +464,8 @@ export function SettingsPage({
                     type="button"
                     onClick={() => go(s.key)}
                     aria-current={section === s.key ? 'page' : undefined}
-                    className={`w-full flex items-center gap-3 px-4 py-3 md:px-3 md:py-2 md:rounded-lg text-sm text-left cursor-pointer ${
+                    // The ring sits inside: the list clips anything outside its rounded edge.
+                    className={`w-full flex items-center gap-3 px-4 py-3 md:px-3 md:py-2 md:rounded-lg text-sm text-left cursor-pointer focus-visible:-outline-offset-2 ${
                       active
                         ? // On a phone's list nothing is chosen yet, so only wider screens mark it.
                           `${section ? 'bg-brand-500/10 text-brand-600 dark:text-brand-400' : ''} md:bg-brand-500/10 md:text-brand-600 md:dark:text-brand-400 font-medium`
