@@ -36,6 +36,17 @@ describe('Modal', () => {
     expect(screen.getByRole('dialog', { name: 'Details' })).toBeTruthy();
   });
 
+  it('opens with focus on the panel, not its first button, so no ring appears after a click', async () => {
+    const user = userEvent.setup();
+    render(<Opener />);
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    const panel = screen.getByRole('heading', { name: 'Details' }).parentElement!;
+    expect(document.activeElement).toBe(panel);
+    // Tab still starts at the top of the dialog.
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Inside' }));
+  });
+
   it('closes on Escape (the dialog’s cancel event) and gives focus back to what opened it', async () => {
     const user = userEvent.setup();
     render(<Opener />);

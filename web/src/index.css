@@ -99,3 +99,18 @@
     display: block !important;
   }
 }
+
+/*
+ * Keyboard focus: a PairBasket green ring on whatever has focus, instead of each browser's
+ * own (Chrome's blue). :focus-visible shows it for the keyboard, not for mouse clicks. Fields
+ * that draw their own focus ring (focus:ring-*) keep it; utilities override this base rule.
+ */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+  .dark :focus-visible {
+    outline-color: var(--color-brand-400);
+  }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 interface ModalProps {
   /** Closes it: Escape, a click on the dimmed area around it, or its own buttons. */
@@ -17,7 +17,7 @@ interface ModalProps {
   /** The panel's own width, padding and spacing, e.g. `max-w-md p-5 space-y-4`. */
   className?: string;
   /** The panel, which scrolls when its content is taller than the screen. */
-  panelRef?: Ref<HTMLDivElement>;
+  panelRef?: RefObject<HTMLDivElement | null>;
   children: ReactNode;
 }
 
@@ -27,6 +27,10 @@ interface ModalProps {
  * opened it, and Escape closes only the dialog on top when one opens above another.
  *
  * Mount it to open it and unmount it to close it, as the app's other state already does.
+ *
+ * On opening, focus goes to a control marked `data-autofocus` (a confirmation's Cancel, the
+ * code field), or else to the panel itself, so opening one with the mouse doesn't put a focus
+ * ring on its first button, and Tab still starts at the top.
  */
 export function Modal({
   onClose,
@@ -39,6 +43,8 @@ export function Modal({
   children,
 }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const ownPanel = useRef<HTMLDivElement>(null);
+  const panel = panelRef ?? ownPanel;
   // What had focus before it opened, noted while rendering: by the time an effect runs, a
   // control inside (autoFocus on a confirmation's Cancel) has already taken focus.
   const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
@@ -51,11 +57,15 @@ export function Modal({
   useEffect(() => {
     const dialog = ref.current!;
     if (!dialog.open) dialog.showModal();
+    // After showModal, which focuses the first control; a control a parent rendered with
+    // autoFocus couldn't take focus before the dialog was shown, hence data-autofocus.
+    const preferred = dialog.querySelector<HTMLElement>('[data-autofocus]');
+    (preferred ?? panel.current)?.focus({ preventScroll: true });
     return () => {
       if (dialog.open) dialog.close();
       opener?.focus();
     };
-  }, [opener]);
+  }, [opener, panel]);
 
   return (
     // Escape is the keyboard's way out (the native cancel event); the click is for the dimmed area.
@@ -87,8 +97,9 @@ export function Modal({
               : 'items-center p-4'
         }`}>
         <div
-          ref={panelRef}
-          className={`pointer-events-auto w-full overflow-y-auto border border-slate-200 bg-white shadow-2xl dark:border-night-700 dark:bg-night-850 ${
+          ref={panel}
+          tabIndex={-1}
+          className={`pointer-events-auto w-full overflow-y-auto focus:outline-none border border-slate-200 bg-white shadow-2xl dark:border-night-700 dark:bg-night-850 ${
             align === 'sheet' ? 'max-h-[85dvh] rounded-t-2xl sm:rounded-2xl' : 'max-h-[calc(100dvh-2rem)] rounded-2xl'
           } ${className}`}>
           {children}

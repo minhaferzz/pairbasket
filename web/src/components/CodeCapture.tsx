@@ -637,6 +637,7 @@ export function CodeCapture({
               placeholder="e.g. 3497-011-2332"
               autoComplete="off"
               autoFocus={autoFocus}
+              data-autofocus={autoFocus || undefined}
               aria-describedby="pairing-code-hint"
               className={`${field} h-11 font-mono text-sm tracking-wide ${
                 parsed ? 'border-emerald-500 dark:border-emerald-500' : ''

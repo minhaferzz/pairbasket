@@ -68,7 +68,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             {/* Cancel has focus first: Enter on a confirmation shouldn't be the way to delete. */}
             <button
               type="button"
-              autoFocus
+              data-autofocus
               onClick={() => answer(false)}
               className="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium dark:border-night-700 dark:bg-night-800">
               {o.cancelLabel ?? 'Cancel'}
