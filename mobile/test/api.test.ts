@@ -59,21 +59,21 @@ describe('createApi', () => {
   const connection = { serverUrl: 'http://192.168.1.20:8484', apiKey: 'secret' };
 
   it('sends the key as a Bearer token', async () => {
-    const fetchImpl = vi.fn(async () => new Response('[]', { status: 200 }));
-    await createApi(connection, fetchImpl as never).listDevices('2026-12-01T00:00:00Z');
+    const fetchImpl = vi.fn(async () => new Response('{"tombstones":[]}', { status: 200 }));
+    await createApi(connection, fetchImpl as never).syncPull(42, 500);
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('http://192.168.1.20:8484/api/v1/devices?updatedSince=2026-12-01T00%3A00%3A00Z');
+    expect(url).toBe('http://192.168.1.20:8484/api/v1/sync/pull?since=42&limit=500');
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer secret');
   });
 
   it('turns server errors into ApiClientError with their details', async () => {
-    const body = { error: { code: 'DUPLICATE_PAYLOAD', message: 'exists', details: { existingDeviceId: 'd1' } } };
-    const fetchImpl = vi.fn(async () => new Response(JSON.stringify(body), { status: 409 }));
+    const body = { error: { code: 'VALIDATION_ERROR', message: 'Not a backup', details: { issues: 1 } } };
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify(body), { status: 400 }));
     const err = await createApi(connection, fetchImpl as never)
-      .createDevice({ codes: [{ payload: 'MT:A' }] })
+      .importBundle({}, { dryRun: true, strategy: 'skip' })
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiClientError);
-    expect(err).toMatchObject({ status: 409, code: 'DUPLICATE_PAYLOAD', details: { existingDeviceId: 'd1' } });
+    expect(err).toMatchObject({ status: 400, code: 'VALIDATION_ERROR', details: { issues: 1 } });
   });
 
   it('turns an unreachable server into NetworkError', async () => {
@@ -84,7 +84,7 @@ describe('createApi', () => {
   });
 });
 
-describe('bulk requests', () => {
+describe('requests the app sends', () => {
   const connection = { serverUrl: 'http://192.168.1.20:8484', apiKey: 'secret' };
   const call = async (run: (api: ReturnType<typeof createApi>) => Promise<unknown>, response: unknown) => {
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify(response), { status: 200 }));
@@ -94,31 +94,39 @@ describe('bulk requests', () => {
       result,
       path: url.replace(connection.serverUrl, ''),
       method: init.method,
-      body: JSON.parse(String(init.body)),
+      body: init.body ? JSON.parse(String(init.body)) : undefined,
     };
   };
 
-  it('sends only the fields being changed, with the ids', async () => {
-    const sent = await call((api) => api.bulkUpdateDevices(['a', 'b'], { areaId: null, addTags: ['Thread'] }), {
-      updated: 2,
+  it('pushes the phone’s changes, as a preview when asked', async () => {
+    const ops = [{ opId: 'o1', kind: 'tag', op: 'delete', id: 't1' }] as never;
+    expect(await call((api) => api.syncPush({ clientId: 'c', ops }), { results: [] })).toMatchObject({
+      path: '/api/v1/sync/push',
+      method: 'POST',
+      body: { clientId: 'c', ops },
     });
-    expect(sent).toMatchObject({ path: '/api/v1/devices/bulk', method: 'POST', result: { updated: 2 } });
-    expect(sent.body).toEqual({ ids: ['a', 'b'], areaId: null, addTags: ['Thread'] });
+    expect(await call((api) => api.syncPush({ clientId: 'c', ops }, true), { results: [] })).toMatchObject({
+      path: '/api/v1/sync/push?dryRun=true',
+    });
   });
 
-  it('moves devices to Trash, restores them, and merges', async () => {
-    expect(await call((api) => api.bulkDeleteDevices(['a']), { deleted: 1 })).toMatchObject({
-      path: '/api/v1/devices/bulk-delete',
-      body: { ids: ['a'] },
+  it('asks for a phone key, and revokes one', async () => {
+    expect(await call((api) => api.createPhoneKey('Pixel'), { id: 'k', token: 'pbd.k.s' })).toMatchObject({
+      path: '/api/v1/auth/devices',
+      method: 'POST',
+      body: { name: 'Pixel' },
+      result: { token: 'pbd.k.s' },
     });
-    expect(await call((api) => api.restoreDevices(['a']), { restored: ['a'], conflicts: [] })).toMatchObject({
-      path: '/api/v1/trash/restore',
-      body: { ids: ['a'] },
+    expect(await call((api) => api.revokePhoneKey('k/1'), { ok: true })).toMatchObject({
+      path: '/api/v1/auth/devices/k%2F1',
+      method: 'DELETE',
     });
-    expect(await call((api) => api.mergeDevices('a', ['b', 'c']), { id: 'a' })).toMatchObject({
-      path: '/api/v1/devices/merge',
-      body: { targetId: 'a', sourceIds: ['b', 'c'] },
-    });
+  });
+
+  it('restores a backup with its options in the query', async () => {
+    expect(
+      await call((api) => api.importBundle({ devices: [] }, { dryRun: false, strategy: 'overwrite' }), {})
+    ).toMatchObject({ path: '/api/v1/import?dryRun=false&strategy=overwrite', body: { devices: [] } });
   });
 });
 

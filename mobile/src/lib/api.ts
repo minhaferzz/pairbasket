@@ -1,19 +1,14 @@
 import type {
-  Area,
-  Category,
   Device,
   MetaResponse,
   PairingCodeInput,
   PairingCodeUpdate,
-  ParseResponse,
-  Protocol,
   PullResponse,
   SyncOp,
   SyncOpResult,
-  Tag,
 } from '@pairbasket/shared';
 
-/** Where PairBasket is and the key that opens it, from the web app's "Connect a mobile app" QR. */
+/** Where PairBasket is and the key that opens it, from the web app's Connect a phone QR. */
 export interface Connection {
   /** The home (LAN) address: tried first. */
   serverUrl: string;
@@ -247,42 +242,10 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
 
   const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
+  // What the app asks the server for. The vault itself is on the phone (localVault.ts) and
+  // reaches the server through sync, so there are no per-device calls here.
   return {
     getMeta: () => request<MetaResponse>('/api/v1/meta'),
-    listDevices: (updatedSince?: string) =>
-      request<Device[]>(`/api/v1/devices${updatedSince ? `?updatedSince=${encodeURIComponent(updatedSince)}` : ''}`),
-    listAreas: () => request<Area[]>('/api/v1/areas'),
-    listCategories: () => request<Category[]>('/api/v1/categories'),
-    listTags: () => request<Tag[]>('/api/v1/tags'),
-    parse: (payload: string, protocol?: Protocol) =>
-      request<ParseResponse>('/api/v1/parse', json('POST', { payload, protocol })),
-    createDevice: (input: CreateDeviceInput) => request<Device>('/api/v1/devices', json('POST', input)),
-    updateDevice: (id: string, input: UpdateDeviceInput) =>
-      request<Device>(`/api/v1/devices/${id}`, json('PATCH', input)),
-    addCode: (id: string, code: PairingCodeInput) => request<Device>(`/api/v1/devices/${id}/codes`, json('POST', code)),
-    deleteDevice: (id: string) => request<{ ok: true }>(`/api/v1/devices/${id}`, { method: 'DELETE' }),
-    listTrash: () => request<TrashedDevice[]>('/api/v1/trash'),
-    restoreDevice: (id: string) => request<Device>(`/api/v1/trash/${id}/restore`, { method: 'POST' }),
-    purgeDevice: (id: string) => request<{ ok: true }>(`/api/v1/trash/${id}`, { method: 'DELETE' }),
-    emptyTrash: () => request<{ purged: number }>('/api/v1/trash', { method: 'DELETE' }),
-    bulkUpdateDevices: (ids: string[], changes: BulkUpdateInput) =>
-      request<{ updated: number }>('/api/v1/devices/bulk', json('POST', { ids, ...changes })),
-    bulkDeleteDevices: (ids: string[]) =>
-      request<{ deleted: number }>('/api/v1/devices/bulk-delete', json('POST', { ids })),
-    restoreDevices: (ids: string[]) => request<RestoreResult>('/api/v1/trash/restore', json('POST', { ids })),
-    mergeDevices: (targetId: string, sourceIds: string[]) =>
-      request<Device>('/api/v1/devices/merge', json('POST', { targetId, sourceIds })),
-    createArea: (name: string) => request<Area>('/api/v1/areas', json('POST', { name })),
-    createCategory: (name: string) => request<Category>('/api/v1/categories', json('POST', { name })),
-    renameArea: (id: string, name: string) => request<Area>(`/api/v1/areas/${id}`, json('PATCH', { name })),
-    deleteArea: (id: string) => request<{ ok: true }>(`/api/v1/areas/${id}`, { method: 'DELETE' }),
-    renameCategory: (id: string, name: string) =>
-      request<Category>(`/api/v1/categories/${id}`, json('PATCH', { name })),
-    deleteCategory: (id: string) => request<{ ok: true }>(`/api/v1/categories/${id}`, { method: 'DELETE' }),
-    /** Renaming onto another tag's name merges the two; `merged` says which happened. */
-    renameTag: (id: string, name: string) =>
-      request<Tag & { merged: boolean }>(`/api/v1/tags/${id}`, json('PATCH', { name })),
-    deleteTag: (id: string) => request<{ ok: true }>(`/api/v1/tags/${id}`, { method: 'DELETE' }),
     getSettings: () => request<ServerSettings>('/api/v1/settings'),
     listBackups: () => request<BackupLogItem[]>('/api/v1/backups'),
     runBackupNow: () => request<BackupLogItem>('/api/v1/backups/now', { method: 'POST' }),

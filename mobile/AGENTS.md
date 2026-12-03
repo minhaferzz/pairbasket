@@ -1,5 +1,20 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## This project
+
+- **The vault runs on the phone.** It's the shared `VaultStore` from `../shared/src/vault/`, over expo-sqlite
+  (`src/lib/localDb.ts`, `src/lib/localVault.ts`). A server is optional and only syncs (`src/lib/syncEngine.ts`).
+  Change vault rules in `shared/`, not here.
+- **Build `shared` first** (`npm run build --workspace=shared` from the repo root): the app bundles its `dist/`.
+- **Metro** (`metro.config.js`) turns off hierarchical lookup on purpose and falls back to a package's own
+  nested `node_modules`. Read the comments there before changing it.
+- **Tests** are Vitest in `test/`; `test/harness.ts` runs the phone's vault and sync engine against a real in-memory
+  server on better-sqlite3. Add a test with each fix.
+- **After changing dependencies**, run `npm run licenses` (a test checks the notices are current).
+- **Format from the repo root** (`npm run format`): Prettier's ignore file is there.
+- **CI** (`.github/workflows/ci.yml`) runs `npm run typecheck`, `npm run lint` and `npm test` here on every pull
+  request.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
