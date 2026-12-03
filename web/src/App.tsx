@@ -814,7 +814,7 @@ function AppContent() {
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as SortBy)}
                     aria-label="Sort devices"
-                    className="appearance-none pl-2.5 pr-7 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none">
+                    className="appearance-none pl-2.5 pr-7 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500">
                     <option value="updated">Sort: Updated</option>
                     <option value="name">Sort: Name</option>
                     <option value="newest">Sort: Newest</option>

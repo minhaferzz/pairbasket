@@ -118,7 +118,7 @@ export function MultiSelectDropdown({ label, options, selected, onChange }: Mult
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={`Filter ${label.toLowerCase()}...`}
-                  className="w-full pl-7 pr-2 py-1 text-xs rounded-md border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 focus:outline-none"
+                  className="w-full pl-7 pr-2 py-1 text-xs rounded-md border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500"
                 />
               </div>
             </div>
