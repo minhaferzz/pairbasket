@@ -4,7 +4,7 @@
 # build machine's own platform. Only the production install (which includes the
 # native better-sqlite3 addon) runs per target platform, which keeps multi-arch
 # builds fast instead of emulating the whole build under QEMU.
-FROM --platform=$BUILDPLATFORM node:24-alpine AS builder
+FROM --platform=$BUILDPLATFORM node:25-alpine AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json tsconfig.base.json ./
@@ -25,7 +25,7 @@ COPY scripts ./scripts
 
 RUN npm run build
 
-FROM node:24-alpine AS deps
+FROM node:25-alpine AS deps
 WORKDIR /app
 
 # Build tools for better-sqlite3, used only when no prebuilt binary matches.
@@ -43,7 +43,7 @@ COPY web/package.json ./web/package.json
 RUN npm ci --omit=dev --workspace=server --workspace=shared \
   && mkdir -p shared/node_modules server/node_modules
 
-FROM node:24-alpine AS runner
+FROM node:25-alpine AS runner
 WORKDIR /app
 
 RUN apk add --no-cache su-exec openssl
