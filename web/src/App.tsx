@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AddScanModal } from './components/AddScanModal.js';
 import { AppHeader, SearchField } from './components/AppHeader.js';
 import { BulkEditModal } from './components/BulkEditModal.js';
-import { Button } from './components/Button.js';
+import { Button, TextButton } from './components/Button.js';
 import { ConfirmProvider, useConfirm } from './components/Confirm.js';
 import { DeviceGrid } from './components/DeviceGrid.js';
 import { EditDeviceModal } from './components/EditDeviceModal.js';
@@ -13,6 +13,7 @@ import { FilterBar } from './components/FilterBar.js';
 import { FilterSheet } from './components/FilterSheet.js';
 import { FlipThrough } from './components/FlipThrough.js';
 import { MergeModal } from './components/MergeModal.js';
+import { Notice } from './components/Notice.js';
 import { PrintSheet } from './components/PrintSheet.js';
 import { RepairModal } from './components/RepairModal.js';
 import { SelectionBar } from './components/SelectionBar.js';
@@ -76,9 +77,15 @@ function AppContent() {
   const tags = tagsQuery.data ?? NONE;
   const loading = devicesQuery.isPending;
 
-  const failed = [metaQuery, devicesQuery, areasQuery, categoriesQuery, tagsQuery].find((q) => q.error)?.error;
+  const vaultQueries = [metaQuery, devicesQuery, areasQuery, categoriesQuery, tagsQuery];
+  const failed = vaultQueries.find((q) => q.error)?.error;
   const locked = signedOut || (failed instanceof ApiClientError && failed.status === 401);
-  const loadError = failed && !locked ? errorMessage(failed, 'Could not reach PairBasket.') : null;
+  // A list that never loaded is the error page. One already on screen that failed to refresh
+  // (flaky Wi-Fi, the tab coming back into focus) stays, with a note: closing the page would
+  // throw away an open dialog and whatever was typed in it.
+  const neverLoaded = vaultQueries.find((q) => q.error && q.data === undefined)?.error;
+  const loadError = neverLoaded && !locked ? errorMessage(neverLoaded, 'Could not reach PairBasket.') : null;
+  const refreshError = failed && !locked && !loadError ? errorMessage(failed, 'request failed') : null;
 
   const [collapsedAreas, setCollapsedAreas] = useState<Set<string>>(() => new Set());
   const [printMode, setPrintMode] = useState(false);
@@ -348,6 +355,12 @@ function AppContent() {
           className={`no-print flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5 ${
             selection.selecting ? 'pb-40 sm:pb-28' : ''
           }`}>
+          {refreshError && (
+            <Notice tone="warning" className="flex flex-wrap items-center justify-between gap-2">
+              <span>Couldn’t refresh from the server ({refreshError}). Showing what was loaded.</span>
+              <TextButton onClick={() => void queryClient.refetchQueries({ type: 'active' })}>Try again</TextButton>
+            </Notice>
+          )}
           <FilterBar
             filters={filters}
             total={devices.length}
