@@ -9,5 +9,5 @@ data/
 coverage/
 .DS_Store
 
-# Internal planning notes (kept locally, not published)
-docs/PLAN.md
+# Local notes and planning docs (kept locally, not published)
+docs/
