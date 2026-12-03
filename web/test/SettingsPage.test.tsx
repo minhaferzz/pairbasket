@@ -29,7 +29,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
 });
 vi.mock('../src/components/QrDisplay.js', () => ({ QrDisplay: () => null }));
 
-import { SettingsPage } from '../src/components/SettingsPage.js';
+import { SettingsPage } from '../src/components/settings/SettingsPage.js';
 import type { ThemePreference } from '../src/hooks/useTheme.js';
 import type { SettingsSection } from '../src/lib/settingsRoute.js';
 import { api } from '../src/lib/api.js';

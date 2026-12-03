@@ -45,7 +45,7 @@ import { FlipThrough } from './components/FlipThrough.js';
 import { BrandMark } from './components/BrandMark.js';
 import { PrintSheet } from './components/PrintSheet.js';
 import { RepairModal } from './components/RepairModal.js';
-import { SettingsPage } from './components/SettingsPage.js';
+import { SettingsPage } from './components/settings/SettingsPage.js';
 import { useTheme } from './hooks/useTheme.js';
 import { UnlockScreen } from './components/UnlockScreen.js';
 import { api, setUnauthorizedHandler } from './lib/api.js';
