@@ -86,6 +86,8 @@ export function normalizeServerUrl(input: string): string {
 }
 
 // .ts.net is Tailscale MagicDNS: traffic there is already encrypted end to end by WireGuard.
+// On iOS, app.json lets plain http through App Transport Security for these suffixes too
+// (NSExceptionDomains); keep the two lists the same.
 const PRIVATE_SUFFIXES = ['.local', '.lan', '.home', '.home.arpa', '.internal', '.ts.net'];
 
 /**
