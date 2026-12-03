@@ -10,6 +10,9 @@ updates:
       # Matches the Node the server runs (Dockerfile, .nvmrc): moved with it, by hand.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # eslint-plugin-jsx-a11y and eslint-plugin-react don't support ESLint 10 yet. Lift once they do.
+      - dependency-name: 'eslint'
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types: [minor, patch]
