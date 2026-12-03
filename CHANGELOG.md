@@ -42,3 +42,11 @@ The first public release, in preparation.
 - Request bodies have size limits, and photos are checked by their contents, not their claimed type.
 - On phones, the app switcher shows no codes, Android cloud backup is off, and screen readers can't reach the content
   while the app is locked.
+- Other websites can no longer make changes through a visitor's browser (a form, an upload, a bare POST), which
+  mattered most with no key (`AUTH_MODE=none`) or behind a login proxy. A change must come from PairBasket's own page,
+  or carry a key in the `Authorization` header.
+- A `TRUSTED_PROXY_IPS` entry with a typo such as `10.0.0.1/` no longer trusts every address; the server refuses to
+  start with one.
+- An unlock attempt with a key in non-ASCII characters no longer gets round the wrong-key limit (it was a server
+  error, which wasn't counted).
+- A failed `vault.json` write no longer stops the server.
