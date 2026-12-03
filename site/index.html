@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PairBasket: keep every smart-home pairing code</title>
+    <meta
+      name="description"
+      content="PairBasket keeps the pairing codes from your Matter, HomeKit and Z-Wave devices, ready for the next re-pair. A free, open-source phone app and self-hosted server." />
+    <link rel="canonical" href="https://pairbasket.com/" />
+    <meta name="theme-color" content="#f9faf9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c0c0e" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PairBasket" />
+    <meta property="og:title" content="PairBasket: keep every smart-home pairing code" />
+    <meta
+      property="og:description"
+      content="Scan the sticker once, and the code is still there after a factory reset, long after the sticker and box are gone." />
+    <meta property="og:url" content="https://pairbasket.com/" />
+    <meta property="og:image" content="https://pairbasket.com/assets/apple-touch-icon.png" />
+    <link rel="icon" href="assets/pairbasket-icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/" aria-label="PairBasket home">
+          <picture>
+            <source srcset="assets/pairbasket-logo-dark.svg" media="(prefers-color-scheme: dark)" />
+            <img src="assets/pairbasket-logo.svg" alt="PairBasket" width="709" height="284" />
+          </picture>
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a class="optional" href="#features">Features</a>
+          <a class="optional" href="#self-host">Self-host</a>
+          <a href="/privacy/">Privacy</a>
+          <a href="https://github.com/minhaferzz/pairbasket">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="wrap">
+          <div>
+            <ul class="protocols" aria-label="Supported protocols">
+              <li class="pill pill-matter">Matter</li>
+              <li class="pill pill-homekit">HomeKit</li>
+              <li class="pill pill-zwave">Z-Wave</li>
+            </ul>
+            <h1>Every pairing code, ready for the next re-pair.</h1>
+            <p class="lede">
+              Scan the QR sticker or type the code once. When a device needs pairing again after a factory reset or a
+              new hub, the code is still there, long after the sticker and the box are gone.
+            </p>
+            <div class="actions">
+              <a class="button button-primary" href="#self-host">Run it at home</a>
+              <a class="button button-secondary" href="https://github.com/minhaferzz/pairbasket">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path
+                    d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z" />
+                </svg>
+                View on GitHub
+              </a>
+            </div>
+            <p class="note">
+              Free and open source. The iPhone and Android app is coming to the App Store and Google Play.
+            </p>
+          </div>
+
+          <div class="phones" aria-hidden="true">
+            <picture class="phone">
+              <source srcset="assets/08-devices-dark.webp" media="(prefers-color-scheme: dark)" />
+              <img src="assets/02-devices.webp" alt="" width="660" height="1434" />
+            </picture>
+            <picture class="phone">
+              <source srcset="assets/09-device-dark.webp" media="(prefers-color-scheme: dark)" />
+              <img src="assets/03-device-matter.webp" alt="" width="660" height="1434" />
+            </picture>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section-alt" id="features">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="eyebrow">What it does</p>
+            <h2>Scan once. Re-pair in seconds.</h2>
+            <p class="lede">
+              PairBasket reads and checks Matter, HomeKit and Z-Wave SmartStart codes, and keeps them organized the way
+              your home is.
+            </p>
+          </div>
+
+          <div class="grid grid-3">
+            <article class="card">
+              <div class="icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <path
+                    d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" />
+                  <rect x="7" y="7" width="4" height="4" rx="1" />
+                  <rect x="13" y="13" width="4" height="4" rx="1" />
+                  <path d="M13 7h4v2M7 15v2h2" />
+                </svg>
+              </div>
+              <h3>Scan the sticker</h3>
+              <p>
+                Point the camera at the QR code, pick a photo of it, or type the digits. Each code is checked as it's
+                read.
+              </p>
+            </article>
+
+            <article class="card">
+              <div class="icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <path d="M21 8 12 3 3 8l9 5 9-5Z" />
+                  <path d="M3 8v8l9 5 9-5V8" />
+                  <path d="M12 13v8" />
+                </svg>
+              </div>
+              <h3>A box of devices at once</h3>
+              <p>Each sticker is saved the moment it's read, straight into a room if you like. Name them later.</p>
+            </article>
+
+            <article class="card">
+              <div class="icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <rect x="9" y="9" width="12" height="12" rx="2" />
+                  <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+                </svg>
+              </div>
+              <h3>Copy, show or print</h3>
+              <p>
+                Codes appear the way the sticker prints them. Copy the code or the QR text, show the QR to your hub's
+                app, or print a replacement label.
+              </p>
+            </article>
+
+            <article class="card">
+              <div class="icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z" />
+                </svg>
+              </div>
+              <h3>Organized your way</h3>
+              <p>
+                Rooms, categories, tags and search by name or code. One device can keep both its Matter and HomeKit
+                codes.
+              </p>
+            </article>
+
+            <article class="card">
+              <div class="icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <rect x="3" y="4" width="13" height="16" rx="2" />
+                  <path d="M8 4v16" />
+                  <path d="M20 7v10" />
+                </svg>
+              </div>
+              <h3>Flip through a batch</h3>
+              <p>
+                Moving to a new hub? Show every code full screen, one after another, and pair them all in one sitting.
+              </p>
+            </article>
+
+            <article class="card">
+              <div class="icon" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <path d="M12 3v12" />
+                  <path d="m7 10 5 5 5-5" />
+                  <path d="M5 21h14" />
+                </svg>
+              </div>
+              <h3>Backups you can read</h3>
+              <p>
+                Export as JSON or a spreadsheet, restore with a preview first, and get deleted devices back from Trash
+                for 30 days.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section ways">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="eyebrow">Two ways to use it</p>
+            <h2>On your phone, on your server, or both.</h2>
+          </div>
+
+          <div class="grid">
+            <article class="card">
+              <span class="tag">Phone app</span>
+              <h3>Everything on your phone</h3>
+              <p>No account and no server. Your codes are saved on the phone and open with no connection at all.</p>
+              <ul>
+                <li>iPhone and Android</li>
+                <li>Optional Face ID or fingerprint lock</li>
+                <li>Save a backup or spreadsheet to Files or a cloud drive</li>
+              </ul>
+            </article>
+
+            <article class="card">
+              <span class="tag">Self-hosted server</span>
+              <h3>Your own server at home</h3>
+              <p>
+                One Docker container with a web app and an API. Connect your phones and they keep the same codes in
+                sync.
+              </p>
+              <ul>
+                <li>Docker or Unraid, stored in SQLite with a readable JSON copy</li>
+                <li>Scheduled backups and a documented REST API</li>
+                <li>Phones sync at home or away over Tailscale</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section-alt" id="self-host">
+        <div class="wrap steps">
+          <div>
+            <p class="eyebrow">Self-host</p>
+            <h2>Up and running in a minute.</h2>
+            <p class="lede">
+              Save the compose file and start it. Then open <code>http://&lt;your-server&gt;:8484</code>.
+            </p>
+            <ul class="checks">
+              <li><strong>One container.</strong> Your data lives in <code>./data</code>, ready to back up.</li>
+              <li><strong>Unraid template included.</strong> Add it from Docker › Add Container.</li>
+              <li>
+                <strong>Locked down when you need it.</strong> Use an API key, or sign in through your own reverse
+                proxy.
+              </li>
+            </ul>
+            <div class="actions">
+              <a class="button button-secondary" href="https://github.com/minhaferzz/pairbasket#quick-start">
+                Read the setup guide
+              </a>
+            </div>
+          </div>
+
+          <pre class="terminal"><code><span class="comment"># Get the compose file</span>
+curl -O https://raw.githubusercontent.com/minhaferzz/pairbasket/main/docker-compose.yml
+
+<span class="comment"># Start PairBasket</span>
+docker compose up -d</code></pre>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap privacy-band">
+          <div>
+            <p class="eyebrow">Private by design</p>
+            <h2>No account, no ads, no analytics.</h2>
+            <p class="lede">
+              Your codes stay on your phone, or on a server you run yourself. We never see them, and there's nothing for
+              us to collect.
+            </p>
+          </div>
+          <a class="button button-secondary" href="/privacy/">Read the privacy policy</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <nav class="footer-links" aria-label="Footer">
+          <a href="https://github.com/minhaferzz/pairbasket">GitHub</a>
+          <a href="/privacy/">Privacy</a>
+          <a href="mailto:support@pairbasket.com">Support</a>
+          <a href="https://github.com/minhaferzz/pairbasket/blob/main/SECURITY.md">Security</a>
+          <a href="https://github.com/minhaferzz/pairbasket/blob/main/LICENSE">Apache 2.0 license</a>
+        </nav>
+        <p class="fine">
+          Matter, HomeKit and Z-Wave are trademarks of their respective owners. PairBasket isn't affiliated with or
+          certified by any of them.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

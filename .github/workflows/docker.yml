@@ -4,12 +4,13 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    # The mobile app ships through Expo, not this image: app-only commits don't rebuild
-    # or publish `latest`. (Tag pushes ignore path filters, so a v* tag always builds.)
-    paths-ignore: ['mobile/**']
+    # The mobile app ships through Expo and the website through pages.yml, not this image:
+    # app- or site-only commits don't rebuild or publish `latest`. (Tag pushes ignore path
+    # filters, so a v* tag always builds.)
+    paths-ignore: ['mobile/**', 'site/**']
   pull_request:
     branches: [main]
-    paths-ignore: ['mobile/**']
+    paths-ignore: ['mobile/**', 'site/**']
 
 # A newer push to the same branch supersedes a build still in progress.
 concurrency:
