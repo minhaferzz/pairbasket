@@ -37,7 +37,7 @@ export function Toast({
           : 'bg-surface border-line'
       }`}>
       {toast.kind === 'error' && <AlertCircle className="w-4 h-4 shrink-0 mt-px" />}
-      <span className="flex-1 break-words">{toast.message}</span>
+      <span className="flex-1 wrap-break-word">{toast.message}</span>
       {toast.undoIds && (
         <TextButton onClick={() => onUndo(toast.undoIds!)} className="shrink-0">
           Undo

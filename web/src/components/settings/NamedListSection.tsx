@@ -88,7 +88,7 @@ export function NamedListSection<T extends Named>({
           placeholder={placeholder}
           aria-label={`New ${one} name`}
           size="sm"
-          className="flex-1 min-w-[160px]"
+          className="flex-1 min-w-40"
         />
         <Button type="submit" variant="primary" size="sm">
           <Plus className="w-3.5 h-3.5" /> Add

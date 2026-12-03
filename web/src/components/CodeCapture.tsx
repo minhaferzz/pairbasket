@@ -463,7 +463,7 @@ export function CodeCapture({
         <div className="space-y-3">
           {isSecure && hasGetUserMedia && !cameraError ? (
             <div className="space-y-2">
-              <div className="relative rounded-xl overflow-hidden bg-slate-950 aspect-[4/3] border border-line">
+              <div className="relative rounded-xl overflow-hidden bg-slate-950 aspect-4/3 border border-line">
                 <video ref={videoRef} playsInline muted className="w-full h-full object-cover" />
                 {/* Sized from the video's height, so it keeps clear margins at any width. */}
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">

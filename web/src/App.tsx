@@ -321,7 +321,7 @@ function AppContent() {
           className="w-full max-w-sm bg-surface border border-line rounded-2xl p-6 shadow-xl space-y-3 text-center">
           <AlertCircle className="w-8 h-8 mx-auto text-amber-500" />
           <h1 className="font-semibold text-sm">Couldn't reach PairBasket</h1>
-          <p className="text-xs text-muted break-words">{loadError}</p>
+          <p className="text-xs text-muted wrap-break-word">{loadError}</p>
           <Button
             onClick={() => {
               setLoadError(null);

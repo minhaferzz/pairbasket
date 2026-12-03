@@ -28,14 +28,18 @@ export function useSelection({
   // The card a Shift-click range starts from: the last one clicked or long-pressed.
   const anchor = useRef<string | null>(null);
 
-  useEffect(() => {
+  // When what's on screen changes, the selection is trimmed to it in the same render (React's
+  // pattern for state that follows a prop), rather than in an effect, which would render twice.
+  const [shownBefore, setShownBefore] = useState(visible);
+  if (visible !== shownBefore) {
+    setShownBefore(visible);
     setIds((prev) => {
       if (prev.size === 0) return prev;
       const shown = new Set(visible.map((d) => d.id));
       const next = new Set([...prev].filter((id) => shown.has(id)));
       return next.size === prev.size ? prev : next;
     });
-  }, [visible]);
+  }
 
   // The intersection, not the raw Set, is what every bulk action and counter reads from.
   const selected = useMemo(() => visible.filter((d) => ids.has(d.id)), [visible, ids]);
