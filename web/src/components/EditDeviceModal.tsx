@@ -1,9 +1,4 @@
-import {
-  ApiClientError,
-  type Device,
-  type PairingCode,
-  type ParseResponse,
-} from '@pairbasket/shared';
+import { ApiClientError, type Device, type PairingCode, type ParseResponse } from '@pairbasket/shared';
 import { Plus, Upload } from 'lucide-react';
 import { useId, useState } from 'react';
 import { AddScanModal } from './AddScanModal.js';

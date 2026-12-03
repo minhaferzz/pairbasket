@@ -96,10 +96,7 @@ export const usePhoneKeys = ({ pollEvery = false }: { pollEvery?: number | false
  * choice, never one that arrived late for the other; each is asked for once. `fileId` tells
  * one chosen file from the next.
  */
-export const useRestorePreview = (
-  file: { id: number; bundle: ExportBundle } | null,
-  strategy: 'skip' | 'overwrite'
-) =>
+export const useRestorePreview = (file: { id: number; bundle: ExportBundle } | null, strategy: 'skip' | 'overwrite') =>
   useQuery({
     queryKey: ['restorePreview', file?.id ?? null, strategy],
     queryFn: ({ signal }) => api.importBundle(file!.bundle, { dryRun: true, strategy }, signal),

@@ -19,11 +19,7 @@ interface BulkEditModalProps {
 const UNCHANGED = '__unchanged__';
 const KEEP_UNCHANGED = [{ id: UNCHANGED, name: 'Keep unchanged' }];
 
-export function BulkEditModal({
-  selectedIds,
-  onClose,
-  onSaved,
-}: BulkEditModalProps) {
+export function BulkEditModal({ selectedIds, onClose, onSaved }: BulkEditModalProps) {
   const areas = useAreaList();
   const categories = useCategoryList();
   const tagSuggestions = useTagSuggestions();

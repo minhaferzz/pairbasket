@@ -25,7 +25,9 @@ function setup() {
     onClose: vi.fn(),
     onSaved: vi.fn(),
   };
-  render(<BulkEditModal {...props} />, { lists: { areas, categories, tags: [{ id: 't1', name: 'Thread' }], devices: [] } });
+  render(<BulkEditModal {...props} />, {
+    lists: { areas, categories, tags: [{ id: 't1', name: 'Thread' }], devices: [] },
+  });
   return { props, user: userEvent.setup() };
 }
 

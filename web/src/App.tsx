@@ -342,10 +342,7 @@ function AppContent() {
           onClose={() => navigateSettings(null)}
         />
       ) : printMode ? (
-        <PrintSheet
-          devices={filteredDevices}
-          onBack={() => setPrintMode(false)}
-        />
+        <PrintSheet devices={filteredDevices} onBack={() => setPrintMode(false)} />
       ) : (
         <main
           className={`no-print flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5 ${

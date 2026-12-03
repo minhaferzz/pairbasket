@@ -1,10 +1,4 @@
-import {
-  PROTOCOL_LABELS,
-  deviceTitle,
-  type Device,
-  type PairingCode,
-  type Protocol,
-} from '@pairbasket/shared';
+import { PROTOCOL_LABELS, deviceTitle, type Device, type PairingCode, type Protocol } from '@pairbasket/shared';
 import { Check, ChevronLeft, ChevronRight, Copy, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { copyText } from '../lib/clipboard.js';

@@ -270,9 +270,7 @@ export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
               </fieldset>
             )}
 
-            {previewQuery.error && (
-              <Notice>{previewQuery.error.message || 'That file couldn’t be checked.'}</Notice>
-            )}
+            {previewQuery.error && <Notice>{previewQuery.error.message || 'That file couldn’t be checked.'}</Notice>}
             {preview && (
               <ul className="p-3 rounded-xl bg-brand-500/10 border border-brand-500/30 space-y-1 list-disc pl-7">
                 {describeImport(preview).map((line) => (

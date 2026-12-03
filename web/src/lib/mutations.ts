@@ -29,10 +29,13 @@ export const useCreateDevice = () =>
     return created;
   });
 export const useUpdateDevice = () =>
-  useSave('devices', async ({ id, changes, sticker }: { id: string; changes: DeviceChanges; sticker?: Blob | null }) => {
-    await api.updateDevice(id, changes);
-    if (sticker) await uploadSticker(id, sticker);
-  });
+  useSave(
+    'devices',
+    async ({ id, changes, sticker }: { id: string; changes: DeviceChanges; sticker?: Blob | null }) => {
+      await api.updateDevice(id, changes);
+      if (sticker) await uploadSticker(id, sticker);
+    }
+  );
 export const useBulkUpdateDevices = () => useSave('devices', api.bulkUpdateDevices);
 
 // Into and out of Trash

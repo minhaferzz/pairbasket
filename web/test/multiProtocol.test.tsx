@@ -250,7 +250,9 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
         device={makeDevice({ name: 'Eve Energy', codes: [matterCode(MATTER)] })}
         onClose={vi.fn()}
         onSaved={vi.fn()}
-      />, { lists: LISTS });
+      />,
+      { lists: LISTS }
+    );
     const user = userEvent.setup();
     const nameInput = screen.getByDisplayValue('Eve Energy');
     await user.clear(nameInput);
@@ -274,11 +276,9 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
 
   it('Edit: a code already on the device is refused inside the Add dialog, which stays open', async () => {
     render(
-      <EditDeviceModal
-        device={makeDevice({ codes: [homekitCode(HOMEKIT)] })}
-        onClose={vi.fn()}
-        onSaved={vi.fn()}
-      />, { lists: LISTS });
+      <EditDeviceModal device={makeDevice({ codes: [homekitCode(HOMEKIT)] })} onClose={vi.fn()} onSaved={vi.fn()} />,
+      { lists: LISTS }
+    );
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Add another code' }));
     await user.click(screen.getByRole('tab', { name: 'Type code' }));
@@ -295,8 +295,7 @@ describe('Another code uses the full-size scanner, not an inline panel', () => {
 describe('Edit: pairing codes', () => {
   function renderEdit(device: Device) {
     const onSaved = vi.fn();
-    render(
-      <EditDeviceModal device={device} onClose={vi.fn()} onSaved={onSaved} />, { lists: LISTS });
+    render(<EditDeviceModal device={device} onClose={vi.fn()} onSaved={onSaved} />, { lists: LISTS });
     return { user: userEvent.setup(), onSaved };
   }
 

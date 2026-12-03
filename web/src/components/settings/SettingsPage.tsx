@@ -101,13 +101,7 @@ const linkClass = 'underline hover:text-brand-600 dark:hover:text-brand-400';
  * share (the server's settings, its backups, phones and Trash, for the counts beside each
  * section) and the message at the top.
  */
-export function SettingsPage({
-  theme,
-  onThemeChange,
-  section,
-  onNavigate,
-  onClose,
-}: SettingsPageProps) {
+export function SettingsPage({ theme, onThemeChange, section, onNavigate, onClose }: SettingsPageProps) {
   // Wider screens always show a section; a phone shows the list until one is chosen.
   const shown: SettingsSection = section ?? 'general';
   const banner = useBanner();

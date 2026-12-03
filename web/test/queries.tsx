@@ -15,7 +15,10 @@ export type Lists = Partial<Record<keyof typeof keys, unknown>>;
  * lists, recording which lists their changes refresh (see `refreshed`). `lists` puts lists in
  * the cache first, so a component reads them without asking the server.
  */
-export function render(ui: ReactElement, { lists = {}, ...options }: Omit<RenderOptions, 'wrapper'> & { lists?: Lists } = {}) {
+export function render(
+  ui: ReactElement,
+  { lists = {}, ...options }: Omit<RenderOptions, 'wrapper'> & { lists?: Lists } = {}
+) {
   const client = createQueryClient();
   for (const [name, data] of Object.entries(lists)) client.setQueryData(keys[name as keyof typeof keys], data);
   refreshedLists = [];
