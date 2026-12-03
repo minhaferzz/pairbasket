@@ -1,5 +1,7 @@
 import { ChevronDown } from 'lucide-react';
 import type { SelectHTMLAttributes } from 'react';
+import { cx } from '../lib/cx.js';
+import { inputClass } from './Field.js';
 
 interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> {
   /** `md` matches the text fields in forms; `sm` is the compact size used in toolbars. */
@@ -9,8 +11,8 @@ interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'siz
 }
 
 const SIZES = {
-  md: { select: 'pl-3 pr-9 py-2', icon: 'right-3 w-4 h-4' },
-  sm: { select: 'pl-2.5 pr-7 py-1.5', icon: 'right-2 w-3.5 h-3.5' },
+  md: { select: 'pr-9', icon: 'right-3 w-4 h-4' },
+  sm: { select: 'pr-7', icon: 'right-2 w-3.5 h-3.5' },
 } as const;
 
 /**
@@ -21,11 +23,17 @@ const SIZES = {
  */
 export function Select({ size = 'md', wrapperClassName = 'w-full', className = '', children, ...props }: SelectProps) {
   const s = SIZES[size];
+  // inputClass's px-3 sets the left; the right leaves room for the chevron.
   return (
     <div className={`relative ${wrapperClassName}`}>
       <select
         {...props}
-        className={`w-full appearance-none ${s.select} rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 text-slate-900 dark:text-slate-100 cursor-pointer hover:border-slate-300 dark:hover:border-night-600 field-focus disabled:opacity-50 disabled:cursor-not-allowed ${className}`}>
+        className={cx(
+          inputClass({ size }),
+          'appearance-none text-slate-900 dark:text-slate-100 cursor-pointer',
+          s.select,
+          className
+        )}>
         {children}
       </select>
       <ChevronDown

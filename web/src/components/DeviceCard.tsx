@@ -1,8 +1,16 @@
 import { deviceTitle, type Area, type Category, type Device } from '@pairbasket/shared';
 import { Check } from 'lucide-react';
 import { useEffect, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { PROTOCOL_BADGE, PROTOCOL_LABELS, PROTOCOL_MONOGRAM, deviceProtocols, typedCode } from '../lib/codes.js';
+import {
+  PROTOCOL_BADGE,
+  PROTOCOL_BADGE_ON_PAPER,
+  PROTOCOL_LABELS,
+  PROTOCOL_MONOGRAM,
+  deviceProtocols,
+  typedCode,
+} from '../lib/codes.js';
 import { QrDisplay } from './QrDisplay.js';
+import { Chip } from './Chip.js';
 
 /**
  * Stands in for the QR thumbnail when no code has a QR: the primary code's protocol mark
@@ -14,7 +22,7 @@ function CodeOnlyMark({ device, className }: { device: Pick<Device, 'codes'>; cl
     <div
       role="img"
       aria-label={`${PROTOCOL_LABELS[protocol]} code, no QR`}
-      className={`${className} flex items-center justify-center font-bold rounded ${PROTOCOL_BADGE[protocol]}`}>
+      className={`${className} flex items-center justify-center font-bold rounded ${PROTOCOL_BADGE_ON_PAPER[protocol]}`}>
       {PROTOCOL_MONOGRAM[protocol]}
     </div>
   );
@@ -144,17 +152,13 @@ export function DeviceCard({
   const selectionBox = selectMode ? (
     <span
       className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
-        selected
-          ? 'bg-brand-600 border-brand-600 text-white'
-          : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-night-800'
+        selected ? 'bg-brand-600 border-brand-600 text-white' : 'border-line-strong bg-surface'
       }`}>
       {selected && <Check className="w-3.5 h-3.5" />}
     </span>
   ) : null;
 
-  const cardBorderClass = selected
-    ? 'border-brand-500 ring-1 ring-brand-500/40'
-    : 'border-slate-200 dark:border-night-700 hover:border-brand-500';
+  const cardBorderClass = selected ? 'border-brand-500 ring-1 ring-brand-500/40' : 'border-line hover:border-brand-500';
 
   return (
     <div
@@ -175,34 +179,22 @@ export function DeviceCard({
         }
       }}
       style={{ WebkitTouchCallout: 'none' }}
-      className={`w-full text-left bg-white dark:bg-night-850 border ${cardBorderClass} rounded-2xl p-4 flex flex-col justify-between gap-3 transition-colors cursor-pointer pointer-coarse:select-none ${
+      className={`w-full text-left bg-surface border ${cardBorderClass} rounded-2xl p-4 flex flex-col justify-between gap-3 transition-colors cursor-pointer pointer-coarse:select-none ${
         device.status === 'retired' ? 'opacity-70' : ''
       }`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5 mb-1">
             {selectionBox}
-            {area && (
-              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-night-800 text-slate-600 dark:text-slate-300">
-                {area.name}
-              </span>
-            )}
-            {category && <span className="text-xs text-slate-500 dark:text-slate-400">· {category.name}</span>}
-            {missingLabel && (
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                {missingLabel}
-              </span>
-            )}
-            {statusLabel && (
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-200 dark:bg-night-800 text-slate-600 dark:text-slate-300">
-                {statusLabel}
-              </span>
-            )}
+            {area && <Chip>{area.name}</Chip>}
+            {category && <span className="text-xs text-muted">· {category.name}</span>}
+            {missingLabel && <Chip tone="amber">{missingLabel}</Chip>}
+            {statusLabel && <Chip>{statusLabel}</Chip>}
           </div>
           <div className="flex items-center gap-1">
             <div className="font-semibold text-sm truncate">{displayTitle}</div>
           </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+          <div className="text-xs text-muted truncate">
             {subtitle || (primary ? `${PROTOCOL_LABELS[primary.protocol]} device` : 'Device')}
           </div>
         </div>
@@ -216,16 +208,14 @@ export function DeviceCard({
       </div>
 
       <div className="space-y-2">
-        <div className="font-mono text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-night-800 border border-slate-200 dark:border-night-700 flex items-center justify-between">
+        <div className="font-mono text-xs px-2.5 py-1.5 rounded-lg bg-subtle border border-line flex items-center justify-between">
           <span>{codeText}</span>
           <ProtocolBadges device={device} />
         </div>
         {device.tags.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
             {device.tags.map((t) => (
-              <span
-                key={t.id}
-                className="px-2 py-0.5 rounded-md text-xs bg-slate-100 dark:bg-night-800 text-slate-600 dark:text-slate-300">
+              <span key={t.id} className="px-2 py-0.5 rounded-md text-xs bg-subtle text-soft">
                 {t.name}
               </span>
             ))}

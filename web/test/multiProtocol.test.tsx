@@ -40,7 +40,8 @@ import { AddScanModal } from '../src/components/AddScanModal.js';
 import { DeviceCard } from '../src/components/DeviceCard.js';
 import { EditDeviceModal } from '../src/components/EditDeviceModal.js';
 import { RepairModal } from '../src/components/RepairModal.js';
-import { ApiClientError, api } from '../src/lib/api.js';
+import { ApiClientError } from '@pairbasket/shared';
+import { api } from '../src/lib/api.js';
 import { navigateTo } from '../src/lib/secureScan.js';
 
 const MATTER = '3497-011-2332';

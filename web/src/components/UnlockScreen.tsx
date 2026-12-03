@@ -1,7 +1,11 @@
+import { ApiClientError } from '@pairbasket/shared';
 import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
-import { api, ApiClientError } from '../lib/api.js';
+import { api } from '../lib/api.js';
 import { BrandMark } from './BrandMark.js';
+import { Button } from './Button.js';
+import { Notice } from './Notice.js';
+import { TextInput } from './Field.js';
 
 interface UnlockScreenProps {
   onUnlocked: () => void;
@@ -38,18 +42,18 @@ export function UnlockScreen({ onUnlocked }: UnlockScreenProps) {
     <div className="min-h-screen flex items-center justify-center p-4">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl p-6 shadow-xl space-y-4">
+        className="w-full max-w-sm bg-surface border border-line rounded-2xl p-6 shadow-xl space-y-4">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-xs bg-brand-600">
             <BrandMark className="w-6 h-6" />
           </div>
           <div>
             <h1 className="font-semibold text-sm leading-tight tracking-tight">PairBasket</h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-tight">Locked</p>
+            <p className="text-xs text-muted leading-tight">Locked</p>
           </div>
         </div>
 
-        <p className="text-xs text-slate-600 dark:text-slate-300">
+        <p className="text-xs text-soft">
           Enter this server’s API key. It is stored as a browser session, so you only need to do this once per device.
         </p>
 
@@ -57,7 +61,7 @@ export function UnlockScreen({ onUnlocked }: UnlockScreenProps) {
           <label htmlFor="pairbasket-api-key" className="block text-xs font-medium mb-1">
             API key
           </label>
-          <input
+          <TextInput
             id="pairbasket-api-key"
             type="password"
             autoComplete="current-password"
@@ -65,27 +69,18 @@ export function UnlockScreen({ onUnlocked }: UnlockScreenProps) {
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
             placeholder="pb_..."
-            className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
+            className="text-xs font-mono"
           />
         </div>
 
-        {error && (
-          <div
-            role="alert"
-            className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
-            {error}
-          </div>
-        )}
+        {error && <Notice>{error}</Notice>}
 
-        <button
-          type="submit"
-          disabled={busy || !apiKey.trim()}
-          className="w-full px-4 py-2.5 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-50 inline-flex items-center justify-center gap-1.5 cursor-pointer">
+        <Button type="submit" disabled={busy || !apiKey.trim()} variant="primary" block>
           <KeyRound className="w-3.5 h-3.5" />
           <span>{busy ? 'Unlocking...' : 'Unlock'}</span>
-        </button>
+        </Button>
 
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+        <p className="text-[11px] text-muted">
           Lost the key? Set <code className="font-mono">API_KEY</code> on the container to a new value and restart — it
           overrides whatever is stored.
         </p>

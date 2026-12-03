@@ -1,4 +1,11 @@
-import { PROTOCOL_LABELS, type Area, type Device, type PairingCode, type Protocol } from '@pairbasket/shared';
+import {
+  PROTOCOL_LABELS,
+  deviceTitle,
+  type Area,
+  type Device,
+  type PairingCode,
+  type Protocol,
+} from '@pairbasket/shared';
 import { Check, ChevronLeft, ChevronRight, Copy, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { copyText } from '../lib/clipboard.js';
@@ -126,9 +133,7 @@ export function FlipThrough({ devices, areas, protocols, scope, onClose }: FlipT
   const atStart = index === 0;
   const atEnd = index >= steps.length - 1;
   const isPaired = step ? paired.has(step.key) : false;
-  const title = step
-    ? step.device.name?.trim() || step.device.model || step.device.manufacturer || 'Unnamed device'
-    : '';
+  const title = step ? deviceTitle(step.device) : '';
   const maker = step ? [step.device.manufacturer, step.device.model].filter(Boolean).join(' · ') : '';
   const area = step?.device.areaId ? areaName.get(step.device.areaId) : undefined;
 

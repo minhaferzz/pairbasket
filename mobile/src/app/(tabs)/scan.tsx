@@ -347,7 +347,7 @@ const makeStyles = (colors: Colors) =>
     mode: { flex: 1, minHeight: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
     modeOn: { backgroundColor: colors.accent },
     modeText: { color: colors.textMuted, fontSize: 15, fontWeight: '600' },
-    modeTextOn: { color: '#ffffff' },
+    modeTextOn: { color: colors.onAccent },
     // Two lines tall whatever it says, so the panel doesn't jump as stickers are saved.
     line: { minHeight: 38 },
     areaButton: {

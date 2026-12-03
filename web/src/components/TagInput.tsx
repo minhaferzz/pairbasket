@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
+import { popoverClass } from './Card.js';
 
 export interface TagSuggestion {
   name: string;
@@ -86,12 +87,12 @@ export function TagInput({ id, value, onChange, suggestions, placeholder }: TagI
           keyboard reaches the field directly), so the box itself is only presentation. */}
       <div
         role="presentation"
-        className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus-within cursor-text"
+        className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-lg border border-line bg-field field-focus-within cursor-text"
         onClick={() => inputRef.current?.focus()}>
         {value.map((name) => (
           <span
             key={name}
-            className="inline-flex items-center gap-1 pl-2 pr-0.5 py-0.5 rounded-md bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 text-xs">
+            className="inline-flex items-center gap-1 pl-2 pr-0.5 py-0.5 rounded-md bg-surface border border-line text-xs">
             {name}
             <button
               type="button"
@@ -170,7 +171,7 @@ export function TagInput({ id, value, onChange, suggestions, placeholder }: TagI
           id={listId}
           role="listbox"
           aria-label={query ? 'Matching tags' : 'Most used tags'}
-          className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 dark:border-night-600 bg-white dark:bg-night-750 shadow-lg py-1 text-xs">
+          className={`max-h-48 overflow-y-auto ${popoverClass} py-1 text-xs`}>
           {!query && (
             <li role="presentation" className="px-3 pt-1 pb-0.5 text-[11px] text-slate-400">
               Most used

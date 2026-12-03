@@ -14,8 +14,7 @@ export function toolbarControl({ active = false, tone = 'brand' }: { active?: bo
     tone === 'amber'
       ? 'bg-amber-500/15 border-amber-500 text-amber-600 dark:text-amber-400'
       : 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400';
-  const off =
-    'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-night-600';
+  const off = 'bg-surface border-line text-control hover:border-line-strong';
   return `shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${active ? on : off}`;
 }
 

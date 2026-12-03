@@ -1,11 +1,13 @@
-import type { Category, Area } from '@pairbasket/shared';
-import { X } from 'lucide-react';
+import { plural, type Category, type Area } from '@pairbasket/shared';
 import { useId, useState } from 'react';
 import { api } from '../lib/api.js';
 import { Select } from './Select.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
 import { TagInput, type TagSuggestion } from './TagInput.js';
-import { Modal } from './Modal.js';
+import { Modal, ModalHeader } from './Modal.js';
+import { Button } from './Button.js';
+import { Notice } from './Notice.js';
+import { Field } from './Field.js';
 
 interface BulkEditModalProps {
   /** The vault's tags with how many devices have each, suggested while typing tags. */
@@ -80,26 +82,14 @@ export function BulkEditModal({
   return (
     <Modal onClose={onClose} labelledBy="bulk-edit-title" className="max-w-md">
       <form onSubmit={handleApply} className="p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 id="bulk-edit-title" className="text-base font-semibold">
-              Bulk edit ({selectedIds.length} device{selectedIds.length === 1 ? '' : 's'})
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Only fields you change will be updated.</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        <ModalHeader
+          id="bulk-edit-title"
+          title={`Bulk edit (${plural(selectedIds.length, 'device')})`}
+          subtitle="Only fields you change will be updated."
+          onClose={onClose}
+        />
 
-        {error && (
-          <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
-            {error}
-          </div>
-        )}
+        {error && <Notice>{error}</Notice>}
 
         <div className="space-y-3 text-xs">
           <TaxonomySelect
@@ -123,24 +113,17 @@ export function BulkEditModal({
           />
 
           {/* Status */}
-          <div>
-            <label htmlFor={`${fieldId}-status`} className="block font-medium mb-1">
-              Status
-            </label>
+          <Field htmlFor={`${fieldId}-status`} label="Status">
             <Select id={`${fieldId}-status`} value={statusValue} onChange={(e) => setStatusValue(e.target.value)}>
               <option value={UNCHANGED}>Keep unchanged</option>
               <option value="active">Active</option>
               <option value="storage">In storage</option>
               <option value="retired">Retired</option>
             </Select>
-          </div>
+          </Field>
 
           {/* Append Tags */}
-          <div>
-            <label htmlFor="bulk-add-tags" className="block font-medium mb-1">
-              Add tags{' '}
-              <span className="font-normal text-slate-500 dark:text-slate-400">(kept alongside existing ones)</span>
-            </label>
+          <Field htmlFor="bulk-add-tags" label="Add tags" hint="(kept alongside existing ones)">
             <TagInput
               id="bulk-add-tags"
               value={addTags}
@@ -148,22 +131,16 @@ export function BulkEditModal({
               suggestions={tagSuggestions}
               placeholder="Thread, Home Assistant"
             />
-          </div>
+          </Field>
         </div>
 
-        <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-night-700">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 cursor-pointer">
+        <div className="flex justify-end gap-2 pt-2 border-t border-line">
+          <Button onClick={onClose} variant="secondary">
             Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-50 cursor-pointer">
+          </Button>
+          <Button type="submit" disabled={saving} variant="primary">
             {saving ? 'Applying...' : 'Apply changes'}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

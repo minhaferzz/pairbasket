@@ -1,3 +1,4 @@
+import { ApiClientError } from '@pairbasket/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CircleAlert, Combine, Download, Server, Upload } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -8,14 +9,7 @@ import { FormScroll } from '@/components/FormScroll';
 import { BrandMark } from '@/components/BrandMark';
 import { Scanner } from '@/components/Scanner';
 import { Button } from '@/components/ui';
-import {
-  ApiClientError,
-  NetworkError,
-  normalizeServerUrl,
-  parseConnectionLink,
-  parseConnectionQr,
-  type Connection,
-} from '@/lib/api';
+import { NetworkError, normalizeServerUrl, parseConnectionLink, parseConnectionQr, type Connection } from '@/lib/api';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault, type ConnectPlan } from '@/vault';
 

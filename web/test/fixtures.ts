@@ -1,5 +1,4 @@
-import type { Category, Device, MetaResponse, PairingCode, Area } from '@pairbasket/shared';
-import type { TrashedDevice } from '../src/lib/api.js';
+import type { Category, Device, MetaResponse, PairingCode, Area, TrashedDevice } from '@pairbasket/shared';
 
 let seq = 0;
 

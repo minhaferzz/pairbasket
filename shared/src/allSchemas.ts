@@ -1,0 +1,3 @@
+/** `@pairbasket/shared/schemas`: the zod schemas for the vault's records and the API's answers. */
+export * from './schemas.js';
+export * from './api.js';

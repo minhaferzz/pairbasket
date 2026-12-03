@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { popoverClass } from './Card.js';
 
 export interface ActionMenuItem {
   key: string;
@@ -34,7 +35,7 @@ export function ActionMenu({
   items,
   direction = 'down',
   align = 'left',
-  buttonClassName = 'px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800 hover:opacity-90',
+  buttonClassName = 'px-3 py-1.5 rounded-lg text-xs font-medium border border-line bg-subtle hover:opacity-90',
 }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -77,13 +78,13 @@ export function ActionMenu({
   }, [open]);
 
   const itemClass = (separated?: boolean) =>
-    `block w-full px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-night-650 cursor-pointer ${
-      separated ? 'border-t border-slate-200 dark:border-night-600' : ''
+    `block w-full px-3 py-2 text-left hover:bg-raised-hover cursor-pointer ${
+      separated ? 'border-t border-line-strong' : ''
     }`;
   const body = (item: ActionMenuItem) => (
     <>
       <div className="text-xs font-medium text-slate-900 dark:text-slate-100">{item.label}</div>
-      {item.description && <div className="text-[11px] text-slate-500 dark:text-slate-400">{item.description}</div>}
+      {item.description && <div className="text-[11px] text-muted">{item.description}</div>}
     </>
   );
 
@@ -105,7 +106,7 @@ export function ActionMenu({
           role="menu"
           className={`absolute ${direction === 'up' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} ${
             side === 'right' ? 'right-0' : 'left-0'
-          } w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-300 dark:border-night-500 bg-white dark:bg-night-750 shadow-2xl shadow-black/50 ring-1 ring-black/5 dark:ring-black/40 py-1 z-20`}>
+          } w-60 max-w-[calc(100vw-2rem)] ${popoverClass} py-1 z-20`}>
           {items.map((item) =>
             item.href ? (
               <a

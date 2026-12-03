@@ -1,24 +1,18 @@
+import { ApiClientError, deviceTitle, plural, type TrashedDevice } from '@pairbasket/shared';
 import { Stack, useRouter } from 'expo-router';
 import { RotateCcw, Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { Button, HeaderButton, ProtocolChip } from '@/components/ui';
-import { ApiClientError, type TrashedDevice } from '@/lib/api';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
-
-function describe(d: TrashedDevice): string {
-  return d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
-}
 
 function day(iso: string): string {
   const d = new Date(iso);
   const sameYear = d.getFullYear() === new Date().getFullYear();
   return d.toLocaleDateString([], { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Trash, as in the web app's Settings › Trash: restore, delete for good, or empty it. Synced with a server. */
 export default function TrashScreen() {
@@ -62,7 +56,7 @@ export default function TrashScreen() {
     try {
       await restoreDevice(item.id);
       setItems((list) => list?.filter((d) => d.id !== item.id) ?? null);
-      setMessage(`Restored ${describe(item)}.`);
+      setMessage(`Restored ${deviceTitle(item)}.`);
     } catch (err) {
       if (err instanceof ApiClientError && err.code === 'DUPLICATE_PAYLOAD') {
         const existingId = typeof err.details.existingDeviceId === 'string' ? err.details.existingDeviceId : null;
@@ -90,7 +84,7 @@ export default function TrashScreen() {
 
   const confirmPurge = (item: TrashedDevice) =>
     Alert.alert(
-      `Permanently delete ${describe(item)}?`,
+      `Permanently delete ${deviceTitle(item)}?`,
       'Its pairing code and photos will be gone for good. This can’t be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
@@ -212,7 +206,7 @@ export default function TrashScreen() {
                       ))}
                     </View>
                     <Text style={styles.title} numberOfLines={2}>
-                      {describe(item)}
+                      {deviceTitle(item)}
                     </Text>
                     {item.codes[0] ? <Text style={styles.code}>{item.codes[0].manualCode}</Text> : null}
                     <Text style={styles.dates}>
@@ -224,7 +218,7 @@ export default function TrashScreen() {
                   <Button
                     title="Restore"
                     tone="primary"
-                    icon={<RotateCcw size={16} color="#ffffff" />}
+                    icon={<RotateCcw size={16} color={colors.onAccent} />}
                     busy={busy && busyId === item.id}
                     disabled={busy}
                     onPress={() => void restore(item)}
@@ -232,7 +226,7 @@ export default function TrashScreen() {
                   />
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Delete ${describe(item)} permanently`}
+                    accessibilityLabel={`Delete ${deviceTitle(item)} permanently`}
                     disabled={busy}
                     onPress={() => confirmPurge(item)}
                     style={({ pressed }) => [styles.purge, pressed && { backgroundColor: colors.redTint }]}>

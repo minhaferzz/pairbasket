@@ -1,4 +1,4 @@
-import { deviceTitle, getMissingFields, type Device } from '@pairbasket/shared';
+import { deviceTitle, getMissingFields, sanitizeFilename, type Device } from '@pairbasket/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronDown, Ellipsis, EllipsisVertical, Pencil, QrCode, SquareText, Trash2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
@@ -8,7 +8,7 @@ import { CodeTray } from '@/components/CodeTray';
 import { LabelExport, type LabelExportHandle } from '@/components/LabelExport';
 import { PickerSheet } from '@/components/PickerSheet';
 import { StickerPhoto } from '@/components/StickerPhoto';
-import { deliverPng, sanitizeFilename } from '@/lib/exportLabel';
+import { deliverPng } from '@/lib/exportLabel';
 import { Chip, HeaderButton, ProtocolChip } from '@/components/ui';
 import { technicalDetails } from '@/lib/technical';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';

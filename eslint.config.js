@@ -34,6 +34,45 @@ export default tseslint.config(
     },
   },
   {
+    // Colours that change with dark mode are tokens (web/src/index.css): border-line, not
+    // border-slate-200 dark:border-night-700. This flags the dark half of a pair that has a token,
+    // in any string, template or class helper. Colours with no dark: prefix (Flip through's
+    // always-dark night greys, print) aren't affected. A real exception takes a disable comment
+    // for no-restricted-syntax on the line before, saying why.
+    files: ['web/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...[
+          {
+            classes: '(border|divide)-night-700',
+            message: 'Use the line token (border-line, divide-line) instead of a light/dark pair.',
+          },
+          {
+            classes: 'border-night-600',
+            message: 'Use the line-strong token (border-line-strong) instead of a light/dark pair.',
+          },
+          {
+            classes: 'bg-night-(650|750|800|850)',
+            message:
+              'Use a surface token instead of a light/dark pair: bg-surface (cards), bg-field (fields, inset panels), bg-subtle (quiet fills), bg-raised (menus, secondary buttons) or bg-raised-hover.',
+          },
+          {
+            classes: 'text-slate-(200|300|400)',
+            message:
+              'Use a text token instead of a light/dark pair: text-muted (secondary), text-soft (body, a step down) or text-control (controls).',
+          },
+        ].flatMap(({ classes, message }) => {
+          const re = `/(^|[\\s'"\`:])dark:([a-z-]+:)*${classes}(?![\\w-])/`;
+          return [
+            { selector: `Literal[value=${re}]`, message },
+            { selector: `TemplateElement[value.raw=${re}]`, message },
+          ];
+        }),
+      ],
+    },
+  },
+  {
     files: ['**/test/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     // Tests reach into responses and fixtures loosely; `any` there is a shortcut, not a risk.

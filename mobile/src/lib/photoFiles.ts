@@ -1,7 +1,8 @@
+import { ApiClientError } from '@pairbasket/shared';
 import { Directory, File, Paths } from 'expo-file-system';
 import { fetch as expoFetch } from 'expo/fetch';
 
-import { ApiClientError, NetworkError, type Api } from './api';
+import { NetworkError, type Api } from './api';
 import { imageType, type PhotoFiles, type PhotoTransport } from './photos';
 
 /** The app's photo folder: Documents/photos, which only this app can read. */

@@ -1,10 +1,10 @@
+import { ApiClientError } from '@pairbasket/shared';
 import crypto from 'node:crypto';
 
 import Database from 'better-sqlite3';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { describe, expect, it } from 'vitest';
 
-import { ApiClientError } from '../src/lib/api';
 import { migrate, prepareVaultDb, toSqlDb } from '../src/lib/localDb';
 import { LOCAL_TRASH_RETENTION_DAYS, LocalVault } from '../src/lib/localVault';
 import { memoryFiles } from './harness';

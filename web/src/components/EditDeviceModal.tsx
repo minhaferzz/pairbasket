@@ -1,7 +1,14 @@
-import type { Category, Device, PairingCode, ParseResponse, Area } from '@pairbasket/shared';
-import { Plus, Upload, X } from 'lucide-react';
+import {
+  ApiClientError,
+  type Category,
+  type Device,
+  type PairingCode,
+  type ParseResponse,
+  type Area,
+} from '@pairbasket/shared';
+import { Plus, Upload } from 'lucide-react';
 import { useId, useState } from 'react';
-import { ApiClientError, api } from '../lib/api.js';
+import { api } from '../lib/api.js';
 import { resizeImageForUpload } from '../lib/qrScanner.js';
 import { AddScanModal } from './AddScanModal.js';
 import { duplicateNote } from './CodeCapture.js';
@@ -9,7 +16,10 @@ import { CodeTile } from './CodeTile.js';
 import { Select } from './Select.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
 import { TagInput, type TagSuggestion } from './TagInput.js';
-import { Modal } from './Modal.js';
+import { Modal, ModalHeader } from './Modal.js';
+import { Button, TextButton } from './Button.js';
+import { Notice } from './Notice.js';
+import { Field, TextArea, TextInput } from './Field.js';
 
 interface EditDeviceModalProps {
   /** The vault's tags with how many devices have each, suggested while typing tags. */
@@ -130,28 +140,14 @@ export function EditDeviceModal({
     <>
       <Modal onClose={onClose} labelledBy="edit-device-title" className="max-w-lg">
         <form onSubmit={handleSave} className="p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 id="edit-device-title" className="text-base font-semibold">
-              Edit device
-            </h3>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 cursor-pointer">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <ModalHeader id="edit-device-title" title="Edit device" onClose={onClose} />
 
-          {error && (
-            <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
-              {error}
-            </div>
-          )}
+          {error && <Notice>{error}</Notice>}
 
           <div className="space-y-2 text-xs">
             <div className="flex items-center justify-between">
               <span className="font-semibold">Pairing codes</span>
-              <span className="text-slate-500 dark:text-slate-400">
+              <span className="text-muted">
                 {codeCount} {codeCount === 1 ? 'code' : 'codes'}
                 {newCodes.length > 0 ? ` · ${newCodes.length} unsaved` : ''}
               </span>
@@ -162,14 +158,14 @@ export function EditDeviceModal({
                 code={c}
                 action={
                   codeCount > 1 ? (
-                    <button
-                      type="button"
+                    <TextButton
                       onClick={() => setKeptCodes((prev) => prev.filter((k) => k.id !== c.id))}
-                      className="px-2 py-2 font-semibold text-slate-500 dark:text-slate-400 hover:underline cursor-pointer">
+                      tone="muted"
+                      className="px-2 py-2">
                       Remove
-                    </button>
+                    </TextButton>
                   ) : (
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 max-w-[5.5rem] text-right">
+                    <span className="text-[11px] text-muted max-w-[5.5rem] text-right">
                       Only code: can't be removed
                     </span>
                   )
@@ -183,41 +179,37 @@ export function EditDeviceModal({
                 isNew
                 warning={duplicateNote(c, device.id)}
                 action={
-                  <button
-                    type="button"
+                  <TextButton
                     onClick={() => setNewCodes((prev) => prev.filter((_, j) => j !== i))}
-                    className="px-2 py-2 font-semibold text-slate-500 dark:text-slate-400 hover:underline cursor-pointer">
+                    tone="muted"
+                    className="px-2 py-2">
                     Remove
-                  </button>
+                  </TextButton>
                 }
               />
             ))}
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 setError(null);
                 setAddingCode(true);
               }}
-              className="h-11 w-full rounded-xl border border-dashed border-slate-300 dark:border-night-600 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:border-brand-500">
+              variant="dashed"
+              size="lg"
+              block>
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add another code
-            </button>
+            </Button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="sm:col-span-2">
-              <label htmlFor={`${fieldId}-name`} className="block font-medium mb-1">
-                Device name
-              </label>
-              <input
+            <Field htmlFor={`${fieldId}-name`} label="Device name" className="sm:col-span-2">
+              <TextInput
                 id={`${fieldId}-name`}
-                type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Optional — defaults to device model"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
               />
-            </div>
+            </Field>
 
             <TaxonomySelect
               label="Area"
@@ -243,63 +235,37 @@ export function EditDeviceModal({
               }}
             />
 
-            <div className="sm:col-span-2">
-              <label htmlFor={`${fieldId}-location`} className="block font-medium mb-1">
-                Location detail
-              </label>
-              <input
+            <Field htmlFor={`${fieldId}-location`} label="Location detail" className="sm:col-span-2">
+              <TextInput
                 id={`${fieldId}-location`}
-                type="text"
                 value={locationDetail}
                 onChange={(e) => setLocationDetail(e.target.value)}
                 placeholder="e.g., Behind TV console, top outlet"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
               />
-            </div>
+            </Field>
 
-            <div>
-              <label htmlFor={`${fieldId}-manufacturer`} className="block font-medium mb-1">
-                Manufacturer
-              </label>
-              <input
+            <Field htmlFor={`${fieldId}-manufacturer`} label="Manufacturer">
+              <TextInput
                 id={`${fieldId}-manufacturer`}
-                type="text"
                 value={manufacturer}
                 onChange={(e) => setManufacturer(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
               />
-            </div>
+            </Field>
 
-            <div>
-              <label htmlFor={`${fieldId}-model`} className="block font-medium mb-1">
-                Model
-              </label>
-              <input
-                id={`${fieldId}-model`}
-                type="text"
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
-              />
-            </div>
+            <Field htmlFor={`${fieldId}-model`} label="Model">
+              <TextInput id={`${fieldId}-model`} value={model} onChange={(e) => setModel(e.target.value)} />
+            </Field>
 
-            <div>
-              <label htmlFor={`${fieldId}-serial`} className="block font-medium mb-1">
-                Serial number
-              </label>
-              <input
+            <Field htmlFor={`${fieldId}-serial`} label="Serial number">
+              <TextInput
                 id={`${fieldId}-serial`}
-                type="text"
                 value={serialNumber}
                 onChange={(e) => setSerialNumber(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 font-mono field-focus"
+                className="font-mono"
               />
-            </div>
+            </Field>
 
-            <div>
-              <label htmlFor={`${fieldId}-status`} className="block font-medium mb-1">
-                Status
-              </label>
+            <Field htmlFor={`${fieldId}-status`} label="Status">
               <Select
                 id={`${fieldId}-status`}
                 value={status}
@@ -309,12 +275,9 @@ export function EditDeviceModal({
                 <option value="storage">In storage</option>
                 <option value="retired">Retired</option>
               </Select>
-            </div>
+            </Field>
 
-            <div className="sm:col-span-2">
-              <label htmlFor="edit-device-tags" className="block font-medium mb-1">
-                Tags
-              </label>
+            <Field htmlFor="edit-device-tags" label="Tags" className="sm:col-span-2">
               <TagInput
                 id="edit-device-tags"
                 value={tags}
@@ -322,27 +285,23 @@ export function EditDeviceModal({
                 suggestions={tagSuggestions}
                 placeholder="Thread, Home Assistant, Apple Home"
               />
-            </div>
+            </Field>
 
-            <div className="sm:col-span-2">
-              <label htmlFor={`${fieldId}-notes`} className="block font-medium mb-1">
-                Notes / factory reset instructions
-              </label>
-              <textarea
+            <Field htmlFor={`${fieldId}-notes`} label="Notes / factory reset instructions" className="sm:col-span-2">
+              <TextArea
                 id={`${fieldId}-notes`}
                 rows={3}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Hold button 5s until LED flashes..."
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
               />
-            </div>
+            </Field>
 
             <div className="sm:col-span-2">
               <p className="block font-medium mb-1">Attach / replace sticker photo</p>
-              <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-slate-300 dark:border-night-700 bg-slate-50 dark:bg-night-800 cursor-pointer">
+              <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-line-strong bg-field cursor-pointer">
                 <Upload className="w-4 h-4 text-slate-500" />
-                <span className="text-slate-600 dark:text-slate-300">
+                <span className="text-soft">
                   {stickerFile ? 'New sticker photo selected (resized on save)' : 'Choose photo...'}
                 </span>
                 <input
@@ -355,19 +314,13 @@ export function EditDeviceModal({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-night-700">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 cursor-pointer">
+          <div className="flex justify-end gap-2 pt-2 border-t border-line">
+            <Button onClick={onClose} variant="secondary">
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-50 cursor-pointer">
+            </Button>
+            <Button type="submit" disabled={saving} variant="primary">
               {saving ? 'Saving...' : 'Save changes'}
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>

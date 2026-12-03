@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, Text, TextInput } from 'react-native';
 
 import { type Colors, useStyles, useTheme } from '@/theme';
 import type { AddressCheck } from '@/vault';
 
+import { Sheet } from './Sheet';
 import { Button } from './ui';
 
 const COPY = {
@@ -56,7 +56,6 @@ export function AddressSheet({
 }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const insets = useSafeAreaInsets();
   const copy = COPY[kind];
   const [text, setText] = useState(initial);
   const [error, setError] = useState<string | null>(null);
@@ -81,67 +80,58 @@ export function AddressSheet({
   const shown = result && result !== 'removed' ? RESULT[result] : null;
 
   return (
-    <Modal
+    <Sheet
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      onClose={onClose}
       onShow={() => {
         setText(initial);
         setError(null);
         setResult(null);
       }}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-      <KeyboardAvoidingView behavior="padding">
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
-          <Text style={styles.title}>{copy.title}</Text>
-          <Text style={styles.help}>{copy.help}</Text>
-          <TextInput
-            value={text}
-            onChangeText={(t) => {
-              setText(t);
-              setResult(null);
-            }}
-            placeholder={copy.placeholder}
-            placeholderTextColor={colors.textFaint}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            style={styles.input}
-            accessibilityLabel={copy.title}
-          />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          {shown ? (
-            <Text
-              style={[styles.result, { color: shown.good ? colors.green : colors.amber }]}
-              accessibilityLiveRegion="polite">
-              {shown.text}
-            </Text>
-          ) : null}
-          {shown ? (
-            <Button title="Done" tone="primary" onPress={onClose} />
-          ) : (
-            <Button
-              title={busy ? 'Checking…' : 'Save'}
-              tone="primary"
-              busy={busy}
-              disabled={!text.trim() || busy}
-              onPress={() => void save(text)}
-            />
-          )}
-          {kind === 'away' && initial && !shown ? (
-            <Button title="Remove away address" tone="destructive" onPress={() => void save(null)} />
-          ) : null}
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      <Text style={styles.title}>{copy.title}</Text>
+      <Text style={styles.help}>{copy.help}</Text>
+      <TextInput
+        value={text}
+        onChangeText={(t) => {
+          setText(t);
+          setResult(null);
+        }}
+        placeholder={copy.placeholder}
+        placeholderTextColor={colors.textFaint}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="url"
+        style={styles.input}
+        accessibilityLabel={copy.title}
+      />
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {shown ? (
+        <Text
+          style={[styles.result, { color: shown.good ? colors.green : colors.amber }]}
+          accessibilityLiveRegion="polite">
+          {shown.text}
+        </Text>
+      ) : null}
+      {shown ? (
+        <Button title="Done" tone="primary" onPress={onClose} />
+      ) : (
+        <Button
+          title={busy ? 'Checking…' : 'Save'}
+          tone="primary"
+          busy={busy}
+          disabled={!text.trim() || busy}
+          onPress={() => void save(text)}
+        />
+      )}
+      {kind === 'away' && initial && !shown ? (
+        <Button title="Remove away address" tone="destructive" onPress={() => void save(null)} />
+      ) : null}
+    </Sheet>
   );
 }
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-    backdrop: { flex: 1, backgroundColor: colors.backdrop },
-    sheet: { backgroundColor: colors.menu, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, gap: 12 },
     title: { fontSize: 18, fontWeight: '700', color: colors.text },
     help: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
     input: {

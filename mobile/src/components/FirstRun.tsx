@@ -35,7 +35,7 @@ export function FirstRun() {
         <Button
           title="Scan a sticker"
           tone="primary"
-          icon={<QrCode size={18} color="#ffffff" />}
+          icon={<QrCode size={18} color={colors.onAccent} />}
           onPress={() => router.navigate('/scan')}
         />
         <Button

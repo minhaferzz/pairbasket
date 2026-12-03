@@ -13,6 +13,9 @@ import { PROTOCOL_LABELS, manualCodeName } from '../lib/codes.js';
 import { cameraErrorMessage, createFrameReader, stopStream } from '../lib/cameraScan.js';
 import { decodeQrFromFile, warmUpDecoder } from '../lib/qrScanner.js';
 import { canSwitchToHttps, httpsScanUrl, type ScanTarget } from '../lib/secureScan.js';
+import { Button, TextButton, buttonClass } from './Button.js';
+import { Segmented } from './Segmented.js';
+import { Field, TextInput } from './Field.js';
 
 export type TabMode = 'camera' | 'photo' | 'type';
 
@@ -425,51 +428,42 @@ export function CodeCapture({
     }
   };
 
-  const field =
-    'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 hover:border-slate-300 dark:hover:border-night-600 field-focus';
   // Typed digits can be read as another protocol; QR text names its own.
   const canChooseProtocol = isDigits(rawInput) && !isSelfDescribingCode(rawInput);
   const shownProtocol = canChooseProtocol ? effectiveProtocol(rawInput, protocolChoice) : undefined;
   const chooserLink =
     canChooseProtocol && !chooserOpen && (parsed || parseError) ? (
-      <button
-        type="button"
-        onClick={() => setChooserOpen(true)}
-        className="font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
+      <TextButton onClick={() => setChooserOpen(true)}>
         {shownProtocol ? `Not ${PROTOCOL_LABELS[shownProtocol]}?` : 'Which kind of code is this?'}
-      </button>
+      </TextButton>
     ) : null;
   const dupNote = parsed ? duplicateNote(parsed, ownDeviceId) : null;
 
   return (
     <div className="space-y-3">
-      <div
-        role="tablist"
-        aria-label="How to get the code"
-        className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-night-800 border border-slate-200 dark:border-night-700 text-xs font-medium">
-        {TABS.map(({ key, label, Icon }) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className={`h-8 rounded-lg cursor-pointer transition-colors inline-flex items-center justify-center gap-1.5 ${
-              tab === key
-                ? 'bg-white dark:bg-night-850 text-slate-900 dark:text-white font-semibold shadow-xs'
-                : 'text-slate-500 dark:text-slate-400'
-            }`}>
-            <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>
+      <Segmented
+        kind="tabs"
+        label="How to get the code"
+        className="grid-cols-3"
+        optionClassName="h-8"
+        value={tab}
+        onChange={setTab}
+        options={TABS.map(({ key, label, Icon }) => ({
+          value: key,
+          label: (
+            <>
+              <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{label}</span>
+            </>
+          ),
+        }))}
+      />
 
       {tab === 'camera' && (
         <div className="space-y-3">
           {isSecure && hasGetUserMedia && !cameraError ? (
             <div className="space-y-2">
-              <div className="relative rounded-xl overflow-hidden bg-slate-950 aspect-[4/3] border border-slate-200 dark:border-night-700">
+              <div className="relative rounded-xl overflow-hidden bg-slate-950 aspect-[4/3] border border-line">
                 <video ref={videoRef} playsInline muted className="w-full h-full object-cover" />
                 {/* Sized from the video's height, so it keeps clear margins at any width. */}
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
@@ -488,23 +482,20 @@ export function CodeCapture({
                       onClick={toggleTorch}
                       aria-pressed={torchOn}
                       className={`h-9 px-3 rounded-lg border font-medium inline-flex items-center gap-1.5 cursor-pointer ${
-                        torchOn
-                          ? 'bg-amber-500 border-amber-500 text-white'
-                          : 'border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800'
+                        torchOn ? 'bg-amber-500 border-amber-500 text-white' : 'border-line bg-subtle'
                       }`}>
                       <Flashlight className="w-3.5 h-3.5" />
                       <span>{torchOn ? 'Light on' : 'Torch'}</span>
                     </button>
                   )}
-                  <button
-                    type="button"
+                  <Button
                     onClick={() => setFacingMode((m) => (m === 'environment' ? 'user' : 'environment'))}
-                    className="h-9 px-3 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800 font-medium inline-flex items-center gap-1.5 cursor-pointer">
+                    variant="secondary">
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Flip camera</span>
-                  </button>
+                  </Button>
                 </div>
-                <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                <span className="inline-flex items-center gap-1.5 text-muted">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                   Scanning
                 </span>
@@ -515,7 +506,7 @@ export function CodeCapture({
               <div className="font-semibold text-amber-700 dark:text-amber-400">
                 {cameraError || 'Live scanning needs a secure (HTTPS) connection.'}
               </div>
-              <p className="text-slate-600 dark:text-slate-300">
+              <p className="text-soft">
                 {cameraError
                   ? 'Take a photo of the sticker instead. It is read on this device.'
                   : switchPort
@@ -523,7 +514,7 @@ export function CodeCapture({
                     : 'Take a photo of the sticker, which works right here. For live scanning, open PairBasket over HTTPS (for example through Tailscale Serve or your reverse proxy).'}
               </p>
               <div className={`grid gap-2 ${switchPort ? 'sm:grid-cols-2' : ''}`}>
-                <label className="h-11 w-full px-4 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center justify-center gap-2 cursor-pointer focus-within:ring-2 focus-within:ring-brand-400">
+                <label className={`${buttonClass({ variant: 'primary', size: 'lg', block: true })} focus-ring-within`}>
                   <Camera className="w-4 h-4 shrink-0" />
                   <span>Take photo</span>
                   <input
@@ -547,14 +538,14 @@ export function CodeCapture({
                         setSwitching(true);
                         void onSwitch().catch(() => setSwitching(false));
                       }}
-                      className="h-11 w-full px-4 rounded-lg border border-emerald-600/60 bg-white/70 dark:bg-night-850/70 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-wait">
+                      className="h-11 w-full px-4 rounded-lg border border-emerald-600/60 bg-surface/70 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-wait">
                       <Lock className="w-4 h-4 shrink-0" />
                       <span>{switching ? 'Saving…' : switchLabel}</span>
                     </button>
                   ) : (
                     <a
                       href={httpsScanUrl(switchPort, undefined, undefined, switchTarget)}
-                      className="h-11 w-full px-4 rounded-lg border border-emerald-600/60 bg-white/70 dark:bg-night-850/70 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold inline-flex items-center justify-center gap-2">
+                      className="h-11 w-full px-4 rounded-lg border border-emerald-600/60 bg-surface/70 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold inline-flex items-center justify-center gap-2">
                       <Lock className="w-4 h-4 shrink-0" />
                       <span>{switchLabel}</span>
                     </a>
@@ -566,7 +557,7 @@ export function CodeCapture({
               )}
               {switchPort && (
                 // Opening the vault over HTTPS from the start makes every switch unnecessary.
-                <p data-testid="https-bookmark-tip" className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p data-testid="https-bookmark-tip" className="text-[11px] text-muted">
                   Tip: bookmark <span className="font-mono break-all">{httpsHome(switchPort)}</span> once this phone
                   trusts it, and you won't see this step again.
                 </p>
@@ -585,12 +576,10 @@ export function CodeCapture({
               const file = e.dataTransfer.files?.[0];
               if (file) void processFile(file);
             }}
-            className="block rounded-xl border-2 border-dashed border-slate-300 dark:border-night-600 bg-slate-50 dark:bg-night-800 p-8 text-center space-y-2 cursor-pointer hover:border-brand-500 focus-within:ring-2 focus-within:ring-brand-400">
+            className="block rounded-xl border-2 border-dashed border-line-strong bg-field p-8 text-center space-y-2 cursor-pointer hover:border-brand-500 focus-ring-within">
             <Upload className="w-7 h-7 mx-auto text-slate-400" />
             <div className="text-xs font-semibold">Take or choose a photo of the sticker</div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              You can also drop or paste one. The photo is read on this device.
-            </div>
+            <div className="text-xs text-muted">You can also drop or paste one. The photo is read on this device.</div>
             <input
               type="file"
               accept="image/*"
@@ -619,13 +608,9 @@ export function CodeCapture({
       {tab === 'type' && (
         // Not a <form>: Add and Edit render this inside their own forms, and forms can't nest.
         <div className="space-y-3 text-xs">
-          <div className="space-y-1.5">
-            <label htmlFor="pairing-code" className="block font-semibold">
-              Pairing code
-            </label>
-            <input
+          <Field htmlFor="pairing-code" label="Pairing code">
+            <TextInput
               id="pairing-code"
-              type="text"
               value={rawInput}
               onChange={(e) => handleInput(e.target.value)}
               onKeyDown={(e) => {
@@ -639,11 +624,10 @@ export function CodeCapture({
               autoFocus={autoFocus}
               data-autofocus={autoFocus || undefined}
               aria-describedby="pairing-code-hint"
-              className={`${field} h-11 font-mono text-sm tracking-wide ${
-                parsed ? 'border-emerald-500 dark:border-emerald-500' : ''
-              }`}
+              valid={Boolean(parsed)}
+              className="h-11 font-mono text-sm tracking-wide"
             />
-          </div>
+          </Field>
 
           {parseError && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -686,26 +670,27 @@ export function CodeCapture({
                     className={`h-9 rounded-lg border font-semibold cursor-pointer ${
                       shownProtocol === p
                         ? 'border-brand-500 bg-brand-500/10 text-brand-700 dark:text-brand-300'
-                        : 'border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 text-slate-600 dark:text-slate-300'
+                        : 'border-line bg-field text-soft'
                     }`}>
                     {PROTOCOL_LABELS[p]}
                   </button>
                 ))}
               </div>
-              {shownProtocol && <p className="text-slate-500 dark:text-slate-400">{TYPE_HINTS[shownProtocol]}</p>}
+              {shownProtocol && <p className="text-muted">{TYPE_HINTS[shownProtocol]}</p>}
             </div>
           )}
 
-          <p id="pairing-code-hint" className="text-slate-500 dark:text-slate-400">
+          <p id="pairing-code-hint" className="text-muted">
             The number on the sticker or box, or the text printed under its QR code.
           </p>
-          <button
-            type="button"
+          <Button
             onClick={() => void handleContinue()}
             disabled={!rawInput.trim() || Boolean(parseError) || checking}
-            className="h-11 w-full rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer disabled:cursor-not-allowed">
+            variant="primary"
+            size="lg"
+            block>
             {checking ? 'Checking…' : continueLabel}
-          </button>
+          </Button>
         </div>
       )}
 

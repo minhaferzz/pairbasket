@@ -49,6 +49,13 @@ export const PROTOCOL_BADGE: Record<Protocol, string> = {
   zwave: 'bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-300',
 };
 
+/** The same colours in light mode only, for a mark on white paper (the card's QR tile). */
+export const PROTOCOL_BADGE_ON_PAPER: Record<Protocol, string> = {
+  matter: 'bg-emerald-100 text-emerald-800',
+  homekit: 'bg-orange-100 text-orange-800',
+  zwave: 'bg-purple-100 text-purple-800',
+};
+
 /** Short monogram used in code tiles. */
 export const PROTOCOL_MONOGRAM: Record<Protocol, string> = {
   matter: 'MT',

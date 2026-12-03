@@ -1,8 +1,11 @@
 import {
+  ApiClientError,
   PROTOCOL_LABELS,
   activeFilterCount,
+  deviceTitle,
   filterDevices,
   isIncomplete,
+  plural,
   sortDevices,
   type Category,
   type Criteria,
@@ -45,7 +48,7 @@ import { RepairModal } from './components/RepairModal.js';
 import { SettingsPage } from './components/SettingsPage.js';
 import { useTheme } from './hooks/useTheme.js';
 import { UnlockScreen } from './components/UnlockScreen.js';
-import { ApiClientError, api, setUnauthorizedHandler } from './lib/api.js';
+import { api, setUnauthorizedHandler } from './lib/api.js';
 import { useSettingsRoute } from './lib/settingsRoute.js';
 import { ConfirmProvider, useConfirm } from './components/Confirm.js';
 import { ToolbarButton, ToolbarSelect } from './components/ToolbarControl.js';
@@ -58,10 +61,8 @@ import {
   probeHttpsTrusted,
   type ScanTarget,
 } from './lib/secureScan.js';
-
-function describeDevice(d: Device): string {
-  return d.name?.trim() || d.model || d.manufacturer || d.codes[0]?.manualCode || 'Unnamed device';
-}
+import { Button, TextButton } from './components/Button.js';
+import { Chip, RemoveChip } from './components/Chip.js';
 
 function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
@@ -509,12 +510,12 @@ function AppContent() {
     const shown = targets.slice(0, 5);
     const retention = meta?.trashRetentionDays ?? 30;
     const confirmed = await confirm({
-      title: `Move ${targets.length} device${targets.length === 1 ? '' : 's'} to Trash?`,
+      title: `Move ${plural(targets.length, 'device')} to Trash?`,
       message: (
         <>
           <ul className="list-disc pl-5">
             {shown.map((d) => (
-              <li key={d.id}>{describeDevice(d)}</li>
+              <li key={d.id}>{deviceTitle(d)}</li>
             ))}
             {targets.length > shown.length && <li>…and {targets.length - shown.length} more</li>}
           </ul>
@@ -532,7 +533,7 @@ function AppContent() {
       exitSelect();
       setNotice({
         kind: 'info',
-        message: `Moved ${res.deleted} device${res.deleted === 1 ? '' : 's'} to Trash.`,
+        message: `Moved ${plural(res.deleted, 'device')} to Trash.`,
         undoIds: ids,
       });
     } catch (err) {
@@ -547,7 +548,7 @@ function AppContent() {
   const handleDeleteDevice = async (device: Device) => {
     const retention = meta?.trashRetentionDays ?? 30;
     const confirmed = await confirm({
-      title: `Move ${describeDevice(device)} to Trash?`,
+      title: `Move ${deviceTitle(device)} to Trash?`,
       message: `You can restore it from Settings › Trash for ${retention} days.`,
       confirmLabel: 'Move to Trash',
       destructive: true,
@@ -556,11 +557,11 @@ function AppContent() {
     try {
       await api.deleteDevice(device.id);
       setActiveDevice(null);
-      setNotice({ kind: 'info', message: `Moved ${describeDevice(device)} to Trash.`, undoIds: [device.id] });
+      setNotice({ kind: 'info', message: `Moved ${deviceTitle(device)} to Trash.`, undoIds: [device.id] });
     } catch (err) {
       setNotice({
         kind: 'error',
-        message: `Couldn't delete ${describeDevice(device)}: ${errorMessage(err, 'request failed')}`,
+        message: `Couldn't delete ${deviceTitle(device)}: ${errorMessage(err, 'request failed')}`,
       });
     }
     await refreshAll();
@@ -575,20 +576,19 @@ function AppContent() {
       <div className="min-h-screen flex items-center justify-center p-4">
         <div
           role="alert"
-          className="w-full max-w-sm bg-white dark:bg-night-850 border border-slate-200 dark:border-night-700 rounded-2xl p-6 shadow-xl space-y-3 text-center">
+          className="w-full max-w-sm bg-surface border border-line rounded-2xl p-6 shadow-xl space-y-3 text-center">
           <AlertCircle className="w-8 h-8 mx-auto text-amber-500" />
           <h1 className="font-semibold text-sm">Couldn't reach PairBasket</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 break-words">{loadError}</p>
-          <button
-            type="button"
+          <p className="text-xs text-muted break-words">{loadError}</p>
+          <Button
             onClick={() => {
               setLoadError(null);
               setLoading(true);
               void refreshAll();
             }}
-            className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 cursor-pointer">
+            variant="primary">
             Retry
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -597,7 +597,7 @@ function AppContent() {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Top Navbar */}
-      <header className="no-print sticky top-0 z-20 border-b border-slate-200 dark:border-night-700 bg-white/85 dark:bg-night-850/85 backdrop-blur-md">
+      <header className="no-print sticky top-0 z-20 border-b border-line bg-surface/85 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-white shadow-xs bg-brand-600">
@@ -605,7 +605,7 @@ function AppContent() {
             </div>
             <div className="min-w-0">
               <div className="font-semibold text-sm leading-tight tracking-tight truncate">PairBasket</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 leading-tight truncate">
+              <div className="text-xs text-muted leading-tight truncate">
                 {meta ? `v${meta.appVersion} · ${meta.deviceCount} devices` : 'Loading...'}
               </div>
             </div>
@@ -626,32 +626,30 @@ function AppContent() {
                 if (settingsView) navigateSettings(null);
               }}
               placeholder="Search devices, areas, manual codes, notes..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800 field-focus"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-line bg-subtle field-focus"
             />
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
+            <Button
               onClick={() => setFlippingThrough(true)}
               disabled={filteredDevices.length === 0}
-              className="px-2.5 sm:px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800 hover:opacity-90 disabled:opacity-40 flex items-center gap-1.5 cursor-pointer disabled:cursor-default"
-              title="Walk through the codes on screen one at a time, to pair them in a row">
+              title="Walk through the codes on screen one at a time, to pair them in a row"
+              variant="secondary">
               <GalleryHorizontalEnd className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Flip through</span>
-            </button>
+            </Button>
 
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 navigateSettings(null);
                 setPrintMode((p) => !p);
               }}
-              className="px-2.5 sm:px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800 hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
-              title="Printable reference sheet">
+              title="Printable reference sheet"
+              variant="secondary">
               <Printer className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{printMode && !settingsView ? 'Devices' : 'Print sheet'}</span>
-            </button>
+            </Button>
 
             <button
               type="button"
@@ -668,20 +666,17 @@ function AppContent() {
               className={`p-2 rounded-lg border hover:opacity-90 cursor-pointer ${
                 settingsView
                   ? 'bg-brand-500/15 border-brand-500 text-brand-600 dark:text-brand-400'
-                  : 'border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800'
+                  : 'border-line-strong bg-raised hover:bg-raised-hover'
               }`}
               title="Settings: areas, backups, Trash, the mobile app, appearance"
               aria-label="Settings">
               <Settings className="w-4 h-4" />
             </button>
 
-            <button
-              type="button"
-              onClick={openAddModal}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 flex items-center gap-1.5 shadow-xs cursor-pointer">
+            <Button onClick={openAddModal} variant="primary" className="shadow-xs">
               <Plus className="w-3.5 h-3.5" />
               <span>Add</span>
-            </button>
+            </Button>
           </div>
         </div>
       </header>
@@ -741,8 +736,8 @@ function AppContent() {
                     onClick={() => setIncompleteOnly((prev) => !prev)}
                     pressed={incompleteOnly}
                     tone="amber"
-                    title={`${incompleteCount} incomplete device${incompleteCount === 1 ? '' : 's'}`}
-                    aria-label={`${incompleteCount} incomplete device${incompleteCount === 1 ? '' : 's'}`}>
+                    title={plural(incompleteCount, 'incomplete device')}
+                    aria-label={plural(incompleteCount, 'incomplete device')}>
                     <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                     <span className="sm:hidden font-semibold tabular-nums">{incompleteCount}</span>
                     <span className="hidden sm:inline">Incomplete ({incompleteCount})</span>
@@ -817,60 +812,41 @@ function AppContent() {
             {hasActiveFilters && (
               <div className="flex flex-wrap items-center gap-1.5">
                 {incompleteOnly && (
-                  <button
-                    type="button"
-                    onClick={() => setIncompleteOnly(false)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 cursor-pointer">
-                    <span>Incomplete</span>
-                    <X className="w-3 h-3" />
-                  </button>
+                  <RemoveChip tone="amber" onRemove={() => setIncompleteOnly(false)}>
+                    Incomplete
+                  </RemoveChip>
                 )}
                 {selectedAreaIds.map((rid) => (
-                  <button
+                  <RemoveChip
                     key={rid}
-                    type="button"
-                    onClick={() => setSelectedAreaIds((prev) => prev.filter((id) => id !== rid))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30 cursor-pointer">
-                    <span>Area: {rid === '__unassigned__' ? 'Unassigned' : (areaMap.get(rid)?.name ?? rid)}</span>
-                    <X className="w-3 h-3" />
-                  </button>
+                    onRemove={() =>
+                      setSelectedAreaIds((prev) => prev.filter((id) => id !== rid))
+                    }>{`Area: ${rid === '__unassigned__' ? 'Unassigned' : (areaMap.get(rid)?.name ?? rid)}`}</RemoveChip>
                 ))}
                 {selectedCategoryIds.map((cid) => (
-                  <button
+                  <RemoveChip
                     key={cid}
-                    type="button"
-                    onClick={() => setSelectedCategoryIds((prev) => prev.filter((id) => id !== cid))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30 cursor-pointer">
-                    <span>Category: {catMap.get(cid)?.name ?? cid}</span>
-                    <X className="w-3 h-3" />
-                  </button>
+                    onRemove={() =>
+                      setSelectedCategoryIds((prev) => prev.filter((id) => id !== cid))
+                    }>{`Category: ${catMap.get(cid)?.name ?? cid}`}</RemoveChip>
                 ))}
                 {selectedTagNames.map((tname) => (
-                  <button
+                  <RemoveChip
                     key={tname}
-                    type="button"
-                    onClick={() => setSelectedTagNames((prev) => prev.filter((t) => t !== tname))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30 cursor-pointer">
-                    <span>Tag: {tname}</span>
-                    <X className="w-3 h-3" />
-                  </button>
+                    onRemove={() =>
+                      setSelectedTagNames((prev) => prev.filter((t) => t !== tname))
+                    }>{`Tag: ${tname}`}</RemoveChip>
                 ))}
                 {selectedProtocols.map((p) => (
-                  <button
+                  <RemoveChip
                     key={p}
-                    type="button"
-                    onClick={() => setSelectedProtocols((prev) => prev.filter((x) => x !== p))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/30 cursor-pointer">
-                    <span>Protocol: {PROTOCOL_LABELS[p as Protocol]}</span>
-                    <X className="w-3 h-3" />
-                  </button>
+                    onRemove={() =>
+                      setSelectedProtocols((prev) => prev.filter((x) => x !== p))
+                    }>{`Protocol: ${PROTOCOL_LABELS[p as Protocol]}`}</RemoveChip>
                 ))}
-                <button
-                  type="button"
-                  onClick={clearAllFilters}
-                  className="px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer">
+                <TextButton onClick={clearAllFilters} tone="muted" className="px-2 py-1 text-[11px]">
                   Clear all
-                </button>
+                </TextButton>
               </div>
             )}
           </div>
@@ -886,7 +862,7 @@ function AppContent() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search devices, areas, codes..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-night-700 bg-white dark:bg-night-850 field-focus"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-line bg-surface field-focus"
             />
           </div>
 
@@ -894,23 +870,20 @@ function AppContent() {
           {loading ? (
             <div className="py-16 text-center text-sm text-slate-500">Loading your devices...</div>
           ) : filteredDevices.length === 0 ? (
-            <div className="py-16 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-night-700 bg-white/50 dark:bg-night-850/50 space-y-3">
+            <div className="py-16 px-4 text-center rounded-2xl border border-dashed border-line-strong bg-surface/50 space-y-3">
               <QrCode className="w-10 h-10 mx-auto text-slate-400" />
               <div className="text-sm font-semibold">
                 {devices.length === 0 ? 'Your PairBasket is empty' : 'No matching devices'}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              <p className="text-xs text-muted max-w-md mx-auto">
                 {devices.length === 0
                   ? 'Scan a Matter QR sticker with your camera, upload a photo of a box label, or type an 11/21-digit setup code to get started.'
                   : 'Try clearing your search or switching area/category filters.'}
               </p>
               {devices.length === 0 && (
-                <button
-                  type="button"
-                  onClick={openAddModal}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 cursor-pointer">
+                <Button onClick={openAddModal} variant="primary">
                   Scan your first code
-                </button>
+                </Button>
               )}
             </div>
           ) : sortBy === 'area' ? (
@@ -919,24 +892,21 @@ function AppContent() {
                 const isCollapsed = collapsedAreas.has(group.key);
                 return (
                   <section key={group.key} className="space-y-3">
-                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200 dark:border-night-700">
+                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-line">
                       <button
                         type="button"
                         onClick={() => toggleAreaCollapse(group.key)}
                         className="flex items-center gap-2 text-left cursor-pointer group">
                         {isCollapsed ? (
-                          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200" />
+                          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-control" />
                         ) : (
-                          <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200" />
+                          <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-control" />
                         )}
                         <h2 className="text-sm font-semibold">{group.name}</h2>
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-night-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-night-700">
-                          {group.devices.length}
-                        </span>
+                        <Chip className="border border-line">{group.devices.length}</Chip>
                       </button>
                       {selectMode && (
-                        <button
-                          type="button"
+                        <TextButton
                           onClick={() =>
                             setSelectedIds((prev) => {
                               const next = new Set(prev);
@@ -944,9 +914,9 @@ function AppContent() {
                               return next;
                             })
                           }
-                          className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
+                          className="text-xs">
                           Select area
-                        </button>
+                        </TextButton>
                       )}
                     </div>
                     {!isCollapsed && (
@@ -998,7 +968,7 @@ function AppContent() {
       {selectMode && !printMode && !settingsView && (
         <div className="no-print fixed bottom-[max(1rem,env(safe-area-inset-bottom))] inset-x-4 max-w-2xl mx-auto z-30">
           {/* A raised panel (lighter than the cards, edged like a selected card). */}
-          <div className="bg-white dark:bg-night-750 border border-brand-500/60 dark:border-brand-400/50 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/60 ring-1 ring-black/5 dark:ring-black/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs">
+          <div className="bg-raised border border-brand-500/60 dark:border-brand-400/50 rounded-2xl shadow-2xl shadow-slate-900/20 dark:shadow-black/60 ring-1 ring-black/5 dark:ring-black/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs">
             <div className="flex items-center gap-3 min-h-7">
               <span className="text-sm font-semibold" aria-live="polite">
                 {selectedDevices.length > 0
@@ -1008,50 +978,41 @@ function AppContent() {
                     : 'Click devices to select them · Shift-click for a range'}
               </span>
               {selectedDevices.length < filteredDevices.length && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedIds(new Set(filteredDevices.map((d) => d.id)))}
-                  className="text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
+                <TextButton onClick={() => setSelectedIds(new Set(filteredDevices.map((d) => d.id)))}>
                   Select all ({filteredDevices.length})
-                </button>
+                </TextButton>
               )}
               {selectedDevices.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedIds(new Set())}
-                  className="text-slate-500 hover:text-slate-800 dark:text-slate-400 cursor-pointer">
+                <TextButton onClick={() => setSelectedIds(new Set())} tone="muted">
                   Clear
-                </button>
+                </TextButton>
               )}
             </div>
 
             {/* Equal widths on a phone, so the bar never wraps unevenly. */}
             <div className="grid grid-cols-3 sm:flex items-center gap-2">
-              <button
-                type="button"
+              <Button
                 disabled={selectedDevices.length === 0}
                 onClick={() => setShowBulkEditModal(true)}
-                className="px-3 py-2 sm:py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-40 text-white font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed">
+                variant="primary">
                 <Pencil className="w-3.5 h-3.5" />
                 <span>Edit</span>
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
                 disabled={selectedDevices.length < 2}
                 onClick={() => setShowMergeModal(true)}
                 title="Combine devices saved twice, such as one per sticker"
-                className="px-3 py-2 sm:py-1.5 rounded-lg border border-slate-300 dark:border-night-500 disabled:opacity-40 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed">
+                variant="secondary">
                 <Merge className="w-3.5 h-3.5" />
                 <span>Merge</span>
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
                 disabled={selectedDevices.length === 0}
                 onClick={() => void handleBulkDelete()}
-                className="px-3 py-2 sm:py-1.5 rounded-lg bg-red-600/10 hover:bg-red-600/20 disabled:opacity-40 text-red-600 dark:text-red-400 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed">
+                variant="danger-soft">
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Delete</span>
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -1159,7 +1120,7 @@ function AppContent() {
             exitSelect();
             setNotice({
               kind: 'info',
-              message: `Merged into ${describeDevice(merged)}. ${
+              message: `Merged into ${deviceTitle(merged)}. ${
                 removed === 1 ? 'The other device is' : `The other ${removed} are`
               } in Trash as a backup.`,
             });
@@ -1174,17 +1135,14 @@ function AppContent() {
           className={`no-print fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md flex items-start gap-3 px-4 py-3 rounded-xl shadow-2xl border text-xs ${
             notice.kind === 'error'
               ? 'bg-red-50 dark:bg-[#2a1718] border-red-300 dark:border-red-900 text-red-700 dark:text-red-300'
-              : 'bg-white dark:bg-night-850 border-slate-200 dark:border-night-700'
+              : 'bg-surface border-line'
           }`}>
           {notice.kind === 'error' && <AlertCircle className="w-4 h-4 shrink-0 mt-px" />}
           <span className="flex-1 break-words">{notice.message}</span>
           {notice.undoIds && (
-            <button
-              type="button"
-              onClick={() => void handleUndoDelete(notice.undoIds!)}
-              className="shrink-0 font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
+            <TextButton onClick={() => void handleUndoDelete(notice.undoIds!)} className="shrink-0">
               Undo
-            </button>
+            </TextButton>
           )}
           <button
             type="button"

@@ -1,6 +1,8 @@
 import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { Select } from './Select.js';
+import { Button, TextButton } from './Button.js';
+import { TextInput } from './Field.js';
 
 interface TaxonomyOption {
   id: string;
@@ -53,13 +55,12 @@ export function TaxonomySelect({
     <div>
       <div className="flex items-center justify-between mb-1">
         <label className="font-medium">{label}</label>
-        <button
-          type="button"
+        <TextButton
           onClick={() => {
             setCreating((c) => !c);
             setError(null);
           }}
-          className="text-[11px] font-medium text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-0.5 cursor-pointer">
+          className="text-[11px]">
           {creating ? (
             <>
               <X className="w-3 h-3" />
@@ -71,14 +72,13 @@ export function TaxonomySelect({
               <span>New</span>
             </>
           )}
-        </button>
+        </TextButton>
       </div>
 
       {creating ? (
         <div className="space-y-1">
           <div className="flex gap-1.5">
-            <input
-              type="text"
+            <TextInput
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
               onKeyDown={(e) => {
@@ -93,15 +93,15 @@ export function TaxonomySelect({
               }}
               placeholder={`New ${label.toLowerCase()}...`}
               autoFocus
-              className="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 dark:border-night-700 bg-slate-50 dark:bg-night-800 field-focus"
+              className="flex-1 min-w-0"
             />
-            <button
-              type="button"
+            <Button
               disabled={busy || !draftName.trim()}
               onClick={() => void handleCreate()}
-              className="px-2.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold cursor-pointer shrink-0">
+              variant="primary"
+              className="shrink-0">
               Add
-            </button>
+            </Button>
           </div>
           {error && <div className="text-[11px] text-red-600 dark:text-red-400">{error}</div>}
         </div>

@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { type Colors, useStyles, useTheme } from '@/theme';
+import { Sheet } from './Sheet';
 
 export interface PickerOption {
   value: string | null;
@@ -44,7 +44,6 @@ export function PickerSheet({
 }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,107 +63,93 @@ export function PickerSheet({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-      <KeyboardAvoidingView behavior="padding">
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + 12 }]}>
-          <View style={styles.header}>
-            <Text style={styles.title}>{title}</Text>
-            <View style={styles.headerActions}>
-              {multiple?.values.length ? (
-                <Pressable onPress={() => multiple.onChange([])} accessibilityRole="button" hitSlop={10}>
-                  <Text style={styles.clear}>Clear</Text>
-                </Pressable>
-              ) : null}
-              <Pressable onPress={onClose} accessibilityRole="button" hitSlop={10}>
-                <Text style={styles.done}>Done</Text>
-              </Pressable>
-            </View>
-          </View>
-          <ScrollView style={{ maxHeight: 420 }}>
-            {options.map((o) => {
-              const isSelected = multiple
-                ? o.value !== null && multiple.values.includes(o.value)
-                : o.value === selected;
-              return (
-                <Pressable
-                  key={o.value === null ? 'null' : `value:${o.value}`}
-                  accessibilityRole={multiple ? 'checkbox' : 'button'}
-                  accessibilityState={multiple ? { checked: isSelected } : { selected: isSelected }}
-                  onPress={() => {
-                    if (multiple) {
-                      const v = o.value;
-                      if (v === null) return;
-                      multiple.onChange(isSelected ? multiple.values.filter((x) => x !== v) : [...multiple.values, v]);
-                      return;
-                    }
-                    onSelect(o.value);
-                    onClose();
-                  }}
-                  style={({ pressed }) => [
-                    styles.option,
-                    o.destructive && styles.destructive,
-                    pressed && { backgroundColor: colors.menuPressed },
-                  ]}>
-                  <View style={styles.optionStart}>
-                    {o.icon}
-                    <Text
-                      style={[
-                        styles.optionText,
-                        o.destructive && { color: colors.red, fontWeight: '600' },
-                        isSelected && {
-                          color: colors.accentText,
-                          fontWeight: '600',
-                        },
-                      ]}>
-                      {o.label}
-                    </Text>
-                  </View>
-                  <View style={styles.optionEnd}>
-                    {o.count !== undefined ? <Text style={styles.count}>{o.count}</Text> : null}
-                    {isSelected ? <Text style={styles.check}>✓</Text> : multiple ? <View style={styles.box} /> : null}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-          {onCreate ? (
-            <View style={styles.createRow}>
-              <TextInput
-                value={draft}
-                onChangeText={setDraft}
-                placeholder={`${createLabel} name`}
-                placeholderTextColor={colors.textFaint}
-                style={styles.input}
-                returnKeyType="done"
-                onSubmitEditing={() => void create()}
-                accessibilityLabel={`${createLabel} name`}
-              />
-              <Pressable
-                accessibilityRole="button"
-                disabled={busy || !draft.trim()}
-                onPress={() => void create()}
-                style={[styles.add, (busy || !draft.trim()) && { opacity: 0.4 }]}>
-                <Text style={styles.addText}>Add</Text>
-              </Pressable>
-            </View>
+    <Sheet visible={visible} onClose={onClose} padded={false}>
+      <View style={styles.header}>
+        <Text style={styles.title}>{title}</Text>
+        <View style={styles.headerActions}>
+          {multiple?.values.length ? (
+            <Pressable onPress={() => multiple.onChange([])} accessibilityRole="button" hitSlop={10}>
+              <Text style={styles.clear}>Clear</Text>
+            </Pressable>
           ) : null}
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <Pressable onPress={onClose} accessibilityRole="button" hitSlop={10}>
+            <Text style={styles.done}>Done</Text>
+          </Pressable>
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      </View>
+      <ScrollView style={{ maxHeight: 420 }}>
+        {options.map((o) => {
+          const isSelected = multiple ? o.value !== null && multiple.values.includes(o.value) : o.value === selected;
+          return (
+            <Pressable
+              key={o.value === null ? 'null' : `value:${o.value}`}
+              accessibilityRole={multiple ? 'checkbox' : 'button'}
+              accessibilityState={multiple ? { checked: isSelected } : { selected: isSelected }}
+              onPress={() => {
+                if (multiple) {
+                  const v = o.value;
+                  if (v === null) return;
+                  multiple.onChange(isSelected ? multiple.values.filter((x) => x !== v) : [...multiple.values, v]);
+                  return;
+                }
+                onSelect(o.value);
+                onClose();
+              }}
+              style={({ pressed }) => [
+                styles.option,
+                o.destructive && styles.destructive,
+                pressed && { backgroundColor: colors.menuPressed },
+              ]}>
+              <View style={styles.optionStart}>
+                {o.icon}
+                <Text
+                  style={[
+                    styles.optionText,
+                    o.destructive && { color: colors.red, fontWeight: '600' },
+                    isSelected && {
+                      color: colors.accentText,
+                      fontWeight: '600',
+                    },
+                  ]}>
+                  {o.label}
+                </Text>
+              </View>
+              <View style={styles.optionEnd}>
+                {o.count !== undefined ? <Text style={styles.count}>{o.count}</Text> : null}
+                {isSelected ? <Text style={styles.check}>✓</Text> : multiple ? <View style={styles.box} /> : null}
+              </View>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {onCreate ? (
+        <View style={styles.createRow}>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            placeholder={`${createLabel} name`}
+            placeholderTextColor={colors.textFaint}
+            style={styles.input}
+            returnKeyType="done"
+            onSubmitEditing={() => void create()}
+            accessibilityLabel={`${createLabel} name`}
+          />
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy || !draft.trim()}
+            onPress={() => void create()}
+            style={[styles.add, (busy || !draft.trim()) && { opacity: 0.4 }]}>
+            <Text style={styles.addText}>Add</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+    </Sheet>
   );
 }
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-    backdrop: { flex: 1, backgroundColor: colors.backdrop },
-    sheet: {
-      backgroundColor: colors.menu,
-      borderTopLeftRadius: 22,
-      borderTopRightRadius: 22,
-      paddingTop: 8,
-    },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -215,6 +200,6 @@ const makeStyles = (colors: Colors) =>
       backgroundColor: colors.accent,
       justifyContent: 'center',
     },
-    addText: { color: '#ffffff', fontWeight: '600', fontSize: 16 },
+    addText: { color: colors.onAccent, fontWeight: '600', fontSize: 16 },
     error: { color: colors.red, paddingHorizontal: 18, paddingTop: 8 },
   });

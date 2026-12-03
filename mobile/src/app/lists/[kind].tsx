@@ -1,3 +1,4 @@
+import { plural } from '@pairbasket/shared';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Check, Trash2, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
@@ -8,8 +9,6 @@ import { KEYBOARD_GAP } from '@/components/FormScroll';
 import { Button } from '@/components/ui';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault, type ListKind } from '@/vault';
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const COPY: Record<ListKind, { title: string; one: string; intro?: string; placeholder?: string }> = {
   areas: { title: 'Areas', one: 'area', placeholder: 'New area (e.g., Kitchen)' },

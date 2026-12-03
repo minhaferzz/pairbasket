@@ -1,12 +1,16 @@
 import { deviceTitle, type Area, type Category, type Device } from '@pairbasket/shared';
-import { Check, ChevronDown, Copy, Download, Pencil, QrCode, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Download, Pencil, QrCode, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { PROTOCOL_LABELS } from '../lib/codes.js';
 import { downloadLabelPng, downloadLabelSvg, downloadQrPng } from '../lib/labelCard.js';
 import { copyText } from '../lib/clipboard.js';
 import { ActionMenu } from './ActionMenu.js';
 import { CodeLabel } from './CodeLabel.js';
+import { Button, CloseButton } from './Button.js';
 import { Modal } from './Modal.js';
+import { Segmented } from './Segmented.js';
+import { Notice } from './Notice.js';
+import { Chip } from './Chip.js';
 
 const hex4 = (n: number) => `0x${n.toString(16).toUpperCase().padStart(4, '0')}`;
 
@@ -159,112 +163,71 @@ export function RepairModal({ device, area, category, onClose, onEdit, onDelete 
           <div>
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
               {/* How it's organized: area, category, then tags. The subtitle says what it is. */}
-              {area && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-brand-500/15 text-brand-600 dark:text-brand-400">
-                  {area.name}
-                </span>
-              )}
-              {category && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-medium border border-slate-300 dark:border-night-600 text-slate-600 dark:text-slate-300">
-                  {category.name}
-                </span>
-              )}
+              {area && <Chip tone="brand">{area.name}</Chip>}
+              {category && <Chip tone="outline">{category.name}</Chip>}
               {(() => {
                 const missing: string[] = [];
                 if (!device.name?.trim()) missing.push('name');
                 if (!device.areaId) missing.push('area');
                 if (!device.categoryId) missing.push('category');
-                return missing.length > 0 ? (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                    Missing {missing.join(' · ')}
-                  </span>
-                ) : null;
+                return missing.length > 0 ? <Chip tone="amber">Missing {missing.join(' · ')}</Chip> : null;
               })()}
               {device.tags.map((t) => (
-                <span
-                  key={t.id}
-                  className="px-2 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-night-800 text-slate-600 dark:text-slate-300">
-                  {t.name}
-                </span>
+                <Chip key={t.id}>{t.name}</Chip>
               ))}
             </div>
             <h3 id="device-details-title" className="text-base font-semibold leading-snug">
               {displayTitle}
             </h3>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="p-1.5 rounded-lg bg-slate-100 dark:bg-night-800 text-slate-500 hover:opacity-80 cursor-pointer">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <CloseButton onClick={onClose} />
         </div>
         {/* Outside the row with the close button, so it uses the full width before wrapping. */}
-        {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
       </div>
 
       {/* Several codes: pick the one your controller wants. */}
       {device.codes.length > 1 && (
-        <div
-          role="tablist"
-          aria-label="Which code"
-          className="grid gap-1 p-1 rounded-xl bg-slate-100 dark:bg-night-800 border border-slate-200 dark:border-night-700 text-xs font-medium"
-          style={{ gridTemplateColumns: `repeat(${device.codes.length}, minmax(0, 1fr))` }}>
-          {device.codes.map((c, i) => {
+        <Segmented
+          kind="tabs"
+          label="Which code"
+          style={{ gridTemplateColumns: `repeat(${device.codes.length}, minmax(0, 1fr))` }}
+          optionClassName="h-9"
+          value={code?.id ?? ''}
+          onChange={(id) => setCodeIndex(device.codes.findIndex((c) => c.id === id))}
+          options={device.codes.map((c, i) => {
             const sameBefore = device.codes.slice(0, i).filter((o) => o.protocol === c.protocol).length;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                role="tab"
-                aria-selected={c.id === code?.id}
-                onClick={() => setCodeIndex(i)}
-                className={`h-9 rounded-lg cursor-pointer transition-colors ${
-                  c.id === code?.id
-                    ? 'bg-white dark:bg-night-850 text-slate-900 dark:text-white font-semibold shadow-xs'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}>
-                {PROTOCOL_LABELS[c.protocol]}
-                {sameBefore > 0 ? ` ${sameBefore + 1}` : ''}
-              </button>
-            );
+            return {
+              value: c.id,
+              label: `${PROTOCOL_LABELS[c.protocol]}${sameBefore > 0 ? ` ${sameBefore + 1}` : ''}`,
+            };
           })}
-        </div>
+        />
       )}
 
       {/* The code as its sticker shows it, in a tray with its copy buttons. Copy QR text is
             for tools that take the QR's text instead of a scan (matter.js, chip-tool, Z-Wave JS). */}
       {code && (
-        <div className="rounded-2xl border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-900 p-4 flex flex-col gap-3.5">
+        <div className="rounded-2xl border border-line bg-slate-100 dark:bg-night-900 p-4 flex flex-col gap-3.5">
           <CodeLabel code={code} />
           <div className={`grid gap-2 text-xs ${qrPayload ? 'grid-cols-2' : 'grid-cols-1'}`}>
-            <button
-              type="button"
-              onClick={() => void copy('code')}
-              className="h-9 rounded-lg font-semibold text-white bg-brand-600 hover:bg-brand-700 inline-flex items-center justify-center gap-1.5 cursor-pointer">
+            <Button onClick={() => void copy('code')} variant="primary">
               {copyState?.what === 'code' && copyState.ok ? (
                 <Check className="w-3.5 h-3.5" />
               ) : (
                 <Copy className="w-3.5 h-3.5" />
               )}
               <span>{copyLabel('code', code.protocol === 'zwave' ? 'Copy PIN' : 'Copy code')}</span>
-            </button>
+            </Button>
             {qrPayload && (
-              <button
-                type="button"
-                onClick={() => void copy('qr')}
-                title={qrPayload}
-                className="h-9 rounded-lg font-semibold border border-slate-300 dark:border-night-600 bg-white dark:bg-night-800 hover:opacity-90 inline-flex items-center justify-center gap-1.5 cursor-pointer">
+              <Button onClick={() => void copy('qr')} title={qrPayload} variant="secondary">
                 {copyState?.what === 'qr' && copyState.ok ? (
                   <Check className="w-3.5 h-3.5" />
                 ) : (
                   <QrCode className="w-3.5 h-3.5" />
                 )}
                 <span>{copyLabel('qr', 'Copy QR text')}</span>
-              </button>
+              </Button>
             )}
           </div>
           {copyState && !copyState.ok && (
@@ -279,7 +242,7 @@ export function RepairModal({ device, area, category, onClose, onEdit, onDelete 
       {/* One quiet line on when the code works. The common surprise is using it to add an
             already-paired device to a second app. */}
       {code && (
-        <p data-testid="code-usage-note" className="-mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+        <p data-testid="code-usage-note" className="-mt-1.5 text-[11px] text-muted">
           {code.protocol === 'homekit'
             ? 'For a new or reset accessory. Already in Apple Home? Invite people to your home instead.'
             : code.protocol === 'zwave'
@@ -290,7 +253,7 @@ export function RepairModal({ device, area, category, onClose, onEdit, onDelete 
 
       {/* Technical details for the code shown: collapsed, since pairing never needs them. */}
       {code && technicalDetails(code, device).length > 0 && (
-        <details className="group rounded-xl border border-slate-200 dark:border-night-700 text-xs">
+        <details className="group rounded-xl border border-line text-xs">
           <summary className="px-3 py-2.5 font-semibold cursor-pointer select-none list-none flex items-center justify-between [&::-webkit-details-marker]:hidden">
             <span>Technical details</span>
             <ChevronDown
@@ -305,7 +268,7 @@ export function RepairModal({ device, area, category, onClose, onEdit, onDelete 
                   <dt className="font-medium">{row.label}</dt>
                   <dd className="font-mono text-right break-all">{row.value}</dd>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">{row.help}</p>
+                <p className="text-[11px] text-muted">{row.help}</p>
               </div>
             ))}
           </dl>
@@ -314,10 +277,10 @@ export function RepairModal({ device, area, category, onClose, onEdit, onDelete 
 
       {/* Location & Notes */}
       {(device.locationDetail || device.notes) && (
-        <div className="bg-slate-100 dark:bg-night-800 rounded-xl p-3 border border-slate-200 dark:border-night-700 text-xs space-y-1">
+        <div className="bg-subtle rounded-xl p-3 border border-line text-xs space-y-1">
           <div className="font-semibold">Location & Reset Notes</div>
-          {device.locationDetail && <div className="text-slate-700 dark:text-slate-200">{device.locationDetail}</div>}
-          {device.notes && <div className="text-slate-500 dark:text-slate-400 whitespace-pre-wrap">{device.notes}</div>}
+          {device.locationDetail && <div className="text-control">{device.locationDetail}</div>}
+          {device.notes && <div className="text-muted whitespace-pre-wrap">{device.notes}</div>}
         </div>
       )}
 
@@ -328,28 +291,19 @@ export function RepairModal({ device, area, category, onClose, onEdit, onDelete 
           <img
             src={`/api/v1/devices/${device.id}/images/sticker`}
             alt="Device sticker"
-            className="w-full max-h-48 object-contain rounded-xl border border-slate-200 dark:border-night-700 bg-slate-100 dark:bg-night-800"
+            className="w-full max-h-48 object-contain rounded-xl border border-line bg-subtle"
           />
         </div>
       )}
 
-      {downloadError && (
-        <div
-          role="alert"
-          className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
-          {downloadError}
-        </div>
-      )}
+      {downloadError && <Notice>{downloadError}</Notice>}
 
       {/* Footer Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-night-700">
-        <button
-          type="button"
-          onClick={() => onDelete(device)}
-          className="px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 flex items-center gap-1.5 cursor-pointer">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
+        <Button onClick={() => onDelete(device)} variant="danger-soft" size="sm">
           <Trash2 className="w-3.5 h-3.5" />
           <span>Delete</span>
-        </button>
+        </Button>
 
         <div className="flex items-center gap-2">
           {code && (
@@ -385,13 +339,10 @@ export function RepairModal({ device, area, category, onClose, onEdit, onDelete 
               ]}
             />
           )}
-          <button
-            type="button"
-            onClick={() => onEdit(device)}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 flex items-center gap-1.5 cursor-pointer">
+          <Button onClick={() => onEdit(device)} variant="primary" size="sm">
             <Pencil className="w-3.5 h-3.5" />
             <span>Edit</span>
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>

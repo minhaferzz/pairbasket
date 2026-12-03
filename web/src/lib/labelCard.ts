@@ -1,3 +1,4 @@
+import { sanitizeFilename } from '@pairbasket/shared';
 import QRCode from 'qrcode';
 
 export interface LabelCardOptions {
@@ -28,14 +29,6 @@ function truncate(str: string, max: number): string {
   const chars = [...trimmed];
   if (chars.length <= max) return trimmed;
   return `${chars.slice(0, max - 1).join('')}…`;
-}
-
-export function sanitizeFilename(name: string): string {
-  const cleaned = name
-    .trim()
-    .replace(/[^a-z0-9-_]+/gi, '_')
-    .replace(/^_+|_+$/g, '');
-  return cleaned || 'device';
 }
 
 /**
