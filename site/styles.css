@@ -394,6 +394,52 @@ code {
   z-index: 1;
 }
 
+/* Web app screenshot, in a plain browser window */
+
+.browser {
+  margin: 40px 0 0;
+}
+
+.browser > :is(.browser-bar, picture) {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.browser-bar {
+  display: flex;
+  gap: 6px;
+  padding: 10px 14px;
+  border-bottom: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.browser-bar span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--muted) 45%, transparent);
+}
+
+.browser picture {
+  display: block;
+  border-radius: 0 0 var(--radius) var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+.browser img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.browser figcaption {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
 /* Feature grid */
 
 .grid {
