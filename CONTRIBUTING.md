@@ -20,6 +20,11 @@ expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 The vault's rules live once, in `shared/src/vault/`. The server and the phone both run them, so a rule changed there
 changes everywhere. Prefer putting logic there over duplicating it in an app.
 
+In the server, `src/app.ts` builds the services and middleware, and the routes live one file per area in `src/routes/`
+(auth, devices, sync, trash, images, areas/categories/tags, backups, settings). Describe a route's answers with the
+helpers in `src/http/openapi.ts`; the OpenAPI document at `/api/docs` is built from them. A route doesn't need to update
+`vault.json`: `src/http/middleware.ts` does that after any request that changed the vault.
+
 ## Setting up
 
 You need Node.js 24 (the version is in `.nvmrc`; `nvm use` picks it up).
