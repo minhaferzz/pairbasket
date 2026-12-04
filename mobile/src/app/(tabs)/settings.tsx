@@ -13,6 +13,7 @@ import { Button, Row, Section } from '@/components/ui';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import type { ThemePreference } from '@/lib/storage';
 import { useSyncStatus, useVault } from '@/vault';
+import { here } from '@/lib/hardware';
 
 /** Where PairBasket's source lives (also in the web app, README and store listing). */
 function when(iso: string | null): string {
@@ -59,15 +60,15 @@ export default function SettingsScreen() {
     const ok = await setRequireBiometrics(on);
     setLockBusy(false);
     if (!ok && on)
-      Alert.alert('Couldn’t turn on the lock', `Set up ${biometricName} or a passcode on this phone first.`);
+      Alert.alert('Couldn’t turn on the lock', `Set up ${biometricName} or a passcode on this ${here()} first.`);
   };
 
   const confirmDisconnect = () =>
     Alert.alert(
       'Stop syncing?',
-      `Your devices stay on this phone and on PairBasket; they just stop syncing, and the key is removed from this phone.${
+      `Your devices stay on this ${here()} and on PairBasket; they just stop syncing, and the key is removed from this ${here()}.${
         pendingChanges
-          ? ` ${pendingChanges === 1 ? '1 change hasn’t' : `${pendingChanges} changes haven’t`} reached PairBasket yet and will stay only on this phone.`
+          ? ` ${pendingChanges === 1 ? '1 change hasn’t' : `${pendingChanges} changes haven’t`} reached PairBasket yet and will stay only on this ${here()}.`
           : ''
       }`,
       [
@@ -144,14 +145,14 @@ export default function SettingsScreen() {
               {mode === 'local' ? (
                 <Section
                   title="Server"
-                  footer="Optional. If you run PairBasket on your own server, connect it to sync this phone’s codes with it and the web app.">
+                  footer={`Optional. If you run PairBasket on your own server, connect it to sync this ${here()}’s codes with it and the web app.`}>
                   <View style={styles.status}>
                     <View style={{ flex: 1, gap: 3 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <View style={[styles.dot, { backgroundColor: colors.green }]} />
-                        <Text style={styles.statusText}>On this phone</Text>
+                        <Text style={styles.statusText}>On this {here()}</Text>
                       </View>
-                      <Text style={styles.sub}>Your codes are saved on this phone only.</Text>
+                      <Text style={styles.sub}>Your codes are saved on this {here()} only.</Text>
                     </View>
                   </View>
                   <Row label="Connect a server" onPress={() => router.push('/connect')} last />
@@ -178,7 +179,7 @@ export default function SettingsScreen() {
                       </View>
                       <Text style={styles.sub} numberOfLines={4}>
                         {revoked
-                          ? `This phone was disconnected in the web app. Your codes are safe here${
+                          ? `This ${here()} was disconnected in the web app. Your codes are safe here${
                               pendingChanges ? ', and changes made since will sync once it’s connected again' : ''
                             }.`
                           : lastSyncError && !syncing
@@ -224,7 +225,7 @@ export default function SettingsScreen() {
 
               <Section
                 title="Security"
-                footer={mode === 'server' ? 'Your key is kept in the phone’s secure storage.' : undefined}>
+                footer={mode === 'server' ? `Your key is kept in the ${here()}’s secure storage.` : undefined}>
                 <Row label={`Require ${Platform.OS === 'ios' ? 'Face ID' : 'unlock'}`} last>
                   <Switch
                     trackColor={{ false: colors.switchOff, true: colors.accent }}

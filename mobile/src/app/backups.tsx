@@ -16,6 +16,7 @@ import { NetworkError, type ServerSettings } from '@/lib/api';
 import { chooseBackupFile } from '@/lib/serverFiles';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
+import { here } from '@/lib/hardware';
 
 /** How many backups are listed before "Show all", as on the web app. */
 const FIRST = 5;
@@ -205,8 +206,8 @@ export default function BackupsScreen() {
           <Text style={styles.heading}>Keep a copy</Text>
           <View style={styles.card}>
             <Text style={styles.body}>
-              Your codes are saved only on this phone. Now and then, save a Backup .json below to Files or a cloud
-              drive, so a lost or reset phone doesn’t take them with it.
+              Your codes are saved only on this {here()}. Now and then, save a Backup .json below to Files or a cloud
+              drive, so a lost or reset {here()} doesn’t take them with it.
             </Text>
           </View>
         </>

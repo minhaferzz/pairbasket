@@ -2,6 +2,7 @@ import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import { exportFile } from './exportFiles';
+import { here } from './hardware';
 
 /**
  * Files to and from the server, for Settings › Backups. Downloads land in the cache and open
@@ -22,7 +23,7 @@ export async function downloadAndShare(
     // Not a NetworkError: the server may well have answered (an old backup since removed).
     throw new Error(`Couldn’t download ${filename}. ${err instanceof Error ? err.message : ''}`.trim());
   }
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing isn’t available on this phone.');
+  if (!(await Sharing.isAvailableAsync())) throw new Error(`Sharing isn’t available on this ${here()}.`);
   await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: filename });
 }
 
@@ -31,7 +32,7 @@ export async function shareTextFile(text: string, filename: string, mimeType: st
   const file = exportFile(filename);
   file.create();
   file.write(text);
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing isn’t available on this phone.');
+  if (!(await Sharing.isAvailableAsync())) throw new Error(`Sharing isn’t available on this ${here()}.`);
   await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: filename });
 }
 

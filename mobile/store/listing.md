@@ -28,7 +28,7 @@ Scan a box of new devices in one go: each sticker is saved the moment it's read,
 
 PairBasket keeps the pairing codes from your smart-home devices, so they're there when you need them: after a factory reset, a move to a new hub, or long after the sticker and box are gone.
 
-Everything works on your phone: no account, and no server needed. If you run PairBasket, the free, open-source server for your home (Docker or Unraid), you can connect it to use the same codes in the web app.
+Everything works on your phone or tablet: no account, and no server needed. If you run PairBasket, the free, open-source server for your home (Docker or Unraid), you can connect it to use the same codes in the web app.
 
 SCAN ONCE
 • Scan the QR sticker with the camera, choose a photo of it, or type the code.
@@ -46,16 +46,17 @@ STAY ORGANIZED
 • Areas (rooms, or any part of your home), categories, tags, and search by name or code.
 • Filters for devices still missing a name, area or category.
 • Edit, merge or delete several devices at once, with a Trash that keeps them for 30 days.
+• Made for iPad and Android tablets too: devices in a grid, and settings and each device's codes side by side.
 
 WORKS ON ITS OWN
-• Your codes are saved on your phone, and open and copy with no connection at all.
+• Your codes are saved on your phone or tablet, and open and copy with no connection at all.
 • Optional: connect your own PairBasket server. Home and away addresses: it tries your home network first, then Tailscale or another address you add.
 
 PRIVATE BY DESIGN
 • No account, no ads, no analytics.
-• Your codes never leave your phone, unless you connect your own server.
+• Your codes never leave your phone or tablet, unless you connect your own server.
 • To fill in a Matter device's maker and model, only its maker and product numbers are looked up in the CSA's public product list. You can turn this off.
-• Your server key is kept in the phone's secure storage, and only sent to a server that first proves it already holds it.
+• Your server key is kept in secure storage on your phone or tablet, and only sent to a server that first proves it already holds it.
 • Optional Face ID or fingerprint lock.
 • Save a backup or a spreadsheet of your codes to Files or a cloud drive, and restore from a backup.
 
@@ -69,8 +70,8 @@ PairBasket is free and open source (Apache 2.0): github.com/minhaferzz/pairbaske
 ## Privacy
 
 Nothing is collected by the developer: no analytics, crash reporting, ads or accounts.
-The vault stays on the phone unless the user connects their own server. What leaves the
-phone:
+The vault stays on the phone or tablet unless the user connects their own server. What leaves the
+phone or tablet:
 
 - **Maker and model lookup (both platforms, can be turned off):** for a Matter device, its
   vendor and product numbers (which say what model it is, not which device) go to the
@@ -83,7 +84,7 @@ phone:
   or physical device"; and performance, configuration (image format and size), events and
   error codes. Not camera images or what the codes say. Encrypted in transit (HTTPS), not
   transferred to third parties, and there's no switch to turn it off. iOS reads barcodes on
-  the phone with Apple's frameworks and ZXing, with nothing sent.
+  the phone or tablet with Apple's frameworks and ZXing, with nothing sent.
 - **The user's own server,** when they connect one.
 
 - **App Store › App Privacy:** Data Not Collected. The DCL request carries product numbers
@@ -97,7 +98,7 @@ phone:
     ephemerally: no; required (not optional); purpose **Analytics**.
   - **Device or other IDs:** collected, not shared; required; purpose **Analytics**.
   - The maker and model lookup isn't declared: it sends product numbers (what model a
-    device is), nothing about the user or the phone.
+    device is), nothing about the user or their phone or tablet.
   - Data sent to a server the user runs themselves isn't collected by the developer. Check
     this, and the ML Kit page, against Google's current guidance before submitting.
 - **Domains:** pairbasket.com is the public home, used for contact addresses, the privacy policy and support.
@@ -107,11 +108,11 @@ phone:
 - **Privacy policy URL:** both stores require one, even for apps that collect nothing. Use `https://pairbasket.com/privacy`,
   for example served by GitHub Pages. It should say:
   - The developer collects nothing: no accounts, analytics, crash reports or ads. Codes stay on
-    the phone, or on the user's own server if they connect one.
+    the phone or tablet, or on the user's own server if they connect one.
   - The maker and model lookup sends a Matter device's vendor and product numbers to the
     CSA's public product list; Settings turns it off.
   - On Android, Google's ML Kit barcode scanner sends anonymous diagnostics (device model,
-    OS and app version, performance) to Google. Camera images and codes stay on the phone.
+    OS and app version, performance) to Google. Camera images and codes stay on the phone or tablet.
 
 ### Permissions, and why
 
@@ -125,7 +126,7 @@ phone:
 
 ## Notes for app review
 
-The app works entirely on the phone, so reviewers need no account or server:
+The app works entirely on the phone or tablet, so reviewers need no account or server:
 
 > PairBasket stores smart-home pairing codes on the device. To try it, tap Type a code on
 > the first screen and enter the Matter test code 3497-011-2332, then Save. Every feature

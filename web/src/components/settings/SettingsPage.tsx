@@ -79,17 +79,17 @@ const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: 
   { key: 'trash', label: 'Trash', icon: <Trash2 className="w-4 h-4" /> },
   {
     key: 'phones',
-    label: 'Phones',
+    label: 'Phones and tablets',
     icon: <Smartphone className="w-4 h-4" />,
     intro:
-      'The PairBasket app on iPhone and Android. Each phone connects with a one-time QR and gets a key of its own, so you can disconnect one without affecting the others.',
+      'The PairBasket app on iPhone, iPad and Android. Each phone or tablet connects with a one-time QR and gets a key of its own, so you can disconnect one without affecting the others.',
   },
   {
     key: 'api',
     label: 'API key',
     icon: <KeyRound className="w-4 h-4" />,
     intro:
-      'The server’s own key, for scripts and integrations, and for unlocking the web app in a browser. Phones don’t use it.',
+      'The server’s own key, for scripts and integrations, and for unlocking the web app in a browser. The app on phones and tablets doesn’t use it.',
   },
 ];
 

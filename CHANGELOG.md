@@ -15,7 +15,7 @@ The first public release, in preparation.
   - areas, categories and tags;
   - printing and label export;
   - a documented REST API (OpenAPI at `/api/docs`).
-- **Mobile app (iPhone and Android):** works fully offline with a vault on the phone, and can optionally sync with a
+- **Mobile app (iPhone, iPad and Android):** works fully offline with a vault on the phone, and can optionally sync with a
   server. It includes:
   - scanning, including several stickers in a row;
   - Flip through;
@@ -26,11 +26,13 @@ The first public release, in preparation.
     device's page in two columns, forms and lists at a readable width, sheets as a card in the middle of the
     screen, and on Android tablets a navigation rail down the side instead of the bottom tab bar. Phones keep their
     single column.
+  - messages name what the app runs on: "this iPhone", "this iPad", "this phone" or "this tablet". The web app's
+    Settings › Phones is now **Phones and tablets**.
 - **Sync** between the phone and the server, with a merge preview when connecting a phone that already has devices.
-- **Connect a phone:** the web app shows a one-time QR code that a phone trades for a key of its own. The code works
+- **Connect a phone or tablet:** the web app shows a one-time QR code that a phone trades for a key of its own. The code works
   once, for 10 minutes. On the phone itself, an **Open in the PairBasket app** link does the same. Each phone can be
   disconnected on its own, and a disconnected phone can **Connect again** without losing changes made meanwhile.
-  Phones can be renamed in Settings › Phones, and a second phone of the same model connects as, say,
+  Phones and tablets can be renamed in Settings › Phones and tablets, and a second phone of the same model connects as, say,
   "iPhone 15 (2)".
 - **Home and away addresses:** the app checks both at once and prefers home, so it needs no Wi-Fi name or location
   permission.
