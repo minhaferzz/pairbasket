@@ -9,5 +9,11 @@ data/
 coverage/
 .DS_Store
 
+# Signing keys and provisioning profiles (kept outside git)
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+
 # Local notes and planning docs (kept locally, not published)
 docs/
