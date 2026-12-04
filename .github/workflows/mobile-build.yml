@@ -1,0 +1,519 @@
+name: Mobile Build
+
+# Builds signed Android (.apk, .aab) and iOS (.ipa) releases on `mobile-v*` tags,
+# and supports manual runs (signed or unsigned) via workflow_dispatch.
+on:
+  push:
+    tags: ['mobile-v*']
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build
+        type: choice
+        options:
+          - all
+          - android
+          - ios
+        default: all
+      sign:
+        description: Sign release builds with repository secrets
+        type: boolean
+        default: true
+      build_number:
+        description: Override build number / Android versionCode (defaults to run number)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+
+jobs:
+  prepare:
+    name: Validate & test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      store_version: ${{ steps.meta.outputs.store_version }}
+      build_number: ${{ steps.meta.outputs.build_number }}
+      signed: ${{ steps.meta.outputs.signed }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+      build_android: ${{ steps.meta.outputs.build_android }}
+      build_ios: ${{ steps.meta.outputs.build_ios }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+
+      - name: Install and build shared
+        run: |
+          npm ci
+          npm run build --workspace=shared
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: mobile
+        run: npm run typecheck
+
+      - name: Lint
+        working-directory: mobile
+        run: npm run lint
+
+      - name: Test
+        working-directory: mobile
+        run: npm test
+
+      - name: Resolve build metadata
+        id: meta
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          INPUT_PLATFORM: ${{ inputs.platform }}
+          INPUT_SIGN: ${{ inputs.sign }}
+          INPUT_BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const isTag = process.env.GITHUB_EVENT_NAME === "push";
+            let version;
+            if (isTag) {
+              const refName = process.env.GITHUB_REF_NAME || "";
+              if (!refName.startsWith("mobile-v")) {
+                throw new Error(`Unexpected tag format: ${refName}`);
+              }
+              version = refName.slice("mobile-v".length);
+              if (!/^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/.test(version)) {
+                throw new Error(`Tag version "${version}" must follow X.Y.Z or X.Y.Z-prerelease`);
+              }
+            } else {
+              const appJson = JSON.parse(fs.readFileSync("mobile/app.json", "utf8"));
+              version = appJson.expo?.version;
+              if (!version || !/^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/.test(version)) {
+                throw new Error(`Invalid expo.version in mobile/app.json: ${version}`);
+              }
+            }
+
+            const storeVersion = version.replace(/-.*$/, "");
+            const rawBuildNumber = (process.env.INPUT_BUILD_NUMBER || "").trim();
+            const buildNumber = rawBuildNumber || process.env.GITHUB_RUN_NUMBER;
+            if (!/^[1-9][0-9]*$/.test(buildNumber)) {
+              throw new Error(`build_number must be a positive integer, got "${buildNumber}"`);
+            }
+
+            const signed = isTag || process.env.INPUT_SIGN === "true";
+            const prerelease = isTag && version.includes("-");
+            const platform = process.env.INPUT_PLATFORM || "all";
+            const buildAndroid = isTag || platform === "all" || platform === "android";
+            const buildIos = isTag || platform === "all" || platform === "ios";
+
+            const lines = [
+              `version=${version}`,
+              `store_version=${storeVersion}`,
+              `build_number=${buildNumber}`,
+              `signed=${signed}`,
+              `prerelease=${prerelease}`,
+              `build_android=${buildAndroid}`,
+              `build_ios=${buildIos}`,
+            ];
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, lines.join("\n") + "\n");
+          '
+
+  android:
+    name: Android
+    needs: prepare
+    if: needs.prepare.outputs.build_android == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Verify Android signing secrets
+        if: needs.prepare.outputs.signed == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=()
+          [ -n "$ANDROID_KEYSTORE_BASE64" ] || missing+=(ANDROID_KEYSTORE_BASE64)
+          [ -n "$ANDROID_KEYSTORE_PASSWORD" ] || missing+=(ANDROID_KEYSTORE_PASSWORD)
+          [ -n "$ANDROID_KEY_ALIAS" ] || missing+=(ANDROID_KEY_ALIAS)
+          [ -n "$ANDROID_KEY_PASSWORD" ] || missing+=(ANDROID_KEY_PASSWORD)
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required Android signing secrets: ${missing[*]}. See mobile/README.md."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Install and build shared
+        run: |
+          npm ci
+          npm run build --workspace=shared
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Set Android version in app.json
+        env:
+          STORE_VERSION: ${{ needs.prepare.outputs.store_version }}
+          BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = "mobile/app.json";
+            const data = JSON.parse(fs.readFileSync(path, "utf8"));
+            data.expo.version = process.env.STORE_VERSION;
+            data.expo.android = data.expo.android || {};
+            data.expo.android.versionCode = Number(process.env.BUILD_NUMBER);
+            fs.writeFileSync(path, JSON.stringify(data, null, 2) + "\n");
+          '
+
+      - name: Decode Android keystore
+        if: needs.prepare.outputs.signed == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          if [ ! -s "$KEYSTORE_PATH" ]; then
+            echo "::error::Decoded Android keystore is empty."
+            exit 1
+          fi
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+
+      - name: Prebuild Android project
+        working-directory: mobile
+        run: npx expo prebuild --clean --platform android --no-install
+
+      - name: Build release APK and AAB
+        working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease bundleRelease --no-daemon
+
+      - name: Verify APK release signature
+        if: needs.prepare.outputs.signed == 'true'
+        run: |
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::Could not locate apksigner in $ANDROID_HOME/build-tools."
+            exit 1
+          fi
+          CERT_INFO="$("$APKSIGNER" verify --print-certs mobile/android/app/build/outputs/apk/release/app-release.apk)"
+          echo "$CERT_INFO"
+          if echo "$CERT_INFO" | grep -q "CN=Android Debug"; then
+            echo "::error::APK was signed with the Android Debug certificate instead of the release keystore."
+            exit 1
+          fi
+
+      - name: Collect Android artifacts
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
+          SIGNED: ${{ needs.prepare.outputs.signed }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist"
+          if [ "$SIGNED" = "true" ]; then
+            APK_NAME="pairbasket-${VERSION}-android.apk"
+            AAB_NAME="pairbasket-${VERSION}-android.aab"
+          else
+            APK_NAME="pairbasket-${VERSION}-build${BUILD_NUMBER}-android-unsigned.apk"
+            AAB_NAME="pairbasket-${VERSION}-build${BUILD_NUMBER}-android-unsigned.aab"
+          fi
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/dist/$APK_NAME"
+          cp mobile/android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/dist/$AAB_NAME"
+
+      - name: Clean up Android keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Upload Android build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-build
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+
+  ios:
+    name: iOS
+    needs: prepare
+    if: needs.prepare.outputs.build_ios == 'true'
+    runs-on: macos-latest
+
+    steps:
+      - name: Verify iOS signing secrets
+        if: needs.prepare.outputs.signed == 'true'
+        env:
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          missing=()
+          [ -n "$IOS_CERTIFICATE_BASE64" ] || missing+=(IOS_CERTIFICATE_BASE64)
+          [ -n "$IOS_CERTIFICATE_PASSWORD" ] || missing+=(IOS_CERTIFICATE_PASSWORD)
+          [ -n "$IOS_PROVISIONING_PROFILE_BASE64" ] || missing+=(IOS_PROVISIONING_PROFILE_BASE64)
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required iOS signing secrets: ${missing[*]}. See mobile/README.md."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: ${{ runner.os }}-cocoapods-${{ hashFiles('mobile/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-cocoapods-
+
+      - name: Install and build shared
+        run: |
+          npm ci
+          npm run build --workspace=shared
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Set iOS version in app.json
+        env:
+          STORE_VERSION: ${{ needs.prepare.outputs.store_version }}
+          BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = "mobile/app.json";
+            const data = JSON.parse(fs.readFileSync(path, "utf8"));
+            data.expo.version = process.env.STORE_VERSION;
+            data.expo.ios = data.expo.ios || {};
+            data.expo.ios.buildNumber = String(process.env.BUILD_NUMBER);
+            fs.writeFileSync(path, JSON.stringify(data, null, 2) + "\n");
+          '
+
+      - name: Install Apple signing certificate and provisioning profile
+        if: needs.prepare.outputs.signed == 'true'
+        env:
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          CERT_PATH="$RUNNER_TEMP/cert.p12"
+          PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
+          PLIST_PATH="$RUNNER_TEMP/profile.plist"
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 32)"
+
+          printf '%s' "$IOS_CERTIFICATE_BASE64" | tr -d '\r\n ' | base64 --decode > "$CERT_PATH"
+          printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | tr -d '\r\n ' | base64 --decode > "$PROFILE_PATH"
+          if [ ! -s "$CERT_PATH" ] || [ ! -s "$PROFILE_PATH" ]; then
+            echo "::error::Decoded iOS certificate or provisioning profile is empty."
+            exit 1
+          fi
+
+          security cms -D -i "$PROFILE_PATH" > "$PLIST_PATH"
+          PROFILE_UUID="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$PLIST_PATH")"
+          PROFILE_NAME="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$PLIST_PATH")"
+          TEAM_ID="$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$PLIST_PATH")"
+          if [ -z "$PROFILE_UUID" ] || [ -z "$PROFILE_NAME" ] || [ -z "$TEAM_ID" ]; then
+            echo "::error::Failed to read UUID, Name, or TeamIdentifier from provisioning profile."
+            exit 1
+          fi
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$IOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+          cp "$PROFILE_PATH" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+
+          {
+            echo "IOS_DEVELOPMENT_TEAM=$TEAM_ID"
+            echo "IOS_PROVISIONING_PROFILE_NAME=$PROFILE_NAME"
+            echo "IOS_PROVISIONING_PROFILE_UUID=$PROFILE_UUID"
+            echo "IOS_KEYCHAIN_PATH=$KEYCHAIN_PATH"
+          } >> "$GITHUB_ENV"
+
+      - name: Prebuild iOS project
+        working-directory: mobile
+        run: npx expo prebuild --clean --platform ios --no-install
+
+      - name: Install CocoaPods
+        working-directory: mobile/ios
+        run: LANG=en_US.UTF-8 pod install
+
+      - name: Archive and export signed IPA
+        if: needs.prepare.outputs.signed == 'true'
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          ARCHIVE_PATH="$RUNNER_TEMP/PairBasket.xcarchive"
+          EXPORT_PATH="$RUNNER_TEMP/export"
+          EXPORT_PLIST="$RUNNER_TEMP/ExportOptions.plist"
+
+          xcodebuild archive \
+            -workspace mobile/ios/PairBasket.xcworkspace \
+            -scheme PairBasket \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$ARCHIVE_PATH"
+
+          rm -f "$EXPORT_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :method string app-store-connect" "$EXPORT_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :signingStyle string manual" "$EXPORT_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :signingCertificate string Apple Distribution" "$EXPORT_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :teamID string $IOS_DEVELOPMENT_TEAM" "$EXPORT_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" "$EXPORT_PLIST"
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:com.emptytea.pairbasket string $IOS_PROVISIONING_PROFILE_NAME" "$EXPORT_PLIST"
+
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE_PATH" \
+            -exportPath "$EXPORT_PATH" \
+            -exportOptionsPlist "$EXPORT_PLIST"
+
+          mkdir -p "$RUNNER_TEMP/dist"
+          cp "$EXPORT_PATH/PairBasket.ipa" "$RUNNER_TEMP/dist/pairbasket-${VERSION}-ios.ipa"
+
+      - name: Archive unsigned IPA
+        if: needs.prepare.outputs.signed != 'true'
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
+        run: |
+          ARCHIVE_PATH="$RUNNER_TEMP/PairBasket.xcarchive"
+          PAYLOAD_DIR="$RUNNER_TEMP/unsigned-ipa/Payload"
+
+          xcodebuild archive \
+            -workspace mobile/ios/PairBasket.xcworkspace \
+            -scheme PairBasket \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$ARCHIVE_PATH" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+          mkdir -p "$PAYLOAD_DIR" "$RUNNER_TEMP/dist"
+          cp -R "$ARCHIVE_PATH/Products/Applications/PairBasket.app" "$PAYLOAD_DIR/PairBasket.app"
+          ditto -c -k --sequesterRsrc --keepParent "$PAYLOAD_DIR" "$RUNNER_TEMP/dist/pairbasket-${VERSION}-build${BUILD_NUMBER}-ios-unsigned.ipa"
+
+      - name: Clean up Apple signing assets
+        if: always()
+        run: |
+          if [ -n "${IOS_KEYCHAIN_PATH:-}" ]; then
+            security delete-keychain "$IOS_KEYCHAIN_PATH" || true
+          fi
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/profile.plist"
+          if [ -n "${IOS_PROVISIONING_PROFILE_UUID:-}" ]; then
+            rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/${IOS_PROVISIONING_PROFILE_UUID}.mobileprovision"
+            rm -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/${IOS_PROVISIONING_PROFILE_UUID}.mobileprovision"
+          fi
+
+      - name: Upload iOS build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-build
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+
+  release:
+    name: Create GitHub Release
+    needs: [prepare, android, ios]
+    if: startsWith(github.ref, 'refs/tags/mobile-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download Android build artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: android-build
+          path: ${{ runner.temp }}/android-build
+
+      - name: Stage release assets and checksums
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/release-assets"
+          APK_FILE="pairbasket-${VERSION}-android.apk"
+          cp "$RUNNER_TEMP/android-build/$APK_FILE" "$RUNNER_TEMP/release-assets/$APK_FILE"
+          (
+            cd "$RUNNER_TEMP/release-assets"
+            sha256sum "$APK_FILE" > SHA256SUMS.txt
+          )
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          NOTES="$(printf '%s\n\n%s' \
+            "Signed Android APK and SHA-256 checksums are attached below." \
+            "Store binaries (\`pairbasket-${VERSION}-android.aab\` for Google Play and \`pairbasket-${VERSION}-ios.ipa\` for App Store Connect / TestFlight) are available in the [workflow run artifacts](${RUN_URL}).")"
+
+          ARGS=(
+            "$TAG"
+            "$RUNNER_TEMP/release-assets/pairbasket-${VERSION}-android.apk"
+            "$RUNNER_TEMP/release-assets/SHA256SUMS.txt"
+            --title "PairBasket Mobile v${VERSION}"
+            --generate-notes
+            --notes "$NOTES"
+          )
+          if [ "$PRERELEASE" = "true" ]; then
+            ARGS+=(--prerelease)
+          fi
+
+          gh release create "${ARGS[@]}"

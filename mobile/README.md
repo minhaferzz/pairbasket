@@ -94,3 +94,42 @@ npx expo run:ios                   # or run:android; needs Xcode / Android Studi
 - The simulator has no camera: use Type a code.
 - To reach a server on your Mac, use `http://localhost:<port>` from the iOS simulator or
   `http://10.0.2.2:<port>` from the Android emulator.
+
+## Release builds
+
+[`.github/workflows/mobile-build.yml`](../.github/workflows/mobile-build.yml) builds signed Android (`.apk`, `.aab`) and iOS (`.ipa`) binaries directly on GitHub Actions using `expo prebuild`, Gradle, and Xcode.
+
+### Triggering a build
+
+- **Release tag (`mobile-v*`):**
+  ```bash
+  git tag mobile-v1.0.0
+  git push origin mobile-v1.0.0
+  ```
+  Builds both Android and iOS signed with repository secrets, uploads `.apk`, `.aab`, and `.ipa` as workflow artifacts, and creates a GitHub Release with `pairbasket-<version>-android.apk` and `SHA256SUMS.txt`. Tags with a `-prerelease` suffix (e.g. `mobile-v1.0.0-rc.1`) mark the GitHub Release as a pre-release while keeping a valid `X.Y.Z` store version.
+- **Manual dispatch:** In **Actions › Mobile Build › Run workflow**, choose `all`, `android`, or `ios`, optionally override the build number, and uncheck **Sign release builds with repository secrets** (`sign: false`) to run an unsigned verification build without secrets.
+
+### Required GitHub Secrets
+
+Encode binary files as single-line base64 before pasting into **Settings › Secrets and variables › Actions**:
+
+```bash
+base64 -i <file> | tr -d '\n'
+```
+
+| Secret | Platform | Description |
+| --- | --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Android | Base64-encoded release `.jks` / `.keystore` file |
+| `ANDROID_KEYSTORE_PASSWORD` | Android | Keystore password |
+| `ANDROID_KEY_ALIAS` | Android | Key alias inside the keystore |
+| `ANDROID_KEY_PASSWORD` | Android | Key password |
+| `IOS_CERTIFICATE_BASE64` | iOS | Base64-encoded `.p12` Apple Distribution certificate |
+| `IOS_CERTIFICATE_PASSWORD` | iOS | Password protecting the `.p12` file |
+| `IOS_PROVISIONING_PROFILE_BASE64` | iOS | Base64-encoded App Store `.mobileprovision` for `com.emptytea.pairbasket` |
+
+The iOS Team ID, profile UUID, and profile name are extracted automatically from the `.mobileprovision` file during the build.
+
+### Outputs
+
+- **GitHub Release (on `mobile-v*` tags):** `pairbasket-<version>-android.apk` and `SHA256SUMS.txt`.
+- **Workflow artifacts:** `android-build` (`pairbasket-<version>-android.apk` and `.aab`) and `ios-build` (`pairbasket-<version>-ios.ipa` ready for Google Play Console and App Store Connect / TestFlight).
