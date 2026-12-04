@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AddressSheet } from '@/components/AddressSheet';
 import { useLock } from '@/components/AppLock';
+import { Columns, capped, useColumnsWidth } from '@/components/Layout';
 import { Button, Row, Section } from '@/components/ui';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import type { ThemePreference } from '@/lib/storage';
@@ -51,6 +52,7 @@ export default function SettingsScreen() {
   const { preference, setPreference } = useTheme();
   const [lockBusy, setLockBusy] = useState(false);
   const biometricName = Platform.OS === 'ios' ? 'Face ID' : 'fingerprint or face unlock';
+  const pageWidth = useColumnsWidth();
 
   const toggleLock = async (on: boolean) => {
     setLockBusy(true);
@@ -77,171 +79,189 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
       {/* Automatic insets keep the end of the list clear of the floating iOS 26 tab bar. */}
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[styles.content, capped(pageWidth)]}>
         <Text style={styles.title} accessibilityRole="header">
           Settings
         </Text>
 
-        <Section title="General" footer="Matter devices only. The code itself is never sent.">
-          <View style={styles.themeRow}>
-            <Text style={styles.themeLabel}>Theme</Text>
-            <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Theme">
-              {(['system', 'light', 'dark'] as ThemePreference[]).map((p) => (
-                <Pressable
-                  key={p}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: preference === p }}
-                  onPress={() => setPreference(p)}
-                  style={[styles.segment, preference === p && styles.segmentOn]}>
-                  <Text style={[styles.segmentText, preference === p && styles.segmentTextOn]}>
-                    {p === 'system' ? 'System' : p === 'light' ? 'Light' : 'Dark'}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-          <Row label="Look up maker and model" last>
-            <Switch
-              trackColor={{ false: colors.switchOff, true: colors.accent }}
-              thumbColor="#ffffff"
-              value={phoneLookup}
-              onValueChange={(v) => void setPhoneLookup(v)}
-              accessibilityLabel="Look up maker and model"
-              accessibilityHint="For new Matter devices, from the CSA’s public product list"
-            />
-          </Row>
-        </Section>
-
-        <Section title="Data">
-          <Row label="Areas" value={String(snapshot.areas.length)} onPress={() => router.push('/lists/areas')} />
-          <Row
-            label="Categories"
-            value={String(snapshot.categories.length)}
-            onPress={() => router.push('/lists/categories')}
-          />
-          <Row label="Tags" value={String(snapshot.tags.length)} onPress={() => router.push('/lists/tags')} />
-          <Row
-            label="Backups"
-            value={mode === 'server' && !revoked && backupCount !== null ? String(backupCount) : undefined}
-            onPress={() => router.push('/backups')}
-          />
-          <Row label="Trash" value={String(snapshot.trashCount)} onPress={() => router.push('/trash')} last />
-        </Section>
-
-        {mode === 'local' ? (
-          <Section
-            title="Server"
-            footer="Optional. If you run PairBasket on your own server, connect it to sync this phone’s codes with it and the web app.">
-            <View style={styles.status}>
-              <View style={{ flex: 1, gap: 3 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <View style={[styles.dot, { backgroundColor: colors.green }]} />
-                  <Text style={styles.statusText}>On this phone</Text>
+        {/* Two columns on a tablet: the app and its data on the left; the server, the lock and
+            About on the right. A phone shows the same sections in the same order, one column. */}
+        <Columns
+          gap={GAP}
+          left={
+            <>
+              <Section title="General" footer="Matter devices only. The code itself is never sent.">
+                <View style={styles.themeRow}>
+                  <Text style={styles.themeLabel}>Theme</Text>
+                  <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel="Theme">
+                    {(['system', 'light', 'dark'] as ThemePreference[]).map((p) => (
+                      <Pressable
+                        key={p}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: preference === p }}
+                        onPress={() => setPreference(p)}
+                        style={[styles.segment, preference === p && styles.segmentOn]}>
+                        <Text style={[styles.segmentText, preference === p && styles.segmentTextOn]}>
+                          {p === 'system' ? 'System' : p === 'light' ? 'Light' : 'Dark'}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
                 </View>
-                <Text style={styles.sub}>Your codes are saved on this phone only.</Text>
-              </View>
-            </View>
-            <Row label="Connect a server" onPress={() => router.push('/connect')} last />
-          </Section>
-        ) : (
-          <Section title="Connection">
-            <View style={styles.status}>
-              <View style={{ flex: 1, gap: 3 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <View style={[styles.dot, { backgroundColor: route && !revoked ? colors.green : colors.amber }]} />
-                  <Text style={styles.statusText}>
-                    {revoked
-                      ? 'Disconnected'
-                      : !route
-                        ? online === false
-                          ? 'Can’t reach PairBasket'
-                          : 'Not connected'
-                        : route.name === 'home'
-                          ? 'Connected at home'
-                          : 'Connected away from home'}
-                  </Text>
-                </View>
-                <Text style={styles.sub} numberOfLines={4}>
-                  {revoked
-                    ? `This phone was disconnected in the web app. Your codes are safe here${
-                        pendingChanges ? ', and changes made since will sync once it’s connected again' : ''
-                      }.`
-                    : lastSyncError && !syncing
-                      ? lastSyncError
-                      : `Synced ${when(lastSyncedAt)}`}
-                </Text>
-              </View>
-              {revoked ? (
-                <Button
-                  title="Connect again"
-                  tone="primary"
-                  style={styles.syncButton}
-                  onPress={() => router.push('/connect')}
+                <Row label="Look up maker and model" last>
+                  <Switch
+                    trackColor={{ false: colors.switchOff, true: colors.accent }}
+                    thumbColor="#ffffff"
+                    value={phoneLookup}
+                    onValueChange={(v) => void setPhoneLookup(v)}
+                    accessibilityLabel="Look up maker and model"
+                    accessibilityHint="For new Matter devices, from the CSA’s public product list"
+                  />
+                </Row>
+              </Section>
+
+              <Section title="Data">
+                <Row label="Areas" value={String(snapshot.areas.length)} onPress={() => router.push('/lists/areas')} />
+                <Row
+                  label="Categories"
+                  value={String(snapshot.categories.length)}
+                  onPress={() => router.push('/lists/categories')}
                 />
+                <Row label="Tags" value={String(snapshot.tags.length)} onPress={() => router.push('/lists/tags')} />
+                <Row
+                  label="Backups"
+                  value={mode === 'server' && !revoked && backupCount !== null ? String(backupCount) : undefined}
+                  onPress={() => router.push('/backups')}
+                />
+                <Row label="Trash" value={String(snapshot.trashCount)} onPress={() => router.push('/trash')} last />
+              </Section>
+            </>
+          }
+          right={
+            <>
+              {mode === 'local' ? (
+                <Section
+                  title="Server"
+                  footer="Optional. If you run PairBasket on your own server, connect it to sync this phone’s codes with it and the web app.">
+                  <View style={styles.status}>
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <View style={[styles.dot, { backgroundColor: colors.green }]} />
+                        <Text style={styles.statusText}>On this phone</Text>
+                      </View>
+                      <Text style={styles.sub}>Your codes are saved on this phone only.</Text>
+                    </View>
+                  </View>
+                  <Row label="Connect a server" onPress={() => router.push('/connect')} last />
+                </Section>
               ) : (
-                <Button
-                  title={syncing ? 'Syncing' : 'Sync now'}
-                  busy={syncing}
-                  disabled={syncing}
-                  style={styles.syncButton}
-                  onPress={() => void sync()}
-                />
+                <Section title="Connection">
+                  <View style={styles.status}>
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <View
+                          style={[styles.dot, { backgroundColor: route && !revoked ? colors.green : colors.amber }]}
+                        />
+                        <Text style={styles.statusText}>
+                          {revoked
+                            ? 'Disconnected'
+                            : !route
+                              ? online === false
+                                ? 'Can’t reach PairBasket'
+                                : 'Not connected'
+                              : route.name === 'home'
+                                ? 'Connected at home'
+                                : 'Connected away from home'}
+                        </Text>
+                      </View>
+                      <Text style={styles.sub} numberOfLines={4}>
+                        {revoked
+                          ? `This phone was disconnected in the web app. Your codes are safe here${
+                              pendingChanges ? ', and changes made since will sync once it’s connected again' : ''
+                            }.`
+                          : lastSyncError && !syncing
+                            ? lastSyncError
+                            : `Synced ${when(lastSyncedAt)}`}
+                      </Text>
+                    </View>
+                    {revoked ? (
+                      <Button
+                        title="Connect again"
+                        tone="primary"
+                        style={styles.syncButton}
+                        onPress={() => router.push('/connect')}
+                      />
+                    ) : (
+                      <Button
+                        title={syncing ? 'Syncing' : 'Sync now'}
+                        busy={syncing}
+                        disabled={syncing}
+                        style={styles.syncButton}
+                        onPress={() => void sync()}
+                      />
+                    )}
+                  </View>
+                  <Row
+                    label="Home address"
+                    value={connection?.serverUrl.replace(/^https?:\/\//, '')}
+                    onPress={() => setEditing('home')}
+                  />
+                  <Row
+                    label="Away address"
+                    value={connection?.awayUrl ? connection.awayUrl.replace(/^https?:\/\//, '') : 'Add'}
+                    onPress={() => setEditing('away')}
+                  />
+                  {pendingChanges ? <Row label="Changes waiting to sync" value={String(pendingChanges)} /> : null}
+                  <Row
+                    label="Open web app"
+                    onPress={() => void WebBrowser.openBrowserAsync(route?.url ?? connection?.serverUrl ?? '')}
+                  />
+                  <Row label="Stop syncing" destructive onPress={confirmDisconnect} last />
+                </Section>
               )}
-            </View>
-            <Row
-              label="Home address"
-              value={connection?.serverUrl.replace(/^https?:\/\//, '')}
-              onPress={() => setEditing('home')}
-            />
-            <Row
-              label="Away address"
-              value={connection?.awayUrl ? connection.awayUrl.replace(/^https?:\/\//, '') : 'Add'}
-              onPress={() => setEditing('away')}
-            />
-            {pendingChanges ? <Row label="Changes waiting to sync" value={String(pendingChanges)} /> : null}
-            <Row
-              label="Open web app"
-              onPress={() => void WebBrowser.openBrowserAsync(route?.url ?? connection?.serverUrl ?? '')}
-            />
-            <Row label="Stop syncing" destructive onPress={confirmDisconnect} last />
-          </Section>
-        )}
 
-        <Section
-          title="Security"
-          footer={mode === 'server' ? 'Your key is kept in the phone’s secure storage.' : undefined}>
-          <Row label={`Require ${Platform.OS === 'ios' ? 'Face ID' : 'unlock'}`} last>
-            <Switch
-              trackColor={{ false: colors.switchOff, true: colors.accent }}
-              thumbColor="#ffffff"
-              value={prefs.requireBiometrics}
-              disabled={lockBusy}
-              onValueChange={(v) => void toggleLock(v)}
-              accessibilityLabel={`Require ${biometricName}`}
-            />
-          </Row>
-        </Section>
-
-        <AddressSheet
-          kind={editing ?? 'away'}
-          visible={editing !== null}
-          initial={(editing === 'home' ? connection?.serverUrl : connection?.awayUrl) ?? ''}
-          onClose={() => setEditing(null)}
-          onSave={(url) => setAddress(editing ?? 'away', url)}
+              <Section
+                title="Security"
+                footer={mode === 'server' ? 'Your key is kept in the phone’s secure storage.' : undefined}>
+                <Row label={`Require ${Platform.OS === 'ios' ? 'Face ID' : 'unlock'}`} last>
+                  <Switch
+                    trackColor={{ false: colors.switchOff, true: colors.accent }}
+                    thumbColor="#ffffff"
+                    value={prefs.requireBiometrics}
+                    disabled={lockBusy}
+                    onValueChange={(v) => void toggleLock(v)}
+                    accessibilityLabel={`Require ${biometricName}`}
+                  />
+                </Row>
+              </Section>
+              <Section title="About" footer="PairBasket is free and open source, under the Apache License 2.0.">
+                <Row label="Version" value={Constants.expoConfig?.version ?? ''} />
+                <Row label="Source code" onPress={() => void WebBrowser.openBrowserAsync(SOURCE_URL)} />
+                <Row label="Open source licenses" onPress={() => router.push('/licenses')} last />
+              </Section>
+            </>
+          }
         />
-        <Section title="About" footer="PairBasket is free and open source, under the Apache License 2.0.">
-          <Row label="Version" value={Constants.expoConfig?.version ?? ''} />
-          <Row label="Source code" onPress={() => void WebBrowser.openBrowserAsync(SOURCE_URL)} />
-          <Row label="Open source licenses" onPress={() => router.push('/licenses')} last />
-        </Section>
       </ScrollView>
+      <AddressSheet
+        kind={editing ?? 'away'}
+        visible={editing !== null}
+        initial={(editing === 'home' ? connection?.serverUrl : connection?.awayUrl) ?? ''}
+        onClose={() => setEditing(null)}
+        onSave={(url) => setAddress(editing ?? 'away', url)}
+      />
     </SafeAreaView>
   );
 }
 
+/** The space between sections (and between the two columns on a tablet). */
+const GAP = 22;
+
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-    content: { padding: 16, gap: 22, paddingBottom: 48 },
+    content: { padding: 16, gap: GAP, paddingBottom: 48 },
     title: { fontSize: 34, fontWeight: '700', color: colors.text },
     status: {
       flexDirection: 'row',

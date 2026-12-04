@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FormScroll } from '@/components/FormScroll';
 import { BrandMark } from '@/components/BrandMark';
+import { readable } from '@/components/Layout';
 import { Scanner } from '@/components/Scanner';
 import { Button } from '@/components/ui';
 import { NetworkError, normalizeServerUrl, parseConnectionLink, parseConnectionQr, type Connection } from '@/lib/api';
@@ -179,7 +180,7 @@ export default function ConnectScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-      <FormScroll contentContainerStyle={styles.content}>
+      <FormScroll contentContainerStyle={[styles.content, readable]}>
         <View style={styles.hero}>
           <View style={styles.icon}>
             <BrandMark size={48} color="#ffffff" />

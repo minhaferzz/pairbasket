@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextIn
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { KEYBOARD_GAP } from '@/components/FormScroll';
+import { readable } from '@/components/Layout';
 import { Button } from '@/components/ui';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault, type ListKind } from '@/vault';
@@ -170,7 +171,7 @@ export default function ListScreen() {
           contentInsetAdjustmentBehavior="automatic"
           data={items}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, readable]}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={header}
           ListEmptyComponent={<Text style={styles.note}>No {copy.title.toLowerCase()} yet.</Text>}

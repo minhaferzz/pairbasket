@@ -8,6 +8,7 @@ import { FormScroll } from '@/components/FormScroll';
 import { CodeLabel } from '@/components/CodeLabel';
 import { DeviceForm, EMPTY_VALUES, fieldsFromValues, type FormValues } from '@/components/DeviceForm';
 import { type Colors, useStyles, useTheme } from '@/theme';
+import { readable } from '@/components/Layout';
 import { HeaderButton } from '@/components/ui';
 import { useVault } from '@/vault';
 
@@ -84,7 +85,7 @@ export default function NewDeviceScreen() {
             ),
         }}
       />
-      <FormScroll contentContainerStyle={styles.content}>
+      <FormScroll contentContainerStyle={[styles.content, readable]}>
         {code ? <CodeLabel code={code} /> : <Text style={styles.error}>This code couldn’t be read.</Text>}
         {params.photo ? (
           <View style={styles.photoCard}>

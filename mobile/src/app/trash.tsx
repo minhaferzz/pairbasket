@@ -4,6 +4,7 @@ import { RotateCcw, Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
+import { readable } from '@/components/Layout';
 import { Button, HeaderButton, ProtocolChip } from '@/components/ui';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
@@ -181,7 +182,7 @@ export default function TrashScreen() {
         <FlatList
           data={items ?? []}
           keyExtractor={(d) => d.id}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, readable]}
           ListHeaderComponent={header}
           ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
           refreshControl={

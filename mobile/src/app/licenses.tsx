@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, ExternalLink } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Platform, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
+import { readable } from '@/components/Layout';
 import notices from '@/generated/licenses.json';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
 
@@ -58,7 +59,7 @@ export default function LicensesScreen() {
       contentInsetAdjustmentBehavior="automatic"
       sections={sections}
       keyExtractor={(item) => item.key}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, readable]}
       stickySectionHeadersEnabled={false}
       initialNumToRender={30}
       ListHeaderComponent={

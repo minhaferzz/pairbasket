@@ -10,10 +10,22 @@ import {
   Trash2,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, BackHandler, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  BackHandler,
+  Pressable,
+  RefreshControl,
+  SectionList,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DeviceCard, cardFromDevice, type CardData } from '@/components/DeviceCard';
 import { FilterSheet } from '@/components/FilterSheet';
+import { capped, readable, useAndroidTablet } from '@/components/Layout';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Button, HeaderButton } from '@/components/ui';
 import {
@@ -27,6 +39,7 @@ import {
   type Criteria,
   type SortBy,
 } from '@/lib/filters';
+import { GRID_GAP, PAGE_WIDTH, gridColumns, toRows } from '@/lib/layout';
 import { onIncompleteReview } from '@/lib/scanSeveral';
 import { idsParam, onSelectionEnded } from '@/lib/selection';
 import { type Colors, useStyles, useTheme } from '@/theme';
@@ -34,11 +47,24 @@ import { FirstRun } from '@/components/FirstRun';
 import { useSyncStatus, useVault } from '@/vault';
 
 type Item = { key: string; data: CardData; open: () => void; longPress?: () => void; selected?: boolean };
+/** One line of the list: a single card on a phone, up to three side by side on a tablet. */
+type Line = { key: string; items: Item[] };
+
+/** The list's padding on each side, inside its width. */
+const SIDE = 16;
 
 export default function DevicesScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const router = useRouter();
+  // Cards side by side on a tablet: as many as fit the list's width (at most PAGE_WIDTH).
+  const { width } = useWindowDimensions();
+  const columns = gridColumns(Math.min(width, PAGE_WIDTH) - SIDE * 2);
+  // With the rail on an Android tablet there's no tab bar below, so the screen runs to the
+  // bottom edge: the list's end and the selection bar keep clear of the gesture handle.
+  const rail = useAndroidTablet();
+  const insets = useSafeAreaInsets();
+  const bottomInset = rail ? insets.bottom : 0;
   const { snapshot, sync, bulkDelete, restoreDevices } = useVault();
   const { syncing, lastSyncError } = useSyncStatus();
   const [criteria, setCriteria] = useState<Criteria>(NO_CRITERIA);
@@ -164,9 +190,13 @@ export default function DevicesScreen() {
       out.push({ title: null, data: visible.map(toItem) });
     }
     // No sections at all, so SectionList shows its empty state ("No devices yet" or "Nothing matches").
-    return out;
+    // Each section's cards are cut into lines of `columns`, so a tablet fills rows across.
+    return out.map((section) => ({
+      title: section.title,
+      data: toRows(section.data, columns).map((items): Line => ({ key: items.map((i) => i.key).join(' '), items })),
+    }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, sortBy, areaName, categoryName, selecting, selectedIds]);
+  }, [visible, sortBy, areaName, categoryName, selecting, selectedIds, columns]);
 
   const flipThrough = () => {
     const ids = visible.map((d) => d.id);
@@ -352,12 +382,36 @@ export default function DevicesScreen() {
         renderSectionHeader={({ section }) =>
           section.title ? <Text style={styles.sectionTitle}>{section.title}</Text> : null
         }
-        renderItem={({ item }) => (
-          <DeviceCard data={item.data} onPress={item.open} onLongPress={item.longPress} selected={item.selected} />
-        )}
-        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+        renderItem={({ item: line }) =>
+          columns === 1 ? (
+            <DeviceCard
+              data={line.items[0].data}
+              onPress={line.items[0].open}
+              onLongPress={line.items[0].longPress}
+              selected={line.items[0].selected}
+            />
+          ) : (
+            <View style={styles.line}>
+              {line.items.map((item) => (
+                <DeviceCard
+                  key={item.key}
+                  data={item.data}
+                  onPress={item.open}
+                  onLongPress={item.longPress}
+                  selected={item.selected}
+                  style={styles.cell}
+                />
+              ))}
+              {/* A short last line keeps its cards the same width as the lines above. */}
+              {Array.from({ length: columns - line.items.length }, (_, i) => (
+                <View key={i} style={styles.cell} />
+              ))}
+            </View>
+          )
+        }
+        ItemSeparatorComponent={() => <View style={{ height: GRID_GAP }} />}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, capped(PAGE_WIDTH), { paddingBottom: 32 + bottomInset }]}
         refreshControl={
           <RefreshControl refreshing={pulling} onRefresh={() => void pull()} tintColor={colors.textMuted} />
         }
@@ -374,8 +428,8 @@ export default function DevicesScreen() {
       {selecting ? (
         // In the layout below the list rather than floating over it, so it can't hide the last
         // device. The tab screen already ends above the tab bar, so no safe-area inset here:
-        // that would add the home indicator's space a second time.
-        <View style={styles.bar}>
+        // that would add the home indicator's space a second time (except beside the rail).
+        <View style={[styles.bar, { paddingBottom: bottomInset }]}>
           <View style={styles.barTop}>
             <Text style={styles.barCount} accessibilityLiveRegion="polite">
               {selected.length ? `${selected.length} selected` : 'Tap devices to select them'}
@@ -447,7 +501,10 @@ export default function DevicesScreen() {
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-    content: { paddingHorizontal: 16, paddingBottom: 32, gap: 0 },
+    content: { paddingHorizontal: SIDE, paddingBottom: 32, gap: 0 },
+    line: { flexDirection: 'row', gap: GRID_GAP },
+    // Cards in a line share its width, and stretch to the tallest one's height.
+    cell: { flex: 1, minWidth: 0 },
     header: { gap: 10, paddingTop: 8, paddingBottom: 8 },
     toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     filtersButton: {
@@ -491,11 +548,19 @@ const makeStyles = (colors: Colors) =>
       gap: 12,
     },
     // The count on the left; Select all and Clear together on the right.
-    barTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, minHeight: 24 },
+    // On a tablet the bar spans the screen, but what's in it stays a readable width, centred.
+    barTop: {
+      ...readable,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 16,
+      minHeight: 24,
+    },
     barLinks: { flexDirection: 'row', alignItems: 'center', gap: 20 },
     barCount: { color: colors.text, fontSize: 16, fontWeight: '600', flexShrink: 1 },
     barLink: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
     barMuted: { color: colors.textMuted, fontSize: 15 },
-    barActions: { flexDirection: 'row', gap: 10, paddingBottom: 12 },
+    barActions: { ...readable, flexDirection: 'row', gap: 10, paddingBottom: 12 },
     barButton: { flex: 1 },
   });

@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppLock } from '@/components/AppLock';
 import { BrandMark } from '@/components/BrandMark';
+import { readable } from '@/components/Layout';
 import { Button } from '@/components/ui';
 import { ThemeProvider, useTheme } from '@/theme';
 import { VaultProvider, useVault } from '@/vault';
@@ -103,7 +104,7 @@ function OpenError() {
   const { openError, retryOpen } = useVault();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView contentContainerStyle={errorStyles.content}>
+      <ScrollView contentContainerStyle={[errorStyles.content, readable]}>
         <View style={[errorStyles.icon, { backgroundColor: colors.accent }]}>
           <BrandMark size={44} color="#ffffff" />
         </View>

@@ -22,6 +22,10 @@ The first public release, in preparation.
   - sticker photos, shrunk to 1600 px before they're kept;
   - Trash, and backups through the share sheet;
   - an optional Face ID or fingerprint lock.
+  - tablet layouts on iPad and Android tablets: devices in a grid of two or three columns, Settings and each
+    device's page in two columns, forms and lists at a readable width, sheets as a card in the middle of the
+    screen, and on Android tablets a navigation rail down the side instead of the bottom tab bar. Phones keep their
+    single column.
 - **Sync** between the phone and the server, with a merge preview when connecting a phone that already has devices.
 - **Connect a phone:** the web app shows a one-time QR code that a phone trades for a key of its own. The code works
   once, for 10 minutes. On the phone itself, an **Open in the PairBasket app** link does the same. Each phone can be

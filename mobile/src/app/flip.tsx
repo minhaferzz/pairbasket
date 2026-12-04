@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CodeLabel, zwavePin } from '@/components/CodeLabel';
+import { readable } from '@/components/Layout';
 import { Chip } from '@/components/ui';
 import { type Colors, palettes } from '@/theme';
 import { useVault } from '@/vault';
@@ -211,7 +212,8 @@ const makeStyles = (colors: Colors) =>
       justifyContent: 'center',
     },
     copyText: { color: colors.text, fontWeight: '600', fontSize: 15 },
-    bar: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
+    // A readable width on a tablet, so the arrows stay within reach of the label above them.
+    bar: { ...readable, flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
     arrow: {
       width: 56,
       height: 54,
