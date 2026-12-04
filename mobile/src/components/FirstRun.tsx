@@ -3,6 +3,7 @@ import { Keyboard, QrCode } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BrandMark } from '@/components/BrandMark';
+import { readable } from '@/components/Layout';
 import { Button } from '@/components/ui';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
@@ -68,7 +69,8 @@ function Link({ label, onPress }: { label: string; onPress: () => void }) {
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-    wrap: { alignItems: 'center', paddingTop: 32, paddingHorizontal: 8, gap: 14 },
+    // Readable width: on a tablet the device list is much wider than the welcome should be.
+    wrap: { ...readable, alignItems: 'center', paddingTop: 32, paddingHorizontal: 8, gap: 14 },
     icon: {
       width: 72,
       height: 72,

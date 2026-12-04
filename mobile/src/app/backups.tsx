@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AlertCircle, Download, FileArchive, FileJson, FileSpreadsheet, Upload } from 'lucide-react-native';
 
+import { readable } from '@/components/Layout';
 import { Button } from '@/components/ui';
 import { NetworkError, type ServerSettings } from '@/lib/api';
 import { chooseBackupFile } from '@/lib/serverFiles';
@@ -184,7 +185,7 @@ export default function BackupsScreen() {
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, readable]}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}

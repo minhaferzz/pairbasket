@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FormScroll } from '@/components/FormScroll';
+import { readable } from '@/components/Layout';
 import { PickerSheet } from '@/components/PickerSheet';
 import { HeaderButton, Row, Section } from '@/components/ui';
 import type { BulkUpdateInput } from '@/lib/api';
@@ -99,7 +100,7 @@ export default function BulkEditScreen() {
             ),
         }}
       />
-      <FormScroll contentContainerStyle={styles.content}>
+      <FormScroll contentContainerStyle={[styles.content, readable]}>
         <Section footer="Only what you change is saved. Everything else stays as it is on each device.">
           <Row label="Area" value={label(areaId, snapshot.areas)} onPress={() => setPicker('area')} />
           <Row label="Category" value={label(categoryId, snapshot.categories)} onPress={() => setPicker('category')} />

@@ -1,6 +1,6 @@
 import { deviceTitle, getMissingFields, type Device, type Protocol } from '@pairbasket/shared';
 import { Check } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { type Colors, fixed, fonts, paperBadges, useStyles, useTheme } from '@/theme';
 
@@ -41,6 +41,7 @@ export function DeviceCard({
   onPress,
   onLongPress,
   selected,
+  style,
 }: {
   data: CardData;
   onPress: () => void;
@@ -48,6 +49,8 @@ export function DeviceCard({
   onLongPress?: () => void;
   /** Set only while selecting. */
   selected?: boolean;
+  /** For its place in a grid line (sharing the line's width and height). */
+  style?: StyleProp<ViewStyle>;
 }) {
   const selecting = selected !== undefined;
   const { colors } = useTheme();
@@ -67,7 +70,7 @@ export function DeviceCard({
       onLongPress={onLongPress}
       delayLongPress={400}
       android_ripple={{ color: colors.ripple }}
-      style={({ pressed }) => [styles.card, selected && styles.cardSelected, pressed && { opacity: 0.85 }]}>
+      style={({ pressed }) => [styles.card, selected && styles.cardSelected, pressed && { opacity: 0.85 }, style]}>
       <View style={styles.top}>
         {selecting ? (
           <View style={[styles.check, selected && styles.checkOn]}>
@@ -125,6 +128,9 @@ const makeStyles = (colors: Colors) =>
       padding: 14,
       gap: 12,
       overflow: 'hidden',
+      // A card stretched to a taller neighbour in the grid keeps its code at the bottom, in line
+      // with the neighbour's. A card at its own height has no space to share out.
+      justifyContent: 'space-between',
     },
     cardSelected: { borderColor: colors.accentBorder, backgroundColor: colors.accentTint },
     check: {

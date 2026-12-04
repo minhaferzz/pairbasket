@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { readable } from '@/components/Layout';
 import { HeaderButton, ProtocolBadge, Section } from '@/components/ui';
 import { endSelection, idsFromParam } from '@/lib/selection';
 import { type Colors, useStyles, useTheme } from '@/theme';
@@ -89,7 +90,7 @@ export default function MergeScreen() {
             ),
         }}
       />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, readable]}>
         <Text style={styles.intro}>
           For one device saved twice, like its Matter and HomeKit stickers scanned separately.
         </Text>

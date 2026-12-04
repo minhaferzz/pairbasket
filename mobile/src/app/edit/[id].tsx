@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'rea
 
 import { FormScroll } from '@/components/FormScroll';
 import { DeviceForm, fieldsFromValues, valuesFromDevice, type FormValues } from '@/components/DeviceForm';
+import { readable } from '@/components/Layout';
 import { Button, HeaderButton, ProtocolBadge, Section } from '@/components/ui';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
@@ -70,7 +71,7 @@ export default function EditDeviceScreen() {
             ),
         }}
       />
-      <FormScroll contentContainerStyle={styles.content}>
+      <FormScroll contentContainerStyle={[styles.content, readable]}>
         <Section title="Pairing codes" footer={kept.length === 1 ? 'A device keeps at least one code.' : undefined}>
           {kept.map((c, i) => (
             <View key={c.id} style={[styles.code, i < kept.length - 1 && styles.divider]}>

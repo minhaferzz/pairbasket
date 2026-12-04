@@ -2,6 +2,7 @@ import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'ex
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { panelInset } from '@/lib/layout';
 import { type Colors, fixed, palettes } from '@/theme';
 
 import { Button } from './ui';
@@ -24,7 +25,11 @@ export function Scanner({
 }: {
   onCode: (data: string) => Promise<void> | void;
   hint: string;
-  /** Shown over the bottom of the camera, such as the found-code sheet. */
+  /**
+   * Shown over the bottom of the camera, such as the found-code sheet. It's laid out in a box
+   * as tall as the camera and at most `PANEL_WIDTH` (plus margins) wide, centred: on a tablet
+   * the panel doesn't stretch across the whole screen.
+   */
   overlay?: ReactNode;
   /** How much of the bottom the overlay covers: the frame stays centred in the space above it. */
   overlayHeight?: number;
@@ -39,6 +44,9 @@ export function Scanner({
   const [room, setRoom] = useState(0);
   const frameSize = room ? Math.max(120, Math.min(230, room - 40)) : 230;
   const showHint = !room || room - frameSize >= 64;
+  // The camera's own width, not the window's: in an iPad form sheet the two differ.
+  const [width, setWidth] = useState(0);
+  const inset = panelInset(width);
   const busy = useRef(false);
   const lastData = useRef<{ data: string; at: number } | null>(null);
 
@@ -81,7 +89,7 @@ export function Scanner({
   }
 
   return (
-    <View style={styles.camera}>
+    <View style={styles.camera} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <CameraView
         style={StyleSheet.absoluteFill}
         facing="back"
@@ -118,7 +126,11 @@ export function Scanner({
           <Text style={[styles.controlText, torch && { color: fixed.ink }]}>Torch</Text>
         </Pressable>
       </View>
-      {overlay}
+      {overlay ? (
+        <View pointerEvents="box-none" style={[styles.overlay, { left: inset, right: inset }]}>
+          {overlay}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -126,6 +138,7 @@ export function Scanner({
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
     camera: { flex: 1, backgroundColor: '#000' },
+    overlay: { position: 'absolute', top: 0, bottom: 0 },
     permission: { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14 },
     permissionTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
     permissionText: { color: colors.textMuted, fontSize: 15, textAlign: 'center', lineHeight: 21 },

@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { CodeTray } from '@/components/CodeTray';
+import { Columns, capped, useColumnsWidth } from '@/components/Layout';
 import { LabelExport, type LabelExportHandle } from '@/components/LabelExport';
 import { PickerSheet } from '@/components/PickerSheet';
 import { StickerPhoto } from '@/components/StickerPhoto';
@@ -46,6 +47,7 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
   const maker = [device.manufacturer, device.model].filter(Boolean).join(' · ');
   const missing = device.status === 'retired' ? [] : getMissingFields(device);
   const protocols = [...new Set(device.codes.map((c) => c.protocol))];
+  const pageWidth = useColumnsWidth();
 
   const edit = () => {
     router.push({ pathname: '/edit/[id]', params: { id: device.id } });
@@ -109,7 +111,9 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
           ),
         }}
       />
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[styles.content, capped(pageWidth)]}>
         <View style={{ gap: 6 }}>
           <View style={styles.chips}>
             {protocols.map((p) => (
@@ -128,21 +132,29 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
           {maker ? <Text style={styles.muted}>{maker}</Text> : null}
         </View>
 
-        <CodeTray
-          codes={device.codes}
-          onShow={setShown}
-          below={(code) => <TechnicalDetails code={code} device={device} />}
+        {/* On a tablet, the codes on the left and the sticker photo and notes beside them. */}
+        <Columns
+          gap={GAP}
+          left={
+            <CodeTray
+              codes={device.codes}
+              onShow={setShown}
+              below={(code) => <TechnicalDetails code={code} device={device} />}
+            />
+          }
+          right={
+            <>
+              <StickerPhoto deviceId={device.id} title={title} />
+              {device.locationDetail || device.notes ? (
+                <View style={styles.notesCard}>
+                  <Text style={styles.notesTitle}>Location & reset notes</Text>
+                  {device.locationDetail ? <Text style={styles.notesText}>{device.locationDetail}</Text> : null}
+                  {device.notes ? <Text style={[styles.notesText, styles.notesMuted]}>{device.notes}</Text> : null}
+                </View>
+              ) : null}
+            </>
+          }
         />
-
-        <StickerPhoto deviceId={device.id} title={title} />
-
-        {device.locationDetail || device.notes ? (
-          <View style={styles.notesCard}>
-            <Text style={styles.notesTitle}>Location & reset notes</Text>
-            {device.locationDetail ? <Text style={styles.notesText}>{device.locationDetail}</Text> : null}
-            {device.notes ? <Text style={[styles.notesText, styles.notesMuted]}>{device.notes}</Text> : null}
-          </View>
-        ) : null}
       </ScrollView>
       {shown ? <LabelExport ref={exporter} code={shown} title={title} /> : null}
       <PickerSheet
@@ -210,9 +222,12 @@ function TechnicalDetails({ code, device }: { code: Device['codes'][number]; dev
   );
 }
 
+/** The space between the page's parts (and between its two columns on a tablet). */
+const GAP = 18;
+
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
-    content: { padding: 16, gap: 18, paddingBottom: 40 },
+    content: { padding: 16, gap: GAP, paddingBottom: 40 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     title: { fontSize: 28, fontWeight: '700', color: colors.text },
     muted: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
