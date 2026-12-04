@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AddressSheet } from '@/components/AddressSheet';
@@ -49,18 +49,18 @@ export default function SettingsScreen() {
     }, [mode, revoked, listBackups])
   );
   const [editing, setEditing] = useState<'home' | 'away' | null>(null);
-  const { prefs, setRequireBiometrics } = useLock();
+  const { prefs, setRequireBiometrics, unlockNames } = useLock();
   const { preference, setPreference } = useTheme();
   const [lockBusy, setLockBusy] = useState(false);
-  const biometricName = Platform.OS === 'ios' ? 'Face ID' : 'fingerprint or face unlock';
   const pageWidth = useColumnsWidth();
 
   const toggleLock = async (on: boolean) => {
     setLockBusy(true);
-    const ok = await setRequireBiometrics(on);
+    const result = await setRequireBiometrics(on);
     setLockBusy(false);
-    if (!ok && on)
-      Alert.alert('Couldn’t turn on the lock', `Set up ${biometricName} or a passcode on this ${here()} first.`);
+    // Cancelling the check just leaves the lock off; only a missing lock needs explaining.
+    if (result === 'no-lock')
+      Alert.alert('Couldn’t turn on the lock', `Set up ${unlockNames.setUp} on this ${here()} first.`);
   };
 
   const confirmDisconnect = () =>
@@ -226,14 +226,14 @@ export default function SettingsScreen() {
               <Section
                 title="Security"
                 footer={mode === 'server' ? `Your key is kept in the ${here()}’s secure storage.` : undefined}>
-                <Row label={`Require ${Platform.OS === 'ios' ? 'Face ID' : 'unlock'}`} last>
+                <Row label={unlockNames.label} last>
                   <Switch
                     trackColor={{ false: colors.switchOff, true: colors.accent }}
                     thumbColor="#ffffff"
                     value={prefs.requireBiometrics}
                     disabled={lockBusy}
                     onValueChange={(v) => void toggleLock(v)}
-                    accessibilityLabel={`Require ${biometricName}`}
+                    accessibilityLabel={unlockNames.label}
                   />
                 </Row>
               </Section>

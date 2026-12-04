@@ -1,8 +1,9 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { loadPrefs, savePrefs, type Prefs } from '@/lib/storage';
+import { unlockName, type UnlockName } from '@/lib/unlock';
 import { type Colors, useStyles } from '@/theme';
 
 import { BrandMark } from './BrandMark';
@@ -13,8 +14,13 @@ const RELOCK_AFTER_MS = 60_000;
 
 interface LockContextValue {
   prefs: Prefs;
-  /** Turns the lock on (after a successful check, so nobody locks themselves out) or off. */
-  setRequireBiometrics: (on: boolean) => Promise<boolean>;
+  /**
+   * Turns the lock on (after a successful check, so nobody locks themselves out) or off.
+   * `'no-lock'`: this phone or tablet has no lock to use; `'cancelled'`: the check didn't pass.
+   */
+  setRequireBiometrics: (on: boolean) => Promise<'done' | 'no-lock' | 'cancelled'>;
+  /** What the lock is called on this phone or tablet ("Require Face ID", "Require Touch ID"…). */
+  unlockNames: UnlockName;
 }
 
 const LockContext = createContext<LockContextValue | null>(null);
@@ -35,7 +41,7 @@ async function authenticate(prompt: string): Promise<boolean> {
 }
 
 /**
- * Covers the app with a lock screen when "Require Face ID" (or fingerprint) is on: at launch
+ * Covers the app with a lock screen when "Require Face ID" (Touch ID, passcode, unlock) is on: at launch
  * and after a minute in the background. The codes are the keys to someone's home.
  *
  * Whether or not the lock is on, the app is also covered while it isn't in front, so the app
@@ -44,6 +50,7 @@ async function authenticate(prompt: string): Promise<boolean> {
 export function AppLock({ children }: { children: ReactNode }) {
   const styles = useStyles(makeStyles);
   const [prefs, setPrefs] = useState<Prefs | null>(null);
+  const [unlockNames, setUnlockNames] = useState(() => unlockName(Platform.OS, []));
   const [locked, setLocked] = useState(false);
   // Not in front: switching apps (iOS snapshots the screen here) or in the background.
   const [away, setAway] = useState(AppState.currentState !== 'active');
@@ -64,10 +71,15 @@ export function AppLock({ children }: { children: ReactNode }) {
   }, [unlock]);
 
   useEffect(() => {
-    void loadPrefs().then((p) => {
-      setPrefs(p);
-      if (p.requireBiometrics) lock();
-    });
+    // What this device unlocks with is read with the prefs, so Settings never shows a
+    // placeholder name first.
+    void Promise.all([loadPrefs(), LocalAuthentication.supportedAuthenticationTypesAsync().catch(() => [])]).then(
+      ([p, types]) => {
+        setUnlockNames(unlockName(Platform.OS, types));
+        setPrefs(p);
+        if (p.requireBiometrics) lock();
+      }
+    );
   }, [lock]);
 
   useEffect(() => {
@@ -84,17 +96,22 @@ export function AppLock({ children }: { children: ReactNode }) {
 
   const setRequireBiometrics = useCallback(async (on: boolean) => {
     if (on) {
-      const ready = (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync());
-      if (!ready || !(await authenticate('Turn on the lock'))) return false;
+      // Any lock will do: Face ID, Touch ID, a fingerprint, or just a passcode (an iPad without
+      // either, or a phone with only a PIN). Unlocking falls back to the passcode anyway.
+      const ready =
+        (await LocalAuthentication.getEnrolledLevelAsync().catch(() => LocalAuthentication.SecurityLevel.NONE)) !==
+        LocalAuthentication.SecurityLevel.NONE;
+      if (!ready) return 'no-lock' as const;
+      if (!(await authenticate('Turn on the lock'))) return 'cancelled' as const;
     }
     setPrefs(await savePrefs({ requireBiometrics: on }));
-    return true;
+    return 'done' as const;
   }, []);
 
   if (!prefs) return null;
 
   return (
-    <LockContext.Provider value={{ prefs, setRequireBiometrics }}>
+    <LockContext.Provider value={{ prefs, setRequireBiometrics, unlockNames }}>
       {/* While locked, screen readers can't reach what's underneath (TalkBack ignores
           accessibilityViewIsModal, so the content is hidden from both explicitly). */}
       <View

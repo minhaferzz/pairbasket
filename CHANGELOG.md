@@ -21,7 +21,7 @@ The first public release, in preparation.
   - Flip through;
   - sticker photos, shrunk to 1600 px before they're kept;
   - Trash, and backups through the share sheet;
-  - an optional Face ID or fingerprint lock.
+  - an optional lock with Face ID, Touch ID, a fingerprint or the passcode.
   - tablet layouts on iPad and Android tablets: devices in a grid of two or three columns, Settings and each
     device's page in two columns, forms and lists at a readable width, sheets as a card in the middle of the
     screen, and on Android tablets a navigation rail down the side instead of the bottom tab bar. Phones keep their
