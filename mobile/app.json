@@ -108,7 +108,8 @@
           "microphonePermission": false
         }
       ],
-      "./plugins/withPrivateRecents"
+      "./plugins/withPrivateRecents",
+      "./plugins/withReleaseSigning"
     ],
     "experiments": {
       "typedRoutes": true,
