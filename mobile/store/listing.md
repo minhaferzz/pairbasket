@@ -57,7 +57,7 @@ PRIVATE BY DESIGN
 • Your codes never leave your phone or tablet, unless you connect your own server.
 • To fill in a Matter device's maker and model, only its maker and product numbers are looked up in the CSA's public product list. You can turn this off.
 • Your server key is kept in secure storage on your phone or tablet, and only sent to a server that first proves it already holds it.
-• Optional Face ID or fingerprint lock.
+• Optional lock with Face ID, Touch ID, a fingerprint or your passcode.
 • Save a backup or a spreadsheet of your codes to Files or a cloud drive, and restore from a backup.
 
 PairBasket is free and open source (Apache 2.0): github.com/minhaferzz/pairbasket
