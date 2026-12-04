@@ -14,6 +14,7 @@ export default function DevicesLayout() {
         headerLargeTitleStyle: { color: colors.text },
         contentStyle: { backgroundColor: colors.background },
         headerUserInterfaceStyle: scheme,
+        statusBarStyle: scheme === 'dark' ? 'light' : 'dark',
       }}>
       <Stack.Screen name="index" options={{ title: 'Devices', headerLargeTitleEnabled: true }} />
       <Stack.Screen name="[id]" options={{ title: '', headerBackTitle: 'Devices' }} />

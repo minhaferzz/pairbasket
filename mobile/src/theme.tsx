@@ -1,6 +1,6 @@
 import type { Protocol } from '@pairbasket/shared';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Platform, useColorScheme } from 'react-native';
+import { Appearance, Platform, useColorScheme } from 'react-native';
 
 import { loadPrefs, savePrefs, type ThemePreference } from '@/lib/storage';
 
@@ -183,6 +183,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void loadPrefs().then((p) => setPref(p.theme));
   }, []);
+
+  // Light or Dark in Settings applies to the whole app, not just its own colors: the status
+  // bar, alerts, menus and the keyboard follow it too. Without this, iOS draws the status bar
+  // for the phone's own appearance (dark text on a dark screen with Dark here and Light there).
+  useEffect(() => {
+    Appearance.setColorScheme(preference === 'system' ? 'auto' : preference);
+  }, [preference]);
 
   const setPreference = useCallback((p: ThemePreference) => {
     setPref(p);

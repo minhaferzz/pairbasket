@@ -82,6 +82,9 @@ export default function ConnectScreen() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const router = useRouter();
+  // Back to where the app was. A connection link that started the app opens this screen with
+  // nothing behind it, and back would do nothing: go to the devices instead.
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/devices'));
   const { prepareConnect, connect, cancelConnect, snapshot, connection: current } = useVault();
   const { revoked } = useSyncStatus();
   // A phone disconnected in the web app can connect again; one that's connected can't.
@@ -124,7 +127,7 @@ export default function ConnectScreen() {
     try {
       pending.current = null;
       await connect(next);
-      router.back();
+      close();
     } catch (err) {
       setError(explain(err));
     } finally {
@@ -140,7 +143,7 @@ export default function ConnectScreen() {
       const next = await prepareConnect(c);
       if (!next.merge) {
         await connect(next);
-        router.back();
+        close();
         return;
       }
       pending.current = next;
@@ -254,7 +257,7 @@ export default function ConnectScreen() {
             <Pressable
               accessibilityRole="button"
               disabled={busy}
-              onPress={() => router.back()}
+              onPress={close}
               style={{ alignSelf: 'center', padding: 8 }}>
               <Text style={{ color: colors.accentText, fontSize: 16 }}>Not now</Text>
             </Pressable>
@@ -311,10 +314,7 @@ export default function ConnectScreen() {
                 Your {here()} will ask to find devices on your local network. Allow it so the app can reach your server.
               </Text>
             ) : null}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.back()}
-              style={{ alignSelf: 'center', padding: 8 }}>
+            <Pressable accessibilityRole="button" onPress={close} style={{ alignSelf: 'center', padding: 8 }}>
               <Text style={{ color: colors.accentText, fontSize: 16 }}>Not now</Text>
             </Pressable>
           </View>
