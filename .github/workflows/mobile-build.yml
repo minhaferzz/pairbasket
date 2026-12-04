@@ -286,21 +286,35 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.build_ios == 'true'
     runs-on: macos-latest
+    outputs:
+      signed: ${{ steps.signing.outputs.signed }}
 
     steps:
-      - name: Verify iOS signing secrets
-        if: needs.prepare.outputs.signed == 'true'
+      - name: Resolve iOS signing
+        id: signing
         env:
+          REQUESTED_SIGNED: ${{ needs.prepare.outputs.signed }}
           IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
           IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
         run: |
+          if [ "$REQUESTED_SIGNED" != "true" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           missing=()
           [ -n "$IOS_CERTIFICATE_BASE64" ] || missing+=(IOS_CERTIFICATE_BASE64)
           [ -n "$IOS_CERTIFICATE_PASSWORD" ] || missing+=(IOS_CERTIFICATE_PASSWORD)
           [ -n "$IOS_PROVISIONING_PROFILE_BASE64" ] || missing+=(IOS_PROVISIONING_PROFILE_BASE64)
-          if [ "${#missing[@]}" -gt 0 ]; then
-            echo "::error::Missing required iOS signing secrets: ${missing[*]}. See mobile/README.md."
+
+          if [ "${#missing[@]}" -eq 0 ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          elif [ "${#missing[@]}" -eq 3 ]; then
+            echo "::notice::iOS signing secrets are not configured; building an unsigned IPA."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Incomplete iOS signing secrets; missing: ${missing[*]}. Set all three or leave all unset. See mobile/README.md."
             exit 1
           fi
 
@@ -350,7 +364,7 @@ jobs:
           '
 
       - name: Install Apple signing certificate and provisioning profile
-        if: needs.prepare.outputs.signed == 'true'
+        if: steps.signing.outputs.signed == 'true'
         env:
           IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
@@ -406,7 +420,7 @@ jobs:
         run: LANG=en_US.UTF-8 pod install
 
       - name: Archive and export signed IPA
-        if: needs.prepare.outputs.signed == 'true'
+        if: steps.signing.outputs.signed == 'true'
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
@@ -438,8 +452,9 @@ jobs:
           cp "$EXPORT_PATH/PairBasket.ipa" "$RUNNER_TEMP/dist/pairbasket-${VERSION}-ios.ipa"
 
       - name: Archive unsigned IPA
-        if: needs.prepare.outputs.signed != 'true'
+        if: steps.signing.outputs.signed != 'true'
         env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
           VERSION: ${{ needs.prepare.outputs.version }}
           BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
         run: |
@@ -458,7 +473,12 @@ jobs:
 
           mkdir -p "$PAYLOAD_DIR" "$RUNNER_TEMP/dist"
           cp -R "$ARCHIVE_PATH/Products/Applications/PairBasket.app" "$PAYLOAD_DIR/PairBasket.app"
-          ditto -c -k --sequesterRsrc --keepParent "$PAYLOAD_DIR" "$RUNNER_TEMP/dist/pairbasket-${VERSION}-build${BUILD_NUMBER}-ios-unsigned.ipa"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            IPA_NAME="pairbasket-${VERSION}-ios-unsigned.ipa"
+          else
+            IPA_NAME="pairbasket-${VERSION}-build${BUILD_NUMBER}-ios-unsigned.ipa"
+          fi
+          ditto -c -k --sequesterRsrc --keepParent "$PAYLOAD_DIR" "$RUNNER_TEMP/dist/$IPA_NAME"
 
       - name: Clean up Apple signing assets
         if: always()
@@ -494,16 +514,28 @@ jobs:
           name: android-build
           path: ${{ runner.temp }}/android-build
 
+      - name: Download iOS build artifact
+        if: needs.ios.outputs.signed != 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: ios-build
+          path: ${{ runner.temp }}/ios-build
+
       - name: Stage release assets and checksums
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
+          IOS_SIGNED: ${{ needs.ios.outputs.signed }}
         run: |
           mkdir -p "$RUNNER_TEMP/release-assets"
           APK_FILE="pairbasket-${VERSION}-android.apk"
           cp "$RUNNER_TEMP/android-build/$APK_FILE" "$RUNNER_TEMP/release-assets/$APK_FILE"
+          if [ "$IOS_SIGNED" != "true" ]; then
+            IPA_FILE="pairbasket-${VERSION}-ios-unsigned.ipa"
+            cp "$RUNNER_TEMP/ios-build/$IPA_FILE" "$RUNNER_TEMP/release-assets/$IPA_FILE"
+          fi
           (
             cd "$RUNNER_TEMP/release-assets"
-            sha256sum "$APK_FILE" > SHA256SUMS.txt
+            sha256sum * > SHA256SUMS.txt
           )
 
       - name: Publish GitHub Release
@@ -512,15 +544,27 @@ jobs:
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.prepare.outputs.version }}
           PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          IOS_SIGNED: ${{ needs.ios.outputs.signed }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          NOTES="$(printf '%s\n\n%s' \
-            "Signed Android APK and SHA-256 checksums are attached below." \
-            "Store binaries (\`pairbasket-${VERSION}-android.aab\` for Google Play and \`pairbasket-${VERSION}-ios.ipa\` for App Store Connect / TestFlight) are available in the [workflow run artifacts](${RUN_URL}).")"
+          if [ "$IOS_SIGNED" = "true" ]; then
+            NOTES="$(printf '%s\n\n%s' \
+              "Signed Android APK and SHA-256 checksums are attached below." \
+              "Store binaries (\`pairbasket-${VERSION}-android.aab\` for Google Play and \`pairbasket-${VERSION}-ios.ipa\` for App Store Connect / TestFlight) are available in the [workflow run artifacts](${RUN_URL}).")"
+          else
+            NOTES="$(printf '%s\n\n%s' \
+              "Signed Android APK, unsigned iOS IPA (for sideloading with AltStore, SideStore, or TrollStore), and SHA-256 checksums are attached below." \
+              "The Google Play bundle (\`pairbasket-${VERSION}-android.aab\`) is available in the [workflow run artifacts](${RUN_URL}).")"
+          fi
 
           ARGS=(
             "$TAG"
             "$RUNNER_TEMP/release-assets/pairbasket-${VERSION}-android.apk"
+          )
+          if [ "$IOS_SIGNED" != "true" ]; then
+            ARGS+=("$RUNNER_TEMP/release-assets/pairbasket-${VERSION}-ios-unsigned.ipa")
+          fi
+          ARGS+=(
             "$RUNNER_TEMP/release-assets/SHA256SUMS.txt"
             --title "PairBasket Mobile v${VERSION}"
             --generate-notes

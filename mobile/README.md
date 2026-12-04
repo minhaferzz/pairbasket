@@ -106,7 +106,7 @@ npx expo run:ios                   # or run:android; needs Xcode / Android Studi
   git tag mobile-v1.0.0
   git push origin mobile-v1.0.0
   ```
-  Builds both Android and iOS signed with repository secrets, uploads `.apk`, `.aab`, and `.ipa` as workflow artifacts, and creates a GitHub Release with `pairbasket-<version>-android.apk` and `SHA256SUMS.txt`. Tags with a `-prerelease` suffix (e.g. `mobile-v1.0.0-rc.1`) mark the GitHub Release as a pre-release while keeping a valid `X.Y.Z` store version.
+  Signs Android with repository secrets (`pairbasket-<version>-android.apk` and `.aab`). If the three iOS signing secrets are configured, iOS exports a signed App Store `.ipa` to workflow artifacts; if all three are unset, iOS automatically falls back to an unsigned `pairbasket-<version>-ios-unsigned.ipa` attached to the GitHub Release for sideloading (AltStore / SideStore / TrollStore). Tags with a `-prerelease` suffix (e.g. `mobile-v1.0.0-rc.1`) mark the GitHub Release as a pre-release while keeping a valid `X.Y.Z` store version.
 - **Manual dispatch:** In **Actions › Mobile Build › Run workflow**, choose `all`, `android`, or `ios`, optionally override the build number, and uncheck **Sign release builds with repository secrets** (`sign: false`) to run an unsigned verification build without secrets.
 
 ### Required GitHub Secrets
@@ -122,14 +122,14 @@ base64 -i <file> | tr -d '\n'
 | `ANDROID_KEYSTORE_BASE64` | Android | Base64-encoded release `.jks` / `.keystore` file |
 | `ANDROID_KEYSTORE_PASSWORD` | Android | Keystore password |
 | `ANDROID_KEY_ALIAS` | Android | Key alias inside the keystore |
-| `ANDROID_KEY_PASSWORD` | Android | Key password |
-| `IOS_CERTIFICATE_BASE64` | iOS | Base64-encoded `.p12` Apple Distribution certificate |
-| `IOS_CERTIFICATE_PASSWORD` | iOS | Password protecting the `.p12` file |
-| `IOS_PROVISIONING_PROFILE_BASE64` | iOS | Base64-encoded App Store `.mobileprovision` for `com.emptytea.pairbasket` |
+| `ANDROID_KEY_PASSWORD` | Android | Key password (same as keystore password for PKCS12) |
+| `IOS_CERTIFICATE_BASE64` | iOS (optional) | Base64-encoded `.p12` Apple Distribution certificate |
+| `IOS_CERTIFICATE_PASSWORD` | iOS (optional) | Password protecting the `.p12` file |
+| `IOS_PROVISIONING_PROFILE_BASE64` | iOS (optional) | Base64-encoded App Store `.mobileprovision` for `com.emptytea.pairbasket` |
 
-The iOS Team ID, profile UUID, and profile name are extracted automatically from the `.mobileprovision` file during the build.
+The iOS secrets are optional until you enroll in the Apple Developer Program—adding all three automatically switches `mobile-v*` builds to signed App Store `.ipa` exports with no workflow changes. When set, the Team ID, profile UUID, and profile name are extracted automatically from the `.mobileprovision` file during the build.
 
 ### Outputs
 
-- **GitHub Release (on `mobile-v*` tags):** `pairbasket-<version>-android.apk` and `SHA256SUMS.txt`.
-- **Workflow artifacts:** `android-build` (`pairbasket-<version>-android.apk` and `.aab`) and `ios-build` (`pairbasket-<version>-ios.ipa` ready for Google Play Console and App Store Connect / TestFlight).
+- **GitHub Release (on `mobile-v*` tags):** `pairbasket-<version>-android.apk`, `SHA256SUMS.txt`, and `pairbasket-<version>-ios-unsigned.ipa` (when iOS signing secrets are unset).
+- **Workflow artifacts:** `android-build` (`pairbasket-<version>-android.apk` and `.aab`) and `ios-build` (signed `pairbasket-<version>-ios.ipa` or unsigned `.ipa`).
