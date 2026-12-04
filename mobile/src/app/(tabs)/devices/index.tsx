@@ -21,10 +21,11 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DeviceCard, cardFromDevice, type CardData } from '@/components/DeviceCard';
 import { FilterSheet } from '@/components/FilterSheet';
-import { capped, readable } from '@/components/Layout';
+import { capped, readable, useAndroidTablet } from '@/components/Layout';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Button, HeaderButton } from '@/components/ui';
 import {
@@ -59,6 +60,11 @@ export default function DevicesScreen() {
   // Cards side by side on a tablet: as many as fit the list's width (at most PAGE_WIDTH).
   const { width } = useWindowDimensions();
   const columns = gridColumns(Math.min(width, PAGE_WIDTH) - SIDE * 2);
+  // With the rail on an Android tablet there's no tab bar below, so the screen runs to the
+  // bottom edge: the list's end and the selection bar keep clear of the gesture handle.
+  const rail = useAndroidTablet();
+  const insets = useSafeAreaInsets();
+  const bottomInset = rail ? insets.bottom : 0;
   const { snapshot, sync, bulkDelete, restoreDevices } = useVault();
   const { syncing, lastSyncError } = useSyncStatus();
   const [criteria, setCriteria] = useState<Criteria>(NO_CRITERIA);
@@ -405,7 +411,7 @@ export default function DevicesScreen() {
         }
         ItemSeparatorComponent={() => <View style={{ height: GRID_GAP }} />}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={[styles.content, capped(PAGE_WIDTH)]}
+        contentContainerStyle={[styles.content, capped(PAGE_WIDTH), { paddingBottom: 32 + bottomInset }]}
         refreshControl={
           <RefreshControl refreshing={pulling} onRefresh={() => void pull()} tintColor={colors.textMuted} />
         }
@@ -422,8 +428,8 @@ export default function DevicesScreen() {
       {selecting ? (
         // In the layout below the list rather than floating over it, so it can't hide the last
         // device. The tab screen already ends above the tab bar, so no safe-area inset here:
-        // that would add the home indicator's space a second time.
-        <View style={styles.bar}>
+        // that would add the home indicator's space a second time (except beside the rail).
+        <View style={[styles.bar, { paddingBottom: bottomInset }]}>
           <View style={styles.barTop}>
             <Text style={styles.barCount} accessibilityLiveRegion="polite">
               {selected.length ? `${selected.length} selected` : 'Tap devices to select them'}

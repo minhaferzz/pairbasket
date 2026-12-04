@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
 
 import { PAGE_WIDTH, READABLE_WIDTH, TWO_COLUMNS, WIDE } from '@/lib/layout';
 
@@ -19,6 +19,18 @@ export const readable = capped(READABLE_WIDTH);
 /** True on a tablet (or any window at least `WIDE` across), in either orientation. */
 export function useWide(): boolean {
   return useWindowDimensions().width >= WIDE;
+}
+
+/**
+ * True on an Android tablet: the screen's shorter side is at least `WIDE`, so the answer doesn't
+ * change when it turns (which would swap the tab navigator and lose each tab's state). These get
+ * a navigation rail down the side instead of the bottom bar, as Material asks for on large
+ * screens: Expo Router's native Android tabs can only sit at the bottom, where a landscape
+ * tablet has the least room to spare. An iPad's native tabs already sit at the top.
+ */
+export function useAndroidTablet(): boolean {
+  const { width, height } = useWindowDimensions();
+  return Platform.OS === 'android' && Math.min(width, height) >= WIDE;
 }
 
 /** True when the window has room for Settings and a device's page in two columns. */
