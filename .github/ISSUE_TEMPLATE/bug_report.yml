@@ -32,8 +32,8 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Open Settings › Phones
-        2. Click Connect a phone
+        1. Open Settings › Mobile app
+        2. Click Connect the app
         3. …
   - type: input
     id: version

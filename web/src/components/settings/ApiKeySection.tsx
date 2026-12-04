@@ -26,7 +26,7 @@ export function ApiKeySection({ banner }: { banner: Banner }) {
       !(await confirm({
         title: 'Rotate the API key?',
         message:
-          'Scripts using it stop working until given the new one, and every browser is signed out. Connected phones and tablets keep working.',
+          'Scripts using it stop working until given the new one, and every browser is signed out. The mobile app keeps working.',
         confirmLabel: 'Rotate key',
         destructive: true,
       }))

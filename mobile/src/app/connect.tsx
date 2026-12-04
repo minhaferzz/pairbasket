@@ -61,10 +61,10 @@ function reviewRows(
 
 function explain(err: unknown): string {
   if (err instanceof ApiClientError && err.code === 'PAIRING_EXPIRED') {
-    return 'That QR has expired or was already used. In the web app, Settings › Phones and tablets › Connect a phone or tablet shows a new one.';
+    return 'That QR has expired or was already used. In the web app, Settings › Mobile app › Connect the app shows a new one.';
   }
   if (err instanceof ApiClientError && err.status === 401) {
-    return 'PairBasket didn’t accept that key. In the web app, Settings › Phones and tablets › Connect a phone or tablet shows a new QR.';
+    return 'PairBasket didn’t accept that key. In the web app, Settings › Mobile app › Connect the app shows a new QR.';
   }
   if (err instanceof NetworkError) {
     return Platform.OS === 'ios'
@@ -88,7 +88,7 @@ export default function ConnectScreen() {
   const connection = revoked ? null : current;
   // Devices saved on this phone before connecting: they're merged with the server's.
   const onPhone = snapshot.devices.length;
-  // Opened from a pairbasket://connect link (the web app's Connect a phone, on this phone).
+  // Opened from a pairbasket://connect link (the web app's Connect the app, on this phone or tablet).
   const params = useLocalSearchParams<{ server?: string; code?: string }>();
   const fromLink = params.server !== undefined || params.code !== undefined;
   const linked = useMemo(
@@ -158,14 +158,12 @@ export default function ConnectScreen() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }}>
         <Scanner
-          hint="Scan the QR from Connect a phone or tablet in the web app’s Settings"
+          hint="Scan the QR from Connect the app in the web app’s Settings"
           paused={busy}
           onCode={async (data) => {
             const c = parseConnectionQr(data);
             if (!c) {
-              setError(
-                'That isn’t the connection QR. In the web app, open Settings › Phones and tablets › Connect a phone or tablet.'
-              );
+              setError('That isn’t the connection QR. In the web app, open Settings › Mobile app › Connect the app.');
               return;
             }
             await attempt(c).catch(() => undefined);
@@ -248,8 +246,8 @@ export default function ConnectScreen() {
             ) : (
               <View style={styles.card}>
                 <Text style={styles.cardText}>
-                  That link isn’t a PairBasket connection link. In the web app, open Settings › Phones and tablets ›
-                  Connect a phone or tablet for a new one.
+                  That link isn’t a PairBasket connection link. In the web app, open Settings › Mobile app › Connect the
+                  app for a new one.
                 </Text>
               </View>
             )}
@@ -299,7 +297,7 @@ export default function ConnectScreen() {
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Where’s the QR?</Text>
               <Text style={styles.cardText}>
-                Open PairBasket in a browser, then Settings › Phones and tablets › Connect a phone or tablet.
+                Open PairBasket in a browser, then Settings › Mobile app › Connect the app.
               </Text>
             </View>
             {onPhone > 0 && !revoked ? (

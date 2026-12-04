@@ -122,7 +122,7 @@ export function registerAuthRoutes(app: App, ctx: RouteContext, credentialFailur
       if (tokenId) {
         const hash = deviceTokens.secretHash(tokenId);
         if (!hash) {
-          return c.json(jsonError('KEY_REVOKED', 'This phone or tablet’s key was revoked. Connect it again.'), 404);
+          return c.json(jsonError('KEY_REVOKED', 'This app’s key was revoked. Connect it again.'), 404);
         }
         return c.json({ proof: serverProof(hash, nonce) }, 200);
       }
@@ -184,7 +184,7 @@ export function registerAuthRoutes(app: App, ctx: RouteContext, credentialFailur
       path: '/api/v1/auth/devices/{id}',
       tags: ['System'],
       summary: 'Rename a phone',
-      description: 'The name shown in Settings › Phones and tablets. It is only a label: the key is unchanged.',
+      description: 'The name shown in Settings › Mobile app. It is only a label: the key is unchanged.',
       request: {
         params: IdParams,
         body: { content: { 'application/json': { schema: z.object({ name: PhoneNameSchema }) } } },
@@ -234,7 +234,7 @@ export function registerAuthRoutes(app: App, ctx: RouteContext, credentialFailur
       tags: ['System'],
       summary: 'Make a one-time code to connect a phone',
       description:
-        'For the QR in Settings › Phones and tablets. A phone or tablet can trade the `code` for a key of its own (POST /api/v1/auth/devices) once, before `expiresAt`; it opens nothing else.',
+        'For the QR in Settings › Mobile app. The mobile app can trade the `code` for a key of its own (POST /api/v1/auth/devices) once, before `expiresAt`; it opens nothing else.',
       responses: {
         201: jsonResponse('The pairing code', PairingCodeResponseSchema),
         403: errorResponse('Called with a phone key'),

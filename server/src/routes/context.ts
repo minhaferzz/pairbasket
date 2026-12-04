@@ -39,4 +39,4 @@ export type App = OpenAPIHono;
 export const phoneKeyIdOf = (c: Context): string | undefined => c.get('phoneKeyId');
 export const fromPhoneKey = (c: Context) => phoneKeyIdOf(c) !== undefined;
 export const phoneKeyForbidden = () =>
-  jsonError('FORBIDDEN', 'Phone keys are managed in the web app, in Settings › Phones and tablets.');
+  jsonError('FORBIDDEN', 'Phone keys are managed in the web app, in Settings › Mobile app.');

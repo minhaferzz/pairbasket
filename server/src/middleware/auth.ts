@@ -315,7 +315,7 @@ export function createAuthMiddleware(options: {
             error: {
               code: 'PAIRING_EXPIRED',
               message:
-                'That QR has expired or was already used. Show a new one in the web app, in Settings › Phones and tablets.',
+                'That QR has expired or was already used. Show a new one in the web app, in Settings › Mobile app.',
             },
           },
           401
@@ -335,7 +335,7 @@ export function createAuthMiddleware(options: {
               error: {
                 code: 'KEY_REVOKED',
                 message:
-                  'This phone or tablet was disconnected from PairBasket (its key was revoked in Settings). Connect it again.',
+                  'This app was disconnected from PairBasket (its key was revoked in Settings). Connect it again.',
               },
             },
             401

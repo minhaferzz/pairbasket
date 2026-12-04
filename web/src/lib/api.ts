@@ -222,7 +222,7 @@ export const api = {
   runBackupNow: () => request<BackupLogItem>('/api/v1/backups/now', { method: 'POST' }),
 
   getSettings: (signal?: AbortSignal) => request<SettingsResponse>('/api/v1/settings', { signal }),
-  /** A one-time code for the Connect a phone QR: traded once for a phone key, within minutes. */
+  /** A one-time code for the Connect the app QR: traded once for a phone key, within minutes. */
   createPairing: () => request<PairingCodeResponse>('/api/v1/auth/pairing', { method: 'POST' }),
   /**
    * Ends a pairing code before it's used (the QR was cancelled or closed). `keepalive` lets it

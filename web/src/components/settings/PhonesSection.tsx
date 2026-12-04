@@ -14,7 +14,7 @@ import { useDisconnectPhone, useRenamePhone } from '../../lib/mutations.js';
 import { usePhoneKeys } from '../../lib/queries.js';
 
 /**
- * Settings › Phones and tablets: those with a key of their own, Connect a phone or tablet (a one-time QR, or on
+ * Settings › Mobile app: copies of the app with a key of their own, Connect the app (a one-time QR, or on
  * a phone itself a link that opens the app), Rename (two of the same model connect as
  * "iPhone 15" and "iPhone 15 (2)") and Disconnect.
  */
@@ -67,11 +67,11 @@ export function PhonesSection({ banner }: { banner: Banner }) {
           <div className="min-w-0 flex-1 basis-56">
             <div className="font-semibold text-sm flex items-center gap-1.5">
               <Smartphone className="w-4 h-4 text-brand-500" />
-              Your phones and tablets
+              Connected
             </div>
             <div className="text-muted">
-              To add one, click <strong>Connect a phone or tablet</strong> and scan the QR in the app, under Settings ›
-              Connect a server.
+              To add a phone or tablet, click <strong>Connect the app</strong> and scan the QR in the app, under
+              Settings › Connect a server.
             </div>
           </div>
           {!pairing.code && (
@@ -82,14 +82,14 @@ export function PhonesSection({ banner }: { banner: Banner }) {
               size="sm"
               className="shrink-0">
               <Smartphone className="w-3.5 h-3.5" />
-              <span>Connect a phone or tablet</span>
+              <span>Connect the app</span>
             </Button>
           )}
         </div>
 
         {pairing.expired && !pairing.code && (
           <div className="text-amber-700 dark:text-amber-400">
-            That QR expired. Click <strong>Connect a phone or tablet</strong> for a new one.
+            That QR expired. Click <strong>Connect the app</strong> for a new one.
           </div>
         )}
 
@@ -127,7 +127,7 @@ export function PhonesSection({ banner }: { banner: Banner }) {
           {phonesQuery.isPending ? (
             <div className="text-muted">Loading…</div>
           ) : !phones || phones.length === 0 ? (
-            <div className="text-muted">No phones or tablets connected yet.</div>
+            <div className="text-muted">Nothing connected yet.</div>
           ) : (
             <ul className="divide-y divide-line">
               {phones.map((phone) => {

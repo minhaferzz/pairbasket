@@ -27,12 +27,12 @@ The first public release, in preparation.
     screen, and on Android tablets a navigation rail down the side instead of the bottom tab bar. Phones keep their
     single column.
   - messages name what the app runs on: "this iPhone", "this iPad", "this phone" or "this tablet". The web app's
-    Settings › Phones is now **Phones and tablets**.
+    Settings › Phones is now **Mobile app**.
 - **Sync** between the phone and the server, with a merge preview when connecting a phone that already has devices.
-- **Connect a phone or tablet:** the web app shows a one-time QR code that a phone trades for a key of its own. The code works
+- **Connect the app:** the web app shows a one-time QR code that a phone trades for a key of its own. The code works
   once, for 10 minutes. On the phone itself, an **Open in the PairBasket app** link does the same. Each phone can be
   disconnected on its own, and a disconnected phone can **Connect again** without losing changes made meanwhile.
-  Phones and tablets can be renamed in Settings › Phones and tablets, and a second phone of the same model connects as, say,
+  Phones and tablets can be renamed in Settings › Mobile app, and a second phone of the same model connects as, say,
   "iPhone 15 (2)".
 - **Home and away addresses:** the app checks both at once and prefers home, so it needs no Wi-Fi name or location
   permission.
