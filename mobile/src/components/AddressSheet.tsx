@@ -6,6 +6,7 @@ import type { AddressCheck } from '@/vault';
 
 import { Sheet } from './Sheet';
 import { Button } from './ui';
+import { here } from '@/lib/hardware';
 
 const COPY = {
   home: {
@@ -31,7 +32,7 @@ const RESULT: Record<Exclude<AddressCheck, 'removed'>, { text: string; good: boo
     good: false,
   },
   revoked: {
-    text: 'Saved. PairBasket answered there, but this phone was disconnected in the web app: choose Connect again in Settings.',
+    text: `Saved. PairBasket answered there, but this ${here()} was disconnected in the web app: choose Connect again in Settings.`,
     good: false,
   },
   unrecognized: {

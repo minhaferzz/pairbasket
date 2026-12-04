@@ -6,7 +6,7 @@ import { lists, usePhoneKeys } from '../lib/queries.js';
 import { useLatest } from './useLatest.js';
 
 /**
- * Connect a phone: a one-time pairing code, shown as a QR until a phone uses it. While it's up,
+ * Connect the app: a one-time pairing code, shown as a QR until a phone or tablet uses it. While it's up,
  * the phones list is read every 2 s for the one that connects, and the QR is dropped when it
  * runs out. The code is ended on the server when the QR goes away unused (cancelled, the
  * component that shows it unmounted when Phones is left, the tab closed), so it stops working

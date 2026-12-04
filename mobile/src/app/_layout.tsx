@@ -1,8 +1,9 @@
+import * as DeviceInfo from 'expo-device';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationTheme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,10 +11,19 @@ import { AppLock } from '@/components/AppLock';
 import { BrandMark } from '@/components/BrandMark';
 import { readable } from '@/components/Layout';
 import { Button } from '@/components/ui';
+import { hardwareFor, here, setHardware } from '@/lib/hardware';
 import { ThemeProvider, useTheme } from '@/theme';
 import { VaultProvider, useVault } from '@/vault';
 
 void SplashScreen.preventAutoHideAsync();
+
+// Messages say "this iPhone", "this iPad", "this phone" or "this tablet" (see lib/hardware).
+setHardware(
+  hardwareFor(
+    Platform.OS,
+    Platform.OS === 'ios' ? Platform.isPad : DeviceInfo.deviceType === DeviceInfo.DeviceType.TABLET
+  )
+);
 
 /** Native headers, tab bars and the status bar follow the app's theme. */
 function NavigationChrome({ children }: { children: ReactNode }) {
@@ -112,7 +122,7 @@ function OpenError() {
           PairBasket couldn’t open your codes
         </Text>
         <Text style={[errorStyles.body, { color: colors.textMuted }]}>
-          They’re still on this phone. Try again; if it keeps happening, restart the phone, or report it with the
+          They’re still on this {here()}. Try again; if it keeps happening, restart the {here()}, or report it with the
           details below.
         </Text>
         <Button title="Try again" tone="primary" onPress={retryOpen} style={{ alignSelf: 'stretch' }} />

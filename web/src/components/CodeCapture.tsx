@@ -282,7 +282,7 @@ export function CodeCapture({
       if (!result) {
         onStatus(null);
         onError(
-          'No QR code found in this photo. Hold the phone closer to the sticker (fill about a third of the frame) with even lighting, or type the code.'
+          'No QR code found in this photo. Hold the camera closer to the sticker (fill about a third of the frame) with even lighting, or type the code.'
         );
         return;
       }
@@ -553,7 +553,7 @@ export function CodeCapture({
               {switchPort && (
                 // Opening the vault over HTTPS from the start makes every switch unnecessary.
                 <p data-testid="https-bookmark-tip" className="text-[11px] text-muted">
-                  Tip: bookmark <span className="font-mono break-all">{httpsHome(switchPort)}</span> once this phone
+                  Tip: bookmark <span className="font-mono break-all">{httpsHome(switchPort)}</span> once this browser
                   trusts it, and you won't see this step again.
                 </p>
               )}

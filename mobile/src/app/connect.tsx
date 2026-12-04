@@ -13,6 +13,7 @@ import { Button } from '@/components/ui';
 import { NetworkError, normalizeServerUrl, parseConnectionLink, parseConnectionQr, type Connection } from '@/lib/api';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { useSyncStatus, useVault, type ConnectPlan } from '@/vault';
+import { here } from '@/lib/hardware';
 
 type ReviewTone = 'accent' | 'amber';
 
@@ -45,14 +46,14 @@ function reviewRows(
       key: 'server',
       Icon: Download,
       count: toPhone,
-      label: devices(toPhone, 'comes to this phone', 'come to this phone'),
+      label: devices(toPhone, `comes to this ${here()}`, `come to this ${here()}`),
       tone: 'accent' as const,
     },
     {
       key: 'refused',
       Icon: CircleAlert,
       count: merge.refused,
-      label: devices(merge.refused, 'stays on this phone only', 'stay on this phone only'),
+      label: devices(merge.refused, `stays on this ${here()} only`, `stay on this ${here()} only`),
       tone: 'amber' as const,
     },
   ].filter((row) => row.count > 0);
@@ -60,15 +61,15 @@ function reviewRows(
 
 function explain(err: unknown): string {
   if (err instanceof ApiClientError && err.code === 'PAIRING_EXPIRED') {
-    return 'That QR has expired or was already used. In the web app, Settings › Phones › Connect a phone shows a new one.';
+    return 'That QR has expired or was already used. In the web app, Settings › Mobile app › Connect the app shows a new one.';
   }
   if (err instanceof ApiClientError && err.status === 401) {
-    return 'PairBasket didn’t accept that key. In the web app, Settings › Phones › Connect a phone shows a new QR.';
+    return 'PairBasket didn’t accept that key. In the web app, Settings › Mobile app › Connect the app shows a new QR.';
   }
   if (err instanceof NetworkError) {
     return Platform.OS === 'ios'
-      ? 'Couldn’t reach PairBasket. Check the phone is on your home Wi-Fi, and that PairBasket is allowed under Settings › Privacy & Security › Local Network.'
-      : 'Couldn’t reach PairBasket. Check the phone is on your home Wi-Fi and the address is right.';
+      ? `Couldn’t reach PairBasket. Check the ${here()} is on your home Wi-Fi, and that PairBasket is allowed under Settings › Privacy & Security › Local Network.`
+      : `Couldn’t reach PairBasket. Check the ${here()} is on your home Wi-Fi and the address is right.`;
   }
   return err instanceof Error ? err.message : 'Couldn’t connect.';
 }
@@ -87,7 +88,7 @@ export default function ConnectScreen() {
   const connection = revoked ? null : current;
   // Devices saved on this phone before connecting: they're merged with the server's.
   const onPhone = snapshot.devices.length;
-  // Opened from a pairbasket://connect link (the web app's Connect a phone, on this phone).
+  // Opened from a pairbasket://connect link (the web app's Connect the app, on this phone or tablet).
   const params = useLocalSearchParams<{ server?: string; code?: string }>();
   const fromLink = params.server !== undefined || params.code !== undefined;
   const linked = useMemo(
@@ -157,12 +158,12 @@ export default function ConnectScreen() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }}>
         <Scanner
-          hint="Scan the QR from Connect a phone in the web app’s Settings"
+          hint="Scan the QR from Connect the app in the web app’s Settings"
           paused={busy}
           onCode={async (data) => {
             const c = parseConnectionQr(data);
             if (!c) {
-              setError('That isn’t the connection QR. In the web app, open Settings › Phones › Connect a phone.');
+              setError('That isn’t the connection QR. In the web app, open Settings › Mobile app › Connect the app.');
               return;
             }
             await attempt(c).catch(() => undefined);
@@ -198,13 +199,14 @@ export default function ConnectScreen() {
           </Text>
           {mode === 'review' || mode === 'link' ? null : revoked ? (
             <Text style={styles.lead}>
-              This phone was disconnected in the web app. Scan a new QR to connect it again; changes made on this phone
+              This {here()} was disconnected in the web app. Scan a new QR to connect it again; changes made on this{' '}
+              {here()}
               since then are kept and sync.
             </Text>
           ) : (
             <Text style={styles.lead}>
-              If you run PairBasket on your own server, link this phone to it to use the same vault as the web app. The
-              codes stay with you, even offline.
+              If you run PairBasket on your own server, link this {here()} to it to use the same vault as the web app.
+              The codes stay with you, even offline.
             </Text>
           )}
         </View>
@@ -214,8 +216,8 @@ export default function ConnectScreen() {
             {connection ? (
               <View style={styles.card}>
                 <Text style={styles.cardText}>
-                  This phone already syncs with {shownAddress(connection.serverUrl)}. To use another server, choose Stop
-                  syncing in Settings first.
+                  This {here()} already syncs with {shownAddress(connection.serverUrl)}. To use another server, choose
+                  Stop syncing in Settings first.
                 </Text>
               </View>
             ) : linked ? (
@@ -244,8 +246,8 @@ export default function ConnectScreen() {
             ) : (
               <View style={styles.card}>
                 <Text style={styles.cardText}>
-                  That link isn’t a PairBasket connection link. In the web app, open Settings › Phones › Connect a phone
-                  for a new one.
+                  That link isn’t a PairBasket connection link. In the web app, open Settings › Mobile app › Connect the
+                  app for a new one.
                 </Text>
               </View>
             )}
@@ -295,18 +297,18 @@ export default function ConnectScreen() {
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Where’s the QR?</Text>
               <Text style={styles.cardText}>
-                Open PairBasket in a browser, then Settings › Phones › Connect a phone.
+                Open PairBasket in a browser, then Settings › Mobile app › Connect the app.
               </Text>
             </View>
             {onPhone > 0 && !revoked ? (
               <Text style={styles.note}>
-                The {onPhone === 1 ? 'device' : `${onPhone} devices`} on this phone will be merged with your server’s.
-                You’ll see what that does before anything is sent.
+                The {onPhone === 1 ? 'device' : `${onPhone} devices`} on this {here()} will be merged with your
+                server’s. You’ll see what that does before anything is sent.
               </Text>
             ) : null}
             {Platform.OS === 'ios' ? (
               <Text style={styles.note}>
-                Your iPhone will ask to find devices on your local network. Allow it so the app can reach your server.
+                Your {here()} will ask to find devices on your local network. Allow it so the app can reach your server.
               </Text>
             ) : null}
             <Pressable

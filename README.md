@@ -88,7 +88,7 @@ Always on:
 - 10 wrong keys within 5 minutes block that address for the rest of the 5 minutes. Behind a trusted proxy, this applies per visitor.
 - The login cookie is `HttpOnly`, `SameSite=Strict`, and `Secure` over HTTPS, including behind a TLS-terminating proxy in `TRUSTED_PROXY_IPS`.
 - Other websites can't frame PairBasket. Allow your own dashboards with `FRAME_ANCESTORS`.
-- Other websites can't make changes through your browser: a change has to come from PairBasket's own page (the browser says where a request came from), or carry a key in the `Authorization` header, as phones and scripts do.
+- Other websites can't make changes through your browser: a change has to come from PairBasket's own page (the browser says where a request came from), or carry a key in the `Authorization` header, as the mobile app and scripts do.
 - In `none` mode, the API only answers to IP addresses, local names (`tower`, `*.local`, `*.lan`, `*.home.arpa`, `*.internal`, `*.ts.net`) and `ALLOWED_HOSTS`. This blocks DNS rebinding attacks from other websites.
 
 `.db` backups contain your pairing codes and the stored API key, so keep them as private as PairBasket itself.
@@ -144,7 +144,7 @@ All settings are environment variables, and the defaults suit most installs. If 
 
 ## Mobile app
 
-The iPhone and Android app lives in [`mobile/`](mobile/README.md). Link it under **Settings → Phones → Connect a phone**: scan the QR in the app. The QR works once, for 10 minutes, and the phone trades it for a key of its own. On the phone itself, **Open in the PairBasket app** does the same without a second screen. Disconnect any one phone from the same page without touching the others.
+The iPhone, iPad and Android app lives in [`mobile/`](mobile/README.md). Link it under **Settings → Mobile app → Connect the app**: scan the QR in the app. The QR works once, for 10 minutes, and the app trades it for a key of its own. With the web app open on the phone or tablet itself, **Open in the PairBasket app** does the same without a second screen. Disconnect any one of them from the same page without touching the others.
 
 The app keeps a copy of your devices, so codes open and copy without the server. Devices added offline wait on the phone and sync on their own. You can add an away address, such as Tailscale: the app checks both at once and uses home when it answers, so it switches without a wait and needs no Wi-Fi name or location permission. It only sends the key to a server that first proves it holds it. Plain `http://` is accepted only for home-network and Tailscale addresses.
 

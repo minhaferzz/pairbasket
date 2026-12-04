@@ -385,19 +385,19 @@ describe('Settings · the page', () => {
       nav()
         .getAllByRole('button')
         .map((b) => b.textContent?.replace(/\d+$/, ''))
-    ).toEqual(['General', 'Areas', 'Categories', 'Tags', 'Backups', 'Trash', 'Phones', 'API key']);
+    ).toEqual(['General', 'Areas', 'Categories', 'Tags', 'Backups', 'Trash', 'Mobile app', 'API key']);
     // Trash's count: the two trashed devices. Backups: none yet.
     await waitFor(() => expect(nav().getByRole('button', { name: /Trash/ }).textContent).toBe('Trash2'));
     expect(nav().getByRole('button', { name: /Backups/ }).textContent).toBe('Backups0');
-    expect(nav().getByRole('button', { name: /Phones/ }).textContent).toBe('Phones0');
+    expect(nav().getByRole('button', { name: /Mobile app/ }).textContent).toBe('Mobile app0');
     // Nothing chosen yet: wider screens show General, but no section is marked as the current page.
     expect(screen.getByRole('heading', { name: 'General' })).toBeTruthy();
     expect(nav().queryByRole('button', { current: 'page' })).toBeNull();
 
-    await user.click(nav().getByRole('button', { name: /^Phones/ }));
-    expect(screen.getByRole('heading', { name: 'Phones' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Connect a phone/ })).toBeTruthy();
-    expect(screen.getByText('No phones connected yet.')).toBeTruthy();
+    await user.click(nav().getByRole('button', { name: /^Mobile app/ }));
+    expect(screen.getByRole('heading', { name: 'Mobile app' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Connect the app/ })).toBeTruthy();
+    expect(screen.getByText('Nothing connected yet.')).toBeTruthy();
     // The API key is a section of its own; phones don't use it.
     expect(screen.queryByRole('button', { name: /Generate key/ })).toBeNull();
 
@@ -553,7 +553,7 @@ describe('Settings · API key', () => {
   });
 });
 
-describe('Settings · Phones', () => {
+describe('Settings · Mobile app', () => {
   const CODE = 'pbp.0190-pair.secret-part';
 
   async function showQr() {
@@ -562,9 +562,9 @@ describe('Settings · Phones', () => {
       expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
     });
     const out = renderSettings();
-    await out.user.click(nav().getByRole('button', { name: /^Phones/ }));
-    await out.user.click(screen.getByRole('button', { name: /Connect a phone/ }));
-    expect(await screen.findByText('Waiting for the phone…')).toBeTruthy();
+    await out.user.click(nav().getByRole('button', { name: /^Mobile app/ }));
+    await out.user.click(screen.getByRole('button', { name: /Connect the app/ }));
+    expect(await screen.findByText('Waiting for the app…')).toBeTruthy();
     return out;
   }
 
@@ -586,7 +586,7 @@ describe('Settings · Phones', () => {
     // The phones are read again every 2 s while the QR is up; this time the phone is there.
     vi.mocked(api.listPhoneKeys).mockResolvedValue([pixel]);
     expect(await screen.findByText('Pixel 9 is connected.', {}, { timeout: 3000 })).toBeTruthy();
-    expect(screen.queryByText('Waiting for the phone…')).toBeNull();
+    expect(screen.queryByText('Waiting for the app…')).toBeNull();
     expect(screen.getByText('Pixel 9')).toBeTruthy();
     // Its code was spent by the phone, so it isn't ended.
     expect(api.endPairing).not.toHaveBeenCalled();
@@ -602,21 +602,21 @@ describe('Settings · Phones', () => {
       () => new Promise((resolve) => setTimeout(() => resolve([pixel]), 300))
     );
     const { user } = renderSettings();
-    await user.click(nav().getByRole('button', { name: /^Phones/ }));
-    await user.click(screen.getByRole('button', { name: /Connect a phone/ }));
-    expect(await screen.findByText('Waiting for the phone…', {}, { timeout: 2000 })).toBeTruthy();
+    await user.click(nav().getByRole('button', { name: /^Mobile app/ }));
+    await user.click(screen.getByRole('button', { name: /Connect the app/ }));
+    expect(await screen.findByText('Waiting for the app…', {}, { timeout: 2000 })).toBeTruthy();
 
     await new Promise((r) => setTimeout(r, 2500));
     expect(screen.queryByText('Pixel 9 is connected.')).toBeNull();
-    expect(screen.getByText('Waiting for the phone…')).toBeTruthy();
+    expect(screen.getByText('Waiting for the app…')).toBeTruthy();
   });
 
   it('leaving Phones while the code is being made ends that code when it arrives', async () => {
     let answer: (made: { code: string; expiresAt: string }) => void = () => {};
     vi.mocked(api.createPairing).mockImplementation(() => new Promise((resolve) => (answer = resolve)));
     const { user, unmount } = renderSettings();
-    await user.click(nav().getByRole('button', { name: /^Phones/ }));
-    await user.click(screen.getByRole('button', { name: /Connect a phone/ }));
+    await user.click(nav().getByRole('button', { name: /^Mobile app/ }));
+    await user.click(screen.getByRole('button', { name: /Connect the app/ }));
     unmount();
 
     answer({ code: CODE, expiresAt: new Date(Date.now() + 600_000).toISOString() });
@@ -627,20 +627,20 @@ describe('Settings · Phones', () => {
     vi.mocked(api.listPhoneKeys).mockResolvedValue([pixel]);
     vi.mocked(api.revokePhoneKey).mockResolvedValue({ ok: true } as never);
     const { user } = renderSettings();
-    await user.click(nav().getByRole('button', { name: /^Phones/ }));
+    await user.click(nav().getByRole('button', { name: /^Mobile app/ }));
     await user.click(await screen.findByRole('button', { name: 'Disconnect' }));
     expect(await answer(user, 'Disconnect')).toMatch(/stops syncing/);
 
     expect(api.revokePhoneKey).toHaveBeenCalledWith('k1');
     expect(await screen.findByText('Pixel 9 was disconnected.')).toBeTruthy();
-    expect(screen.getByText('No phones connected yet.')).toBeTruthy();
+    expect(screen.getByText('Nothing connected yet.')).toBeTruthy();
   });
 
   it('Cancel closes the QR and ends its code on the server', async () => {
     const { user } = await showQr();
     expect(api.endPairing).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByText('Waiting for the phone…')).toBeNull();
+    expect(screen.queryByText('Waiting for the app…')).toBeNull();
     expect(api.endPairing).toHaveBeenCalledWith(CODE);
   });
 
@@ -649,9 +649,9 @@ describe('Settings · Phones', () => {
     await user.click(nav().getByRole('button', { name: /^Trash/ }));
     expect(api.endPairing).toHaveBeenCalledTimes(1);
 
-    await user.click(nav().getByRole('button', { name: /^Phones/ }));
-    await user.click(screen.getByRole('button', { name: /Connect a phone/ }));
-    await screen.findByText('Waiting for the phone…');
+    await user.click(nav().getByRole('button', { name: /^Mobile app/ }));
+    await user.click(screen.getByRole('button', { name: /Connect the app/ }));
+    await screen.findByText('Waiting for the app…');
     unmount();
     expect(api.endPairing).toHaveBeenCalledTimes(2);
   });

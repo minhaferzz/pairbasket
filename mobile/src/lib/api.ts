@@ -14,7 +14,7 @@ import {
   type SyncOpResult,
 } from '@pairbasket/shared';
 
-/** Where PairBasket is and the key that opens it, from the web app's Connect a phone QR. */
+/** Where PairBasket is and the key that opens it, from the web app's Connect the app QR. */
 export interface Connection {
   /** The home (LAN) address: tried first. */
   serverUrl: string;

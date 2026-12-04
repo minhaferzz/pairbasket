@@ -4,6 +4,7 @@ import { NetworkError, assertSafeConnection, normalizeServerUrl, type Api, type 
 import type { LocalVault } from './localVault';
 import { isPhoneKey, phoneKeyParts, type FindResult, type Route } from './route';
 import type { MergePreview, SyncTransport } from './syncEngine';
+import { here } from './hardware';
 
 /** Thrown by what only a server can do (its backups, its settings) while none is connected. */
 export class NeedsServerError extends Error {
@@ -26,7 +27,9 @@ export class UnrecognizedServerError extends Error {
 /** The server answered but is older than this app (no key proof, or no sync). */
 export class OutdatedServerError extends Error {
   constructor() {
-    super('Your PairBasket server needs updating before this app can sync with it. Your codes are safe on this phone.');
+    super(
+      `Your PairBasket server needs updating before this app can sync with it. Your codes are safe on this ${here()}.`
+    );
     this.name = 'OutdatedServerError';
   }
 }
@@ -35,7 +38,7 @@ export class OutdatedServerError extends Error {
 export class KeyRevokedError extends Error {
   constructor() {
     super(
-      'This phone was disconnected from PairBasket in the web app. Your codes are safe on this phone; connect it again to sync.'
+      `This ${here()} was disconnected from PairBasket in the web app. Your codes are safe on this ${here()}; connect it again to sync.`
     );
     this.name = 'KeyRevokedError';
   }
@@ -201,7 +204,7 @@ export class ServerSession {
   async prepareConnect(next: Connection, local: LocalVault): Promise<ConnectPlan> {
     assertSafeConnection(next);
     if (this.current.connection && !this.current.revoked)
-      throw new Error('This phone already syncs with a server. Stop syncing first.');
+      throw new Error(`This ${here()} already syncs with a server. Stop syncing first.`);
     const found = await this.deps.findServer(next);
     if (!found.route) {
       // The server doesn't know a pairing code once it's used or has run out.

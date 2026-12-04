@@ -213,7 +213,7 @@ export function serverApi(
     createApi,
     calls,
     keyed,
-    /** A one-time code for the web app's Connect a phone QR. */
+    /** A one-time code for the web app's Connect the app QR. */
     pairingCode: () => {
       const code = `pbp.p${++n}.x${n}`;
       pairings.add(code);

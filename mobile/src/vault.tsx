@@ -9,6 +9,7 @@ import { AppState } from 'react-native';
 import { createApi, type Connection } from './lib/api';
 import { lookupDcl } from './lib/dcl';
 import { clearExports } from './lib/exportFiles';
+import { capitalized, here } from './lib/hardware';
 import { prepareVaultDb } from './lib/localDb';
 import { EMPTY_SNAPSHOT, LocalVault, type ListKind, type VaultSnapshot } from './lib/localVault';
 import { openVault } from './lib/openVault';
@@ -155,7 +156,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
             createApi: (c) => createApi(c),
             saveConnection: store.saveConnection,
             clearConnection: store.clearConnection,
-            phoneName: PhoneInfo.modelName ?? PhoneInfo.deviceName ?? 'Phone',
+            phoneName: PhoneInfo.modelName ?? PhoneInfo.deviceName ?? capitalized(here()),
           },
           connection
         );

@@ -14,7 +14,7 @@ import { useDisconnectPhone, useRenamePhone } from '../../lib/mutations.js';
 import { usePhoneKeys } from '../../lib/queries.js';
 
 /**
- * Settings › Phones: the phones with a key of their own, Connect a phone (a one-time QR, or on
+ * Settings › Mobile app: copies of the app with a key of their own, Connect the app (a one-time QR, or on
  * a phone itself a link that opens the app), Rename (two of the same model connect as
  * "iPhone 15" and "iPhone 15 (2)") and Disconnect.
  */
@@ -39,7 +39,7 @@ export function PhonesSection({ banner }: { banner: Banner }) {
       setEditing(null);
       return;
     }
-    void banner.runAction('Could not rename the phone', async () => {
+    void banner.runAction(`Could not rename ${phone.name}`, async () => {
       const renamed = await renamePhone.mutateAsync({ id: phone.id, name });
       setEditing(null);
       banner.setMessage(`Renamed ${phone.name} to ${renamed.name}.`);
@@ -49,12 +49,12 @@ export function PhonesSection({ banner }: { banner: Banner }) {
   const disconnect = async (phone: PhoneKey) => {
     const confirmed = await confirm({
       title: `Disconnect ${phone.name}?`,
-      message: 'It stops syncing until it’s connected again. Its codes stay on the phone.',
+      message: 'It stops syncing until it’s connected again, and keeps its codes.',
       confirmLabel: 'Disconnect',
       destructive: true,
     });
     if (!confirmed) return;
-    void banner.runAction('Could not disconnect the phone', async () => {
+    void banner.runAction(`Could not disconnect ${phone.name}`, async () => {
       await disconnectPhone.mutateAsync(phone.id);
       banner.setMessage(`${phone.name} was disconnected.`);
     });
@@ -67,11 +67,11 @@ export function PhonesSection({ banner }: { banner: Banner }) {
           <div className="min-w-0 flex-1 basis-56">
             <div className="font-semibold text-sm flex items-center gap-1.5">
               <Smartphone className="w-4 h-4 text-brand-500" />
-              Your phones
+              Connected
             </div>
             <div className="text-muted">
-              To add one, click <strong>Connect a phone</strong> and scan the QR in the app, under Settings › Connect a
-              server.
+              To add a phone or tablet, click <strong>Connect the app</strong> and scan the QR in the app, under
+              Settings › Connect a server.
             </div>
           </div>
           {!pairing.code && (
@@ -82,14 +82,14 @@ export function PhonesSection({ banner }: { banner: Banner }) {
               size="sm"
               className="shrink-0">
               <Smartphone className="w-3.5 h-3.5" />
-              <span>Connect a phone</span>
+              <span>Connect the app</span>
             </Button>
           )}
         </div>
 
         {pairing.expired && !pairing.code && (
           <div className="text-amber-700 dark:text-amber-400">
-            That QR expired. Click <strong>Connect a phone</strong> for a new one.
+            That QR expired. Click <strong>Connect the app</strong> for a new one.
           </div>
         )}
 
@@ -102,13 +102,13 @@ export function PhonesSection({ banner }: { banner: Banner }) {
                   <span>Open in the PairBasket app</span>
                 </a>
                 <div className="text-muted text-center">
-                  On this phone, with the app installed. Or scan the QR from another phone.
+                  Opens the app here, if it’s installed. Or scan the QR from another phone or tablet.
                 </div>
               </div>
             )}
             <div className="bg-white rounded-xl p-4 border border-slate-200 flex flex-col items-center gap-2 text-slate-900">
               <QrDisplay value={qr} size={180} />
-              <div className="text-[11px] text-slate-600">Waiting for the phone…</div>
+              <div className="text-[11px] text-slate-600">Waiting for the app…</div>
             </div>
             <div className="space-y-1.5">
               <div className="text-muted">
@@ -127,7 +127,7 @@ export function PhonesSection({ banner }: { banner: Banner }) {
           {phonesQuery.isPending ? (
             <div className="text-muted">Loading…</div>
           ) : !phones || phones.length === 0 ? (
-            <div className="text-muted">No phones connected yet.</div>
+            <div className="text-muted">Nothing connected yet.</div>
           ) : (
             <ul className="divide-y divide-line">
               {phones.map((phone) => {
@@ -169,7 +169,7 @@ export function PhonesSection({ banner }: { banner: Banner }) {
                           <span className="font-medium text-sm truncate">{phone.name}</span>
                           <IconButton
                             onClick={() => setEditing({ id: phone.id, name: phone.name })}
-                            title="Rename phone"
+                            title="Rename"
                             tone="brand"
                             label={`Rename ${phone.name}`}>
                             <Pencil className="w-3.5 h-3.5" />

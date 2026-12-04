@@ -77,7 +77,7 @@ export type PhoneKey = z.infer<typeof PhoneKeySchema>;
 export const NewPhoneKeySchema = PhoneKeySchema.extend({ token: z.string() });
 export type NewPhoneKey = z.infer<typeof NewPhoneKeySchema>;
 
-/** A one-time code for the Connect a phone QR. */
+/** A one-time code for the Connect the app QR. */
 export const PairingCodeResponseSchema = z.object({ code: z.string(), expiresAt: z.string() });
 export type PairingCodeResponse = z.infer<typeof PairingCodeResponseSchema>;
 

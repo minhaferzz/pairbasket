@@ -4,6 +4,7 @@ import { NetworkError, type Api } from './api';
 import type { LocalVault } from './localVault';
 import type { PhotoTransport } from './photos';
 import { KeyRevokedError, OutdatedServerError, transportFor, type ServerSession } from './serverSession';
+import { here } from './hardware';
 
 /** A change is synced this long after it's made, so a burst of edits goes in one push. */
 export const SYNC_DELAY_MS = 2000;
@@ -11,10 +12,10 @@ export const SYNC_DELAY_MS = 2000;
 /** A sync failure in words for Settings and the device list. */
 export function describeSyncError(err: unknown): string {
   if (err instanceof NetworkError)
-    return 'Couldn’t reach PairBasket. Changes are saved on this phone and will sync later.';
+    return `Couldn’t reach PairBasket. Changes are saved on this ${here()} and will sync later.`;
   if (err instanceof ApiClientError && err.code === 'KEY_REVOKED') return new KeyRevokedError().message;
   if (err instanceof ApiClientError && err.status === 401) {
-    return 'PairBasket didn’t accept this phone’s key. Connect again with a fresh QR from the web app.';
+    return `PairBasket didn’t accept this ${here()}’s key. Connect again with a fresh QR from the web app.`;
   }
   // A server from before sync has no sync endpoints.
   if (err instanceof ApiClientError && err.status === 404) return new OutdatedServerError().message;

@@ -10,6 +10,7 @@ import { PickerSheet } from '@/components/PickerSheet';
 import { fitWithin } from '@/lib/photos';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
+import { here } from '@/lib/hardware';
 
 /** JPEG quality for a kept photo: plenty for reading a sticker, a fraction of the size. */
 const QUALITY = 0.7;
@@ -31,7 +32,10 @@ export async function pickPhoto(source: 'camera' | 'library'): Promise<string | 
   if (source === 'camera') {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert('Camera not allowed', 'Allow PairBasket to use the camera in the phone’s Settings to take a photo.');
+      Alert.alert(
+        'Camera not allowed',
+        `Allow PairBasket to use the camera in the ${here()}’s Settings to take a photo.`
+      );
       return null;
     }
   }
