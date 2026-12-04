@@ -43,7 +43,7 @@ Every folder uses the same file names:
 | `04-device-homekit.png` | The same lock's HomeKit code |
 | `05-device-zwave.png` | A Z-Wave code with its S2 PIN and DSK |
 | `06-flip-through.png` | Flip through, one code marked paired |
-| `07-settings.png` | Settings, codes kept on this phone |
+| `07-settings.png` | Settings: "On this iPhone" (or iPad, phone, tablet) |
 | `08-devices-dark.png` | Devices in dark mode |
 | `09-device-dark.png` | A device in dark mode |
 

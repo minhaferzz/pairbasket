@@ -51,7 +51,7 @@ function NavigationChrome({ children }: { children: ReactNode }) {
 }
 
 function RootStack() {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const { status } = useVault();
   useEffect(() => {
     if (status !== 'loading') void SplashScreen.hideAsync();
@@ -60,7 +60,14 @@ function RootStack() {
   if (status === 'error') return <OpenError />;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.background },
+        // Every screen says its status bar style, so closing Flip through (always light) puts
+        // the theme's back; on Android nothing else would.
+        statusBarStyle: scheme === 'dark' ? 'light' : 'dark',
+      }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="(tabs)" />
       {/* Flip through is always on black, so its status bar is light in either theme. */}
