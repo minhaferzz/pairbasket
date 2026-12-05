@@ -13,6 +13,9 @@ const config = getDefaultConfig(projectRoot);
 config.watchFolders = [sharedRoot];
 config.resolver.nodeModulesPaths = [path.resolve(projectRoot, 'node_modules')];
 config.resolver.disableHierarchicalLookup = true;
+// src/generated/google-notices.txt: about 1 MB of notices, read from a file when the screen
+// that shows them opens, rather than parsed with the app's JavaScript at every start.
+config.resolver.assetExts.push('txt');
 
 // With that lookup off, a package can't find a dependency npm nested under it because the
 // app needs another version at the top (Reanimated's semver 7, beside Babel's semver 6). When
