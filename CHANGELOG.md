@@ -28,8 +28,8 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   place and can be forgotten there. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
 - **Connect to Home Assistant and match devices:** **Settings › Integrations › Home Assistant** saves Home Assistant's
   address and a long-lived access token on the server (never sent back, and not in backups). **Match devices** reads
-  its device list and sorts your devices into tabs: **Suggested** (matched by serial number, maker and model, or name
-  and area, ticked to link), **Pick by hand**, **Linked** and **Not in PairBasket**. A Home Assistant device is found
+  its device list and sorts your devices into tabs: **Suggested** (matched by serial number, maker and model with a
+  close name or the same area, or name and area, ticked to link), **Pick by hand**, **Linked** and **Not in PairBasket**. A Home Assistant device is found
   in a search with filters for its area and for devices that can have codes (Matter, Z-Wave, HomeKit), likeliest
   first. A device linked to a Home Assistant device that's gone is flagged to pick again. From Home Assistant's side,
   a device can be added to PairBasket (its name, maker, model and area filled in, and linked on Save) or linked to one

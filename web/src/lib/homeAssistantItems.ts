@@ -13,6 +13,7 @@ import type { PickerItem } from '../components/FindPicker.js';
 export const MATCH_REASONS: Record<HomeAssistantMatchReason, string> = {
   serial: 'Same serial number',
   model: 'Same maker, model and name',
+  modelArea: 'Same maker, model and area',
   area: 'Same name and area',
 };
 

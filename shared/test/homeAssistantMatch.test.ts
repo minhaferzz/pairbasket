@@ -51,6 +51,18 @@ describe('namesClose', () => {
     expect(namesClose('Pantry light', 'Porch light')).toBe(false);
     expect(namesClose(null, 'Porch light')).toBe(false);
   });
+
+  it('takes initials for the words they stand for', () => {
+    expect(namesClose('Office Air Quality Sensor', 'Office AQS')).toBe(true);
+    expect(namesClose('Office Air Quality Sensor', 'Office AQX')).toBe(false);
+    expect(namesClose('Olivia Air Quality Sensor', 'Tyler AQS')).toBe(false);
+  });
+
+  it('finds a name that is only its area close to nothing but itself', () => {
+    expect(namesClose('Olivia Air Quality Sensor', 'Olivia', ['Olivia'])).toBe(false);
+    expect(namesClose('Olivia Lamp', 'Olivia Light', ['Olivia'])).toBe(false);
+    expect(namesClose('Olivia', 'Olivia', ['Olivia'])).toBe(true);
+  });
 });
 
 describe('suggestHomeAssistantLinks', () => {
@@ -73,6 +85,29 @@ describe('suggestHomeAssistantLinks', () => {
       plug: { haDeviceId: hex(2), reason: 'model' },
       light: { haDeviceId: hex(3), reason: 'area' },
     });
+  });
+
+  it('prefers the same maker and model in the same area to a name that is only the area', () => {
+    const rooms = new Map([['olivia', 'Olivia']]);
+    const kind = { manufacturer: 'IKEA of Sweden', model: 'ALPSTUGA air quality monitor' };
+    const suggestions = suggestHomeAssistantLinks(
+      [pb('aqs', { name: 'Olivia Air Quality Sensor', areaId: 'olivia', ...kind })],
+      [
+        ha(1, { name: 'Olivia', area: 'Olivia', manufacturer: 'VeSync', model: 'LUH-A602S-WUSC' }),
+        ha(2, { name: 'Olivia AQS', area: 'Olivia', ...kind }),
+        ha(3, { name: 'Tyler AQS', area: 'Tyler', ...kind }),
+      ],
+      rooms
+    );
+    expect(suggestions.get('aqs')).toEqual({ haDeviceId: hex(2), reason: 'model' });
+
+    // Without a close name, the same maker and model in the same area still wins.
+    const unnamed = suggestHomeAssistantLinks(
+      [pb('aqs', { name: 'Sensor', areaId: 'olivia', manufacturer: 'IKEA of Sweden', model: 'ALPSTUGA' })],
+      [ha(1, { name: 'Olivia', area: 'Olivia' }), ha(2, { name: 'Olivia AQS', area: 'Olivia', ...kind })],
+      rooms
+    );
+    expect(unnamed.get('aqs')).toEqual({ haDeviceId: hex(2), reason: 'modelArea' });
   });
 
   it('ignores a serial number too short to mean anything', () => {

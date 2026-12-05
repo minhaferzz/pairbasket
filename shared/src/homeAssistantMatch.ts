@@ -8,8 +8,12 @@ import type { Device, Protocol } from './schemas.js';
  * both know: serial number, maker and model, name and area. A person confirms every link.
  */
 
-/** Why a Home Assistant device is suggested, from surest to least sure. */
-export type HomeAssistantMatchReason = 'serial' | 'model' | 'area';
+/**
+ * Why a Home Assistant device is suggested, from surest to least sure: the same serial number;
+ * the same maker and model with a close name; the same maker and model in the same area; a close
+ * name in the same area.
+ */
+export type HomeAssistantMatchReason = 'serial' | 'model' | 'modelArea' | 'area';
 
 export interface HomeAssistantSuggestion {
   haDeviceId: string;
@@ -46,7 +50,7 @@ export function matchesWords(query: string, ...fields: (string | null | undefine
   return words.every((w) => text.includes(w));
 }
 
-const TIER: Record<HomeAssistantMatchReason, number> = { serial: 3, model: 2, area: 1 };
+const TIER: Record<HomeAssistantMatchReason, number> = { serial: 4, model: 3, modelArea: 2, area: 1 };
 
 /** Lowercased, accents dropped, and anything but letters and digits made a single space. */
 export function normalizeForMatch(text: string | null | undefined): string {
@@ -58,18 +62,39 @@ export function normalizeForMatch(text: string | null | undefined): string {
     .trim();
 }
 
+const words = (text: string | null | undefined) => normalizeForMatch(text).split(' ').filter(Boolean);
+
+/** Whether `word` is the initials of some words in a row in `list`: "aqs" in "air quality sensor". */
+const isInitials = (word: string, list: string[]) =>
+  word.length >= 2 &&
+  list.some(
+    (_, start) =>
+      list
+        .slice(start, start + word.length)
+        .map((w) => w[0])
+        .join('') === word
+  );
+
 /**
- * Two names are close when they're the same once case, spacing and punctuation are ignored, or
- * every word of one is in the other: Home Assistant names often add the area ("Kitchen pantry
- * light" for "Pantry light").
+ * Two names are close when, once case, spacing and punctuation are ignored, every word of one is
+ * in the other, or is the initials of words in it: Home Assistant names often add the area
+ * ("Kitchen pantry light" for "Pantry light") or shorten ("Office AQS" for "Office Air Quality
+ * Sensor"). A name that's only an area's ("Olivia" in Olivia) says nothing about which device it
+ * is, so it's close only to the same name.
  */
-export function namesClose(a: string | null | undefined, b: string | null | undefined): boolean {
-  const wordsA = normalizeForMatch(a).split(' ').filter(Boolean);
-  const wordsB = normalizeForMatch(b).split(' ').filter(Boolean);
+export function namesClose(
+  a: string | null | undefined,
+  b: string | null | undefined,
+  areas: (string | null | undefined)[] = []
+): boolean {
+  const [wordsA, wordsB] = [words(a), words(b)];
   if (!wordsA.length || !wordsB.length) return false;
+  if (wordsA.join(' ') === wordsB.join(' ')) return true;
+  const areaWords = new Set(areas.flatMap(words));
+  if ([wordsA, wordsB].some((list) => list.every((w) => areaWords.has(w)))) return false;
   const [shorter, longer] = wordsA.length <= wordsB.length ? [wordsA, wordsB] : [wordsB, wordsA];
   const set = new Set(longer);
-  return shorter.every((w) => set.has(w));
+  return shorter.every((w) => set.has(w) || isInitials(w, longer));
 }
 
 const same = (a: string | null | undefined, b: string | null | undefined) => {
@@ -83,6 +108,18 @@ const sameSerial = (a: string | null | undefined, b: string | null | undefined) 
   return x.length >= 4 && x === normalizeForMatch(b).replace(/ /g, '');
 };
 
+/**
+ * Models compared without spaces or punctuation, or one in the other's words: Home Assistant
+ * and a label often differ by a description ("ALPSTUGA" and "ALPSTUGA air quality monitor").
+ */
+const sameModel = (a: string | null | undefined, b: string | null | undefined) => {
+  const [x, y] = [words(a), words(b)];
+  if (!x.length || !y.length) return false;
+  if (x.join('') === y.join('')) return true;
+  const [shorter, longer] = x.length <= y.length ? [x, y] : [y, x];
+  return shorter.join('').length >= 4 && shorter.every((w) => longer.includes(w));
+};
+
 /** How well a Home Assistant device fits a PairBasket device: its reason, or null when it doesn't. */
 export function matchReason(
   device: MatchableDevice,
@@ -90,9 +127,12 @@ export function matchReason(
   areaName: string | null
 ): HomeAssistantMatchReason | null {
   if (sameSerial(device.serialNumber, ha.serialNumber)) return 'serial';
-  const close = namesClose(device.name, ha.name);
-  if (close && same(device.manufacturer, ha.manufacturer) && same(device.model, ha.model)) return 'model';
-  if (close && same(areaName, ha.area)) return 'area';
+  const close = namesClose(device.name, ha.name, [areaName, ha.area]);
+  const sameKind = same(device.manufacturer, ha.manufacturer) && sameModel(device.model, ha.model);
+  const sameArea = same(areaName, ha.area);
+  if (close && sameKind) return 'model';
+  if (sameKind && sameArea) return 'modelArea';
+  if (close && sameArea) return 'area';
   return null;
 }
 
@@ -107,8 +147,8 @@ export function homeAssistantScore(device: MatchableDevice, ha: HomeAssistantDev
   const reason = matchReason(device, ha, areaName);
   if (reason) return 100 * TIER[reason] + fits;
   let score = fits;
-  if (namesClose(device.name, ha.name)) score += 30;
-  if (same(device.manufacturer, ha.manufacturer)) score += same(device.model, ha.model) ? 20 : 5;
+  if (namesClose(device.name, ha.name, [areaName, ha.area])) score += 30;
+  if (same(device.manufacturer, ha.manufacturer)) score += sameModel(device.model, ha.model) ? 20 : 5;
   if (same(areaName, ha.area)) score += 10;
   return score;
 }
