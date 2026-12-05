@@ -33,13 +33,21 @@ export type ScanRequest = { target: ScanTarget | null };
  * are kept per address, so an explicit theme choice travels in the link; otherwise the HTTPS
  * page would open in the default theme and flash.
  */
+/**
+ * A hostname as it goes in a URL. `location.hostname` already brackets an IPv6 address
+ * (`[::1]`); a bare one gets its brackets here.
+ */
+export function urlHost(hostname: string): string {
+  return hostname.includes(':') && !hostname.startsWith('[') ? `[${hostname}]` : hostname;
+}
+
 export function httpsScanUrl(
   httpsPort: number,
   loc: Pick<Location, 'hostname' | 'pathname'> = window.location,
   theme: ThemePreference | null = readStoredTheme(),
   target: ScanTarget | null = null
 ): string {
-  const host = loc.hostname.includes(':') ? `[${loc.hostname}]` : loc.hostname;
+  const host = urlHost(loc.hostname);
   const themePart = theme === 'dark' || theme === 'light' ? `&${THEME_PARAM}=${theme}` : '';
   const targetPart = target
     ? `&${DEVICE_PARAM}=${encodeURIComponent(target.deviceId)}&${FROM_PARAM}=${target.from}`
@@ -73,7 +81,7 @@ export async function probeHttpsTrusted(
   hostname: string = window.location.hostname,
   timeoutMs = 2000
 ): Promise<boolean> {
-  const host = hostname.includes(':') ? `[${hostname}]` : hostname;
+  const host = urlHost(hostname);
   try {
     await fetch(`https://${host}:${httpsPort}/api/health`, {
       mode: 'no-cors',

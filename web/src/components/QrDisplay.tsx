@@ -5,9 +5,14 @@ interface QrDisplayProps {
   value: string;
   size?: number;
   className?: string;
+  /**
+   * What screen readers say. Never the value itself: a pairing QR holds a one-time secret, and
+   * a device's holds its setup code.
+   */
+  label?: string;
 }
 
-export function QrDisplay({ value, size = 180, className = '' }: QrDisplayProps) {
+export function QrDisplay({ value, size = 180, className = '', label = 'QR code' }: QrDisplayProps) {
   const [svgMarkup, setSvgMarkup] = useState<string>('');
 
   useEffect(() => {
@@ -37,7 +42,8 @@ export function QrDisplay({ value, size = 180, className = '' }: QrDisplayProps)
       className={`bg-white rounded-xl inline-flex items-center justify-center overflow-hidden ${className}`}
       style={{ width: size, height: size }}
       dangerouslySetInnerHTML={{ __html: svgMarkup }}
-      aria-label={`QR code for ${value}`}
+      role="img"
+      aria-label={label}
     />
   );
 }

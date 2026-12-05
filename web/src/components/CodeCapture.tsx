@@ -12,7 +12,7 @@ import { api } from '../lib/api.js';
 import { PROTOCOL_LABELS, manualCodeName } from '../lib/codes.js';
 import { cameraErrorMessage, createFrameReader, stopStream } from '../lib/cameraScan.js';
 import { decodeQrFromFile, warmUpDecoder } from '../lib/qrScanner.js';
-import { canSwitchToHttps, httpsScanUrl, type ScanTarget } from '../lib/secureScan.js';
+import { canSwitchToHttps, httpsScanUrl, urlHost, type ScanTarget } from '../lib/secureScan.js';
 import { Button, TextButton, buttonClass } from './Button.js';
 import { Segmented } from './Segmented.js';
 import { Field, TextInput } from './Field.js';
@@ -37,8 +37,7 @@ const TYPE_HINTS: Record<Protocol, string> = {
 
 /** The vault's HTTPS address on this host, for the bookmark tip. */
 function httpsHome(port: number): string {
-  const host = window.location.hostname.includes(':') ? `[${window.location.hostname}]` : window.location.hostname;
-  return `https://${host}:${port}${window.location.pathname}`;
+  return `https://${urlHost(window.location.hostname)}:${port}${window.location.pathname}`;
 }
 
 /** A typed code is checked once typing pauses this long… */

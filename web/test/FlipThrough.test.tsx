@@ -61,4 +61,37 @@ describe('FlipThrough', () => {
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('keeps focus where it is when moving between cards, and Tab inside the view', async () => {
+    const { user } = setup();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
+    const next = screen.getAllByRole('button', { name: /next/i })[0]!;
+    next.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByText('2 of 3')).toBeTruthy();
+    expect(document.activeElement).toBe(next);
+
+    const dialog = screen.getByRole('dialog');
+    for (let i = 0; i < 20; i++) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+    for (let i = 0; i < 20; i++) {
+      await user.tab({ shift: true });
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+  });
+
+  it('gives focus back to what opened it', () => {
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    opener.focus();
+    const { unmount } = render(<FlipThrough devices={[lamp]} protocols={[]} scope="All" onClose={vi.fn()} />, {
+      lists: { areas: AREAS },
+    });
+    expect(document.activeElement).not.toBe(opener);
+    unmount();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
 });
