@@ -22,9 +22,11 @@ const repo = path.resolve(root, '..');
 
 /** The mark's height as a share of each image. */
 export const MARK_HEIGHT = {
-  // The square icons (Android's fallback, stores, the web app, Unraid): the mark reads at
+  // The square icons (Android's fallback, stores, the web app): the mark reads at
   // home-screen size.
   icon: 0.7,
+  // The round Unraid icon: slightly smaller so the top leaf and bottom corners keep breathing room.
+  circle: 0.64,
   // Android's adaptive icon is a 108dp canvas of which about 72dp shows, and the mark must stay
   // in the 66dp circle every launcher shape keeps. 0.46 of the canvas is ~69% of what shows.
   adaptive: 0.46,
@@ -56,12 +58,17 @@ function findChrome() {
   throw new Error('No Chrome or Chromium found. Set CHROME to one.');
 }
 
-/** Renders the mark, centred at `height` of a `size`-pixel square, over `background`. */
-function render(chrome, file, size, height, background) {
+/** Renders the mark, centred at `height` of a `size`-pixel square (or circle), over `background`. */
+function render(chrome, file, size, height, background, { circle = false } = {}) {
   const svg = fs.readFileSync(mark, 'utf8');
-  const html = `<!doctype html><html><body style="margin:0;width:${size}px;height:${size}px;background:${background};
+  const markDiv = `<div style="height:${Math.round(size * height)}px;aspect-ratio:480/591">${svg.replace('<svg ', '<svg style="width:100%;height:100%" ')}</div>`;
+  const bodyBackground = circle ? 'transparent' : background;
+  const content = circle
+    ? `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${background};display:flex;align-items:center;justify-content:center">${markDiv}</div>`
+    : markDiv;
+  const html = `<!doctype html><html><body style="margin:0;width:${size}px;height:${size}px;background:${bodyBackground};
     display:flex;align-items:center;justify-content:center">
-    <div style="height:${Math.round(size * height)}px;aspect-ratio:480/591">${svg.replace('<svg ', '<svg style="width:100%;height:100%" ')}</div>
+    ${content}
     </body></html>`;
   const page = path.join(os.tmpdir(), `pairbasket-icon-${process.pid}.html`);
   // Chrome writes to a temporary file, copied into place: it may not be allowed to write in
@@ -101,6 +108,6 @@ render(chrome, out('icon.png'), 1024, MARK_HEIGHT.icon, GREEN);
 render(chrome, out('android-icon-foreground.png'), 512, MARK_HEIGHT.adaptive, 'transparent');
 fs.copyFileSync(out('android-icon-foreground.png'), out('android-icon-monochrome.png'));
 console.log('Wrote mobile/assets/images/android-icon-monochrome.png (same as the foreground)');
-// iOS rounds the web app's icon itself; the Unraid template shows its icon as it is.
+// iOS rounds the web app's icon itself; Unraid shows its Docker icon unmasked, so render a circle.
 render(chrome, path.join(repo, 'web/public/apple-touch-icon.png'), 180, MARK_HEIGHT.icon, GREEN);
-render(chrome, path.join(repo, '.github/assets/pairbasket-icon.png'), 256, MARK_HEIGHT.icon, GREEN);
+render(chrome, path.join(repo, '.github/assets/pairbasket-icon.png'), 256, MARK_HEIGHT.circle, GREEN, { circle: true });
