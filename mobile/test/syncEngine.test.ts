@@ -54,6 +54,19 @@ beforeEach(async () => {
 });
 
 describe('two phones and a server', () => {
+  it('carry a device’s id from a script, and keep it when the phone edits the device', async () => {
+    server.store.importDevices([{ id: 'light.pantry', codes: [{ payload: CHIP_QR }], name: 'Pantry' }], {
+      source: 'homeassistant',
+    });
+    await a.sync.run(server.transport);
+    const [pulled] = a.store.listDevices();
+    expect(pulled).toMatchObject({ externalSource: 'homeassistant', externalId: 'light.pantry' });
+
+    await a.updateDevice(pulled!.id, { name: 'Pantry light' });
+    await a.sync.run(server.transport);
+    expect(server.store.getDevice(pulled!.id)).toMatchObject({ name: 'Pantry light', externalId: 'light.pantry' });
+  });
+
   it('end up with the same vault after editing offline, synced in either order', async () => {
     const lamp = await a.createDevice({ name: 'Lamp', codes: [{ payload: CHIP_QR }] });
     await a.sync.run(server.transport);

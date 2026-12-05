@@ -1,5 +1,11 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import { ZWaveJsUiImportRequestSchema, ZWaveJsUiImportResultSchema } from '@pairbasket/shared';
+import {
+  ScriptImportQuerySchema,
+  ScriptImportRequestSchema,
+  ScriptImportResultSchema,
+  ZWaveJsUiImportRequestSchema,
+  ZWaveJsUiImportResultSchema,
+} from '@pairbasket/shared';
 import { jsonBody, jsonResponse } from '../http/openapi.js';
 import type { App, RouteContext } from './context.js';
 
@@ -32,6 +38,30 @@ export function registerIntegrationRoutes(app: App, ctx: RouteContext): void {
         appVersion: config.appVersion,
       });
       return c.json(result, 200);
+    }
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/import/devices',
+      tags: ['Integrations'],
+      summary: 'Import devices from a script',
+      description:
+        'Takes an array of devices. Only `codes` is required; `area`, `category` and `tags` are names, matched (any case) or created. Each device is matched to a saved one by its `id` (your id, kept apart from PairBasket’s and from other sources’; a device’s own `source`, else the query’s), then by code; a typed HomeKit code counts only when one saved device has it. `strategy=skip` leaves a saved device as it is, and one deleted in PairBasket stays in Trash; `strategy=overwrite` writes the fields sent, keeps the ones left out, only adds codes, and brings a device back from Trash. When PairBasket can’t tell which device one is, it changes nothing and reports `check` with the reason. `dryRun=true` reports what would happen to each device without saving.',
+      request: {
+        query: ScriptImportQuerySchema.extend({
+          dryRun: z.enum(['true', 'false']).optional().default('false'),
+        }),
+        body: jsonBody(ScriptImportRequestSchema),
+      },
+      responses: {
+        200: jsonResponse('What happened, or would happen, to each device', ScriptImportResultSchema),
+      },
+    }),
+    (c) => {
+      const { dryRun, strategy, source } = c.req.valid('query');
+      return c.json(store.importDevices(c.req.valid('json'), { dryRun: dryRun === 'true', strategy, source }), 200);
     }
   );
 }

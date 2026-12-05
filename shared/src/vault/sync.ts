@@ -43,6 +43,9 @@ export const DeviceRecordSchema = z.object({
   updatedAt: z.string(),
   /** Set while the device is in Trash. */
   deletedAt: z.string().nullable(),
+  /** Its id in another system (see Device). Missing from older servers. */
+  externalSource: z.string().nullable().default(null),
+  externalId: z.string().nullable().default(null),
 });
 export type DeviceRecord = z.infer<typeof DeviceRecordSchema>;
 
@@ -700,5 +703,7 @@ export function deviceRecord(d: Device, seq: number): DeviceRecord {
     createdAt: d.createdAt,
     updatedAt: d.updatedAt,
     deletedAt: d.deletedAt ?? null,
+    externalSource: d.externalSource,
+    externalId: d.externalId,
   };
 }

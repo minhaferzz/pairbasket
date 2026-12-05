@@ -13,6 +13,7 @@ import { Button, TextButton, buttonClass } from '../Button.js';
 import { Notice } from '../Notice.js';
 import { useBackUpNow, useRestoreBackup } from '../../lib/mutations.js';
 import { useBackups, useRestorePreview, useServerSettings } from '../../lib/queries.js';
+import { ExistingDevicesChoice } from './ExistingDevicesChoice.js';
 import { SettingsGroup } from './SettingsGroup.js';
 
 interface BackupsSectionProps {
@@ -238,26 +239,12 @@ export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
             </div>
 
             {existing > 0 && (
-              <fieldset className="space-y-1.5">
-                <legend className="font-medium mb-1">For devices you already have</legend>
-                {(
-                  [
-                    ['skip', 'Keep what you have'],
-                    ['overwrite', 'Replace with the backup’s version'],
-                  ] as const
-                ).map(([value, label]) => (
-                  <label key={value} className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="import-strategy"
-                      checked={strategy === value}
-                      onChange={() => setStrategy(value)}
-                      className="accent-brand-600"
-                    />
-                    <span>{label}</span>
-                  </label>
-                ))}
-              </fieldset>
+              <ExistingDevicesChoice
+                name="import-strategy"
+                value={strategy}
+                onChange={setStrategy}
+                overwriteLabel="Replace with the backup’s version"
+              />
             )}
 
             {previewQuery.error && <Notice>{previewQuery.error.message || 'That file couldn’t be checked.'}</Notice>}

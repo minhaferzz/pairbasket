@@ -179,6 +179,8 @@ export abstract class DeviceReadStore extends ListStore {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       deletedAt: row.deletedAt ?? null,
+      externalSource: row.externalId ? (row.externalSource ?? '') : null,
+      externalId: row.externalId ?? null,
     }));
   }
 

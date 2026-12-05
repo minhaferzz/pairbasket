@@ -21,6 +21,8 @@ export default function EditDeviceScreen() {
   const [values, setValues] = useState<FormValues | null>(device ? valuesFromDevice(device) : null);
   const [removed, setRemoved] = useState<Set<string>>(() => new Set());
   const [saving, setSaving] = useState(false);
+  // Forgetting the device's id from an import waits for Save, like everything else here.
+  const [forgetExternalId, setForgetExternalId] = useState(false);
 
   if (!device || !values) {
     return (
@@ -38,6 +40,7 @@ export default function EditDeviceScreen() {
       await updateDevice(device.id, {
         ...fieldsFromValues(values),
         ...(removed.size ? { codes: kept.map((c) => ({ id: c.id })) } : {}),
+        ...(forgetExternalId ? { externalId: null } : {}),
       });
       router.back();
     } catch (err) {
@@ -96,6 +99,26 @@ export default function EditDeviceScreen() {
           onPress={() => router.push({ pathname: '/add-code/[id]', params: { id: device.id } })}
         />
         <DeviceForm values={values} onChange={setValues} />
+        {device.externalId ? (
+          <Section
+            title="Id from an import"
+            footer={
+              forgetExternalId
+                ? 'Forgotten when you save. An import finds this device by its codes from then on.'
+                : 'Imports find this device by it.'
+            }>
+            <View style={styles.code}>
+              <Text style={[styles.codeText, forgetExternalId && styles.forgotten]} numberOfLines={1}>
+                {device.externalSource ? `${device.externalId} · ${device.externalSource}` : device.externalId}
+              </Text>
+              <Pressable accessibilityRole="button" onPress={() => setForgetExternalId((f) => !f)} hitSlop={8}>
+                <Text style={forgetExternalId ? styles.action : styles.remove}>
+                  {forgetExternalId ? 'Undo' : 'Forget'}
+                </Text>
+              </Pressable>
+            </View>
+          </Section>
+        ) : null}
       </FormScroll>
     </>
   );
@@ -109,5 +132,6 @@ const makeStyles = (colors: Colors) =>
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     codeText: { flex: 1, fontFamily: fonts.mono, fontSize: 15, color: colors.text },
     remove: { color: colors.red, fontSize: 15 },
+    forgotten: { color: colors.textMuted, textDecorationLine: 'line-through' },
     missing: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   });

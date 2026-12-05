@@ -299,6 +299,28 @@ describe('Edit: pairing codes', () => {
     return { user: userEvent.setup(), onSaved };
   }
 
+  it('shows an id from an import, and forgets it on Save', async () => {
+    vi.mocked(api.updateDevice).mockResolvedValue(makeDevice());
+    const { user } = renderEdit(
+      makeDevice({ id: 'hall', externalSource: 'homeassistant', externalId: 'light.hall', codes: [matterCode(MATTER)] })
+    );
+    expect(screen.getByText('light.hall')).toBeTruthy();
+    expect(screen.getByText('homeassistant')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Forget' }));
+    expect(screen.getByText(/Forgotten when you press Save/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(api.updateDevice).toHaveBeenCalledWith('hall', expect.objectContaining({ externalId: null }));
+  });
+
+  it('says nothing about import ids for a device without one, and sends none', async () => {
+    vi.mocked(api.updateDevice).mockResolvedValue(makeDevice());
+    const { user } = renderEdit(makeDevice({ id: 'eve', codes: [matterCode(MATTER)] }));
+    expect(screen.queryByText('Id from an import')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(vi.mocked(api.updateDevice).mock.lastCall![1]).not.toHaveProperty('externalId');
+  });
+
   it("a device's only code can't be removed", () => {
     renderEdit(makeDevice({ codes: [matterCode(MATTER)] }));
     expect(screen.getByText("Only code: can't be removed")).toBeTruthy();

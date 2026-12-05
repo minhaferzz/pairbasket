@@ -480,8 +480,8 @@ export class SyncEngine {
       `INSERT INTO devices (
          id, name, vendor_id, product_id, category_id, area_id, location_detail, manufacturer, model,
          serial_number, status, is_favorite, notes, sticker_image_path, device_image_path, purchase_date,
-         created_at, updated_at, deleted_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         created_at, updated_at, deleted_at, external_source, external_id
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          name = excluded.name, vendor_id = excluded.vendor_id, product_id = excluded.product_id,
          category_id = excluded.category_id, area_id = excluded.area_id, location_detail = excluded.location_detail,
@@ -489,7 +489,8 @@ export class SyncEngine {
          status = excluded.status, is_favorite = excluded.is_favorite, notes = excluded.notes,
          sticker_image_path = excluded.sticker_image_path, device_image_path = excluded.device_image_path,
          purchase_date = excluded.purchase_date, created_at = excluded.created_at, updated_at = excluded.updated_at,
-         deleted_at = excluded.deleted_at`,
+         deleted_at = excluded.deleted_at, external_source = excluded.external_source,
+         external_id = excluded.external_id`,
       d.id,
       d.name,
       d.vendorId,
@@ -508,7 +509,9 @@ export class SyncEngine {
       d.purchaseDate,
       d.createdAt,
       d.updatedAt,
-      d.deletedAt
+      d.deletedAt,
+      d.externalSource,
+      d.externalId
     );
     // Codes the phone already has keep their rows (and ids): a screen open on this device,
     // such as Edit, still names them. Others are added, and ones the server dropped go.

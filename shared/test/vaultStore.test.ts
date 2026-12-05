@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import Database from 'better-sqlite3';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  VAULT_SCHEMA_SQL,
+  CURRENT_VAULT_SCHEMA_SQL,
   VaultError,
   VaultStore,
   betterSqliteDb,
@@ -21,7 +21,7 @@ const CHIP_MANUAL = '3497-011-2332';
 function openMemoryDb(): SqlDb {
   const sqlite = new Database(':memory:');
   sqlite.pragma('foreign_keys = ON');
-  sqlite.exec(VAULT_SCHEMA_SQL);
+  sqlite.exec(CURRENT_VAULT_SCHEMA_SQL);
   return betterSqliteDb(sqlite);
 }
 

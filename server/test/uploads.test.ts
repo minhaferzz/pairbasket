@@ -147,4 +147,16 @@ describe('request sizes', () => {
     const res = await json(ctx, 'POST', '/api/v1/import?dryRun=true', bundle);
     expect(res.status).not.toBe(413);
   });
+
+  it('takes a list of devices over 1 MB', async () => {
+    const ctx = server();
+    const devices = Array.from({ length: 3000 }, (_, i) => ({
+      id: `light-${i}`,
+      codes: [{ payload: CHIP_QR }],
+      name: `Light ${i}`,
+      notes: 'x'.repeat(300),
+    }));
+    const res = await json(ctx, 'POST', '/api/v1/import/devices?dryRun=true', devices);
+    expect(res.status).toBe(200);
+  });
 });

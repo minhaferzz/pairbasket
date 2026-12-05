@@ -1,4 +1,4 @@
-import type { Device, ExportBundle } from '@pairbasket/shared';
+import type { Device, ExportBundle, ScriptDevice } from '@pairbasket/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.js';
 import { resizeImageForUpload } from './qrScanner.js';
@@ -106,6 +106,13 @@ export const useRestoreBackup = () =>
 export const useImportZWaveJsUi = () =>
   useSave('vault', (entries: Parameters<typeof api.importZWaveJsUi>[0]) =>
     api.importZWaveJsUi(entries, { dryRun: false })
+  );
+
+export const useImportDevices = () =>
+  useSave(
+    'vault',
+    ({ devices, strategy, source }: { devices: ScriptDevice[]; strategy: 'skip' | 'overwrite'; source: string }) =>
+      api.importDevices(devices, { dryRun: false, strategy, source })
   );
 
 // The server's settings and its phones: the answer is the new state, so it goes straight into

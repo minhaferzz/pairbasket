@@ -17,6 +17,8 @@ import {
   type Protocol,
   type Area,
   type Tag,
+  type ScriptDevice,
+  type ScriptImportResult,
   type ZWaveJsUiEntry,
   type ZWaveJsUiImportResult,
 } from '@pairbasket/shared';
@@ -231,6 +233,20 @@ export const api = {
       body: JSON.stringify(entries),
       signal,
     }),
+
+  /**
+   * A list of devices in the short form scripts send (POST /api/v1/import/devices). A dry run
+   * says what would happen to each and changes nothing; to import some only, send just those.
+   */
+  importDevices: (
+    devices: ScriptDevice[],
+    opts: { dryRun: boolean; strategy: 'skip' | 'overwrite'; source: string },
+    signal?: AbortSignal
+  ) =>
+    request<ScriptImportResult>(
+      `/api/v1/import/devices?${new URLSearchParams({ dryRun: String(opts.dryRun), strategy: opts.strategy, source: opts.source })}`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(devices), signal }
+    ),
 
   listBackups: (signal?: AbortSignal) => request<BackupLogItem[]>('/api/v1/backups', { signal }),
   runBackupNow: () => request<BackupLogItem>('/api/v1/backups/now', { method: 'POST' }),

@@ -65,7 +65,7 @@ const MB = 1024 * 1024;
 
 /**
  * How much a request may send, checked before it's read into memory: photos up to 10 MB (plus
- * the form around them), a whole vault for a restore or an app's sync, and little else.
+ * the form around them), a whole vault for a restore or an app's sync, a list import, and little else.
  * Anything bigger is refused with 413.
  */
 export function requestSizeLimits(): MiddlewareHandler {
@@ -74,6 +74,9 @@ export function requestSizeLimits(): MiddlewareHandler {
       return { bytes: 11 * MB, what: 'A photo' };
     if (pathname === '/api/v1/import' || pathname === '/api/v1/sync/push')
       return { bytes: 50 * MB, what: 'A restore or sync' };
+    // Up to 5000 devices, each of which may carry a few KB of notes.
+    if (pathname === '/api/v1/import/devices' || pathname === '/api/v1/import/zwave-js-ui')
+      return { bytes: 32 * MB, what: 'A list import' };
     return { bytes: 1 * MB, what: 'A request' };
   };
   return async (c, next) => {

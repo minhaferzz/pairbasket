@@ -142,8 +142,29 @@ export abstract class DeviceWriteStore extends DeviceReadStore {
         this.insertCodes(id, newCodes, keptIds.length, now);
       }
       if (body.tagNames !== undefined) this.setDeviceTags(id, body.tagNames);
+      if (body.externalId === null) {
+        this.db.run('UPDATE devices SET external_source = NULL, external_id = NULL WHERE id = ?', id);
+      }
     });
     return this.getDevice(id, opts)!;
+  }
+
+  /**
+   * Gives a device its id in another system (see EXTERNAL_IDS_SQL), unless another device
+   * already has that id from that source. Returns whether it did. Not a change the user made,
+   * so updated_at stays; sync still sends the device again.
+   */
+  protected claimExternalId(deviceId: string, source: string, externalId: string | null | undefined): boolean {
+    if (!externalId) return false;
+    const holder = this.db.get<{ id: string }>(
+      'SELECT id FROM devices WHERE external_source = ? AND external_id = ? AND id <> ?',
+      source,
+      externalId,
+      deviceId
+    );
+    if (holder) return false;
+    this.db.run('UPDATE devices SET external_source = ?, external_id = ? WHERE id = ?', source, externalId, deviceId);
+    return true;
   }
 
   /** Adds one code to a device (the Re-pair view's "Add a code"). */
