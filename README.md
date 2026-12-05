@@ -35,7 +35,7 @@
 
 Scan a device's QR sticker or type its setup code once, and you'll still have it whenever you factory-reset a device or move to a new hub — long after the sticker or box is gone.
 
-PairBasket runs as a single Docker container (also available in the **Unraid Apps** store), stores everything in SQLite with a human-readable `vault.json` mirror, and pairs with an [iPhone and Android app](mobile/README.md) and a documented REST API.
+PairBasket runs as a single Docker container (also available in the **Unraid Apps** store), stores everything in SQLite with a human-readable `vault.json` mirror, and has a documented REST API. A [mobile app](mobile/README.md) is on the way: Android is coming soon to Google Play, and iPhone/iPad depends on interest ([vote here](https://github.com/minhaferzz/pairbasket/issues/28)).
 
 ---
 
@@ -101,7 +101,7 @@ docker compose up -d --build
 Phone browsers only allow live camera access over **HTTPS**. Over plain HTTP, everything else still works and **Take photo** opens your phone's camera app instead.
 
 > [!TIP]
-> **Easiest option: use the [mobile app](mobile/README.md).** It accesses your phone's camera natively, so live scanning works over plain HTTP on your home network with no certificates required.
+> **Once it's released, the [mobile app](mobile/README.md) is the easiest option.** It uses your phone's camera directly, so live scanning works over plain HTTP on your home network with no certificates required.
 
 To use the live camera in a **mobile browser**, pick one of these (easiest first):
 
@@ -116,7 +116,12 @@ To use the live camera in a **mobile browser**, pick one of these (easiest first
 
 ## Mobile app
 
-The iPhone, iPad, and Android app lives in [`mobile/`](mobile/README.md).
+| Platform | Status |
+| --- | --- |
+| Android | Coming soon to Google Play (in review) |
+| iPhone & iPad | Planned if there's enough interest. **[Give it a 👍](https://github.com/minhaferzz/pairbasket/issues/28)** to be notified when it's released |
+
+The app works on its own, or connects to your server to stay in sync with the web app. Details and screenshots are in [mobile/README.md](mobile/README.md).
 
 - **Quick pairing:** Go to **Settings → Mobile app → Connect the app** and scan the one-time QR code (valid for 10 minutes), or tap **Open in the PairBasket app** right from your phone's browser. You can disconnect individual devices from the same page.
 - **Works offline:** The app keeps a local copy of your vault so you can open and copy codes without the server. Devices added offline sync automatically later.
