@@ -7,8 +7,8 @@ on:
     # Only changes that end up in the image rebuild it. The mobile app ships through Expo,
     # the website through pages.yml, and the Unraid template is read straight from the repo.
     # Markdown docs (anywhere in the repo) and GitHub templates aren't in the image either.
-    # Every rebuild publishes a new `latest`, which Unraid and Watchtower
-    # show as an update, so docs-only commits skip it. (Tag pushes ignore path filters, so
+    # Every rebuild publishes a new `edge` (`latest` only comes from a version tag), so
+    # docs-only commits skip it. (Tag pushes ignore path filters, so
     # a v* tag always builds.) LICENSE and NOTICE are copied into the image, so they build.
     # If the app ever imports a Markdown file (an in-app changelog, say), remove '**.md'.
     paths-ignore:
@@ -92,10 +92,16 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # `latest` follows the default branch, which is what the README and the Unraid
-          # template pull. Version tags (v1.2.3) also publish 1.2.3 and 1.2.
+          # `latest` is the newest release: only a version tag (v1.2.3) publishes it, along with
+          # 1.2.3 and 1.2. A pre-release tag (v1.2.3-rc.1) publishes its version but not `latest`.
+          # The README and the Unraid template pull `latest`, so users update when a release
+          # is cut, not on every merge. Main publishes `edge` (and `main`) for anyone who wants
+          # it; `sha-…` tags every build.
+          flavor: |
+            latest=false
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-') }}
+            type=raw,value=edge,enable={{is_default_branch}}
             type=ref,event=branch
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}

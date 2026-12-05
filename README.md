@@ -181,7 +181,15 @@ Manage backups under **Settings → Backups** (schedule, **Back up now**, downlo
 Devices in Trash are excluded from exports and `vault.json`, but preserved in `.db` snapshots.
 
 <details>
-<summary>Upgrades and rolling back</summary>
+<summary>Updates, image tags and rolling back</summary>
+
+The image tags to pull:
+
+| Tag | What it is |
+| --- | --- |
+| `latest` | The newest release. The Unraid template and `docker-compose.yml` use it, so you update when a release comes out. What changed is in the [changelog](CHANGELOG.md) and on [Releases](https://github.com/minhaferzz/pairbasket/releases). |
+| `1.2` / `1.2.3` | A release line, or one exact release, to stay on it. |
+| `edge` | Every change merged into `main`, as soon as it's merged. Newer, but may change daily and isn't released yet. |
 
 Database migrations run automatically when a new version starts, right after saving a permanent `backups/pre-migration-…db` safety copy.
 

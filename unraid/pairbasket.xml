@@ -9,7 +9,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/minhaferzz/pairbasket/issues</Support>
   <Project>https://github.com/minhaferzz/pairbasket</Project>
-  <Overview>Self-hosted vault for storing, decoding, organizing, and printing smart-home pairing codes: Matter, HomeKit and Z-Wave QR codes and setup codes, with several codes per device. Stores data in SQLite with an automatic human-readable /data/vault.json mirror.</Overview>
+  <Overview>Self-hosted vault for storing, decoding, organizing, and printing smart-home pairing codes: Matter, HomeKit and Z-Wave QR codes and setup codes, with several codes per device. Stores data in SQLite with an automatic human-readable /data/vault.json mirror. The latest tag updates only when a new version is released; use the edge tag to follow every change.</Overview>
   <Category>HomeAutomation: Tools:</Category>
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/minhaferzz/pairbasket/main/unraid/pairbasket.xml</TemplateURL>
