@@ -35,7 +35,7 @@
 
 Scan a device's QR sticker or type its setup code once, and you'll still have it whenever you factory-reset a device or move to a new hub — long after the sticker or box is gone.
 
-PairBasket runs as a single Docker container (also available in the **Unraid Apps** store), stores everything in SQLite with a human-readable `vault.json` mirror, and has a documented REST API. A [mobile app](mobile/README.md) is on the way: Android is coming soon to Google Play, and iPhone/iPad depends on interest ([vote here](https://github.com/minhaferzz/pairbasket/issues/28)).
+PairBasket runs as a single Docker container (also available in the **Unraid Apps** store), stores everything in SQLite with a human-readable `vault.json` mirror, and has a documented REST API. A [mobile app](mobile/README.md) is on the way: Android is coming soon to Google Play, and iPhone/iPad is ready and releases if there's interest ([vote here](https://github.com/minhaferzz/pairbasket/issues/28)).
 
 ---
 
@@ -119,7 +119,7 @@ To use the live camera in a **mobile browser**, pick one of these (easiest first
 | Platform | Status |
 | --- | --- |
 | Android | Coming soon to Google Play (in review) |
-| iPhone & iPad | Planned if there's enough interest. **[Give it a 👍](https://github.com/minhaferzz/pairbasket/issues/28)** to be notified when it's released |
+| iPhone & iPad | Built and ready. It goes on the App Store once enough people want it: **[give it a 👍](https://github.com/minhaferzz/pairbasket/issues/28)** to vote and get notified |
 
 The app works on its own, or connects to your server to stay in sync with the web app. Details and screenshots are in [mobile/README.md](mobile/README.md).
 
