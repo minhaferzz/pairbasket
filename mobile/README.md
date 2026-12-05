@@ -10,7 +10,7 @@
 
 <p align="center">
   <b>Android:</b> coming soon to Google Play ·
-  <b>iPhone &amp; iPad:</b> planned if there's interest, <a href="https://github.com/minhaferzz/pairbasket/issues/28">give it a 👍</a>
+  <b>iPhone &amp; iPad:</b> ready, and releases if there's interest: <a href="https://github.com/minhaferzz/pairbasket/issues/28">give it a 👍</a>
 </p>
 
 <p align="center">
