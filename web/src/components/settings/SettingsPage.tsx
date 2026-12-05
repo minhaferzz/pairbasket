@@ -26,7 +26,7 @@ import {
   useTrash,
 } from '../../lib/queries.js';
 import type { SettingsSection } from '../../lib/settingsRoute.js';
-import { Button, TextButton } from '../Button.js';
+import { Button, TextButton, linkClass } from '../Button.js';
 import { cardClass } from '../Card.js';
 import { Notice } from '../Notice.js';
 import { ApiKeySection } from './ApiKeySection.js';
@@ -103,8 +103,6 @@ const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: 
       'The server’s own key, for scripts and integrations, and for unlocking the web app in a browser. The mobile app doesn’t use it.',
   },
 ];
-
-const linkClass = 'underline hover:text-brand-600 dark:hover:text-brand-400';
 
 /**
  * Settings as a page of its own: a list of sections beside (or, on a phone, before) the one

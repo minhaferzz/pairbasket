@@ -6,6 +6,7 @@ import { useServerSettings } from '../../lib/queries.js';
 import { INTEGRATIONS, type IntegrationKey } from './integrations/catalog.js';
 import { HomeAssistantPage } from './integrations/HomeAssistantPage.js';
 import { MatterLookupPage } from './integrations/MatterLookupPage.js';
+import { ScriptsPage } from './integrations/ScriptsPage.js';
 import { ZWaveJsUiPage } from './integrations/ZWaveJsUiPage.js';
 import type { Banner } from './useBanner.js';
 
@@ -27,6 +28,7 @@ export function IntegrationsSection({ banner, page, onOpen }: IntegrationsSectio
   if (page === 'zwave-js-ui') return <ZWaveJsUiPage banner={banner} />;
   if (page === 'matter-lookup') return <MatterLookupPage banner={banner} />;
   if (page === 'home-assistant') return <HomeAssistantPage />;
+  if (page === 'scripts') return <ScriptsPage />;
 
   /** On or Off for an integration that's set on the server; nothing for one that's just a tool. */
   const status = (key: IntegrationKey): boolean | null => {

@@ -13,6 +13,9 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
     alone, and the list shows new entries first and those already saved last.
   - **Matter device lookup:** the switch for looking up a Matter device's maker and model, moved here from General.
   - **Home Assistant:** whether PairBasket can be shown on a dashboard (`FRAME_ANCESTORS`), and how to set it up. ([#30](https://github.com/minhaferzz/pairbasket/issues/30))
+  - **Your own scripts:** how to send codes to PairBasket from a script, with copyable commands for your server.
+- **Docs:** [Importing from a script](IMPORT_FORMAT.md), describing the import file and the other ways in, with
+  examples.
 - **API:** `POST /api/v1/import/zwave-js-ui`, with `dryRun` reporting what happens to each entry; `frameAncestors`
   in `GET /api/v1/settings`.
 

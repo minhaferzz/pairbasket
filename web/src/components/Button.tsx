@@ -9,6 +9,9 @@ import { cx } from '../lib/cx.js';
  * danger-soft: a button that starts a deletion (Delete, Empty Trash, Disconnect); it asks first.
  * dashed: adds another of something to a list (Add another code).
  */
+/** A link within text: the About links, the API docs. */
+export const linkClass = 'underline hover:text-brand-600 dark:hover:text-brand-400';
+
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'danger-soft' | 'dashed';
 /** sm in toolbars and lists, md in dialogs and forms, lg for a full-width call to action. */
 export type ButtonSize = 'sm' | 'md' | 'lg';

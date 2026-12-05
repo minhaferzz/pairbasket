@@ -1,4 +1,4 @@
-import { House, Search, Waves } from 'lucide-react';
+import { House, Search, SquareTerminal, Waves } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 /** Every integration, in the order Settings › Integrations lists them. */
@@ -23,6 +23,13 @@ export const INTEGRATIONS = [
     icon: <House className="w-5 h-5" />,
     summary: 'Show PairBasket on a dashboard.',
     intro: 'Show PairBasket in a Webpage card on a Home Assistant dashboard.',
+  },
+  {
+    key: 'scripts',
+    label: 'Your own scripts',
+    icon: <SquareTerminal className="w-5 h-5" />,
+    summary: 'Send codes to PairBasket from any other tool.',
+    intro: 'Add devices from a script of your own, one at a time or a whole list, with a preview first.',
   },
 ] as const satisfies readonly { key: string; label: string; icon: ReactNode; summary: string; intro: string }[];
 

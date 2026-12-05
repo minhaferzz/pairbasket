@@ -2,7 +2,12 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BackupLogItem, ImportSummary, ZWaveJsUiImportResult } from '@pairbasket/shared';
+import {
+  ImportBundleSchema,
+  type BackupLogItem,
+  type ImportSummary,
+  type ZWaveJsUiImportResult,
+} from '@pairbasket/shared';
 import { CATEGORIES, AREAS, makeDevice, makeMeta, makeTrashed, matterCode } from './fixtures.js';
 
 vi.mock('../src/lib/api.js', async (importOriginal) => {
@@ -685,11 +690,15 @@ describe('Settings · Mobile app', () => {
     });
     const { user } = renderSettings();
     await user.click(nav().getByRole('button', { name: /Integrations/ }));
-    const rows = () => screen.getAllByRole('button', { name: /Z-Wave JS UI|Matter device lookup|Home Assistant/ });
+    const rows = () =>
+      screen.getAllByRole('button', {
+        name: /Z-Wave JS UI|Matter device lookup|Home Assistant|Your own scripts/,
+      });
     expect(rows().map((r) => r.querySelector('.text-sm')!.textContent)).toEqual([
       'Z-Wave JS UI',
       'Matter device lookup',
       'Home Assistant',
+      'Your own scripts',
     ]);
     // What's set on the server says On or Off.
     await waitFor(() => expect(rows()[1]!.textContent).toContain('On'));
@@ -710,6 +719,40 @@ describe('Settings · Mobile app', () => {
     expect((await screen.findByRole('switch', { name: 'Look up maker and model' })).getAttribute('aria-checked')).toBe(
       'true'
     );
+  });
+
+  it('shows how to send codes from a script, for this server, with examples that import as written', async () => {
+    vi.mocked(api.getSettings).mockResolvedValue({
+      authMode: 'apikey',
+      autoJsonMirror: true,
+      mirrorLastSyncedAt: null,
+      mirrorExists: false,
+      dclLookupEnabled: false,
+      autoBackupCron: '0 3 * * *',
+      autoBackupRetention: 7,
+      frameAncestors: [],
+      hasApiKey: true,
+    });
+    const { user } = renderSettings();
+    const writeText = vi.fn(async (_text: string) => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+    await user.click(screen.getByRole('button', { name: /Your own scripts/ }));
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Your own scripts');
+
+    // The commands name this server, and send the key it asks for.
+    await user.click(await screen.findByRole('button', { name: 'Copy command to add one device' }));
+    const command = writeText.mock.lastCall![0];
+    expect(command).toContain(`curl -X POST "${window.location.origin}/api/v1/devices"`);
+    expect(command).toContain('Authorization: Bearer <key>');
+
+    // The example file is one the import takes.
+    await user.click(screen.getByRole('button', { name: 'Copy example import file' }));
+    const bundle = ImportBundleSchema.parse(JSON.parse(writeText.mock.lastCall![0]));
+    expect(bundle).toMatchObject({
+      schemaVersion: 2,
+      devices: [{ codes: [{ protocol: 'matter' }, { protocol: 'homekit' }] }],
+    });
   });
 
   it('imports the picked entries of a Z-Wave JS UI SmartStart export', async () => {
