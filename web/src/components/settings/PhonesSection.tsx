@@ -107,7 +107,7 @@ export function PhonesSection({ banner }: { banner: Banner }) {
               </div>
             )}
             <div className="bg-white rounded-xl p-4 border border-slate-200 flex flex-col items-center gap-2 text-slate-900">
-              <QrDisplay value={qr} size={180} />
+              <QrDisplay value={qr} size={180} label="QR code to connect the app" />
               <div className="text-[11px] text-slate-600">Waiting for the app…</div>
             </div>
             <div className="space-y-1.5">

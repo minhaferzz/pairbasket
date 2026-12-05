@@ -271,7 +271,7 @@ export function EditDeviceModal({
 
             <div className="sm:col-span-2">
               <p className="block font-medium mb-1">Attach / replace sticker photo</p>
-              <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-line-strong bg-field cursor-pointer">
+              <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-line-strong bg-field cursor-pointer focus-ring-within">
                 <Upload className="w-4 h-4 text-slate-500" />
                 <span className="text-soft">
                   {stickerFile ? 'New sticker photo selected (resized on save)' : 'Choose photo...'}
@@ -279,7 +279,7 @@ export function EditDeviceModal({
                 <input
                   type="file"
                   accept="image/*"
-                  className="hidden"
+                  className="sr-only"
                   onChange={(e) => setStickerFile(e.target.files?.[0] ?? null)}
                 />
               </label>

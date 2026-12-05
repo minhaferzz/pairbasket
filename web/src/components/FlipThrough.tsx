@@ -45,6 +45,9 @@ export function FlipThrough({ devices, protocols, scope, onClose }: FlipThroughP
   const [copiedAt, setCopiedAt] = useState<{ index: number; result: 'ok' | 'failed' } | null>(null);
   const copied = copiedAt?.index === index ? copiedAt.result : null;
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // What had focus before it opened, noted while rendering, to give focus back on closing.
+  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
 
   const step = steps[Math.min(index, steps.length - 1)];
   const go = useCallback(
@@ -76,9 +79,29 @@ export function FlipThrough({ devices, protocols, scope, onClose }: FlipThroughP
     });
   }, [step]);
 
+  // Focus starts on Close once, not again on every card, and goes back to the opener at the end.
   useEffect(() => {
     closeRef.current?.focus();
+    return () => opener?.focus({ preventScroll: true });
+  }, [opener]);
+
+  // Reaching the first or last card disables Previous or Next, and the browser drops focus
+  // from a disabled button to the page (a moment later, in Chrome): move it to Close instead.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const active = document.activeElement;
+    if (!dialog) return;
+    if (!dialog.contains(active) || (active instanceof HTMLButtonElement && active.disabled)) {
+      closeRef.current?.focus();
+    }
+  }, [index]);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') {
+        trapTab(e, dialogRef.current);
+        return;
+      }
       if (e.key === 'Escape') onClose();
       else if (e.key === 'ArrowRight' || e.key === 'PageDown') go(1);
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') go(-1);
@@ -134,6 +157,7 @@ export function FlipThrough({ devices, protocols, scope, onClose }: FlipThroughP
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Flip through codes"
@@ -278,4 +302,25 @@ export function FlipThrough({ devices, protocols, scope, onClose }: FlipThroughP
       </p>
     </div>
   );
+}
+
+/** Keeps Tab inside the full-screen view: past the last control it wraps to the first, and back. */
+function trapTab(e: KeyboardEvent, container: HTMLElement | null) {
+  if (!container) return;
+  const focusable = [
+    ...container.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    ),
+  ];
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (!first || !last) return;
+  const active = document.activeElement;
+  if (e.shiftKey && (active === first || !container.contains(active))) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && (active === last || !container.contains(active))) {
+    e.preventDefault();
+    first.focus();
+  }
 }

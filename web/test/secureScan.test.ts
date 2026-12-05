@@ -5,6 +5,7 @@ import {
   httpsScanUrl,
   probeHttpsTrusted,
   readScanParam,
+  urlHost,
 } from '../src/lib/secureScan.js';
 
 /** Reads the request, then tidies the address, as the app does. */
@@ -31,7 +32,15 @@ describe('secureScan', () => {
     expect(httpsScanUrl(8443, { hostname: 'tower.local', pathname: '/vault/' })).toBe(
       'https://tower.local:8443/vault/?scan=camera'
     );
+    // Browsers give an IPv6 hostname already bracketed; a bare one is bracketed once too.
+    expect(httpsScanUrl(8443, { hostname: '[::1]', pathname: '/' })).toBe('https://[::1]:8443/?scan=camera');
     expect(httpsScanUrl(8443, { hostname: '::1', pathname: '/' })).toBe('https://[::1]:8443/?scan=camera');
+  });
+
+  it('brackets an IPv6 host exactly once', () => {
+    expect(urlHost('[fd00::5]')).toBe('[fd00::5]');
+    expect(urlHost('fd00::5')).toBe('[fd00::5]');
+    expect(urlHost('tower.local')).toBe('tower.local');
   });
 
   it('offers the switch only from plain HTTP with an HTTPS port', () => {
