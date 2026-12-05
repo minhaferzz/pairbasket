@@ -139,6 +139,91 @@ async function pomLicenses(group, artifact, version, depth = 0) {
   return { licenses: [], url };
 }
 
+/**
+ * Google's own SDKs (Play services, ML Kit) aren't open source: they come under Google's
+ * terms, which the screen lists apart from the open-source libraries.
+ */
+const GOOGLE_TERMS = /ML Kit Terms of Service|Android Software Development Kit License/i;
+
+/** The artifact file Gradle downloaded (an .aar or a .jar), or null. */
+function artifactFile(group, artifact, version) {
+  const dir = path.join(gradleCache, group, artifact, version);
+  if (!fs.existsSync(dir)) return null;
+  for (const hash of fs.readdirSync(dir)) {
+    for (const ext of ['aar', 'jar']) {
+      const file = path.join(dir, hash, `${artifact}-${version}.${ext}`);
+      if (fs.existsSync(file)) return file;
+    }
+  }
+  return null;
+}
+
+const LICENSE_FILE = /(^|\/)(LICEN[CS]E|COPYING)(\.(txt|md))?$/i;
+const NOTICE_FILE = /(^|\/)NOTICE(\.(txt|md))?$/i;
+
+function zipEntries(file) {
+  try {
+    return run('unzip', ['-Z1', file]).split('\n').filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/** The LICENSE and NOTICE files an artifact carries in META-INF (an .aar's in its classes.jar). */
+function artifactTexts(file) {
+  let jar = file;
+  if (file.endsWith('.aar')) {
+    if (!zipEntries(file).includes('classes.jar')) return { text: null, notice: null };
+    jar = path.join(work, `${path.basename(file)}.classes.jar`);
+    fs.writeFileSync(jar, execFileSync('unzip', ['-p', file, 'classes.jar'], { maxBuffer: 256 * 1024 * 1024 }));
+  }
+  const inMeta = zipEntries(jar).filter((e) => e.startsWith('META-INF/') && !e.endsWith('/'));
+  const read = (re) => {
+    const found = inMeta.filter((e) => re.test(e));
+    if (!found.length) return null;
+    return found.map((e) => run('unzip', ['-p', jar, e]).trim()).join('\n\n');
+  };
+  return { text: read(LICENSE_FILE), notice: read(NOTICE_FILE) };
+}
+
+/** A GitHub token, when there is one, so the repositories' licenses don't hit the rate limit. */
+const githubToken = (() => {
+  if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;
+  try {
+    return run('gh', ['auth', 'token']).trim() || null;
+  } catch {
+    return null;
+  }
+})();
+
+const repoLicenses = new Map();
+
+/** A GitHub repository's license text, from its default branch; one request per repository. */
+async function githubLicense(repo) {
+  if (!repoLicenses.has(repo)) {
+    const res = await fetch(`https://api.github.com/repos/${repo}/license`, {
+      headers: {
+        Accept: 'application/vnd.github.raw+json',
+        ...(githubToken ? { Authorization: `Bearer ${githubToken}` } : {}),
+      },
+    });
+    repoLicenses.set(repo, res.ok ? (await res.text()).trim() : null);
+  }
+  return repoLicenses.get(repo);
+}
+
+/** Libraries whose POM points at a website rather than their GitHub repository. */
+const REPOS = { 'org.brotli:dec': 'google/brotli' };
+
+/** owner/repo from a GitHub URL, or null. */
+function githubRepo(...urls) {
+  for (const url of urls) {
+    const m = url?.match(/github\.com\/([^/\s]+)\/([^/\s#?]+)/);
+    if (m) return `${m[1]}/${m[2].replace(/\.git$/, '')}`;
+  }
+  return null;
+}
+
 /** A short, stable name for the common licenses; anything else keeps the POM's own name. */
 function shortLicense({ name, url }) {
   const both = `${name ?? ''} ${url ?? ''}`;
@@ -149,9 +234,13 @@ function shortLicense({ name, url }) {
   return name ?? url ?? 'UNKNOWN';
 }
 
+/** Shared license texts, by key: the Apache License, and each GitHub repository's license. */
+const texts = { 'Apache-2.0': fs.readFileSync(path.join(mobileDir, '../LICENSE'), 'utf8').trim() };
+
 async function androidLibraries() {
   const out = [];
   const unknown = [];
+  const textless = [];
   for (const { group, artifact, version } of androidArtifacts()) {
     let { licenses, url } = await pomLicenses(group, artifact, version);
     // React Native publishes react-android and hermes-android without a license in the POM.
@@ -161,17 +250,41 @@ async function androidLibraries() {
       url ??= 'https://reactnative.dev';
     }
     if (!licenses.length) unknown.push(`${group}:${artifact}:${version}`);
+    const license = licenses.length ? [...new Set(licenses.map(shortLicense))].join(' OR ') : 'UNKNOWN';
+    const licenseUrl = licenses.find((l) => l.url)?.url ?? null;
+    const google = GOOGLE_TERMS.test(license);
+    // The text: the artifact's own LICENSE file; else the Apache License, for a library under
+    // it (alone or as one choice); else its GitHub repository's license. Google's SDKs link
+    // to their terms instead.
+    const file = google ? null : artifactFile(group, artifact, version);
+    const own = file ? artifactTexts(file) : { text: null, notice: null };
+    let textKey = null;
+    if (!own.text && !google) {
+      if (/\bApache-2\.0\b/.test(license)) textKey = 'Apache-2.0';
+      else {
+        const repo = REPOS[`${group}:${artifact}`] ?? githubRepo(licenseUrl, url);
+        const text = repo ? await githubLicense(repo) : null;
+        if (text) {
+          textKey = `github:${repo}`;
+          texts[textKey] = text;
+        }
+      }
+    }
+    if (!google && !own.text && !textKey) textless.push(`${group}:${artifact}:${version}`);
     out.push({
       name: `${group}:${artifact}`,
       version,
-      license: licenses.length ? [...new Set(licenses.map(shortLicense))].join(' OR ') : 'UNKNOWN',
+      license,
       url: url ?? null,
-      licenseUrl: licenses.find((l) => l.url)?.url ?? null,
-      text: null,
-      notice: null,
+      licenseUrl,
+      ...(google ? { google: true } : {}),
+      ...(textKey ? { textKey } : {}),
+      text: own.text,
+      notice: own.notice,
     });
   }
   if (unknown.length) console.warn(`No license in the POM of: ${unknown.join(', ')}`);
+  if (textless.length) console.warn(`No license text for: ${textless.join(', ')}`);
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -185,7 +298,10 @@ async function fillFromGitHub(packages) {
   for (const p of packages.filter((p) => !p.text && p.repo?.startsWith('github.com/'))) {
     const [, owner, repo] = p.repo.split('/');
     const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/license`, {
-      headers: { Accept: 'application/vnd.github.raw+json' },
+      headers: {
+        Accept: 'application/vnd.github.raw+json',
+        ...(githubToken ? { Authorization: `Bearer ${githubToken}` } : {}),
+      },
     });
     if (res.ok) {
       p.text = (await res.text()).trim();
@@ -217,8 +333,8 @@ const native = [
 const result = {
   $comment: 'Generated by scripts/licenses.mjs (npm run licenses). Do not edit.',
   lockHash: lockHash(),
-  // One copy of the Apache License for the Android libraries that only name it.
-  texts: { 'Apache-2.0': fs.readFileSync(path.join(mobileDir, '../LICENSE'), 'utf8').trim() },
+  // One copy of each license text the Android libraries share (by textKey).
+  texts,
   javascript: js,
   native,
   android,

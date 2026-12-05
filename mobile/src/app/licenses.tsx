@@ -19,9 +19,11 @@ interface Entry {
   notice: string | null;
   /** For a library that only names its license: where to read it. */
   licenseUrl?: string | null;
+  /** A license text shared by several libraries, in `notices.texts`. */
+  textKey?: string;
 }
 
-const apache = notices.texts['Apache-2.0'];
+const texts: Record<string, string> = notices.texts;
 
 /**
  * Settings › About › Open source licenses: every third-party package and library this app
@@ -46,10 +48,12 @@ export default function LicensesScreen() {
       },
     ];
     if (platform === 'android') {
-      out.push({
-        title: 'Android libraries',
-        data: notices.android.map((lib) => ({ ...lib, key: `android:${lib.name}` })),
-      });
+      const android = notices.android.map((lib) => ({ ...lib, key: `android:${lib.name}` }));
+      out.push(
+        { title: 'Android libraries', data: android.filter((lib) => !('google' in lib && lib.google)) },
+        // Not open source: listed apart, each with a link to Google's terms.
+        { title: 'Google libraries (not open source)', data: android.filter((lib) => 'google' in lib && lib.google) }
+      );
     }
     return out;
   }, []);
@@ -66,6 +70,9 @@ export default function LicensesScreen() {
         <Text style={styles.intro}>
           PairBasket is open source under the Apache License 2.0. It’s built with the open-source software below; tap
           one for its license.
+          {Platform.OS === 'android'
+            ? ' On Android, scanning also uses Google’s ML Kit and Play services, which aren’t open source and come under Google’s own terms, listed last.'
+            : ''}
         </Text>
       }
       renderSectionHeader={({ section }) => (
@@ -87,8 +94,8 @@ export default function LicensesScreen() {
 function LicenseRow({ entry, open, onToggle }: { entry: Entry; open: boolean; onToggle: () => void }) {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
-  // Android libraries name their license; the Apache License is the same text for all of them.
-  const text = entry.text ?? (entry.license === 'Apache-2.0' ? apache : null);
+  // Many Android libraries share a license text (the Apache License, a repository's LICENSE).
+  const text = entry.text ?? (entry.textKey ? (texts[entry.textKey] ?? null) : null);
   const link = entry.licenseUrl ?? entry.url;
   const expandable = Boolean(text);
 

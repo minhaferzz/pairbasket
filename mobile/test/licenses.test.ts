@@ -23,4 +23,26 @@ describe('open-source notices', () => {
   it('name a license for every Android library', () => {
     for (const lib of notices.android) expect(lib.license, lib.name).not.toBe('UNKNOWN');
   });
+
+  it('carry a license text for every open-source Android library', () => {
+    const texts: Record<string, string> = notices.texts;
+    for (const lib of notices.android) {
+      if ('google' in lib && lib.google) continue;
+      const shared = 'textKey' in lib && lib.textKey ? texts[lib.textKey] : undefined;
+      expect(lib.text ?? shared, `${lib.name} has no license text`).toBeTruthy();
+    }
+  });
+
+  it('list Google’s own SDKs apart, with a link to their terms', () => {
+    const google = notices.android.filter((lib) => 'google' in lib && lib.google);
+    expect(google.map((lib) => lib.name)).toContain('com.google.mlkit:barcode-scanning');
+    for (const lib of google) {
+      expect(lib.license, lib.name).toMatch(/ML Kit Terms of Service|Android Software Development Kit License/);
+      expect(lib.licenseUrl, lib.name).toMatch(/^https:\/\//);
+    }
+    // And nothing else is flagged.
+    for (const lib of notices.android.filter((l) => !('google' in l && l.google))) {
+      expect(lib.license, lib.name).not.toMatch(/Terms of Service|Development Kit License/);
+    }
+  });
 });
