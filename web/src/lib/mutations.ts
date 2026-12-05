@@ -1,4 +1,4 @@
-import type { ExportBundle } from '@pairbasket/shared';
+import type { Device, ExportBundle } from '@pairbasket/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.js';
 import { resizeImageForUpload } from './qrScanner.js';
@@ -19,14 +19,25 @@ const uploadSticker = async (deviceId: string, photo: Blob) =>
   api.uploadDeviceImage(deviceId, 'sticker', await resizeImageForUpload(photo), 'sticker.jpg');
 
 type NewDevice = Parameters<typeof api.createDevice>[0];
+/** A new device, saved without its sticker photo when that failed to upload. */
+export type SavedDevice = Device & { stickerFailed?: true };
 type DeviceChanges = Parameters<typeof api.updateDevice>[1];
 
 // Devices
+/**
+ * Saves a new device, then its sticker photo. The device is saved even when the photo then
+ * fails (`stickerFailed`): saving again would only find its codes already saved.
+ */
 export const useCreateDevice = () =>
-  useSave('devices', async ({ sticker, ...device }: NewDevice & { sticker?: Blob | null }) => {
+  useSave('devices', async ({ sticker, ...device }: NewDevice & { sticker?: Blob | null }): Promise<SavedDevice> => {
     const created = await api.createDevice(device);
-    if (sticker) await uploadSticker(created.id, sticker);
-    return created;
+    if (!sticker) return created;
+    try {
+      await uploadSticker(created.id, sticker);
+      return created;
+    } catch {
+      return { ...created, stickerFailed: true };
+    }
   });
 export const useUpdateDevice = () =>
   useSave(

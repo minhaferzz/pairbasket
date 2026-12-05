@@ -12,7 +12,7 @@ import { Notice } from './Notice.js';
 import { Field, TextArea, TextInput } from './Field.js';
 import { Switch } from './Switch.js';
 import { Panel } from './Card.js';
-import { useCreateArea, useCreateCategory, useCreateDevice } from '../lib/mutations.js';
+import { type SavedDevice, useCreateArea, useCreateCategory, useCreateDevice } from '../lib/mutations.js';
 import { useAreaList, useCategoryList, useTagSuggestions } from '../lib/queries.js';
 
 interface AddScanModalProps {
@@ -58,6 +58,10 @@ const serialFrom = (codes: ParseResponse[]) => {
   }
   return null;
 };
+
+/** For a device saved without its sticker photo, which failed to upload. */
+const photoNote = (saved: SavedDevice) =>
+  saved.stickerFailed ? ' Its sticker photo couldn’t be uploaded: add it from the device.' : '';
 
 export function AddScanModal({
   httpsPort,
@@ -129,7 +133,7 @@ export function AddScanModal({
         setStatusMessage('Already saved (skipped)');
         return;
       }
-      await create.mutateAsync({
+      const saved = await create.mutateAsync({
         codes: [toInput(res)],
         manufacturer: res.dcl?.vendorName ?? null,
         model: res.dcl?.productName ?? null,
@@ -139,7 +143,9 @@ export function AddScanModal({
       });
       setBatchCount((c) => c + 1);
       const areaName = areas.find((r) => r.id === batchAreaId)?.name;
-      setStatusMessage(`Saved ${res.code.manualCode}${areaName ? ` to ${areaName}` : ''}. Ready for the next one.`);
+      setStatusMessage(
+        `Saved ${res.code.manualCode}${areaName ? ` to ${areaName}` : ''}.${photoNote(saved)} Ready for the next one.`
+      );
       return;
     }
     fillFromDcl(res);
@@ -173,7 +179,7 @@ export function AddScanModal({
   };
 
   /** Creates the device from the form (and attaches the sticker photo). */
-  const createFromForm = (): Promise<Device> =>
+  const createFromForm = (): Promise<SavedDevice> =>
     create.mutateAsync({
       name: name.trim() || null,
       codes: codes.map(toInput),
@@ -220,8 +226,10 @@ export function AddScanModal({
     }
     setError(null);
     try {
-      await createFromForm();
-      if (!addAnother) {
+      const saved = await createFromForm();
+      // Without its photo the device is still saved: say so here rather than close, and clear
+      // the form, which would otherwise only save the same codes again.
+      if (!addAnother && !saved.stickerFailed) {
         onClose();
         return;
       }
@@ -242,7 +250,9 @@ export function AddScanModal({
       });
       setCodes([]);
       setStep('code');
-      setStatusMessage(`Saved ${savedLabel}${areaName ? ` to ${areaName}` : ''}. ${NEXT_PROMPT[tab]}`);
+      setStatusMessage(
+        `Saved ${savedLabel}${areaName ? ` to ${areaName}` : ''}.${photoNote(saved)} ${NEXT_PROMPT[tab]}`
+      );
     } catch (err) {
       setError(saveErrorMessage(err));
     }
