@@ -97,6 +97,19 @@ export abstract class DeviceWriteStore extends DeviceReadStore {
     }
 
     this.assertReferences(body.areaId, body.categoryId);
+    if (body.external) {
+      const holder = this.db.get<{ id: string }>(
+        'SELECT id FROM devices WHERE external_source = ? AND external_id = ? AND id <> ?',
+        body.external.source,
+        body.external.id,
+        id
+      );
+      if (holder) {
+        throw new VaultError('EXTERNAL_ID_TAKEN', 'Another device is already linked to that.', {
+          existingDeviceId: holder.id,
+        });
+      }
+    }
     const dupId = this.findBlockingOwner(newCodes, id);
     if (dupId) throw duplicateError(dupId);
 
@@ -142,8 +155,13 @@ export abstract class DeviceWriteStore extends DeviceReadStore {
         this.insertCodes(id, newCodes, keptIds.length, now);
       }
       if (body.tagNames !== undefined) this.setDeviceTags(id, body.tagNames);
-      if (body.externalId === null) {
-        this.db.run('UPDATE devices SET external_source = NULL, external_id = NULL WHERE id = ?', id);
+      if (body.external !== undefined) {
+        this.db.run(
+          'UPDATE devices SET external_source = ?, external_id = ? WHERE id = ?',
+          body.external?.source ?? null,
+          body.external?.id ?? null,
+          id
+        );
       }
     });
     return this.getDevice(id, opts)!;

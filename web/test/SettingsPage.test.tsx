@@ -711,6 +711,9 @@ describe('Settings · Mobile app', () => {
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Home Assistant');
     expect(screen.getByText(/set FRAME_ANCESTORS on the container/)).toBeTruthy();
     expect(screen.queryByText('Z-Wave JS UI')).toBeNull();
+    // How to open a device's codes from a dashboard, with a card that links to this server.
+    expect(screen.getByText(/No devices are linked to Home Assistant yet/)).toBeTruthy();
+    expect(screen.getByText(/\/#device\/homeassistant\/\{\{ device_id\('light\.pantry'\) \}\}/)).toBeTruthy();
 
     // The page's own way back, not the sidebar's.
     await user.click(

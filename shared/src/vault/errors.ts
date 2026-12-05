@@ -11,7 +11,8 @@ export type VaultErrorCode =
   | 'LAST_CODE'
   | 'NOTHING_TO_MERGE'
   | 'DUPLICATE_AREA'
-  | 'DUPLICATE_CATEGORY';
+  | 'DUPLICATE_CATEGORY'
+  | 'EXTERNAL_ID_TAKEN';
 
 /** The HTTP status the server answers each code with. */
 export const VAULT_ERROR_STATUS: Readonly<Record<VaultErrorCode, 404 | 409 | 422>> = {
@@ -24,6 +25,7 @@ export const VAULT_ERROR_STATUS: Readonly<Record<VaultErrorCode, 404 | 409 | 422
   NOTHING_TO_MERGE: 422,
   DUPLICATE_AREA: 409,
   DUPLICATE_CATEGORY: 409,
+  EXTERNAL_ID_TAKEN: 409,
 };
 
 export class VaultError extends Error {

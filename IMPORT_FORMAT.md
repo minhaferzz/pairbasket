@@ -142,7 +142,7 @@ A device matched by its codes, which has no id yet, takes the one sent. After th
 
 A device holds one id. If two systems send the same device, the first id stays, and the second system's device is found by its codes each time. Merging two devices in PairBasket keeps one of their ids.
 
-To forget a device's id, open it in PairBasket, choose **Edit**, and **Forget** it under **Id from an import**. Do that when a device is replaced but your system keeps its id: the next import adds the new one, rather than asking you to check.
+To forget a device's id, open it in PairBasket, choose **Edit**, and **Forget** it under **Linked to**. Do that when a device is replaced but your system keeps its id: the next import adds the new one, rather than asking you to check.
 
 ### Good to know
 

@@ -299,26 +299,75 @@ describe('Edit: pairing codes', () => {
     return { user: userEvent.setup(), onSaved };
   }
 
+  const HA_ID = '3f2a9c0d8b7e4f6a9c1d2e3f4a5b6c7d';
+
   it('shows an id from an import, and forgets it on Save', async () => {
     vi.mocked(api.updateDevice).mockResolvedValue(makeDevice());
     const { user } = renderEdit(
-      makeDevice({ id: 'hall', externalSource: 'homeassistant', externalId: 'light.hall', codes: [matterCode(MATTER)] })
+      makeDevice({ id: 'hall', externalSource: 'my-sheet', externalId: 'hall-light', codes: [matterCode(MATTER)] })
     );
-    expect(screen.getByText('light.hall')).toBeTruthy();
-    expect(screen.getByText('homeassistant')).toBeTruthy();
+    expect(screen.getByText('hall-light')).toBeTruthy();
+    expect(screen.getByText('my-sheet')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Forget' }));
     expect(screen.getByText(/Forgotten when you press Save/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(api.updateDevice).toHaveBeenCalledWith('hall', expect.objectContaining({ externalId: null }));
+    expect(api.updateDevice).toHaveBeenCalledWith('hall', expect.objectContaining({ external: null }));
   });
 
-  it('says nothing about import ids for a device without one, and sends none', async () => {
+  it('links a device to Home Assistant from its page’s address', async () => {
     vi.mocked(api.updateDevice).mockResolvedValue(makeDevice());
     const { user } = renderEdit(makeDevice({ id: 'eve', codes: [matterCode(MATTER)] }));
-    expect(screen.queryByText('Id from an import')).toBeNull();
+    expect(screen.getByText(/Not linked/)).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Link to Home Assistant' }));
+    const field = screen.getByLabelText('Linked to');
+    await user.type(field, 'light.pantry');
+    expect(screen.getByText('That isn’t a Home Assistant device’s address or id.')).toBeTruthy();
+    // Save says why, and sends nothing.
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(vi.mocked(api.updateDevice).mock.lastCall![1]).not.toHaveProperty('externalId');
+    expect(api.updateDevice).not.toHaveBeenCalled();
+
+    await user.clear(field);
+    await user.type(field, `http://homeassistant.local:8123/config/devices/device/${HA_ID}`);
+    expect(screen.getByText(`Linked to Home Assistant device ${HA_ID} when you press Save.`)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(api.updateDevice).toHaveBeenCalledWith(
+      'eve',
+      expect.objectContaining({ external: { source: 'homeassistant', id: HA_ID } })
+    );
+  });
+
+  it('names the device already linked to that Home Assistant device', async () => {
+    vi.mocked(api.updateDevice).mockRejectedValue(
+      new ApiClientError(409, 'EXTERNAL_ID_TAKEN', 'Another device is already linked to that.', {
+        existingDeviceId: 'desk',
+      })
+    );
+    render(
+      <EditDeviceModal
+        device={makeDevice({ id: 'eve', codes: [matterCode(MATTER)] })}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+      { lists: { ...LISTS, devices: [makeDevice({ id: 'desk', name: 'Desk lamp' })] } }
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Link to Home Assistant' }));
+    await user.type(screen.getByLabelText('Linked to'), HA_ID);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Desk lamp is already linked to that Home Assistant device.')).toBeTruthy();
+  });
+
+  it('shows a Home Assistant link, and sends nothing about it when it isn’t changed', async () => {
+    vi.mocked(api.updateDevice).mockResolvedValue(makeDevice());
+    const { user } = renderEdit(
+      makeDevice({ id: 'eve', externalSource: 'homeassistant', externalId: HA_ID, codes: [matterCode(MATTER)] })
+    );
+    expect(screen.getByText(/Home Assistant device/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Change' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(vi.mocked(api.updateDevice).mock.lastCall![1]).not.toHaveProperty('external');
   });
 
   it("a device's only code can't be removed", () => {

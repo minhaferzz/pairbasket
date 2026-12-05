@@ -1,7 +1,14 @@
-import { PROTOCOL_LABELS } from '@pairbasket/shared';
+import {
+  HOME_ASSISTANT_SOURCE,
+  KEEP_LINK,
+  PROTOCOL_LABELS,
+  externalLinkChange,
+  parseHomeAssistantDeviceId,
+  type ExternalLinkDraft,
+} from '@pairbasket/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FormScroll } from '@/components/FormScroll';
 import { DeviceForm, fieldsFromValues, valuesFromDevice, type FormValues } from '@/components/DeviceForm';
@@ -21,8 +28,8 @@ export default function EditDeviceScreen() {
   const [values, setValues] = useState<FormValues | null>(device ? valuesFromDevice(device) : null);
   const [removed, setRemoved] = useState<Set<string>>(() => new Set());
   const [saving, setSaving] = useState(false);
-  // Forgetting the device's id from an import waits for Save, like everything else here.
-  const [forgetExternalId, setForgetExternalId] = useState(false);
+  // Its link to Home Assistant or an import's id: changed only when Save is pressed.
+  const [link, setLink] = useState<ExternalLinkDraft>(KEEP_LINK);
 
   if (!device || !values) {
     return (
@@ -34,13 +41,42 @@ export default function EditDeviceScreen() {
 
   const kept = device.codes.filter((c) => !removed.has(c.id));
 
+  const linkedToHa = device.externalSource === HOME_ASSISTANT_SOURCE;
+  const linkName = !device.externalId
+    ? 'Not linked'
+    : linkedToHa
+      ? `Home Assistant · ${device.externalId}`
+      : `${device.externalId} · ${device.externalSource || 'an import'}`;
+  const typed = link.kind === 'link' ? link.text.trim() : '';
+  const parsed = typed ? parseHomeAssistantDeviceId(typed) : null;
+  const linkFooter =
+    link.kind === 'forget'
+      ? 'Forgotten when you save.'
+      : link.kind === 'link'
+        ? typed && !parsed
+          ? 'That isn’t a Home Assistant device’s address or id.'
+          : parsed
+            ? `Linked to Home Assistant device ${parsed} when you save.`
+            : 'In Home Assistant, open the device and copy its page’s address.' +
+              (device.externalId && !linkedToHa ? ' This replaces its id from an import.' : '')
+        : linkedToHa
+          ? 'Home Assistant can open this device’s codes in PairBasket.'
+          : 'Link it to its Home Assistant device, so Home Assistant can open its codes here.';
+
   const save = async () => {
+    let linkChange: ReturnType<typeof externalLinkChange>;
+    try {
+      linkChange = externalLinkChange(link);
+    } catch (err) {
+      Alert.alert('Couldn’t save', (err as Error).message);
+      return;
+    }
     setSaving(true);
     try {
       await updateDevice(device.id, {
         ...fieldsFromValues(values),
         ...(removed.size ? { codes: kept.map((c) => ({ id: c.id })) } : {}),
-        ...(forgetExternalId ? { externalId: null } : {}),
+        ...linkChange,
       });
       router.back();
     } catch (err) {
@@ -99,26 +135,50 @@ export default function EditDeviceScreen() {
           onPress={() => router.push({ pathname: '/add-code/[id]', params: { id: device.id } })}
         />
         <DeviceForm values={values} onChange={setValues} />
-        {device.externalId ? (
-          <Section
-            title="Id from an import"
-            footer={
-              forgetExternalId
-                ? 'Forgotten when you save. An import finds this device by its codes from then on.'
-                : 'Imports find this device by it.'
-            }>
+        <Section title="Linked to" footer={linkFooter}>
+          {link.kind === 'link' ? (
             <View style={styles.code}>
-              <Text style={[styles.codeText, forgetExternalId && styles.forgotten]} numberOfLines={1}>
-                {device.externalSource ? `${device.externalId} · ${device.externalSource}` : device.externalId}
-              </Text>
-              <Pressable accessibilityRole="button" onPress={() => setForgetExternalId((f) => !f)} hitSlop={8}>
-                <Text style={forgetExternalId ? styles.action : styles.remove}>
-                  {forgetExternalId ? 'Undo' : 'Forget'}
-                </Text>
+              <TextInput
+                style={styles.linkInput}
+                value={link.text}
+                onChangeText={(text) => setLink({ kind: 'link', text })}
+                placeholder="Home Assistant device page or id"
+                placeholderTextColor={colors.textFaint}
+                accessibilityLabel="Home Assistant device"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoFocus
+              />
+              <Pressable accessibilityRole="button" onPress={() => setLink(KEEP_LINK)} hitSlop={8}>
+                <Text style={styles.action}>Cancel</Text>
               </Pressable>
             </View>
-          </Section>
-        ) : null}
+          ) : (
+            <View style={styles.code}>
+              <Text
+                style={[styles.codeText, link.kind === 'forget' && styles.forgotten, !device.externalId && styles.none]}
+                numberOfLines={1}>
+                {linkName}
+              </Text>
+              {link.kind === 'forget' ? (
+                <Pressable accessibilityRole="button" onPress={() => setLink(KEEP_LINK)} hitSlop={8}>
+                  <Text style={styles.action}>Undo</Text>
+                </Pressable>
+              ) : (
+                <>
+                  <Pressable accessibilityRole="button" onPress={() => setLink({ kind: 'link', text: '' })} hitSlop={8}>
+                    <Text style={styles.action}>{linkedToHa ? 'Change' : 'Link'}</Text>
+                  </Pressable>
+                  {device.externalId ? (
+                    <Pressable accessibilityRole="button" onPress={() => setLink({ kind: 'forget' })} hitSlop={8}>
+                      <Text style={styles.remove}>Forget</Text>
+                    </Pressable>
+                  ) : null}
+                </>
+              )}
+            </View>
+          )}
+        </Section>
       </FormScroll>
     </>
   );
@@ -133,5 +193,7 @@ const makeStyles = (colors: Colors) =>
     codeText: { flex: 1, fontFamily: fonts.mono, fontSize: 15, color: colors.text },
     remove: { color: colors.red, fontSize: 15 },
     forgotten: { color: colors.textMuted, textDecorationLine: 'line-through' },
+    none: { fontFamily: undefined, color: colors.textMuted },
+    linkInput: { flex: 1, fontSize: 15, color: colors.text, paddingVertical: 12 },
     missing: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   });

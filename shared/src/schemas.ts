@@ -242,8 +242,11 @@ export const UpdateDeviceSchema = z.object({
   notes: z.string().max(4000).nullable().optional(),
   purchaseDate: z.string().max(32).nullable().optional(),
   tagNames: z.array(z.string().trim().min(1).max(60)).optional(),
-  /** null forgets the device's id in another system, so a script's import no longer finds it by that id. */
-  externalId: z.null().optional(),
+  /**
+   * The device's id in another system, such as its Home Assistant device: `{ source, id }` links
+   * it (replacing any id it had), and null forgets it. Refused if another device has that id.
+   */
+  external: z.object({ source: ExternalSourceSchema, id: ExternalIdSchema }).nullable().optional(),
 });
 
 export const ParseRequestSchema = z.object({

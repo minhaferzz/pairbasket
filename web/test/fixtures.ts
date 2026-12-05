@@ -40,8 +40,10 @@ export function makeDevice(overrides: Partial<Device> = {}): Device {
     createdAt: '2026-11-01T00:00:00.000Z',
     updatedAt: '2026-11-01T00:00:00.000Z',
     deletedAt: null,
+    externalSource: null,
+    externalId: null,
     ...overrides,
-  } as Device;
+  };
 }
 
 export function makeTrashed(overrides: Partial<TrashedDevice> = {}): TrashedDevice {

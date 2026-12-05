@@ -1,9 +1,18 @@
-import { ApiClientError, type Device, type PairingCode, type ParseResponse } from '@pairbasket/shared';
+import {
+  ApiClientError,
+  KEEP_LINK,
+  deviceTitle,
+  externalLinkChange,
+  type Device,
+  type ExternalLinkDraft,
+  type PairingCode,
+  type ParseResponse,
+} from '@pairbasket/shared';
 import { Plus, Upload } from 'lucide-react';
 import { useId, useState } from 'react';
 import { AddScanModal } from './AddScanModal.js';
 import { duplicateNote } from './CodeCapture.js';
-import { Code } from './CodeBlock.js';
+import { ExternalLinkField } from './ExternalLinkField.js';
 import { CodeTile } from './CodeTile.js';
 import { Select } from './Select.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
@@ -13,7 +22,7 @@ import { Button, TextButton } from './Button.js';
 import { Notice } from './Notice.js';
 import { Field, TextArea, TextInput } from './Field.js';
 import { useCreateArea, useCreateCategory, useUpdateDevice } from '../lib/mutations.js';
-import { useAreaList, useCategoryList, useTagSuggestions } from '../lib/queries.js';
+import { useAreaList, useCategoryList, useDeviceList, useTagSuggestions } from '../lib/queries.js';
 
 interface EditDeviceModalProps {
   device: Device;
@@ -51,8 +60,13 @@ export function EditDeviceModal({
   const [tags, setTags] = useState<string[]>(device.tags.map((t) => t.name));
   const [notes, setNotes] = useState(device.notes ?? '');
   const [error, setError] = useState<string | null>(null);
-  // Forgetting the device's id in another system waits for Save, like everything else here.
-  const [forgetExternalId, setForgetExternalId] = useState(false);
+  // Its link to Home Assistant or an import's id: changed only when Save is pressed.
+  const [link, setLink] = useState<ExternalLinkDraft>(KEEP_LINK);
+  const devices = useDeviceList();
+  const linkedElsewhere = (deviceId: unknown) => {
+    const other = devices.find((d) => d.id === deviceId);
+    return other ? deviceTitle(other) : 'Another device';
+  };
   const [stickerFile, setStickerFile] = useState<Blob | null>(null);
   // Codes: the saved ones still kept, plus new ones. Both apply only when Save is pressed.
   const [keptCodes, setKeptCodes] = useState<PairingCode[]>(device.codes);
@@ -81,6 +95,13 @@ export function EditDeviceModal({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    let linkChange: ReturnType<typeof externalLinkChange>;
+    try {
+      linkChange = externalLinkChange(link);
+    } catch (err) {
+      setError((err as Error).message);
+      return;
+    }
     try {
       await update.mutateAsync({
         id: device.id,
@@ -95,7 +116,7 @@ export function EditDeviceModal({
           status,
           tagNames: tags,
           notes: notes || null,
-          ...(forgetExternalId ? { externalId: null } : {}),
+          ...linkChange,
           ...(codesChanged
             ? {
                 codes: [
@@ -113,11 +134,13 @@ export function EditDeviceModal({
       onSaved();
     } catch (err) {
       setError(
-        err instanceof ApiClientError && err.status === 409
-          ? 'One of the new codes is already saved.'
-          : err instanceof Error
-            ? err.message
-            : 'Failed to save changes'
+        err instanceof ApiClientError && err.code === 'EXTERNAL_ID_TAKEN'
+          ? `${linkedElsewhere(err.details.existingDeviceId)} is already linked to that Home Assistant device.`
+          : err instanceof ApiClientError && err.status === 409
+            ? 'One of the new codes is already saved.'
+            : err instanceof Error
+              ? err.message
+              : 'Failed to save changes'
       );
     }
   };
@@ -289,29 +312,9 @@ export function EditDeviceModal({
               </label>
             </div>
 
-            {device.externalId && (
-              <div className="sm:col-span-2 space-y-1">
-                <p className="font-medium">Id from an import</p>
-                {forgetExternalId ? (
-                  <p className="text-muted">
-                    Forgotten when you press Save. An import finds this device by its codes from then on.{' '}
-                    <TextButton onClick={() => setForgetExternalId(false)}>Undo</TextButton>
-                  </p>
-                ) : (
-                  <p className="text-muted">
-                    <Code>{device.externalId}</Code>
-                    {device.externalSource ? (
-                      <>
-                        {' '}
-                        from <Code>{device.externalSource}</Code>
-                      </>
-                    ) : null}
-                    . Imports find this device by it.{' '}
-                    <TextButton onClick={() => setForgetExternalId(true)}>Forget</TextButton>
-                  </p>
-                )}
-              </div>
-            )}
+            <Field htmlFor={`${fieldId}-link`} label="Linked to" className="sm:col-span-2">
+              <ExternalLinkField id={`${fieldId}-link`} device={device} draft={link} onChange={setLink} />
+            </Field>
           </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-line">

@@ -191,7 +191,9 @@ export function registerDeviceRoutes(app: App, ctx: RouteContext): void {
       responses: {
         200: jsonResponse('Updated device', DeviceSchema),
         404: errorResponse('Not found'),
-        409: errorResponse('Another device already has this pairing code'),
+        409: errorResponse(
+          'Another device already has this pairing code (DUPLICATE_PAYLOAD), or is already linked to that external id (EXTERNAL_ID_TAKEN)'
+        ),
         422: errorResponse('Invalid payload'),
       },
     }),

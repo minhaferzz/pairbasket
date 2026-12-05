@@ -21,7 +21,13 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   guessing. `overwrite` only changes the fields sent. A device deleted in PairBasket stays in Trash unless the import
   overwrites, so a script that sends its whole list doesn't undo deletes. `source` is matched in any case, and can also
   be given on each device, so one list can combine systems. A list can be up to 32 MB.
-- A device's id from an import shows when editing it, on the web and the phone, and can be forgotten there.
+- **Link devices with Home Assistant:** link a device to its Home Assistant device when editing it, on the web and the
+  phone, by pasting the address of its page in Home Assistant. A link such as
+  `#device/homeassistant/<Home Assistant device id>` opens the device's codes, so a dashboard card can open them to
+  pair it again; **Settings › Integrations › Home Assistant** has one to copy. An id from an import shows in the same
+  place and can be forgotten there. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
+- **API:** `external` in `PATCH /api/v1/devices/{id}` sets a device's id in another system (`{ source, id }`) or
+  forgets it (`null`); one another device has is refused with `409 EXTERNAL_ID_TAKEN`.
 - The same list can be imported from a file in **Settings › Integrations › Your own scripts**, with the same
   per-device preview as the Z-Wave JS UI import, and a **Default source** for ids whose device doesn't give one.
 - Devices carry `externalSource` and `externalId` in the API, backups and sync.

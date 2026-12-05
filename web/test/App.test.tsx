@@ -566,3 +566,41 @@ describe('App · Settings page', () => {
     expect(await screen.findByText('Desk Lamp')).toBeTruthy();
   });
 });
+
+describe('App · a link to one device', () => {
+  const HA_ID = '3f2a9c0d8b7e4f6a9c1d2e3f4a5b6c7d';
+  const linked = makeDevice({
+    id: 'linked',
+    name: 'Pantry Light',
+    externalSource: 'homeassistant',
+    externalId: HA_ID,
+  });
+
+  beforeEach(() => {
+    vi.mocked(api.listDevices).mockResolvedValue([lamp, plug, linked]);
+    return () => window.history.replaceState(null, '', '/');
+  });
+
+  it('opens the device linked to a Home Assistant device, and tidies the address', async () => {
+    window.history.replaceState(null, '', `/#device/homeassistant/${HA_ID}`);
+    render(<App />);
+    expect(await screen.findByRole('dialog', { name: /Pantry Light/ })).toBeTruthy();
+    expect(window.location.hash).toBe('');
+  });
+
+  it('opens a device by PairBasket’s own id, followed while the app is open', async () => {
+    await renderApp();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => {
+      window.location.hash = '#device/lamp';
+    });
+    expect(await screen.findByRole('dialog', { name: /Desk Lamp/ })).toBeTruthy();
+  });
+
+  it('says so when no device is linked to it', async () => {
+    window.history.replaceState(null, '', '/#device/homeassistant/00000000000000000000000000000000');
+    render(<App />);
+    expect(await screen.findByText('No device in PairBasket is linked to that Home Assistant device.')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
