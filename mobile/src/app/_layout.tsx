@@ -92,6 +92,10 @@ function RootStack() {
         name="licenses"
         options={{ headerShown: true, title: 'Open source licenses', headerBackTitle: 'Settings' }}
       />
+      <Stack.Screen
+        name="google-notices"
+        options={{ headerShown: true, title: 'In Google’s libraries', headerBackTitle: 'Licenses' }}
+      />
       {/* Opened from Settings: the app works without a server, so this is never in the way. */}
       <Stack.Screen name="connect" options={{ presentation: 'modal' }} />
     </Stack>
