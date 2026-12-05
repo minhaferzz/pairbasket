@@ -35,7 +35,7 @@ const REGISTRY = {
       area_id: null,
       entry_type: null,
       disabled_by: null,
-      identifiers: [['zwave_js', '1-5']],
+      identifiers: [['homekit_controller:accessory-id', '1-5']],
     },
     {
       id: 'c'.repeat(32),
@@ -202,7 +202,7 @@ describe('Connecting to Home Assistant', () => {
           model: 'YRD256',
           serialNumber: 'SN-1',
           area: null,
-          integration: 'zwave_js',
+          integration: 'homekit_controller',
         },
       ],
     });

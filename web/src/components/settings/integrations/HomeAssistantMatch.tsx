@@ -1,58 +1,45 @@
 import {
   HOME_ASSISTANT_SOURCE,
   deviceTitle,
+  homeAssistantProtocol,
+  matchesWords,
   plural,
-  rankHomeAssistantDevices,
   suggestHomeAssistantLinks,
+  type Area,
   type Device,
   type HomeAssistantDevice,
-  type HomeAssistantMatchReason,
 } from '@pairbasket/shared';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import {
+  MATCH_REASONS,
+  deviceDetails,
+  deviceItems,
+  haDetails,
+  haLabel,
+  haPage,
+  homeAssistantItems,
+} from '../../../lib/homeAssistantItems.js';
 import { useLinkHomeAssistant, useUpdateDevice } from '../../../lib/mutations.js';
-import { useAreaList, useDeviceList, useHomeAssistantDevices } from '../../../lib/queries.js';
+import { useAreaList, useDeviceList, useHomeAssistantDevices, useMeta } from '../../../lib/queries.js';
+import { cx } from '../../../lib/cx.js';
+import { AddScanModal } from '../../AddScanModal.js';
 import { Button, TextButton, textButtonClass } from '../../Button.js';
 import { panelClass } from '../../Card.js';
 import { Chip } from '../../Chip.js';
+import { TextInput } from '../../Field.js';
+import { FindPicker, PickerButton } from '../../FindPicker.js';
 import { Notice } from '../../Notice.js';
-import { Select } from '../../Select.js';
-import { cx } from '../../../lib/cx.js';
+import { Segmented } from '../../Segmented.js';
 import { SettingsGroup } from '../SettingsGroup.js';
 import type { Banner } from '../useBanner.js';
-import { PreviewSection } from './ImportPreview.js';
 
-const REASONS: Record<HomeAssistantMatchReason, string> = {
-  serial: 'Same serial number',
-  model: 'Same maker, model and name',
-  area: 'Same name and area',
-};
+type Tab = 'suggested' | 'pick' | 'linked' | 'missing';
+type Kind = 'codes' | 'all';
 
-/**
- * Integrations whose devices never have pairing codes (Home Assistant's own, phones, weather and
- * other online services), left out of "In Home Assistant, not in PairBasket".
- */
-const NO_CODES = new Set([
-  'mobile_app',
-  'sun',
-  'met',
-  'met_eireann',
-  'hassio',
-  'backup',
-  'google_translate',
-  'radio_browser',
-  'shopping_list',
-  'openweathermap',
-  'accuweather',
-  'pirate_weather',
-  'forecast_solar',
-  'speedtestdotnet',
-  'fastdotcom',
-  'uptime',
-  'cert_expiry',
-  'workday',
-  'season',
-  'moon',
-]);
+const KINDS = [
+  { value: 'codes', label: 'Can have codes' },
+  { value: 'all', label: 'All' },
+] as const;
 
 const HIDDEN_KEY = 'pb.homeAssistant.hidden';
 const readHidden = (): Set<string> => {
@@ -63,109 +50,44 @@ const readHidden = (): Set<string> => {
   }
 };
 
-/** Its name, area, and maker and model, for a picker's option. */
-const haLabel = (ha: HomeAssistantDevice) =>
-  [ha.name || 'Unnamed device', ha.area, [ha.manufacturer, ha.model].filter(Boolean).join(' ')]
-    .filter(Boolean)
-    .join(' · ');
+/** A tab's label: its name and how many it holds. */
+const tabLabel = (name: string, count: number) => (
+  <>
+    <span>{name}</span>
+    <span className="tabular-nums text-muted">{count}</span>
+  </>
+);
 
-const pageOf = (url: string, haDeviceId: string) => `${url}/config/devices/device/${haDeviceId}`;
-
-/** A row's lines under the name: its area and its maker and model. */
-function deviceDetails(device: Device, areaNames: ReadonlyMap<string, string>) {
-  return [
-    device.areaId ? areaNames.get(device.areaId) : null,
-    [device.manufacturer, device.model].filter(Boolean).join(' '),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+/** A list in a tab, or what's said when it's empty. */
+function TabList({ empty, children }: { empty: string; children: ReactNode[] }) {
+  if (children.length === 0) return <p className="px-1 py-3 text-muted">{empty}</p>;
+  return <ul className={cx(panelClass, 'max-h-128 overflow-y-auto divide-y divide-line')}>{children}</ul>;
 }
 
-interface PickRowProps {
-  device: Device;
-  areaNames: ReadonlyMap<string, string>;
-  haDevices: HomeAssistantDevice[];
-  reason: HomeAssistantMatchReason | null;
-  choice: string;
-  /** Home Assistant devices chosen for other rows, by id: the PairBasket device each is chosen for. */
-  chosenFor: ReadonlyMap<string, string>;
-  /** Home Assistant devices other devices are linked to, by id: that device's name. */
-  linkedTo: ReadonlyMap<string, string>;
-  ticked: boolean;
-  onChoose: (haDeviceId: string) => void;
-  onTick: (ticked: boolean) => void;
-}
-
-/** A PairBasket device, ticked to be linked, with its Home Assistant device picked from a list, likeliest first. */
-function PickRow({
-  device,
-  areaNames,
-  haDevices,
-  reason,
-  choice,
-  chosenFor,
-  linkedTo,
-  ticked,
-  onChoose,
-  onTick,
-}: PickRowProps) {
-  const title = deviceTitle(device);
-  const areaName = device.areaId ? (areaNames.get(device.areaId) ?? null) : null;
-  const ranked = useMemo(() => rankHomeAssistantDevices(device, haDevices, areaName), [device, haDevices, areaName]);
-  const details = deviceDetails(device, areaNames);
+/** A row's name, a word on it, and the line under it. */
+function RowText({ name, chips, details }: { name: string; chips?: ReactNode; details: string }) {
   return (
-    <li className="flex items-start gap-3 px-3 py-2.5">
-      <input
-        type="checkbox"
-        checked={ticked}
-        disabled={!choice}
-        aria-label={`Link ${title}`}
-        onChange={(e) => onTick(e.target.checked)}
-        className="accent-brand-600 mt-1"
-      />
-      <div className="min-w-0 flex-1 space-y-1.5">
-        <div>
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-medium">{title}</span>
-            {reason && <Chip tone="brand">{REASONS[reason]}</Chip>}
-            {device.externalSource && device.externalSource !== HOME_ASSISTANT_SOURCE && (
-              <Chip tone="amber">Replaces its id from {device.externalSource}</Chip>
-            )}
-          </span>
-          {details && <span className="block text-muted">{details}</span>}
-        </div>
-        <Select
-          size="sm"
-          aria-label={`Home Assistant device for ${title}`}
-          value={choice}
-          onChange={(e) => onChoose(e.target.value)}>
-          <option value="">Choose its Home Assistant device…</option>
-          {ranked.map((ha) => {
-            const takenBy = chosenFor.get(ha.id);
-            const linkedName = linkedTo.get(ha.id);
-            const chosenElsewhere = takenBy !== undefined && takenBy !== device.id;
-            return (
-              <option key={ha.id} value={ha.id} disabled={chosenElsewhere || linkedName !== undefined}>
-                {haLabel(ha)}
-                {linkedName !== undefined
-                  ? ` (linked to ${linkedName})`
-                  : chosenElsewhere
-                    ? ' (chosen for another device)'
-                    : ''}
-              </option>
-            );
-          })}
-        </Select>
-      </div>
-    </li>
+    <div className="min-w-0">
+      <span className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium">{name || 'Unnamed device'}</span>
+        {chips}
+      </span>
+      {details && <span className="block text-muted">{details}</span>}
+    </div>
   );
 }
 
+const OpenInHomeAssistant = ({ url, id }: { url: string; id: string }) => (
+  <a className={textButtonClass()} href={haPage(url, id)} target="_blank" rel="noreferrer">
+    Open in Home Assistant
+  </a>
+);
+
 /**
- * The matching screen, under Settings › Integrations › Home Assistant: each device not linked yet,
- * with the Home Assistant device it most likely is ticked, or one to pick by hand; the devices
- * already linked; and Home Assistant's devices no device here is linked to, whose codes aren't
- * saved yet. Nothing is linked until **Link** is pressed.
+ * The matching screen, under Settings › Integrations › Home Assistant, in tabs: devices with a
+ * suggested Home Assistant device (ticked), devices to pick one for, devices already linked, and
+ * Home Assistant's devices no device here is linked to. A Home Assistant device is found in a
+ * searchable picker. Nothing in the first two tabs is linked until **Link** is pressed.
  */
 export function HomeAssistantMatch({ banner, onDone }: { banner: Banner; onDone: () => void }) {
   const devices = useDeviceList();
@@ -191,7 +113,7 @@ export function HomeAssistantMatch({ banner, onDone }: { banner: Banner; onDone:
           key={round}
           banner={banner}
           devices={devices}
-          areaNames={new Map(areas.map((a) => [a.id, a.name]))}
+          areas={areas}
           haUrl={query.data.url}
           haDevices={query.data.devices}
           refreshing={query.isFetching}
@@ -207,7 +129,7 @@ export function HomeAssistantMatch({ banner, onDone }: { banner: Banner; onDone:
 interface MatchListProps {
   banner: Banner;
   devices: Device[];
-  areaNames: ReadonlyMap<string, string>;
+  areas: Area[];
   haUrl: string;
   haDevices: HomeAssistantDevice[];
   refreshing: boolean;
@@ -216,10 +138,14 @@ interface MatchListProps {
   onDone: () => void;
 }
 
+/** What the picker is open for. */
+type Picking =
+  { for: 'device'; device: Device; change: boolean } | { for: 'homeAssistant'; ha: HomeAssistantDevice } | null;
+
 function MatchList({
   banner,
   devices,
-  areaNames,
+  areas,
   haUrl,
   haDevices,
   refreshing,
@@ -229,49 +155,68 @@ function MatchList({
 }: MatchListProps) {
   const link = useLinkHomeAssistant();
   const update = useUpdateDevice();
+  const meta = useMeta().data;
+  const httpsPort = meta?.httpsEnabled ? meta.publicHttpsPort : null;
 
-  // Worked out once per round: the lists below stay put while choices are made.
+  const areaNames = useMemo(() => new Map(areas.map((a) => [a.id, a.name])), [areas]);
+  const areaNameOf = (device: Device) => (device.areaId ? (areaNames.get(device.areaId) ?? null) : null);
+  const haById = useMemo(() => new Map(haDevices.map((ha) => [ha.id, ha])), [haDevices]);
+
+  // Worked out once per round: the lists stay put while choices are made.
   const [suggestions] = useState(() => suggestHomeAssistantLinks(devices, haDevices, areaNames));
   const [choices, setChoices] = useState<ReadonlyMap<string, string>>(
     () => new Map([...suggestions].map(([deviceId, s]) => [deviceId, s.haDeviceId]))
   );
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(suggestions.keys()));
+  const [picking, setPicking] = useState<Picking>(null);
+  const [adding, setAdding] = useState<HomeAssistantDevice | null>(null);
   const [hidden, setHidden] = useState(readHidden);
   const [showHidden, setShowHidden] = useState(false);
+  const [kind, setKind] = useState<Kind>('codes');
+  const [search, setSearch] = useState('');
 
-  const haById = useMemo(() => new Map(haDevices.map((ha) => [ha.id, ha])), [haDevices]);
-  const linked = devices.filter((d) => d.externalSource === HOME_ASSISTANT_SOURCE);
-  const unlinked = devices.filter((d) => d.externalSource !== HOME_ASSISTANT_SOURCE);
+  const isHa = (d: Device) => d.externalSource === HOME_ASSISTANT_SOURCE;
+  const linked = devices.filter((d) => isHa(d) && haById.has(d.externalId!));
+  // Linked to a Home Assistant device that isn't there anymore: to pick again.
+  const gone = devices.filter((d) => isHa(d) && !haById.has(d.externalId!));
+  const unlinked = devices.filter((d) => !isHa(d));
   const suggested = unlinked.filter((d) => suggestions.has(d.id));
-  const byHand = unlinked.filter((d) => !suggestions.has(d.id));
+  const byHand = [...unlinked.filter((d) => !suggestions.has(d.id)), ...gone];
+  const toLink = [...suggested, ...byHand];
 
-  const chosenFor = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const [deviceId, haDeviceId] of choices) if (haDeviceId) map.set(haDeviceId, deviceId);
-    return map;
-  }, [choices]);
-  const linkedTo = useMemo(() => new Map(linked.map((d) => [d.externalId as string, deviceTitle(d)])), [linked]);
-  const linkedIds = new Set(linkedTo.keys());
-  const missing = haDevices.filter(
+  const byId = new Map(devices.map((d) => [d.id, d]));
+  const linkedTo = new Map(linked.map((d) => [d.externalId!, d]));
+  const chosenFor = new Map<string, Device>();
+  for (const d of toLink) {
+    const haId = choices.get(d.id);
+    if (haId) chosenFor.set(haId, d);
+  }
+
+  /** Why each Home Assistant device can't be picked for this device. */
+  const takenFor = (deviceId: string) => {
+    const taken = new Map<string, string>();
+    for (const [haId, d] of linkedTo) if (d.id !== deviceId) taken.set(haId, `Linked to ${deviceTitle(d)}`);
+    for (const [haId, d] of chosenFor) if (d.id !== deviceId) taken.set(haId, `Chosen for ${deviceTitle(d)}`);
+    return taken;
+  };
+  /** Devices here that can't be picked for a Home Assistant device: those linked to one already. */
+  const linkedDevices = new Map(linked.map((d) => [d.id, `Linked to ${haById.get(d.externalId!)!.name}`]));
+
+  const missingAll = haDevices.filter((ha) => !linkedTo.has(ha.id) && !chosenFor.has(ha.id));
+  const missingOfKind = missingAll.filter((ha) => kind === 'all' || homeAssistantProtocol(ha.integration) !== null);
+  const hiddenCount = missingOfKind.filter((ha) => hidden.has(ha.id)).length;
+  const missingShown = missingOfKind.filter(
     (ha) =>
-      !linkedIds.has(ha.id) &&
-      !chosenFor.has(ha.id) &&
-      ha.manufacturer !== null &&
-      !(ha.integration && NO_CODES.has(ha.integration))
+      (showHidden || !hidden.has(ha.id)) &&
+      matchesWords(search, ha.name, ha.area, ha.manufacturer, ha.model, ha.integration)
   );
-  const missingShown = missing.filter((ha) => showHidden || !hidden.has(ha.id));
-  const hiddenCount = missing.filter((ha) => hidden.has(ha.id)).length;
 
-  const picked = [...ticked].filter((id) => choices.get(id));
+  const [tab, setTab] = useState<Tab>(() => (suggested.length ? 'suggested' : byHand.length ? 'pick' : 'linked'));
+  const picked = toLink.filter((d) => ticked.has(d.id) && choices.get(d.id));
 
   const choose = (deviceId: string, haDeviceId: string) => {
     setChoices((prev) => new Map(prev).set(deviceId, haDeviceId));
-    setTicked((prev) => {
-      const next = new Set(prev);
-      if (haDeviceId) next.add(deviceId);
-      else next.delete(deviceId);
-      return next;
-    });
+    setTicked((prev) => new Set(prev).add(deviceId));
   };
   const tick = (deviceId: string, on: boolean) =>
     setTicked((prev) => {
@@ -280,7 +225,6 @@ function MatchList({
       else next.delete(deviceId);
       return next;
     });
-
   const setHiddenSaved = (next: Set<string>) => {
     setHidden(next);
     localStorage.setItem(HIDDEN_KEY, JSON.stringify([...next]));
@@ -288,9 +232,7 @@ function MatchList({
 
   const runLink = () =>
     banner.runAction('The devices couldn’t be linked', async () => {
-      const result = await link.mutateAsync(
-        picked.map((deviceId) => ({ deviceId, haDeviceId: choices.get(deviceId)! }))
-      );
+      const result = await link.mutateAsync(picked.map((d) => ({ deviceId: d.id, haDeviceId: choices.get(d.id)! })));
       const notLinked = result.results.length - result.linked;
       banner.setMessage(
         `Linked ${plural(result.linked, 'device')} to Home Assistant.` +
@@ -301,131 +243,254 @@ function MatchList({
       onLinked();
     });
 
+  /** Links one device straight away: Change, and Link to a device here. */
+  const linkNow = (device: Device, ha: HomeAssistantDevice) =>
+    banner.runAction('The device couldn’t be linked', async () => {
+      const result = await link.mutateAsync([{ deviceId: device.id, haDeviceId: ha.id }]);
+      if (!result.linked) throw new Error('Another device is already linked to that Home Assistant device.');
+      banner.setMessage(`${deviceTitle(device)} is linked to Home Assistant’s ${ha.name || 'device'}.`);
+    });
+
   const forget = (device: Device) =>
     banner.runAction('The link couldn’t be forgotten', async () => {
       await update.mutateAsync({ id: device.id, changes: { external: null } });
       banner.setMessage(`${deviceTitle(device)} isn’t linked to Home Assistant anymore.`);
     });
 
-  const pickRow = (device: Device) => (
-    <PickRow
-      key={device.id}
-      device={device}
-      areaNames={areaNames}
-      haDevices={haDevices}
-      // Only while its suggestion is the one chosen.
-      reason={
-        suggestions.get(device.id)?.haDeviceId === choices.get(device.id)
-          ? (suggestions.get(device.id)?.reason ?? null)
-          : null
-      }
-      choice={choices.get(device.id) ?? ''}
-      chosenFor={chosenFor}
-      linkedTo={linkedTo}
-      ticked={ticked.has(device.id) && Boolean(choices.get(device.id))}
-      onChoose={(haDeviceId) => choose(device.id, haDeviceId)}
-      onTick={(on) => tick(device.id, on)}
-    />
-  );
+  const pickRow = (device: Device) => {
+    const choice = choices.get(device.id) ?? '';
+    const suggestion = suggestions.get(device.id);
+    const reason = suggestion && suggestion.haDeviceId === choice ? MATCH_REASONS[suggestion.reason] : null;
+    const chosen = choice ? haById.get(choice) : undefined;
+    const title = deviceTitle(device);
+    return (
+      <li key={device.id} className="flex items-start gap-3 px-3 py-2.5">
+        <input
+          type="checkbox"
+          checked={ticked.has(device.id) && Boolean(choice)}
+          disabled={!choice}
+          aria-label={`Link ${title}`}
+          onChange={(e) => tick(device.id, e.target.checked)}
+          className="accent-brand-600 mt-1"
+        />
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <RowText
+            name={title}
+            details={deviceDetails(device, areaNameOf(device))}
+            chips={
+              <>
+                {reason && <Chip tone="brand">{reason}</Chip>}
+                {isHa(device) && <Chip tone="amber">Its Home Assistant device is gone</Chip>}
+                {device.externalSource && !isHa(device) && (
+                  <Chip tone="amber">Replaces its id from {device.externalSource}</Chip>
+                )}
+              </>
+            }
+          />
+          <PickerButton
+            aria-label={`Home Assistant device for ${title}`}
+            label={chosen ? haLabel(chosen) : null}
+            placeholder="Choose its Home Assistant device…"
+            onClick={() => setPicking({ for: 'device', device, change: false })}
+          />
+        </div>
+      </li>
+    );
+  };
+
+  const tabs = [
+    { value: 'suggested', label: tabLabel('Suggested', suggested.length) },
+    { value: 'pick', label: tabLabel('Pick by hand', byHand.length) },
+    { value: 'linked', label: tabLabel('Linked', linked.length) },
+    { value: 'missing', label: tabLabel('Not in PairBasket', missingOfKind.length) },
+  ] as const;
+  const tabName = { suggested: 'Suggested', pick: 'Pick by hand', linked: 'Linked', missing: 'Not in PairBasket' }[tab];
 
   return (
     <div className="space-y-3">
       <p className="text-soft leading-relaxed">
         Home Assistant has {plural(haDevices.length, 'device')}.{' '}
-        {unlinked.length === 0
+        {toLink.length === 0
           ? 'Every device here is linked to one of them.'
           : suggested.length
-            ? `${plural(suggested.length, 'device here looks', 'devices here look')} like one of them, by serial number, maker and model, or name and area. Check each before linking.`
+            ? `${plural(suggested.length, 'device here looks', 'devices here look')} like one of them. Check each before linking.`
             : 'None of the devices here clearly matches one of them: pick each by hand.'}{' '}
         <TextButton disabled={refreshing} onClick={onRefresh}>
           {refreshing ? 'Reading…' : 'Read again'}
         </TextButton>
       </p>
-
-      <div className={cx(panelClass, 'max-h-128 overflow-y-auto')}>
-        {suggested.length > 0 && (
-          <PreviewSection title="Suggested" count={suggested.length}>
-            {suggested.map(pickRow)}
-          </PreviewSection>
-        )}
-        {byHand.length > 0 && (
-          <PreviewSection title="Pick by hand" count={byHand.length}>
-            {byHand.map(pickRow)}
-          </PreviewSection>
-        )}
-        <PreviewSection title="Already linked" count={linked.length} defaultOpen={false}>
-          {linked.map((device) => {
-            const ha = haById.get(device.externalId!);
-            return (
-              <li key={device.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2.5">
-                <span className="text-sm font-medium">{deviceTitle(device)}</span>
-                <span className="text-muted">{ha ? `→ ${haLabel(ha)}` : '→ Not in Home Assistant anymore'}</span>
-                <span className="ml-auto flex gap-3">
-                  {ha && (
-                    <a className={textButtonClass()} href={pageOf(haUrl, ha.id)} target="_blank" rel="noreferrer">
-                      Open in Home Assistant
-                    </a>
-                  )}
-                  <TextButton disabled={update.isPending} onClick={() => void forget(device)}>
-                    Forget
-                  </TextButton>
-                </span>
-              </li>
-            );
-          })}
-        </PreviewSection>
-        <PreviewSection
-          title="In Home Assistant, not in PairBasket"
-          count={missingShown.length}
-          defaultOpen={false}
-          action={
-            hiddenCount > 0 && (
-              <TextButton onClick={() => setShowHidden((s) => !s)}>
-                {showHidden ? 'Leave out hidden' : `Show ${hiddenCount} hidden`}
-              </TextButton>
-            )
-          }>
-          {missingShown.map((ha) => (
-            <li key={ha.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2.5">
-              <span className="text-sm font-medium">{ha.name || 'Unnamed device'}</span>
-              <span className="text-muted">
-                {[ha.area, [ha.manufacturer, ha.model].filter(Boolean).join(' '), ha.integration]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-              <span className="ml-auto flex gap-3">
-                <a className={textButtonClass()} href={pageOf(haUrl, ha.id)} target="_blank" rel="noreferrer">
-                  Open in Home Assistant
-                </a>
-                {hidden.has(ha.id) ? (
-                  <TextButton
-                    tone="muted"
-                    onClick={() => setHiddenSaved(new Set([...hidden].filter((id) => id !== ha.id)))}>
-                    Unhide
-                  </TextButton>
-                ) : (
-                  <TextButton tone="muted" onClick={() => setHiddenSaved(new Set(hidden).add(ha.id))}>
-                    Hide
-                  </TextButton>
-                )}
-              </span>
-            </li>
-          ))}
-        </PreviewSection>
-      </div>
-      {missingShown.length > 0 && (
-        <p className="text-muted">
-          Devices in Home Assistant with no device here are ones whose codes aren’t saved yet. Scan or type a code to
-          add one, then link it.
-        </p>
+      {gone.length > 0 && (
+        <Notice tone="warning">
+          {plural(gone.length, 'device is', 'devices are')} linked to a Home Assistant device that isn’t there anymore.
+          Pick {gone.length === 1 ? 'its' : 'their'} Home Assistant device again under Pick by hand.
+        </Notice>
       )}
 
-      <div className="flex gap-2">
-        <Button variant="primary" disabled={picked.length === 0 || link.isPending} onClick={() => void runLink()}>
-          {link.isPending ? 'Linking…' : picked.length ? `Link ${plural(picked.length, 'device')}` : 'Link'}
-        </Button>
-        <Button onClick={onDone}>Done</Button>
+      <Segmented
+        label="Devices to match"
+        kind="tabs"
+        options={tabs}
+        value={tab}
+        onChange={setTab}
+        className="grid-cols-2 sm:grid-cols-4"
+        optionClassName="px-2 py-1.5"
+      />
+
+      <div role="tabpanel" aria-label={tabName} className="space-y-2">
+        {tab === 'suggested' && (
+          <TabList empty="Nothing to suggest: the devices left to link are under Pick by hand.">
+            {suggested.map(pickRow)}
+          </TabList>
+        )}
+        {tab === 'pick' && <TabList empty="Nothing to pick by hand.">{byHand.map(pickRow)}</TabList>}
+        {tab === 'linked' && (
+          <TabList empty="No devices are linked yet.">
+            {linked.map((device) => {
+              const ha = haById.get(device.externalId!)!;
+              return (
+                <li key={device.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-3 py-2.5">
+                  <RowText name={deviceTitle(device)} details={`→ ${haLabel(ha)}`} />
+                  <span className="flex flex-wrap gap-3">
+                    <TextButton onClick={() => setPicking({ for: 'device', device, change: true })}>Change</TextButton>
+                    <TextButton disabled={update.isPending} onClick={() => void forget(device)}>
+                      Forget
+                    </TextButton>
+                    <OpenInHomeAssistant url={haUrl} id={ha.id} />
+                  </span>
+                </li>
+              );
+            })}
+          </TabList>
+        )}
+        {tab === 'missing' && (
+          <>
+            <p className="text-muted">
+              Home Assistant’s devices that no device here is linked to: often ones whose codes aren’t saved yet. Add
+              one to scan its code, or link it to a device you’ve already saved.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <TextInput
+                type="search"
+                size="sm"
+                aria-label="Search Home Assistant’s devices"
+                placeholder="Search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-48"
+              />
+              <Segmented
+                label="Which devices"
+                kind="radio"
+                options={KINDS}
+                value={kind}
+                onChange={setKind}
+                className="inline-grid grid-cols-2"
+                optionClassName="px-2.5 py-1"
+              />
+              {hiddenCount > 0 && (
+                <TextButton tone="muted" onClick={() => setShowHidden((s) => !s)}>
+                  {showHidden ? 'Leave out hidden' : `Show ${hiddenCount} hidden`}
+                </TextButton>
+              )}
+            </div>
+            <TabList empty={search ? 'Nothing matches.' : 'Every device in Home Assistant is linked.'}>
+              {missingShown.map((ha) => (
+                <li key={ha.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-3 py-2.5">
+                  <RowText name={ha.name} details={haDetails(ha)} />
+                  <span className="flex flex-wrap gap-3">
+                    <TextButton onClick={() => setAdding(ha)}>Add to PairBasket</TextButton>
+                    <TextButton onClick={() => setPicking({ for: 'homeAssistant', ha })}>
+                      Link to a device here
+                    </TextButton>
+                    <OpenInHomeAssistant url={haUrl} id={ha.id} />
+                    {hidden.has(ha.id) ? (
+                      <TextButton
+                        tone="muted"
+                        onClick={() => setHiddenSaved(new Set([...hidden].filter((id) => id !== ha.id)))}>
+                        Unhide
+                      </TextButton>
+                    ) : (
+                      <TextButton tone="muted" onClick={() => setHiddenSaved(new Set(hidden).add(ha.id))}>
+                        Hide
+                      </TextButton>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </TabList>
+          </>
+        )}
       </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {toLink.length > 0 && (
+          <Button variant="primary" disabled={picked.length === 0 || link.isPending} onClick={() => void runLink()}>
+            {link.isPending ? 'Linking…' : picked.length ? `Link ${plural(picked.length, 'device')}` : 'Link'}
+          </Button>
+        )}
+        <Button onClick={onDone}>Done</Button>
+        {toLink.length > 0 && picked.length > 0 && (
+          <span className="text-muted">Ticked in Suggested and Pick by hand.</span>
+        )}
+      </div>
+
+      {picking?.for === 'device' &&
+        (() => {
+          const device = byId.get(picking.device.id) ?? picking.device;
+          const areaName = areaNameOf(device);
+          return (
+            <FindPicker
+              title="Choose its Home Assistant device"
+              subject={{ name: deviceTitle(device), details: deviceDetails(device, areaName) }}
+              items={homeAssistantItems(device, haDevices, areaName, takenFor(device.id))}
+              value={picking.change ? device.externalId : (choices.get(device.id) ?? null)}
+              defaultArea={areaName}
+              kindFilter
+              onPick={(haId) => {
+                setPicking(null);
+                if (picking.change) void linkNow(device, haById.get(haId)!);
+                else choose(device.id, haId);
+              }}
+              onClose={() => setPicking(null)}
+            />
+          );
+        })()}
+      {picking?.for === 'homeAssistant' && (
+        <FindPicker
+          title="Choose the device here"
+          subject={{ name: picking.ha.name || 'Unnamed device', details: haDetails(picking.ha) }}
+          items={deviceItems(picking.ha, devices, areaNames, linkedDevices)}
+          value={null}
+          defaultArea={picking.ha.area}
+          onPick={(deviceId) => {
+            const ha = picking.ha;
+            setPicking(null);
+            void linkNow(byId.get(deviceId)!, ha);
+          }}
+          onClose={() => setPicking(null)}
+        />
+      )}
+      {adding && (
+        <AddScanModal
+          httpsPort={httpsPort}
+          onClose={() => setAdding(null)}
+          prefill={{
+            name: adding.name,
+            manufacturer: adding.manufacturer,
+            model: adding.model,
+            areaId: areas.find((a) => adding.area && a.name.toLowerCase() === adding.area.toLowerCase())?.id ?? null,
+          }}
+          note={`Linked to Home Assistant’s ${adding.name || 'device'} when you save it.`}
+          onCreated={async (device) => {
+            const result = await link.mutateAsync([{ deviceId: device.id, haDeviceId: adding.id }]);
+            banner.setMessage(
+              result.linked
+                ? `Added ${deviceTitle(device)}, linked to Home Assistant’s ${adding.name || 'device'}.`
+                : `Added ${deviceTitle(device)}. It couldn’t be linked: another device has that Home Assistant device.`
+            );
+          }}
+        />
+      )}
     </div>
   );
 }

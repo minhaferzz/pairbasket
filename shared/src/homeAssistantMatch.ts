@@ -1,6 +1,6 @@
 import { HOME_ASSISTANT_SOURCE } from './homeAssistant.js';
 import type { HomeAssistantDevice } from './homeAssistantApi.js';
-import type { Device } from './schemas.js';
+import type { Device, Protocol } from './schemas.js';
 
 /**
  * Suggesting which Home Assistant device each PairBasket device is, for the matching screen and
@@ -16,11 +16,35 @@ export interface HomeAssistantSuggestion {
   reason: HomeAssistantMatchReason;
 }
 
-/** What a PairBasket device is matched by. */
+/** What a PairBasket device is matched by. Its codes, when given, say which integration it's likely in. */
 export type MatchableDevice = Pick<
   Device,
   'id' | 'name' | 'manufacturer' | 'model' | 'serialNumber' | 'areaId' | 'externalSource' | 'externalId'
->;
+> &
+  Partial<Pick<Device, 'codes'>>;
+
+/**
+ * Home Assistant's integrations for the kinds of pairing code PairBasket keeps. Only devices from
+ * these can have a code; the rest (Chromecasts, phones, cloud services) are added another way.
+ */
+const CODE_INTEGRATIONS: Readonly<Record<string, Protocol>> = {
+  matter: 'matter',
+  zwave_js: 'zwave',
+  homekit_controller: 'homekit',
+};
+
+/** The kind of pairing code a Home Assistant device would have, from its integration; null when none. */
+export function homeAssistantProtocol(integration: string | null): Protocol | null {
+  return (integration && CODE_INTEGRATIONS[integration]) || null;
+}
+
+/** Whether every word typed is found in the text (case, accents and punctuation ignored). */
+export function matchesWords(query: string, ...fields: (string | null | undefined)[]): boolean {
+  const words = normalizeForMatch(query).split(' ').filter(Boolean);
+  if (!words.length) return true;
+  const text = ` ${fields.map(normalizeForMatch).join(' ')} `;
+  return words.every((w) => text.includes(w));
+}
 
 const TIER: Record<HomeAssistantMatchReason, number> = { serial: 3, model: 2, area: 1 };
 
@@ -77,9 +101,12 @@ export function matchReason(
  * the same maker and model, or the same area alone.
  */
 export function homeAssistantScore(device: MatchableDevice, ha: HomeAssistantDevice, areaName: string | null): number {
+  // Its kind of code fits the integration Home Assistant has it from: a small lift, to break ties.
+  const protocol = homeAssistantProtocol(ha.integration);
+  const fits = protocol !== null && (device.codes ?? []).some((c) => c.protocol === protocol) ? 15 : 0;
   const reason = matchReason(device, ha, areaName);
-  if (reason) return 100 * TIER[reason];
-  let score = 0;
+  if (reason) return 100 * TIER[reason] + fits;
+  let score = fits;
   if (namesClose(device.name, ha.name)) score += 30;
   if (same(device.manufacturer, ha.manufacturer)) score += same(device.model, ha.model) ? 20 : 5;
   if (same(areaName, ha.area)) score += 10;

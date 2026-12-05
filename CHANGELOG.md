@@ -28,11 +28,13 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   place and can be forgotten there. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
 - **Connect to Home Assistant and match devices:** **Settings › Integrations › Home Assistant** saves Home Assistant's
   address and a long-lived access token on the server (never sent back, and not in backups). **Match devices** reads
-  its device list and suggests a Home Assistant device for each device by serial number, maker and model, or name and
-  area, to check and link all at once; devices it can't place are picked by hand, and Home Assistant's devices with no
-  codes saved yet are listed. A device's Edit dialog lists Home Assistant's devices to pick from, likeliest first.
-  Home Assistant is only asked when you match or pick: there's no connection kept open.
-  ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
+  its device list and sorts your devices into tabs: **Suggested** (matched by serial number, maker and model, or name
+  and area, ticked to link), **Pick by hand**, **Linked** and **Not in PairBasket**. A Home Assistant device is found
+  in a search with filters for its area and for devices that can have codes (Matter, Z-Wave, HomeKit), likeliest
+  first. A device linked to a Home Assistant device that's gone is flagged to pick again. From Home Assistant's side,
+  a device can be added to PairBasket (its name, maker, model and area filled in, and linked on Save) or linked to one
+  already saved. A device's Edit dialog uses the same search. Home Assistant is only asked when you match or pick:
+  there's no connection kept open. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
 - **API:** `external` in `PATCH /api/v1/devices/{id}` sets a device's id in another system (`{ source, id }`) or
   forgets it (`null`); one another device has is refused with `409 EXTERNAL_ID_TAKEN`.
 - **API:** `/api/v1/integrations/home-assistant`: `PUT` and `DELETE` the connection, `POST …/test` it,

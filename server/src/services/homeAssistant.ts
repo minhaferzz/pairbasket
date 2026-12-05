@@ -204,7 +204,8 @@ export async function readHomeAssistantDevices(
             model: d.model || null,
             serialNumber: d.serial_number || null,
             area: (d.area_id && areaNames.get(d.area_id)) || null,
-            integration: d.identifiers?.[0]?.[0] ?? null,
+            // `homekit_controller:accessory-id` is HomeKit's: the integration is before the colon.
+            integration: d.identifiers?.[0]?.[0]?.split(':')[0] || null,
           })),
       };
     },

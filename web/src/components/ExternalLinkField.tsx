@@ -3,28 +3,26 @@ import {
   KEEP_LINK,
   deviceTitle,
   parseHomeAssistantDeviceId,
-  rankHomeAssistantDevices,
   type Device,
   type ExternalLinkDraft,
 } from '@pairbasket/shared';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { deviceDetails, haLabel, homeAssistantItems } from '../lib/homeAssistantItems.js';
 import { useAreaList, useDeviceList, useHomeAssistantDevices, useServerSettings } from '../lib/queries.js';
 import { TextButton } from './Button.js';
 import { Code } from './CodeBlock.js';
 import { TextInput } from './Field.js';
-import { Select } from './Select.js';
+import { FindPicker, PickerButton } from './FindPicker.js';
 
 /**
- * With a connection to Home Assistant, its devices to pick from, likeliest first. Ones another
- * device is linked to can't be picked.
+ * With a connection to Home Assistant, a button that opens a search of its devices, likeliest
+ * first. It opens by itself when linking starts. Ones another device is linked to can't be picked.
  */
 function HomeAssistantPicker({
-  id,
   device,
   value,
   onPick,
 }: {
-  id: string;
   device: Device;
   value: string | null;
   onPick: (haDeviceId: string) => void;
@@ -32,17 +30,14 @@ function HomeAssistantPicker({
   const query = useHomeAssistantDevices();
   const areas = useAreaList();
   const devices = useDeviceList();
+  const [open, setOpen] = useState(true);
   const areaName = (device.areaId && areas.find((a) => a.id === device.areaId)?.name) || null;
-  const ranked = useMemo(
-    () => (query.data ? rankHomeAssistantDevices(device, query.data.devices, areaName) : []),
-    [query.data, device, areaName]
-  );
-  const linkedTo = useMemo(
+  const taken = useMemo(
     () =>
       new Map(
         devices
           .filter((d) => d.externalSource === HOME_ASSISTANT_SOURCE && d.id !== device.id)
-          .map((d) => [d.externalId, deviceTitle(d)])
+          .map((d) => [d.externalId!, `Linked to ${deviceTitle(d)}`])
       ),
     [devices, device.id]
   );
@@ -53,29 +48,31 @@ function HomeAssistantPicker({
       </p>
     );
   }
+  const chosen = value ? query.data?.devices.find((ha) => ha.id === value) : undefined;
   return (
-    <Select
-      id={`${id}-pick`}
-      size="sm"
-      autoFocus
-      aria-label="Home Assistant device"
-      value={value && ranked.some((ha) => ha.id === value) ? value : ''}
-      onChange={(e) => onPick(e.target.value)}>
-      <option value="">
-        {query.isPending ? 'Reading Home Assistant’s devices…' : 'Choose its Home Assistant device…'}
-      </option>
-      {ranked.map((ha) => {
-        const other = linkedTo.get(ha.id);
-        return (
-          <option key={ha.id} value={ha.id} disabled={other !== undefined}>
-            {[ha.name || 'Unnamed device', ha.area, [ha.manufacturer, ha.model].filter(Boolean).join(' ')]
-              .filter(Boolean)
-              .join(' · ')}
-            {other !== undefined ? ` (linked to ${other})` : ''}
-          </option>
-        );
-      })}
-    </Select>
+    <>
+      <PickerButton
+        aria-label="Home Assistant device"
+        label={chosen ? haLabel(chosen) : null}
+        placeholder={query.isPending ? 'Reading Home Assistant’s devices…' : 'Choose its Home Assistant device…'}
+        onClick={() => setOpen(true)}
+      />
+      {open && query.data && (
+        <FindPicker
+          title="Choose its Home Assistant device"
+          subject={{ name: deviceTitle(device), details: deviceDetails(device, areaName) }}
+          items={homeAssistantItems(device, query.data.devices, areaName, taken)}
+          value={value}
+          defaultArea={areaName}
+          kindFilter
+          onPick={(haId) => {
+            setOpen(false);
+            onPick(haId);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -139,7 +136,6 @@ export function ExternalLinkField({
       <div className="space-y-1">
         {connected && (
           <HomeAssistantPicker
-            id={id}
             device={device}
             value={parsed}
             onPick={(haId) => onChange({ kind: 'link', text: haId })}

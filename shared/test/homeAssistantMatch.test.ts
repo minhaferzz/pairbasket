@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  homeAssistantProtocol,
+  matchesWords,
   namesClose,
   rankHomeAssistantDevices,
   suggestHomeAssistantLinks,
@@ -137,5 +139,32 @@ describe('rankHomeAssistantDevices', () => {
       'Kitchen'
     );
     expect(ranked.map((d) => d.name)).toEqual(['Pantry light', 'Strip', 'Another hub', 'Zigbee hub']);
+  });
+});
+
+describe('homeAssistantProtocol and matchesWords', () => {
+  it('knows the integrations whose devices have pairing codes', () => {
+    expect(homeAssistantProtocol('matter')).toBe('matter');
+    expect(homeAssistantProtocol('zwave_js')).toBe('zwave');
+    expect(homeAssistantProtocol('homekit_controller')).toBe('homekit');
+    expect(homeAssistantProtocol('cast')).toBeNull();
+    expect(homeAssistantProtocol(null)).toBeNull();
+  });
+
+  it('finds every word typed, in any of the fields', () => {
+    expect(matchesWords('aqs master', 'Master AQS', 'Master', 'IKEA of Sweden')).toBe(true);
+    expect(matchesWords('ikea leak', 'Laundry Leak Sensor', 'Laundry', 'IKEA of Sweden')).toBe(true);
+    expect(matchesWords('ikea lamp', 'Laundry Leak Sensor', 'IKEA of Sweden')).toBe(false);
+    expect(matchesWords('  ', 'Anything')).toBe(true);
+  });
+
+  it('lifts a device whose kind of code fits the integration', () => {
+    const device = pb('a', { name: 'Sensor', codes: [{ protocol: 'zwave' } as never] });
+    const ranked = rankHomeAssistantDevices(
+      device,
+      [ha(1, { name: 'Sensor', integration: 'matter' }), ha(2, { name: 'Sensor', integration: 'zwave_js' })],
+      null
+    );
+    expect(ranked.map((d) => d.integration)).toEqual(['zwave_js', 'matter']);
   });
 });

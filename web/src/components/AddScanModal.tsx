@@ -7,6 +7,7 @@ import { CodeTile } from './CodeTile.js';
 import { TagInput } from './TagInput.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
 import { Modal, ModalHeader } from './Modal.js';
+import { cx } from '../lib/cx.js';
 import { Button, TextButton } from './Button.js';
 import { Notice } from './Notice.js';
 import { Field, TextArea, TextInput } from './Field.js';
@@ -32,6 +33,16 @@ interface AddScanModalProps {
 
   /** Close the scanner and show the Incomplete filter, to finish devices saved while scanning several. */
   onReviewIncomplete?: () => void;
+
+  /** Details to start the form with, such as a Home Assistant device's name, maker and model. */
+  prefill?: { name?: string | null; manufacturer?: string | null; model?: string | null; areaId?: string | null };
+  /** A line under the title saying what else happens on Save: "Linked to Home Assistant's Garage sensor". */
+  note?: string;
+  /**
+   * Called with the device once it's saved, before the dialog closes, such as to link it. Adding
+   * one device at a time only: Scan several isn't offered.
+   */
+  onCreated?: (device: Device) => Promise<void>;
 }
 
 /**
@@ -71,6 +82,9 @@ export function AddScanModal({
   onAddCode,
   targetNote,
   switchNote,
+  prefill,
+  note,
+  onCreated,
 }: AddScanModalProps) {
   const create = useCreateDevice();
   const createArea = useCreateArea();
@@ -96,12 +110,12 @@ export function AddScanModal({
   }, [step]);
 
   // Device metadata fields
-  const [name, setName] = useState('');
-  const [areaId, setAreaId] = useState('');
+  const [name, setName] = useState(prefill?.name ?? '');
+  const [areaId, setAreaId] = useState(prefill?.areaId ?? '');
   const [categoryId, setCategoryId] = useState('');
   const [locationDetail, setLocationDetail] = useState('');
-  const [manufacturer, setManufacturer] = useState('');
-  const [model, setModel] = useState('');
+  const [manufacturer, setManufacturer] = useState(prefill?.manufacturer ?? '');
+  const [model, setModel] = useState(prefill?.model ?? '');
   const [notes, setNotes] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [attachImage, setAttachImage] = useState(true);
@@ -227,6 +241,7 @@ export function AddScanModal({
     setError(null);
     try {
       const saved = await createFromForm();
+      await onCreated?.(saved);
       // Without its photo the device is still saved: say so here rather than close, and clear
       // the form, which would otherwise only save the same codes again.
       if (!addAnother && !saved.stickerFailed) {
@@ -325,6 +340,7 @@ export function AddScanModal({
               : `For ${name.trim() || "the device you're adding"}`
         }
         onClose={onClose}>
+        {note && <p className="text-xs text-muted">{note}</p>}
         {batchCount > 0 && (
           <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
             <span>{batchCount} saved</span>
@@ -367,7 +383,7 @@ export function AddScanModal({
             // Scan several devices: applies to the live camera, Take photo, and photos alike.
             // It sits below the scanner so the camera stays high on a phone and doesn't move
             // when the area picker opens. Typing a code always goes to the details step.
-            codes.length > 0 ? null : (
+            codes.length > 0 || onCreated ? null : (
               <Panel className="p-3 space-y-3 text-xs">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -582,14 +598,17 @@ export function AddScanModal({
             </label>
           )}
 
-          <div className="grid grid-cols-2 gap-2 pt-3 border-t border-line">
-            <Button
-              onClick={() => void handleSave(true)}
-              disabled={create.isPending || isDuplicate}
-              variant="secondary"
-              size="lg">
-              Save &amp; add another
-            </Button>
+          <div className={cx('grid gap-2 pt-3 border-t border-line', onCreated ? 'grid-cols-1' : 'grid-cols-2')}>
+            {/* Saving one for a Home Assistant device links it: one device, so no "add another". */}
+            {!onCreated && (
+              <Button
+                onClick={() => void handleSave(true)}
+                disabled={create.isPending || isDuplicate}
+                variant="secondary"
+                size="lg">
+                Save &amp; add another
+              </Button>
+            )}
             <Button type="submit" disabled={create.isPending || isDuplicate} variant="primary" size="lg">
               {create.isPending ? 'Saving…' : 'Save'}
             </Button>

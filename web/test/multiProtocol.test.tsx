@@ -1,5 +1,5 @@
 import type { Device, ParseResponse } from '@pairbasket/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { render } from './queries.js';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -353,7 +353,7 @@ describe('Edit: pairing codes', () => {
           model: null,
           serialNumber: null,
           area: null,
-          integration: 'hue',
+          integration: 'matter',
         },
         {
           id: HA_ID,
@@ -382,16 +382,17 @@ describe('Edit: pairing codes', () => {
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Link to Home Assistant' }));
-    const picker = screen.getByRole('combobox', { name: 'Home Assistant device' });
-    await waitFor(() => expect(within(picker).getAllByRole('option')).toHaveLength(3));
-    const options = within(picker).getAllByRole('option');
+    // The picker opens by itself, likeliest first; one another device has is greyed out.
+    const picker = await screen.findByRole('dialog', { name: 'Choose its Home Assistant device' });
+    await user.click(within(picker).getByRole('checkbox', { name: 'Hide linked' }));
+    const options = within(within(picker).getByRole('listbox')).getAllByRole('option');
     expect(options.map((o) => o.textContent)).toEqual([
-      'Choose its Home Assistant device…',
-      'Eve Energy · Eve',
-      'Bridge · Signify (linked to Hub)',
+      'Eve EnergyEve · Matter',
+      'BridgeLinked to HubSignify · Matter',
     ]);
-    expect(options[2]).toHaveProperty('disabled', true);
-    await user.selectOptions(picker, HA_ID);
+    expect(options[1]!.getAttribute('aria-disabled')).toBe('true');
+    await user.click(options[0]!);
+    expect(screen.getByRole('button', { name: 'Home Assistant device' }).textContent).toBe('Eve Energy · Eve');
     expect(screen.getByText(`Linked to Home Assistant device ${HA_ID} when you press Save.`)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(api.updateDevice).toHaveBeenCalledWith(
