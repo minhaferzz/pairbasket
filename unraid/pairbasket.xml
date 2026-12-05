@@ -2,22 +2,21 @@
 <Container version="2">
   <Name>PairBasket</Name>
   <Repository>ghcr.io/minhaferzz/pairbasket:latest</Repository>
-  <Registry>https://ghcr.io/</Registry>
+  <Registry>https://github.com/minhaferzz/pairbasket/pkgs/container/pairbasket</Registry>
   <Network>bridge</Network>
   <MyIP/>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/minhaferzz/pairbasket</Support>
+  <Support>https://github.com/minhaferzz/pairbasket/issues</Support>
   <Project>https://github.com/minhaferzz/pairbasket</Project>
   <Overview>Self-hosted vault for storing, decoding, organizing, and printing smart-home pairing codes: Matter, HomeKit and Z-Wave QR codes and setup codes, with several codes per device. Stores data in SQLite with an automatic human-readable /data/vault.json mirror.</Overview>
   <Category>HomeAutomation: Tools:</Category>
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>
-  <TemplateURL/>
+  <TemplateURL>https://raw.githubusercontent.com/minhaferzz/pairbasket/main/unraid/pairbasket.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/minhaferzz/pairbasket/main/.github/assets/pairbasket-icon.png</Icon>
   <ExtraParams/>
   <PostArgs/>
   <CPUset/>
-  <DateInstalled/>
   <DonateText/>
   <DonateLink/>
   <Requires/>
