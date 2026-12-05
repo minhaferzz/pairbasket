@@ -22,16 +22,31 @@ export interface BackupLogEntry {
 }
 
 /**
+ * What went wrong, for the backup log the web and mobile apps show, without the server's own
+ * file paths (the full error is in the server's log, or in the backup log with DEBUG_ERRORS).
+ */
+function describeFailure(err: unknown): string {
+  const code = (err as NodeJS.ErrnoException | null)?.code;
+  if (code === 'ENOSPC') return 'The disk is full.';
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') return 'The backups folder can’t be written to.';
+  return 'The backup couldn’t be saved. The server log has the details.';
+}
+
+/**
  * Manages safe SQLite snapshots (via better-sqlite3 `.backup()`) and JSON snapshots.
  */
 export class BackupService {
   private task: ScheduledTask | null = null;
+  /** The snapshot being written: one at a time, and shutdown waits for it. */
+  private running: Promise<BackupLogEntry> | null = null;
 
   constructor(
     private readonly sqlite: Database.Database,
     private readonly backupsDir: string,
     private readonly appVersion: string,
-    private readonly retention: number
+    private readonly retention: number,
+    /** DEBUG_ERRORS: the error itself in the backup log, paths and all. */
+    private readonly debugErrors = false
   ) {}
 
   startSchedule(cronExpr: string): void {
@@ -52,21 +67,41 @@ export class BackupService {
     }
   }
 
-  async runSnapshot(kind: 'manual' | 'scheduled' = 'manual'): Promise<BackupLogEntry> {
+  /**
+   * Saves a snapshot. While one is being written, another request (Back up now pressed
+   * twice, or the schedule firing meanwhile) gets that one rather than starting a second.
+   */
+  runSnapshot(kind: 'manual' | 'scheduled' = 'manual'): Promise<BackupLogEntry> {
+    this.running ??= this.writeSnapshot(kind).finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+
+  /** Resolves once no snapshot is being written (for shutdown, before the database closes). */
+  async idle(): Promise<void> {
+    await this.running?.catch(() => undefined);
+  }
+
+  private async writeSnapshot(kind: 'manual' | 'scheduled'): Promise<BackupLogEntry> {
     const id = newId();
     const createdAt = new Date().toISOString();
-    const stamp = createdAt.replace(/[:.]/g, '-');
+    // The time first, so the names sort oldest first for pruning; the id's end keeps two in
+    // the same millisecond apart.
+    const stamp = `${createdAt.replace(/[:.]/g, '-')}-${id.slice(-8)}`;
     const dbFile = path.join(this.backupsDir, `pairbasket-${stamp}.db`);
     const jsonFile = path.join(this.backupsDir, `pairbasket-${stamp}.json`);
+    const jsonPart = `${jsonFile}.part`;
 
     try {
       await fsp.mkdir(this.backupsDir, { recursive: true });
       // Safe WAL-consistent snapshot using SQLite backup API
       await this.sqlite.backup(dbFile);
 
-      // Companion JSON snapshot
+      // Companion JSON snapshot, written whole or not at all.
       const bundle = buildExportBundle(this.sqlite, this.appVersion);
-      await fsp.writeFile(jsonFile, JSON.stringify(bundle, null, 2) + '\n', 'utf8');
+      await fsp.writeFile(jsonPart, JSON.stringify(bundle, null, 2) + '\n', 'utf8');
+      await fsp.rename(jsonPart, jsonFile);
 
       const stat = await fsp.stat(dbFile);
       this.sqlite
@@ -89,7 +124,10 @@ export class BackupService {
         available: true,
       };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      // Nothing half-written is left to be listed, downloaded or counted toward retention.
+      await Promise.all([dbFile, jsonFile, jsonPart].map((f) => fsp.rm(f, { force: true }).catch(() => {})));
+      console.error('[BackupService] Backup failed:', err);
+      const msg = this.debugErrors ? (err instanceof Error ? err.message : String(err)) : describeFailure(err);
       this.sqlite
         .prepare(
           `INSERT INTO backup_logs (id, kind, status, file_path, size_bytes, created_at, error_message)

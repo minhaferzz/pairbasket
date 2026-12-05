@@ -431,4 +431,36 @@ describe('AddScanModal · scan several devices', () => {
     expect(screen.getByAltText('Your sticker')).toBeTruthy();
     expect(api.createDevice).not.toHaveBeenCalled();
   });
+
+  it('counts a device whose photo failed to upload, and says so, rather than losing it', async () => {
+    vi.mocked(api.uploadDeviceImage).mockRejectedValue(new Error('Network error'));
+    const { user } = renderModal();
+    await user.click(screen.getByRole('tab', { name: 'Photo' }));
+    await user.click(toggle());
+    await uploadSticker(user);
+
+    expect(
+      await screen.findByText(/Saved 34970112332\. Its sticker photo couldn’t be uploaded: add it from the device\./)
+    ).toBeTruthy();
+    expect(screen.getByText('1 saved')).toBeTruthy();
+    expect(api.createDevice).toHaveBeenCalledTimes(1);
+  });
+
+  it('a photo that fails to upload after Save keeps the device and clears the form, so Save can’t repeat it', async () => {
+    vi.mocked(api.uploadDeviceImage).mockRejectedValue(new Error('Network error'));
+    const { user, props } = renderModal();
+    await user.click(screen.getByRole('tab', { name: 'Photo' }));
+    await uploadSticker(user);
+    await screen.findByText('Step 2 of 2 · Details');
+    await user.type(screen.getByLabelText('Name'), 'Desk Lamp');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText(/Saved Desk Lamp\. Its sticker photo couldn’t be uploaded: add it from the device\./)
+    ).toBeTruthy();
+    expect(props.onClose).not.toHaveBeenCalled();
+    expect(screen.getByText('Step 1 of 2 · Get the code')).toBeTruthy();
+    expect(api.createDevice).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/already saved/i)).toBeNull();
+  });
 });

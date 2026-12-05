@@ -79,7 +79,13 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     .value;
 
   const mirror = new VaultMirrorService(sqlite, config.mirrorPath, config.appVersion, config.autoJsonMirror);
-  const backup = new BackupService(sqlite, config.backupsDir, config.appVersion, config.autoBackupRetention);
+  const backup = new BackupService(
+    sqlite,
+    config.backupsDir,
+    config.appVersion,
+    config.autoBackupRetention,
+    config.debugErrors
+  );
   const dcl = new DclService(sqlite, dclEnabled);
   // Every rule for devices, codes, Trash, merge and lists lives in the shared store, which
   // the mobile app runs too. The routes translate HTTP to and from it.

@@ -10,20 +10,67 @@ import {
   BackupLogItemSchema,
   ImportSummarySchema,
 } from '@pairbasket/shared';
-import { zip } from 'fflate';
+import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 import { jsonError, errorResponse, jsonResponse, jsonBody, IdParams } from '../http/openapi.js';
 import { fromPhoneKey, type App, type RouteContext } from './context.js';
 
-/** Export, restore and the backup snapshots. */
-/**
- * Zips on fflate's worker threads, so exporting a vault with many photos doesn't hold up every
- * other request (the health check included) while it compresses.
- */
-const zipFiles = (entries: Record<string, Uint8Array>) =>
-  new Promise<Uint8Array>((resolve, reject) => {
-    zip(entries, { level: 6 }, (err, data) => (err ? reject(err) : resolve(data)));
-  });
+/** One file of a streamed ZIP, read when its turn comes. */
+interface ZipSource {
+  name: string;
+  /** Null to leave it out (a photo deleted since). */
+  read: () => Promise<Uint8Array | null>;
+  /** JSON is compressed; photos (JPEG, PNG) already are, so they're stored as they are. */
+  compress: boolean;
+}
 
+/**
+ * A ZIP written as it's sent, one file at a time: the next is read only once the download
+ * has taken the last, so a vault with many photos isn't held in memory, and storing photos
+ * as they are leaves no compressing to hold up other requests.
+ */
+export function zipStream(sources: ZipSource[]): ReadableStream<Uint8Array> {
+  const ready: Uint8Array[] = [];
+  let finished = false;
+  let failure: Error | null = null;
+  // fflate's Zip, ZipPassThrough and ZipDeflate call back synchronously, within push/end.
+  const zip = new Zip((err, chunk, final) => {
+    if (err) failure = err;
+    else {
+      ready.push(chunk);
+      if (final) finished = true;
+    }
+  });
+  let next = 0;
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        while (!ready.length && !finished) {
+          const source = sources[next++];
+          if (!source) {
+            zip.end();
+          } else {
+            const data = await source.read();
+            if (!data) continue;
+            const entry = source.compress ? new ZipDeflate(source.name, { level: 6 }) : new ZipPassThrough(source.name);
+            zip.add(entry);
+            entry.push(data, true);
+          }
+          if (failure) throw failure;
+        }
+      } catch (err) {
+        controller.error(err);
+        return;
+      }
+      for (const chunk of ready.splice(0)) controller.enqueue(chunk);
+      if (finished) controller.close();
+    },
+    cancel() {
+      zip.terminate();
+    },
+  });
+}
+
+/** Export, restore and the backup snapshots. */
 export function registerBackupRoutes(app: App, ctx: RouteContext): void {
   const { config, sqlite, store, backup, uploads } = ctx;
 
@@ -74,28 +121,28 @@ export function registerBackupRoutes(app: App, ctx: RouteContext): void {
       });
     }
 
-    const entries: Record<string, Uint8Array> = {
-      'vault.json': jsonBytes,
-    };
-
+    const sources: ZipSource[] = [{ name: 'vault.json', read: async () => jsonBytes, compress: true }];
     const imageRows = sqlite
       .prepare(
         'SELECT sticker_image_path AS sticker, device_image_path AS device FROM devices WHERE deleted_at IS NULL AND (sticker_image_path IS NOT NULL OR device_image_path IS NOT NULL)'
       )
       .all() as { sticker: string | null; device: string | null }[];
-
+    const names = new Set<string>();
     for (const row of imageRows) {
       for (const rel of [row.sticker, row.device]) {
-        if (!rel) continue;
-        const imgPath = uploads.tryFile(rel);
-        if (imgPath && fs.existsSync(imgPath)) {
-          entries[`uploads/${path.basename(rel)}`] = new Uint8Array(await fsp.readFile(imgPath));
-        }
+        const imgPath = rel ? uploads.tryFile(rel) : null;
+        const name = rel ? `uploads/${path.basename(rel)}` : '';
+        if (!imgPath || names.has(name)) continue;
+        names.add(name);
+        sources.push({
+          name,
+          read: async () => (fs.existsSync(imgPath) ? new Uint8Array(await fsp.readFile(imgPath)) : null),
+          compress: false,
+        });
       }
     }
 
-    const zipped = await zipFiles(entries);
-    return c.body(Buffer.from(zipped), 200, {
+    return c.body(zipStream(sources), 200, {
       'Content-Type': 'application/zip',
       'Content-Disposition': `attachment; filename="pairbasket-export-${dateSlug}.zip"`,
     });

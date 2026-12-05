@@ -1,10 +1,12 @@
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { unzipSync } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPairBasketServer, type ServerContext } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
+import { zipStream } from '../src/routes/backups.js';
 
 const CHIP_QR = 'MT:Y.K9042C00KA0648G00';
 // The smallest PNG: the signature and an IHDR chunk is enough for the type check.
@@ -30,6 +32,7 @@ const json = (method: string, body?: unknown) => ({
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   while (contexts.length) contexts.pop()!.close();
   while (dirs.length) fs.rmSync(dirs.pop()!, { recursive: true, force: true });
 });
@@ -91,7 +94,7 @@ describe('the vault.json mirror', () => {
 });
 
 describe('the zip export', () => {
-  it('holds vault.json and the photos, zipped off the main thread', async () => {
+  it('holds vault.json and the photos', async () => {
     const { app } = server();
     const lamp = await (
       await app.request('/api/v1/devices', json('POST', { name: 'Lamp', codes: [{ payload: CHIP_QR }] }))
@@ -109,5 +112,73 @@ describe('the zip export', () => {
     const vault = JSON.parse(new TextDecoder().decode(files['vault.json']));
     expect(vault.devices.map((d: { name: string }) => d.name)).toEqual(['Lamp']);
     expect(Buffer.from(files[`uploads/${photo}`]!)).toEqual(PNG);
+  });
+
+  it('reads each file only when the download is ready for it, and leaves out missing ones', async () => {
+    const read: string[] = [];
+    const file = (name: string, data: Uint8Array | null) => ({
+      name,
+      compress: name.endsWith('.json'),
+      read: async () => {
+        read.push(name);
+        return data;
+      },
+    });
+    const photo = new Uint8Array(256 * 1024).fill(7);
+    const stream = zipStream([
+      file('vault.json', new TextEncoder().encode('{"devices":[]}')),
+      file('uploads/a.jpg', photo),
+      file('uploads/gone.jpg', null),
+      file('uploads/b.jpg', photo),
+    ]);
+    const reader = stream.getReader();
+    const chunks: Uint8Array[] = [];
+    const first = await reader.read();
+    chunks.push(first.value!);
+    // The download has taken one chunk: at most the next file has been read, not the rest.
+    expect(read).not.toContain('uploads/b.jpg');
+
+    for (let r = await reader.read(); !r.done; r = await reader.read()) chunks.push(r.value);
+    const files = unzipSync(Buffer.concat(chunks));
+    expect(Object.keys(files)).toEqual(['vault.json', 'uploads/a.jpg', 'uploads/b.jpg']);
+    expect(files['uploads/b.jpg']).toEqual(photo);
+    expect(new TextDecoder().decode(files['vault.json'])).toBe('{"devices":[]}');
+  });
+});
+
+describe('backup snapshots', () => {
+  it('runs one at a time: a second request meanwhile gets the same snapshot', async () => {
+    const ctx = server();
+    const [a, b] = await Promise.all([ctx.backup.runSnapshot('manual'), ctx.backup.runSnapshot('scheduled')]);
+    expect(a.status).toBe('success');
+    expect(b.id).toBe(a.id);
+    const files = fs.readdirSync(ctx.config.backupsDir).sort();
+    expect(files).toEqual([a.filePath, a.filePath!.replace(/\.db$/, '.json')]);
+    // The next one, even in the same millisecond, gets a name of its own.
+    const c = await ctx.backup.runSnapshot();
+    expect(c.filePath).not.toBe(a.filePath);
+    expect(fs.readdirSync(ctx.config.backupsDir)).toHaveLength(4);
+  });
+
+  it('a failure leaves no partial files, and logs what went wrong without the server’s paths', async () => {
+    const ctx = server();
+    vi.spyOn(fsp, 'rename').mockRejectedValueOnce(
+      Object.assign(new Error(`ENOSPC: no space left on device, rename '${ctx.config.backupsDir}/x'`), {
+        code: 'ENOSPC',
+      })
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failed = await ctx.backup.runSnapshot();
+    expect(failed.status).toBe('failed');
+    expect(failed.errorMessage).toBe('The disk is full.');
+    expect(fs.readdirSync(ctx.config.backupsDir)).toEqual([]);
+    expect(ctx.backup.listLogs()[0]!.errorMessage).toBe('The disk is full.');
+  });
+
+  it('shutdown can wait for a snapshot being written', async () => {
+    const ctx = server();
+    const running = ctx.backup.runSnapshot();
+    await ctx.backup.idle();
+    await expect(running).resolves.toMatchObject({ status: 'success' });
   });
 });

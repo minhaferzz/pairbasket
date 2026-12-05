@@ -111,6 +111,9 @@ const shutdown = async () => {
   let code = 0;
   try {
     await Promise.all([closeServer(server), closeServer(httpsServer)]);
+    // A backup being written finishes before the database closes under it.
+    ctx.backup.stopSchedule();
+    await ctx.backup.idle();
     await ctx.mirror.flushNow();
   } catch (err) {
     console.error('[PairBasket] Error while shutting down:', err);
