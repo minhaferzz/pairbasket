@@ -1,7 +1,7 @@
 # Changelog
 
 Notable changes to PairBasket. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
-versions follow [Semantic Versioning](https://semver.org/). Docker images are tagged with each release version.
+versions follow [Semantic Versioning](https://semver.org/). Docker images are tagged with each release version: `latest` is the newest release, and `edge` follows `main`.
 
 ## [Unreleased]
 
@@ -18,6 +18,11 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   examples.
 - **API:** `POST /api/v1/import/zwave-js-ui`, with `dryRun` reporting what happens to each entry; `frameAncestors`
   in `GET /api/v1/settings`.
+
+### Changed
+
+- **Docker:** `latest` now updates only when a version is released, not on every change merged into `main`. Use
+  the new `edge` tag to follow `main`.
 
 ## [1.0.0] - 2026-12-05
 
