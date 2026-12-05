@@ -6,174 +6,268 @@
 </p>
 
 <p align="center">
-  A self-hosted home for your smart-home pairing codes: <b>Matter</b>, <b>HomeKit</b> and <b>Z-Wave</b>.
+  <b>Never lose a smart-home pairing code again.</b><br>
+  A self-hosted vault for your <b>Matter</b>, <b>HomeKit</b>, and <b>Z-Wave</b> codes.
 </p>
 
 <p align="center">
-  <a href="https://github.com/minhaferzz/pairbasket/actions/workflows/docker.yml"><img src="https://github.com/minhaferzz/pairbasket/actions/workflows/docker.yml/badge.svg" alt="Build"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-16a34a" alt="License: Apache 2.0"></a>
+  <a href="https://pairbasket.com"><img src="https://img.shields.io/badge/website-pairbasket.com-16a34a" alt="Website" height="20"></a>
+  <a href="https://github.com/minhaferzz/pairbasket/actions/workflows/docker.yml"><img src="https://github.com/minhaferzz/pairbasket/actions/workflows/docker.yml/badge.svg" alt="Build" height="20"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="License: Apache 2.0" height="20"></a>
 </p>
 
-Scan the QR sticker or type the code once, and you'll still have it when a device needs re-pairing after a factory reset, long after the sticker or box is gone.
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#scanning-with-a-phone">Phone scanning</a> ·
+  <a href="#mobile-app">Mobile app</a> ·
+  <a href="#access-and-security">Security</a> ·
+  <a href="#data-and-backups">Backups</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#api">API</a>
+</p>
 
-PairBasket runs as one Docker container (Unraid template included) and stores everything in SQLite, with a readable `vault.json` copy beside it. It has a documented REST API and an [iPhone and Android app](mobile/README.md).
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="site/assets/web-devices-dark.webp">
+    <img src="site/assets/web-devices.webp" alt="PairBasket web app showing smart-home devices and their pairing codes" width="760">
+  </picture>
+</p>
+
+Scan a device's QR sticker or type its setup code once, and you'll still have it whenever you factory-reset a device or move to a new hub — long after the sticker or box is gone.
+
+PairBasket runs as a single Docker container (also available in the **Unraid Apps** store), stores everything in SQLite with a human-readable `vault.json` mirror, and pairs with an [iPhone and Android app](mobile/README.md) and a documented REST API.
+
+---
 
 ## Features
 
-- **Add devices quickly.** Scan the sticker with your phone's camera, upload a photo, or type the code. PairBasket recognizes and checks:
-  - Matter: `MT:` QR codes and 11- or 21-digit codes.
-  - HomeKit: `X-HM://` QR codes and 8-digit setup codes.
-  - Z-Wave: SmartStart QR codes and 40-digit DSKs.
+- **Recognizes and validates codes automatically** — scan with your camera, upload a photo, or type the digits:
+  - **Matter:** `MT:` QR codes and 11- or 21-digit setup codes (optionally looks up maker & model from the public [CSA DCL](https://on.dcl.csa-iot.org) using only vendor/product IDs — your codes are never sent).
+  - **HomeKit:** `X-HM://` QR codes and 8-digit setup codes.
+  - **Z-Wave:** SmartStart QR codes and 40-digit DSKs.
+- **Batch scanning** — unboxing a pile of devices? Scan several stickers in a row into an area and name them later.
+- **Multiple codes per device** — keep both Matter and HomeKit codes on one device, or **Merge** duplicates.
+- **Fast re-pairing** — view each code just like its sticker, copy the code or raw QR text (for `matter.js` or `chip-tool`), download a QR or printable replacement label, or use **Flip through** to re-pair a whole room.
+- **Easy to organize** — areas, categories, tags, instant search, missing-details filters, bulk edit, and a **Print sheet** backup of every code.
+- **Safe by default** — deleted devices stay in Trash for 30 days with **Undo**, alongside scheduled snapshots, a live `vault.json` mirror, and JSON / ZIP / CSV exports.
 
-  For Matter devices it can fill in the maker and model from the public [CSA DCL](https://on.dcl.csa-iot.org). Only the vendor and product IDs are sent, never your codes.
-- **Scan several at once.** For a box of new devices, each sticker is saved the moment it's read, optionally straight into an area, and you name them later.
-- **One device, several codes.** Many devices ship with both a Matter and a HomeKit sticker. **Add another code** keeps both on one device. If a device ended up saved twice, select both and choose **Merge**.
-- **Re-pair in seconds.** Each code is shown the way its sticker prints it, with **Copy code** and **Copy QR text** (for tools such as matter.js or chip-tool). You can download the QR or a printable replacement label.
-- **Organize.** Areas, categories, tags, search by name or code, and filters by protocol or for devices still missing details. Bulk edit changes many devices at once.
-- **Nothing lost to one click.** Deleted devices go to Trash for 30 days, with **Undo**.
-- **Paper and screen.** **Print sheet** prints every code as a backup. **Flip through** shows them one at a time, for re-pairing a batch after moving to a new hub.
-- **Backups built in.** Scheduled snapshots, a live JSON mirror, and export and import as JSON, ZIP with photos, or CSV.
+---
 
 ## Quick start
 
-Save [`docker-compose.yml`](docker-compose.yml) and run:
+### Option 1: Unraid (Apps store)
+
+1. Open the **Apps** tab (Community Applications), search for **PairBasket**, and click **Install**.
+2. Keep `/data` mapped to `/mnt/user/appdata/pairbasket` (`PUID=99`, `PGID=100`).
+3. Keep port `8484 → 3000` for the web UI, and `8443 → 3443` if you want the built-in HTTPS port.
+4. Open `http://<your-server>:8484`.
+
+<details>
+<summary>Manual Unraid template install (without Community Applications)</summary>
+
+Copy [`unraid/pairbasket.xml`](unraid/pairbasket.xml) to `/boot/config/plugins/dockerMan/templates-user/`, then add the container from **Docker → Add Container**.
+
+</details>
+
+### Option 2: Docker Compose
+
+Download [`docker-compose.yml`](docker-compose.yml) and start the container:
 
 ```bash
+curl -O https://raw.githubusercontent.com/minhaferzz/pairbasket/main/docker-compose.yml
 docker compose up -d
 ```
 
-Then open `http://<your-server>:8484`. Your data is stored in `./data`. The compose file uses the published image (`ghcr.io/minhaferzz/pairbasket:latest`); to build from a copy of this repository instead, swap `image:` for `build: .` as its comment says, and run `docker compose up -d --build`.
+Then open `http://<your-server>:8484`. All your data is stored in `./data`.
 
-Before exposing PairBasket beyond devices you trust, read [Access and security](#access-and-security).
+<details>
+<summary>Building from source instead of pulling the image</summary>
 
-### Unraid
+In `docker-compose.yml`, swap `image: ghcr.io/minhaferzz/pairbasket:latest` for `build: .` and run:
 
-1. Copy [`unraid/pairbasket.xml`](unraid/pairbasket.xml) to `/boot/config/plugins/dockerMan/templates-user/`, then add the container from **Docker → Add Container**.
-2. Keep `/data` mapped to `/mnt/user/appdata/pairbasket`. Files are owned by `PUID=99` / `PGID=100`.
-3. Keep port `8484 → 3000` for the web UI, and `8443 → 3443` if you want the built-in HTTPS port.
+```bash
+docker compose up -d --build
+```
 
-## Live camera over HTTPS
+</details>
 
-Phone browsers only allow the live camera over HTTPS. Over plain HTTP everything else still works, and **Take photo** opens the phone's own camera app instead.
+> [!NOTE]
+> By default, PairBasket is open to anyone on your local network (`AUTH_MODE=none`). Before exposing it beyond devices you trust, see [Access and security](#access-and-security).
+
+---
+
+## Scanning with a phone
+
+Phone browsers only allow live camera access over **HTTPS**. Over plain HTTP, everything else still works and **Take photo** opens your phone's camera app instead.
 
 > [!TIP]
-> **The easiest way to scan live is the [mobile app](mobile/README.md).** It uses the phone's camera directly, so it scans over plain HTTP on your home network with no certificates to set up.
+> **Easiest option: use the [mobile app](mobile/README.md).** It accesses your phone's camera natively, so live scanning works over plain HTTP on your home network with no certificates required.
 
-To scan live in the browser instead, pick one of these, easiest first.
+To use the live camera in a **mobile browser**, pick one of these (easiest first):
 
-1. **Tailscale Serve.** Turn on MagicDNS and HTTPS Certificates in the Tailscale admin console. Then serve PairBasket on your tailnet, using Unraid 7's Tailscale container option or `tailscale serve --bg 8484` on the host. Open `https://<machine>.<tailnet>.ts.net` on a phone with Tailscale connected. No PairBasket settings are needed.
-2. **Your reverse proxy.** Add a proxy host such as `pairbasket.example.com` → `http://<server>:8484` with a Let's Encrypt certificate (use a DNS challenge if it isn't reachable from the internet). Set `TRUSTED_PROXY_IPS` to your proxy's IP, and with `AUTH_MODE=none` also set `ALLOWED_HOSTS=pairbasket.example.com`.
-3. **The built-in HTTPS port.** With `AUTO_TLS=true` (the default in the compose file and the Unraid template), PairBasket also serves HTTPS on port `8443` with its own certificate. On a phone, the scanner offers **Use live camera (HTTPS)**. Accept the certificate warning once, then bookmark the `https://…:8443` address so every scanner has the live camera. To add your server's address to the certificate, set `TLS_SANS`, for example `IP:192.168.1.50,DNS:tower.local`.
+1. **Tailscale Serve** *(recommended)* — Enable MagicDNS and HTTPS Certificates in the Tailscale admin console, then serve PairBasket on your tailnet using Unraid 7's Tailscale container option or `tailscale serve --bg 8484` on the host. Open `https://<machine>.<tailnet>.ts.net` on your phone. No PairBasket settings needed.
+2. **Your reverse proxy** — Point a host like `pairbasket.example.com` → `http://<server>:8484` with a Let's Encrypt certificate (use a DNS challenge if it isn't public). Set `TRUSTED_PROXY_IPS` to your proxy's IP, and if using `AUTH_MODE=none`, also set `ALLOWED_HOSTS=pairbasket.example.com`.
+3. **Built-in HTTPS port** — With `AUTO_TLS=true` (enabled by default in Docker Compose and Unraid), PairBasket also listens on HTTPS port `8443` with a self-signed certificate. Tap **Use live camera (HTTPS)** in the scanner, accept the certificate warning once, and bookmark `https://<your-server>:8443`. To include your server's IP or hostname in the certificate, set `TLS_SANS` (for example, `IP:192.168.1.50,DNS:tower.local`).
 
 > [!TIP]
-> **If the name works on your laptop but not your phone,** your router or DNS filter is probably blocking DNS answers that point to private IPs. Fritz!Box, pfSense, OPNsense, OpenWrt and Pi-hole all can. Add an exception for your domain, or a local DNS record for it.
+> **Hostname works on your laptop but not your phone?** Your router or DNS filter (Fritz!Box, pfSense, OPNsense, OpenWrt, Pi-hole, etc.) may be blocking DNS answers that point to private IPs. Add a DNS rebinding exception or local DNS record for your domain.
 
-## Access and security
-
-Choose how PairBasket is protected with `AUTH_MODE`:
-
-| Mode | Who can use it | Use it when |
-| --- | --- | --- |
-| `none` (default) | Anyone who can reach the port | It's only reachable from your home network or tailnet |
-| `apikey` | Browsers unlock once with the API key; apps send `Authorization: Bearer <key>` | You expose it without an authenticating proxy |
-| `proxy` | Users your reverse proxy has logged in (Authelia, Authentik and similar), plus apps with the API key | A proxy already handles logins. Requires `TRUSTED_PROXY_IPS` |
-
-To set up an API key, generate one under **Settings → API key** and save it, because it's shown only once. Or set `API_KEY` on the container, which also lets you recover a lost key. Changing the key signs out every browser and breaks scripts that use it. Phones aren't affected, because they don't use it.
-
-> [!IMPORTANT]
-> In `none` mode the key isn't enforced, and anyone on the network can generate a new one. Generate yours just before switching to `apikey`, so nobody else has seen it.
-
-Always on:
-
-- 10 wrong keys within 5 minutes block that address for the rest of the 5 minutes. Behind a trusted proxy, this applies per visitor.
-- The login cookie is `HttpOnly`, `SameSite=Strict`, and `Secure` over HTTPS, including behind a TLS-terminating proxy in `TRUSTED_PROXY_IPS`.
-- Other websites can't frame PairBasket. Allow your own dashboards with `FRAME_ANCESTORS`.
-- Other websites can't make changes through your browser: a change has to come from PairBasket's own page (the browser says where a request came from), or carry a key in the `Authorization` header, as the mobile app and scripts do.
-- In `none` mode, the API only answers to IP addresses, local names (`tower`, `*.local`, `*.lan`, `*.home.arpa`, `*.internal`, `*.ts.net`) and `ALLOWED_HOSTS`. This blocks DNS rebinding attacks from other websites.
-
-`.db` backups contain your pairing codes and the stored API key, so keep them as private as PairBasket itself.
-
-## Data and backups
-
-Everything lives in `/data`:
-
-| Path | Contents |
-| --- | --- |
-| `pairbasket.db` | The database (SQLite) |
-| `vault.json` | A readable copy of your vault, updated after every change. Turn it off with `AUTO_JSON_MIRROR=false` |
-| `backups/` | Snapshots (`.db` and `.json`), scheduled or from **Back up now**, and a safety copy taken before each upgrade |
-| `uploads/` | Sticker and device photos |
-| `certs/` | The built-in HTTPS certificate |
-
-**Settings → Backups** shows the schedule, backs up now, downloads any kept backup, and restores from one, with a preview first. Download a copy as:
-
-- **JSON**, which restores.
-- **ZIP** with photos. Restore the `vault.json` inside it; photos aren't restored.
-- **CSV**, one row per code, for a spreadsheet or password manager. It's export-only.
-
-Areas and categories are matched by name on import, so importing from another PairBasket doesn't create a second "Kitchen". Devices in Trash are left out of exports and `vault.json`, but are kept in `.db` snapshots.
-
-**Upgrades** are applied when a new version starts. PairBasket first saves `backups/pre-migration-…db`, which isn't deleted automatically. To roll back, stop the container, replace `pairbasket.db` with that copy (and delete `pairbasket.db-wal` and `pairbasket.db-shm`), then run the previous version. PairBasket won't start on a database from a newer version.
-
-## Configuration
-
-All settings are environment variables, and the defaults suit most installs. If a value can't be read (a misspelt `AUTH_MODE`, a port that isn't a number, a `false` written `flase`), PairBasket won't start, and the container log lists each one to fix. It never guesses, because a misspelt `AUTH_MODE` treated as `none` would leave the vault open.
-
-| Variable | Default | What it does |
-| --- | --- | --- |
-| `AUTH_MODE` | `none` | `none`, `apikey` or `proxy`. See [Access and security](#access-and-security) |
-| `API_KEY` | | A fixed API key, at least 20 random characters (`openssl rand -base64 32`). You can also generate one in Settings |
-| `TRUSTED_PROXY_IPS` | | Your reverse proxy's IPs or IPv4 ranges, separated by commas or spaces (e.g. `172.16.0.0/12`). IPv6 ranges aren't supported; list IPv6 addresses singly. Required for `proxy` mode |
-| `ALLOWED_HOSTS` | | `none` mode only: extra hostnames you open PairBasket by (`pairbasket.example.com`, `*.example.com`) |
-| `FRAME_ANCESTORS` | | Sites allowed to show PairBasket in a frame, such as `http://homeassistant.local:8123` |
-| `AUTO_TLS` | `false` (`true` in compose and Unraid) | Serves HTTPS with a generated certificate |
-| `PUBLIC_HTTPS_PORT` | `8443` | The HTTPS port phones are sent to for the live camera |
-| `TLS_SANS` | | Extra names for the generated certificate, e.g. `IP:192.168.1.50,DNS:tower.local` |
-| `TLS_CERT_PATH` / `TLS_KEY_PATH` | `/data/certs/cert.pem` / `key.pem` | Use your own certificate |
-| `DCL_LOOKUP_ENABLED` | `true` | Look up maker and model names in the public CSA DCL |
-| `AUTO_JSON_MIRROR` | `true` | Keep `/data/vault.json` up to date |
-| `AUTO_BACKUP_CRON` | `0 3 * * *` | When to take scheduled snapshots |
-| `AUTO_BACKUP_RETENTION` | `14` | How many snapshots to keep, scheduled and **Back up now** alike (the oldest go first). The safety copy taken before an upgrade isn't counted |
-| `TRASH_RETENTION_DAYS` | `30` | How long deleted devices stay in Trash |
-| `SYNC_TOMBSTONE_MAX` | `50000` | How many deletions are remembered for the mobile app's sync; an app behind the oldest one downloads everything again |
-| `PUID` / `PGID` | `99` / `100` | Owner of the files in `/data` |
-| `TZ` | `America/Chicago` | Time zone for schedules and timestamps |
-| `PORT` / `HTTPS_PORT` | `3000` / `3443` | Ports inside the container |
-| `DATA_DIR` | `/data` | Where data is stored |
-| `DEBUG_ERRORS` | `false` | Full error messages in API responses. For troubleshooting only, since they can include file paths |
+---
 
 ## Mobile app
 
-The iPhone, iPad and Android app lives in [`mobile/`](mobile/README.md). Link it under **Settings → Mobile app → Connect the app**: scan the QR in the app. The QR works once, for 10 minutes, and the app trades it for a key of its own. With the web app open on the phone or tablet itself, **Open in the PairBasket app** does the same without a second screen. Disconnect any one of them from the same page without touching the others.
+The iPhone, iPad, and Android app lives in [`mobile/`](mobile/README.md).
 
-The app keeps a copy of your devices, so codes open and copy without the server. Devices added offline wait on the phone and sync on their own. You can add an away address, such as Tailscale: the app checks both at once and uses home when it answers, so it switches without a wait and needs no Wi-Fi name or location permission. It only sends the key to a server that first proves it holds it. Plain `http://` is accepted only for home-network and Tailscale addresses.
+- **Quick pairing:** Go to **Settings → Mobile app → Connect the app** and scan the one-time QR code (valid for 10 minutes), or tap **Open in the PairBasket app** right from your phone's browser. You can disconnect individual devices from the same page.
+- **Works offline:** The app keeps a local copy of your vault so you can open and copy codes without the server. Devices added offline sync automatically later.
+- **Home & away switching:** Add an away address (such as Tailscale) and the app checks both at once, using your home server when it responds — no Wi-Fi name or location permission needed. Plain `http://` is only accepted for local-network and Tailscale addresses, and your key is only sent after the server proves it holds it.
+
+---
+
+## Access and security
+
+Choose how PairBasket is protected using the `AUTH_MODE` environment variable:
+
+| Mode | Who can access | Best for |
+| --- | --- | --- |
+| `none` *(default)* | Anyone who can reach the port | Home networks or private tailnets |
+| `apikey` | Browsers unlock once with the API key; apps send `Authorization: Bearer <key>` | Exposing PairBasket without an auth proxy |
+| `proxy` | Users authenticated by your reverse proxy (Authelia, Authentik, etc.), plus apps with an API key | Setups where a proxy already handles login (requires `TRUSTED_PROXY_IPS`) |
+
+### Setting up an API key
+
+Generate a key in **Settings → API key** (shown once — save it), or set `API_KEY` on the container (which also lets you recover a lost key). Changing the key signs out browsers and invalidates scripts, while paired phones keep working because they use their own keys.
+
+> [!IMPORTANT]
+> In `none` mode the key isn't enforced, and anyone on the network can generate a new one. Generate your key right before switching to `apikey` mode.
+
+<details>
+<summary>Built-in security protections (always on)</summary>
+
+- **Brute-force protection:** 10 wrong keys within 5 minutes blocks that address for the rest of the 5-minute window (per visitor behind a trusted proxy).
+- **Hardened cookies:** Login cookies are `HttpOnly`, `SameSite=Strict`, and `Secure` over HTTPS (including behind a TLS-terminating proxy in `TRUSTED_PROXY_IPS`).
+- **Clickjacking & CSRF protection:** Other sites cannot frame PairBasket (allow your own dashboards via `FRAME_ANCESTORS`) or make state-changing requests without matching the origin or sending an `Authorization` header.
+- **DNS rebinding protection:** In `none` mode, the API only answers to IP addresses, local names (`tower`, `*.local`, `*.lan`, `*.home.arpa`, `*.internal`, `*.ts.net`), and `ALLOWED_HOSTS`.
+- **Backup privacy:** `.db` backups contain your pairing codes and stored API key — keep them as private as PairBasket itself.
+
+</details>
+
+---
+
+## Data and backups
+
+Everything is stored inside `/data`:
+
+| Path | What's inside |
+| --- | --- |
+| `pairbasket.db` | SQLite database |
+| `vault.json` | Human-readable mirror updated after every change (`AUTO_JSON_MIRROR=false` to disable) |
+| `backups/` | Scheduled & manual snapshots (`.db` and `.json`), plus automatic pre-upgrade safety copies |
+| `uploads/` | Sticker and device photos |
+| `certs/` | Built-in HTTPS certificate |
+
+Manage backups under **Settings → Backups** (schedule, **Back up now**, download, and preview-before-restore). Export formats:
+
+- **JSON** — full vault data; can be re-imported (areas and categories match by name, so importing won't create duplicate rooms).
+- **ZIP** — includes `vault.json` and photos (restore the `vault.json` inside; photos are not restored automatically).
+- **CSV** — one row per code, for spreadsheets or password managers (export-only).
+
+Devices in Trash are excluded from exports and `vault.json`, but preserved in `.db` snapshots.
+
+<details>
+<summary>Upgrades and rolling back</summary>
+
+Database migrations run automatically when a new version starts, right after saving a permanent `backups/pre-migration-…db` safety copy.
+
+To roll back:
+1. Stop the container.
+2. Replace `pairbasket.db` with the `pre-migration-…db` copy, and delete `pairbasket.db-wal` and `pairbasket.db-shm`.
+3. Start the previous container version.
+
+PairBasket refuses to start against a database created by a newer version.
+
+</details>
+
+---
+
+## Configuration
+
+All settings are environment variables, and the defaults work for most setups. If a value is invalid (such as a misspelled `AUTH_MODE` or a non-numeric port), PairBasket refuses to start and logs each error rather than guessing.
+
+### Common settings
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `AUTH_MODE` | `none` | `none`, `apikey`, or `proxy` ([details](#access-and-security)) |
+| `API_KEY` | | Fixed API key (at least 20 random chars, e.g. `openssl rand -base64 32`). Can also be generated in Settings |
+| `TRUSTED_PROXY_IPS` | | Reverse proxy IPs or IPv4 CIDRs, comma- or space-separated (e.g. `172.16.0.0/12`). List IPv6 addresses singly. Required for `proxy` mode |
+| `ALLOWED_HOSTS` | | `none` mode only: extra hostnames used to access PairBasket (`pairbasket.example.com`, `*.example.com`) |
+| `TZ` | `America/Chicago` | Time zone for backup schedules and timestamps |
+| `PUID` / `PGID` | `99` / `100` | Owner of files in `/data` |
+
+<details>
+<summary>All other environment variables (HTTPS, backups, dashboards, advanced)</summary>
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `AUTO_TLS` | `false` (`true` in compose & Unraid) | Serve built-in HTTPS with a generated certificate |
+| `PUBLIC_HTTPS_PORT` | `8443` | HTTPS port advertised to phones for live camera scanning |
+| `TLS_SANS` | | Extra names for the generated certificate, e.g. `IP:192.168.1.50,DNS:tower.local` |
+| `TLS_CERT_PATH` / `TLS_KEY_PATH` | `/data/certs/cert.pem` / `key.pem` | Paths to your own TLS certificate and key |
+| `FRAME_ANCESTORS` | | Sites allowed to embed PairBasket in a frame (e.g. `http://homeassistant.local:8123`) |
+| `DCL_LOOKUP_ENABLED` | `true` | Look up Matter maker and model names from the public CSA DCL |
+| `AUTO_JSON_MIRROR` | `true` | Keep `/data/vault.json` updated after every change |
+| `AUTO_BACKUP_CRON` | `0 3 * * *` | Cron schedule for automatic snapshots |
+| `AUTO_BACKUP_RETENTION` | `14` | Number of snapshots to keep (scheduled and manual; pre-upgrade copies aren't counted) |
+| `TRASH_RETENTION_DAYS` | `30` | Days deleted devices stay in Trash |
+| `SYNC_TOMBSTONE_MAX` | `50000` | Deletions remembered for mobile sync; apps behind the oldest tombstone do a full refresh |
+| `PORT` / `HTTPS_PORT` | `3000` / `3443` | Ports inside the container |
+| `DATA_DIR` | `/data` | Data directory inside the container |
+| `DEBUG_ERRORS` | `false` | Include full error messages in API responses (troubleshooting only — may expose file paths) |
+
+</details>
+
+---
 
 ## API
 
-Interactive docs are at `/api/docs`, and the OpenAPI 3.1 spec at `/api/v1/openapi.json`, so you can generate a typed client from it. Scripts authenticate with `Authorization: Bearer <key>`, using the key from Settings → API key. Phones use keys of their own (see above): they sync and manage the vault, but can't change server settings, see or make other keys, or download a backup's database copy, which holds the main key.
+PairBasket includes interactive docs at `/api/docs` and an OpenAPI 3.1 spec at `/api/v1/openapi.json` for generating typed clients. Authenticate scripts with `Authorization: Bearer <key>` using the key from **Settings → API key** (paired phones use scoped keys that can sync and manage the vault without changing server settings or downloading `.db` backups).
 
-- **Codes.** Each device has a `codes` array, primary first and never empty. Create a device with `codes: [{ "payload": "MT:…" }]`, where `payload` is a scanned QR payload or typed digits (read by length unless you add `"protocol"`). `PATCH /api/v1/devices/{id}` with `codes` replaces the set: keep a code with `{ "id" }`, add one with `{ "payload" }`. `POST` and `DELETE /api/v1/devices/{id}/codes` add or remove a single code. `POST /api/v1/parse` checks a code without saving it, and `POST /api/v1/devices/merge` folds devices into one.
-- **Sync.** For an app that keeps its own copy: `GET /api/v1/sync/pull?since=<seq>` returns every device, area, category and tag changed after that number, and the ones deleted for good, a page at a time. `POST /api/v1/sync/push` applies the app's changes in order and answers each (`applied`, `merged` into an existing record, `gone`, or `invalid`); a retried push is answered the same way, never applied twice. `GET /api/v1/meta` returns `syncSeq`. The older `GET /api/v1/devices?updatedSince=<time>` still works. `SYNC_TOMBSTONE_MAX` (default 50,000) caps how many deletions are remembered for apps.
-- **Search.** `GET /api/v1/devices` accepts `q`, `unsorted=true`, `areaId`, `categoryId`, `tag`, `status` and `protocol`.
-- **Deleting** moves devices to Trash. `POST /api/v1/trash/{id}/restore` brings one back.
-- **Errors** look like `{ "error": { "code", "message", "details" } }`, for example `409 DUPLICATE_PAYLOAD`, `422 INVALID_PAIRING_CODE`, `422 LAST_CODE`, `401 UNAUTHORIZED` or `429 TOO_MANY_ATTEMPTS`. Unexpected errors include an `errorId` that matches a line in the container log.
+<details>
+<summary>API overview & key endpoints</summary>
+
+- **Codes:** Every device has a non-empty `codes` array (primary first). Create a device with `codes: [{ "payload": "MT:…" }]` (QR payload or digits). `PATCH /api/v1/devices/{id}` replaces the set (keep existing with `{ "id" }`, add with `{ "payload" }`); `POST` / `DELETE /api/v1/devices/{id}/codes` modify a single code. `POST /api/v1/parse` validates without saving, and `POST /api/v1/devices/merge` combines devices.
+- **Sync:** `GET /api/v1/sync/pull?since=<seq>` paginates changes and permanent deletions; `POST /api/v1/sync/push` applies client mutations idempotently (`applied`, `merged`, `gone`, or `invalid`); `GET /api/v1/meta` returns `syncSeq`. `GET /api/v1/devices?updatedSince=<time>` is also supported.
+- **Search & Trash:** `GET /api/v1/devices` supports `q`, `unsorted=true`, `areaId`, `categoryId`, `tag`, `status`, and `protocol`. Deleting moves a device to Trash; `POST /api/v1/trash/{id}/restore` restores it.
+- **Errors:** Returned as `{ "error": { "code", "message", "details" } }` (e.g. `409 DUPLICATE_PAYLOAD`, `422 INVALID_PAIRING_CODE`, `422 LAST_CODE`, `401 UNAUTHORIZED`, `429 TOO_MANY_ATTEMPTS`). Unexpected errors include an `errorId` matching the container log.
+
+</details>
+
+---
 
 ## Development
 
-Requires Node.js 24 (see `.nvmrc`).
+Requires **Node.js 24** (see [`.nvmrc`](.nvmrc)).
 
 ```bash
 npm install
-npm run build --workspace=shared   # once: the server and web app use the built package
-npm run dev                        # server on :3000 and the web app with hot reload
+npm run build --workspace=shared   # once: server and web use the built package
+npm run dev                        # server on :3000 + web app with hot reload
+```
+
+Useful scripts:
+
+```bash
 npm test
 npm run typecheck
 npm run lint
-npm run format                     # Prettier; CI checks it
+npm run format                     # Prettier (checked by CI)
 npm run build
 ```
 
-There are three workspaces: `shared` (code parsing and types), `server` (the Hono API and SQLite) and `web` (the React app). The mobile app is not a workspace: it has its own lockfile and is left out of the Docker image (see [mobile/README.md](mobile/README.md)). CI checks every pull request: typecheck, lint, formatting and tests, for the mobile app too. See [CONTRIBUTING.md](CONTRIBUTING.md) for setting up and sending changes, and [SECURITY.md](SECURITY.md) for reporting a security problem.
+The repo has three workspaces: `shared` (code parsing & types), `server` (Hono API & SQLite), and `web` (React UI). The mobile app in [`mobile/`](mobile/README.md) has its own lockfile and is excluded from the Docker image.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
 
 ## License
 

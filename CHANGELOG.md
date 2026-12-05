@@ -3,9 +3,7 @@
 Notable changes to PairBasket. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow [Semantic Versioning](https://semver.org/). Docker images are tagged with each release version.
 
-## [Unreleased]
-
-The first public release, in preparation.
+## [1.0.0] - 2026-12-05
 
 ### Added
 

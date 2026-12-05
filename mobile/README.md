@@ -1,103 +1,115 @@
 <p align="center">
-  <img src="../.github/assets/pairbasket-icon.svg" alt="" width="96">
+  <img src="../.github/assets/pairbasket-icon.svg" alt="PairBasket" width="88">
 </p>
 
-# PairBasket mobile
+<h1 align="center">PairBasket Mobile</h1>
 
-The iPhone and Android app for PairBasket, built with Expo (React Native, TypeScript).
+<p align="center">
+  The iPhone, iPad, and Android app for PairBasket — keep every <b>Matter</b>, <b>HomeKit</b>, and <b>Z-Wave</b> pairing code in your pocket, with or without a server.
+</p>
 
-It works on its own. With no server connected, the vault is a SQLite database on the
-phone, run by the same rules as the server (the shared `VaultStore` in
-`../shared/src/vault/`). Connecting your PairBasket server is optional, to share one vault
-with the web app.
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#connecting-a-server">Connecting a server</a> ·
+  <a href="#developing">Developing</a> ·
+  <a href="#release-builds">Release builds</a> ·
+  <a href="../README.md">Main README</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../site/assets/08-devices-dark.webp">
+    <img src="../site/assets/02-devices.webp" alt="PairBasket mobile app devices list" width="260">
+  </picture>
+  &nbsp;&nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../site/assets/09-device-dark.webp">
+    <img src="../site/assets/03-device-matter.webp" alt="PairBasket mobile app Matter device detail" width="260">
+  </picture>
+</p>
+
+PairBasket Mobile works completely **offline on its own** — no account or server required. Your vault lives in a local SQLite database on your phone or tablet, powered by the same shared rules as the server (`../shared/src/vault/`). If you also self-host a PairBasket server, connecting it is optional and keeps everything in sync with the web app.
+
+---
 
 ## Features
 
-- **Scan** a sticker with the camera (torch, close-up lens on iPhone), read one from a saved
-  photo, or type the code. Matter, HomeKit and Z-Wave are decoded on the phone.
-- **Scan several** saves each sticker as it's read, for a box of new devices. Name them
-  later from **Incomplete**.
-- **Devices:** search, filters, sort, and copy a code or its QR text. Select several to
-  edit, merge or delete them together.
-- **Flip through** shows one code at a time, full screen, for re-pairing a batch.
-- **Sticker photos:** take or choose one on a device, or keep the photo a code was read from.
-  They sync with the server like everything else.
-- **Trash** keeps deleted devices for 30 days, with Undo.
-- **Backups:** save a `.json` backup or a `.csv` spreadsheet through the share sheet, and
-  restore a backup with a preview first.
-- **Maker and model** come from the CSA's public product list for Matter devices. Only the
-  vendor and product numbers are sent. Settings has a switch to turn it off.
-- **Lock:** optional Face ID, Touch ID, fingerprint or passcode. Whether or not it's on, the app switcher shows a
-  blank PairBasket screen rather than codes, and the vault isn't included in Android cloud
-  backups (`allowBackup: false`; on Android the Recents part is `plugins/withPrivateRecents.js`).
+- **Native camera scanning** — Scan QR stickers directly with your phone's camera (with torch and close-up lens support on iPhone), pick a saved photo, or type a code manually. Matter, HomeKit, and Z-Wave codes are decoded and validated right on your device.
+- **Scan several** — Unboxing a batch of new devices? Each sticker is saved the moment it's read, ready to name later under **Incomplete**.
+- **Built for re-pairing** — Search, filter, sort, and copy codes or raw QR text. Use **Flip through** to step through codes full-screen one by one, or select multiple devices to edit, merge, or delete together.
+- **Sticker photos** — Attach photos to any device or keep the photo a code was scanned from; photos sync with your server too.
+- **Safety & backups** — Deleted devices stay in **Trash** for 30 days with **Undo**. Export `.json` backups or `.csv` spreadsheets through the system share sheet, and restore backups with a preview first.
+- **Optional CSA DCL lookup** — Automatically fills in Matter maker and model names from the CSA's public product list using only vendor and product IDs (can be turned off in **Settings**).
+- **Private & locked** — Optional Face ID, Touch ID, fingerprint, or passcode lock. The app switcher always shows a blank PairBasket screen instead of your codes, and the vault is excluded from Android cloud backups (`allowBackup: false`, private Recents via `plugins/withPrivateRecents.js`).
+
+---
 
 ## Connecting a server
 
-Settings › Connect a server: scan the QR from the web app's Settings › Mobile app ›
-Connect the app, or type the address and the code shown under it. The code works once, for 10 minutes;
-the phone checks the server with it, then trades it for a key of its own, which the web app
-can disconnect. With the web app open on the phone itself, **Open in the PairBasket app** under
-the QR opens the app with both filled in (`pairbasket://connect?server=…&code=…`). Any web page
-can open such a link, so the app takes only a pairing code from one, names the server, and
-waits for **Continue**.
+1. In the PairBasket web app, open **Settings → Mobile app → Connect the app**.
+2. On your phone, open **Settings → Connect a server** and scan the QR code (or type the server address and one-time code).
+   - If you already have the web app open on your phone, tap **Open in the PairBasket app** under the QR code to launch the app with everything filled in (`pairbasket://connect?server=…&code=…`).
+3. If your phone already has saved devices, PairBasket previews what will be merged (new devices added, matching codes combined) before anything is sent.
 
-A phone disconnected in the web app says so in Settings, with **Connect again**. With a new
-QR from the same server (matched by the vault id in `/api/v1/meta`), only its key changes:
-changes made while it was disconnected are kept and sync. Another server merges as usual. When the phone already has devices, it shows what merging the two
-vaults will do before anything is sent (devices added, devices combined because they share
-a code).
+### How syncing works
 
-- The phone's vault stays the one the app uses. Each change is recorded with the fields it
-  touched and synced on launch, on return to the app, when the network comes back, on pull
-  to refresh, and a moment after the change. Everything works offline; changes wait on the
-  phone. See `src/lib/syncEngine.ts` and the server's `/api/v1/sync/*`.
-- The phone swaps the QR's main key for a key of its own (`POST /api/v1/auth/devices`), named
-  after the phone's model (numbered if another phone has that name), so it can be renamed or
-  disconnected on its own in the web app's Settings › Mobile app. The key is kept in the Keychain or Keystore, and is only sent to a server that first
-  proves it holds it (`POST /api/v1/auth/proof`).
-- Plain `http://` is only allowed for home-network addresses (private IPs, Tailscale,
-  `.local`, single-label names). If the web app was opened on its self-signed HTTPS port,
-  open it over plain HTTP on your LAN before showing the QR, or type the address.
-- An **away address** (such as Tailscale) is tried when the home address can't be reached.
-- **Stop syncing** removes the key; the devices stay on the phone.
+- **Offline-first:** Every change is saved locally on your phone first and synced automatically on launch, when returning to the app, when the network reconnects, on pull-to-refresh, or shortly after an edit.
+- **Home & away addresses:** Add a secondary **away address** (such as a Tailscale URL). The app checks both at once and prefers your home server when it responds — no Wi-Fi name or location permission needed.
+- **Safe by default:** Plain `http://` is only allowed for home-network addresses (private IPs, Tailscale, `.local`, and single-label hostnames).
+- **Independent device keys:** Each phone trades the 10-minute pairing QR for its own key stored in the Keychain / Keystore, and only sends it after the server proves it holds it. You can rename or disconnect individual phones in the web app's **Settings → Mobile app**, or tap **Stop syncing** on the phone (your local devices stay on the phone).
 
-## Layout
+<details>
+<summary>Sync &amp; auth implementation details</summary>
 
-| Path | What's there |
-|---|---|
-| `src/app/` | Screens (Expo Router). `(tabs)` holds Devices, Scan and Settings. |
-| `src/vault.tsx` | What the screens use: each change goes to the phone's vault and, with a server, syncs. |
-| `src/lib/` | The phone's database (`localDb.ts`, `localVault.ts`), sync (`syncEngine.ts`), photos (`photos.ts`), API client, lookup and file sharing. |
-| `src/components/` | Labels, cards, the scanner and form pieces. |
-| `metro.config.js` | Bundles `../shared` straight from the repo. |
+- Pairing swaps the one-time QR key for a per-device key via `POST /api/v1/auth/devices`, named after the phone's model (e.g. `iPhone 15 (2)` if another matches).
+- Server identity is verified via `POST /api/v1/auth/proof` before sending the key.
+- Incremental sync uses `src/lib/syncEngine.ts` and the server's `/api/v1/sync/*` endpoints.
+- If a phone is disconnected from the web app, tapping **Connect again** with a new QR from the same server (matched by vault ID in `/api/v1/meta`) replaces only the key and preserves offline edits.
 
-`mobile/` isn't an npm workspace: it has its own `package.json` and lockfile, and the Docker
-image leaves it out. CI checks it on every pull request (typecheck, lint, tests).
+</details>
+
+---
 
 ## Developing
 
+Built with **Expo** (React Native, TypeScript). `mobile/` has its own `package.json` and lockfile (it is not an npm workspace and is excluded from the Docker image), and CI runs typecheck, lint, and tests on every pull request.
+
 ```bash
-npm run build --workspace=shared   # from the repo root: the app bundles shared/dist
+npm run build --workspace=shared   # from repo root: mobile bundles shared/dist
 cd mobile
 npm install
 npm test                           # Vitest
-npm run licenses                   # after changing dependencies: Settings › About's notices
 npm run typecheck
 npm run lint
-npx expo run:ios                   # or run:android; needs Xcode / Android Studio
+npm run licenses                   # regenerate Settings › About open-source notices
+npx expo run:ios                   # or npx expo run:android (requires Xcode / Android Studio)
 ```
 
-- The camera, secure storage and biometrics need a development build, not Expo Go. After
-  one `npx expo run:android --device` (or `run:ios --device`), later sessions only need
-  `npx expo start`, until a native module changes.
-- Restart the bundler with `--clear` after rebuilding `shared`.
-- The simulator has no camera: use Type a code.
-- To reach a server on your Mac, use `http://localhost:<port>` from the iOS simulator or
-  `http://10.0.2.2:<port>` from the Android emulator.
+> [!NOTE]
+> Camera, secure storage, and biometrics require a **development build** (not Expo Go). After an initial `npx expo run:ios --device` or `npx expo run:android --device`, you can use `npx expo start` until a native dependency changes.
+
+<details>
+<summary>Simulator tips &amp; folder layout</summary>
+
+- **After rebuilding `shared/`:** Restart the Metro bundler with `npx expo start --clear`.
+- **No camera in simulators:** Use **Type a code** to add devices.
+- **Reaching a local server:** Use `http://localhost:<port>` from the iOS simulator, or `http://10.0.2.2:<port>` from the Android emulator.
+
+| Path | Contents |
+| --- | --- |
+| `src/app/` | Screens (Expo Router). `(tabs)` holds Devices, Scan, and Settings. |
+| `src/vault.tsx` | Vault hook used by screens: writes locally first and syncs when connected. |
+| `src/lib/` | Local SQLite (`localDb.ts`, `localVault.ts`), sync (`syncEngine.ts`), photos (`photos.ts`), API client, DCL lookup, and file sharing. |
+| `src/components/` | Labels, cards, scanner, and form components. |
+| `metro.config.js` | Bundles `../shared` directly from the repository. |
+
+</details>
+
+---
 
 ## Release builds
 
-[`.github/workflows/mobile-build.yml`](../.github/workflows/mobile-build.yml) builds signed Android (`.apk`, `.aab`) and iOS (`.ipa`) binaries directly on GitHub Actions using `expo prebuild`, Gradle, and Xcode.
+[`.github/workflows/mobile-build.yml`](../.github/workflows/mobile-build.yml) builds signed Android (`.apk`, `.aab`) and iOS (`.ipa`) binaries on GitHub Actions using `expo prebuild`, Gradle, and Xcode.
 
 ### Triggering a build
 
@@ -106,12 +118,20 @@ npx expo run:ios                   # or run:android; needs Xcode / Android Studi
   git tag mobile-v1.0.0
   git push origin mobile-v1.0.0
   ```
-  Signs Android with repository secrets (`pairbasket-<version>-android.apk` and `.aab`). If the three iOS signing secrets are configured, iOS exports a signed App Store `.ipa` to workflow artifacts; if all three are unset, iOS automatically falls back to an unsigned `pairbasket-<version>-ios-unsigned.ipa` attached to the GitHub Release for sideloading (AltStore / SideStore / TrollStore). Tags with a `-prerelease` suffix (e.g. `mobile-v1.0.0-rc.1`) mark the GitHub Release as a pre-release while keeping a valid `X.Y.Z` store version.
-- **Manual dispatch:** In **Actions › Mobile Build › Run workflow**, choose `all`, `android`, or `ios`, optionally override the build number, and uncheck **Sign release builds with repository secrets** (`sign: false`) to run an unsigned verification build without secrets.
+  - **Android:** Signed with repository secrets (`pairbasket-<version>-android.apk` and `.aab`).
+  - **iOS:** Exports a signed App Store `.ipa` when all three iOS signing secrets are set; otherwise falls back to an unsigned `pairbasket-<version>-ios-unsigned.ipa` attached to the GitHub Release for sideloading (AltStore / SideStore / TrollStore).
+  - Tags with a `-prerelease` suffix (e.g. `mobile-v1.0.0-rc.1`) mark the GitHub Release as a pre-release while keeping a valid `X.Y.Z` store version.
+- **Manual dispatch:** In **Actions → Mobile Build → Run workflow**, choose `all`, `android`, or `ios`, optionally override the build number, and uncheck **Sign release builds with repository secrets** (`sign: false`) for an unsigned verification build.
 
-### Required GitHub Secrets
+### Outputs
 
-Encode binary files as single-line base64 before pasting into **Settings › Secrets and variables › Actions**:
+- **GitHub Release (on `mobile-v*` tags):** `pairbasket-<version>-android.apk`, `SHA256SUMS.txt`, and `pairbasket-<version>-ios-unsigned.ipa` (when iOS signing secrets are unset).
+- **Workflow artifacts:** `android-build` (`pairbasket-<version>-android.apk` and `.aab`) and `ios-build` (signed `pairbasket-<version>-ios.ipa` or unsigned `.ipa`).
+
+<details>
+<summary>Required GitHub Secrets</summary>
+
+Encode binary files as single-line base64 before adding them under **Settings → Secrets and variables → Actions**:
 
 ```bash
 base64 -i <file> | tr -d '\n'
@@ -123,13 +143,10 @@ base64 -i <file> | tr -d '\n'
 | `ANDROID_KEYSTORE_PASSWORD` | Android | Keystore password |
 | `ANDROID_KEY_ALIAS` | Android | Key alias inside the keystore |
 | `ANDROID_KEY_PASSWORD` | Android | Key password (same as keystore password for PKCS12) |
-| `IOS_CERTIFICATE_BASE64` | iOS (optional) | Base64-encoded `.p12` Apple Distribution certificate |
-| `IOS_CERTIFICATE_PASSWORD` | iOS (optional) | Password protecting the `.p12` file |
-| `IOS_PROVISIONING_PROFILE_BASE64` | iOS (optional) | Base64-encoded App Store `.mobileprovision` for `com.emptytea.pairbasket` |
+| `IOS_CERTIFICATE_BASE64` | iOS *(optional)* | Base64-encoded `.p12` Apple Distribution certificate |
+| `IOS_CERTIFICATE_PASSWORD` | iOS *(optional)* | Password protecting the `.p12` file |
+| `IOS_PROVISIONING_PROFILE_BASE64` | iOS *(optional)* | Base64-encoded App Store `.mobileprovision` for `com.emptytea.pairbasket` |
 
-The iOS secrets are optional until you enroll in the Apple Developer Program—adding all three automatically switches `mobile-v*` builds to signed App Store `.ipa` exports with no workflow changes. When set, the Team ID, profile UUID, and profile name are extracted automatically from the `.mobileprovision` file during the build.
+The iOS secrets are optional until you enroll in the Apple Developer Program — adding all three automatically switches `mobile-v*` builds to signed App Store `.ipa` exports with no workflow changes (Team ID, profile UUID, and profile name are extracted from the `.mobileprovision` file).
 
-### Outputs
-
-- **GitHub Release (on `mobile-v*` tags):** `pairbasket-<version>-android.apk`, `SHA256SUMS.txt`, and `pairbasket-<version>-ios-unsigned.ipa` (when iOS signing secrets are unset).
-- **Workflow artifacts:** `android-build` (`pairbasket-<version>-android.apk` and `.aab`) and `ios-build` (signed `pairbasket-<version>-ios.ipa` or unsigned `.ipa`).
+</details>
