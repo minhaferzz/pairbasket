@@ -1,6 +1,7 @@
 import type { Connection } from './api';
 import type { LocalVault } from './localVault';
 import type { Prefs } from './storage';
+import { hasVaultData } from './syncEngine';
 
 export interface OpenedVault {
   local: LocalVault;
@@ -23,7 +24,7 @@ export async function openVault(deps: {
   const local = deps.createLocal();
   const prefs = await deps.loadPrefs();
   const connection = await deps.loadConnection();
-  if (connection && !local.sync.recording) local.sync.begin(local.store, local.store.listDevices().length > 0);
+  if (connection && !local.sync.recording) local.sync.begin(local.store, hasVaultData(local.store));
   local.purgeExpired();
   return { local, connection, prefs };
 }

@@ -167,9 +167,10 @@ export class PhotoStore {
       try {
         path = await transport.upload(r.device_id, this.files.uri(r.file));
       } catch (err) {
-        // The server answered but refused this photo (too big, not an image): it stays on the
-        // phone and isn't sent again, so it can't hold up the rest. No answer at all: stop.
-        if (!(err instanceof Error && err.name === 'ApiClientError')) throw err;
+        // The server refused this photo itself (too big, not an image): it stays on the phone
+        // and isn't sent again, so it can't hold up the rest. Anything else (no answer, signed
+        // out, server trouble) stops this sync and the photo is sent next time.
+        if (!isPhotoRefused(err)) throw err;
         this.db.run('UPDATE photos SET pending = NULL WHERE device_id = ? AND kind = ?', r.device_id, KIND);
         continue;
       }
@@ -236,6 +237,16 @@ export class PhotoStore {
     );
     for (const name of this.files.list()) if (!kept.has(name)) this.files.remove(name);
   }
+}
+
+/** Statuses where the server turned down the photo itself, so sending it again can't help. */
+const REFUSED = new Set([400, 413, 415, 422]);
+
+/** Whether an upload failed because of the photo, not the connection, the key or the server. */
+export function isPhotoRefused(err: unknown): boolean {
+  return (
+    err instanceof Error && err.name === 'ApiClientError' && REFUSED.has((err as Error & { status: number }).status)
+  );
 }
 
 /** The longest side a kept photo is stored at: plenty to read a sticker, a fraction of a camera photo's size. */
