@@ -2,6 +2,7 @@ import type { Protocol } from '@pairbasket/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Scanner } from '@/components/Scanner';
 import { TypeCodeSheet } from '@/components/TypeCodeSheet';
@@ -19,6 +20,8 @@ export default function AddCodeScreen() {
   const device = snapshot.devices.find((d) => d.id === id);
   const [problem, setProblem] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
+  // Edge to edge on Android: the sheet sits above the navigation bar, not under it.
+  const insets = useSafeAreaInsets();
   const name = device?.name?.trim() || device?.model || 'this device';
 
   const add = async (payload: string, protocol?: Protocol) => {
@@ -52,9 +55,11 @@ export default function AddCodeScreen() {
       />
       <Scanner
         hint="Scan the other sticker"
+        // Not while the code is being typed: a sticker in view would be added behind the sheet.
+        paused={typing}
         onCode={(d) => add(d).catch(() => undefined)}
         overlay={
-          <View style={styles.sheet}>
+          <View style={[styles.sheet, { bottom: insets.bottom + 16 }]}>
             {problem ? <Text style={styles.problem}>{problem}</Text> : null}
             <Button title="Type a code instead" tone="plain" onPress={() => setTyping(true)} />
           </View>
@@ -79,7 +84,6 @@ const makeStyles = (colors: Colors) =>
       position: 'absolute',
       left: 8,
       right: 8,
-      bottom: 24,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.borderStrong,

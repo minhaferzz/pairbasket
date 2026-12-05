@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PickerSheet } from '@/components/PickerSheet';
 import { Scanner } from '@/components/Scanner';
+import { shrinkPhoto } from '@/components/StickerPhoto';
 import { TypeCodeSheet } from '@/components/TypeCodeSheet';
 import { Button, ProtocolBadge } from '@/components/ui';
 import { pairingCodesIn, type PhotoCode } from '@/lib/photoCodes';
@@ -98,8 +99,7 @@ export default function ScanScreen() {
         mediaTypes: ['images'],
         // Android reads a QR from a photo only when it fills most of the image, so offer a crop.
         allowsEditing: Platform.OS === 'android',
-        // The photo is kept as the sticker photo: sharp enough for the QR, a fraction of the size,
-        // and JPEG rather than HEIC on iPhone, so the web app can show it.
+        // JPEG rather than HEIC on iPhone, so the web app can show it.
         quality: 0.8,
         preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
       });
@@ -107,10 +107,12 @@ export default function ScanScreen() {
       if (!uri) return;
       const results = await scanFromURLAsync(uri, ['qr']);
       const codes = pairingCodesIn(results.map((r) => r.data));
+      // The code is read from the full photo; the one kept is shrunk like any sticker photo.
+      const kept = codes.length ? await shrinkPhoto(uri).catch(() => uri) : uri;
       if (codes.length === 1) {
-        await check(codes[0]!.payload, undefined, false, uri).catch(() => undefined);
+        await check(codes[0]!.payload, undefined, false, kept).catch(() => undefined);
       } else if (codes.length > 1) {
-        setPickedPhoto(uri);
+        setPickedPhoto(kept);
         setPhotoCodes(codes);
       } else if (results.length) {
         setProblem('That photo has a QR code, but it isn’t a pairing code. Choose a photo of the device’s sticker.');

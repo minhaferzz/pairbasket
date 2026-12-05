@@ -20,7 +20,7 @@ const QUALITY = 0.7;
  * (in the cache folder). Its size is read from the image itself: a picker's width and height
  * can be before the photo's rotation.
  */
-async function shrinkPhoto(uri: string): Promise<string> {
+export async function shrinkPhoto(uri: string): Promise<string> {
   const original = await ImageManipulator.manipulate(uri).renderAsync();
   const size = fitWithin(original.width, original.height);
   const image = size ? await ImageManipulator.manipulate(original).resize(size).renderAsync() : original;

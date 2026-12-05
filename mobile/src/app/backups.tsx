@@ -136,7 +136,15 @@ export default function BackupsScreen() {
 
   const runPreview = (bundle: unknown, next: 'skip' | 'overwrite') =>
     run('preview', 'That file couldn’t be checked', async () => {
-      setPreview(await restoreBackup(bundle, { dryRun: true, strategy: next }));
+      // The last preview was for the other choice: don't leave it showing (and Restore on) if
+      // this one fails.
+      setPreview(null);
+      try {
+        setPreview(await restoreBackup(bundle, { dryRun: true, strategy: next }));
+      } catch (err) {
+        setRestoring(null);
+        throw err;
+      }
     });
 
   const chooseFile = () =>
@@ -151,7 +159,13 @@ export default function BackupsScreen() {
       }
       setPreview(null);
       setRestoring({ name: picked.name, bundle });
-      setPreview(await restoreBackup(bundle, { dryRun: true, strategy }));
+      try {
+        setPreview(await restoreBackup(bundle, { dryRun: true, strategy }));
+      } catch (err) {
+        // Back to Choose file, rather than a spinner that never ends.
+        setRestoring(null);
+        throw err;
+      }
     });
 
   const changeStrategy = (next: 'skip' | 'overwrite') => {
