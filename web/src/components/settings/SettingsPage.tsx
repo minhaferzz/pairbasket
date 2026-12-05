@@ -5,6 +5,7 @@ import {
   HardDrive,
   KeyRound,
   MapPin,
+  Plug,
   Shapes,
   SlidersHorizontal,
   Smartphone,
@@ -31,6 +32,8 @@ import { Notice } from '../Notice.js';
 import { ApiKeySection } from './ApiKeySection.js';
 import { BackupsSection } from './BackupsSection.js';
 import { GeneralSection } from './GeneralSection.js';
+import { IntegrationsSection } from './IntegrationsSection.js';
+import { findIntegration } from './integrations/catalog.js';
 import { NamedListSection } from './NamedListSection.js';
 import { PhonesSection } from './PhonesSection.js';
 import { TagsSection } from './TagsSection.js';
@@ -43,8 +46,10 @@ interface SettingsPageProps {
   onThemeChange: (theme: ThemePreference) => void;
   /** The section on show; null lists the sections on a phone and shows General on wider screens. */
   section: SettingsSection | null;
+  /** A page within the section, such as one integration; null for the section itself. */
+  page: string | null;
   /** Moves to a section, or back to the list (null). */
-  onNavigate: (section: SettingsSection | null) => void;
+  onNavigate: (section: SettingsSection | null, page?: string) => void;
   /** Back to the devices. */
   onClose: () => void;
 }
@@ -76,6 +81,12 @@ const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: 
     icon: <HardDrive className="w-4 h-4" />,
     intro: 'The server makes backups on its own. You can also download a copy, or restore from one.',
   },
+  {
+    key: 'integrations',
+    label: 'Integrations',
+    icon: <Plug className="w-4 h-4" />,
+    intro: 'Bring codes in from your other smart-home tools, and see how PairBasket works with them.',
+  },
   { key: 'trash', label: 'Trash', icon: <Trash2 className="w-4 h-4" /> },
   {
     key: 'phones',
@@ -101,7 +112,7 @@ const linkClass = 'underline hover:text-brand-600 dark:hover:text-brand-400';
  * share (the server's settings, its backups, phones and Trash, for the counts beside each
  * section) and the message at the top.
  */
-export function SettingsPage({ theme, onThemeChange, section, onNavigate, onClose }: SettingsPageProps) {
+export function SettingsPage({ theme, onThemeChange, section, page, onNavigate, onClose }: SettingsPageProps) {
   // Wider screens always show a section; a phone shows the list until one is chosen.
   const shown: SettingsSection = section ?? 'general';
   const banner = useBanner();
@@ -120,9 +131,9 @@ export function SettingsPage({ theme, onThemeChange, section, onNavigate, onClos
   const { clear } = banner;
 
   /** A banner belongs to the section it came from. */
-  const go = (next: SettingsSection | null) => {
+  const go = (next: SettingsSection | null, nextPage?: string) => {
     clear();
-    onNavigate(next);
+    onNavigate(next, nextPage);
   };
 
   const counts: Partial<Record<SettingsSection, number>> = {
@@ -135,6 +146,9 @@ export function SettingsPage({ theme, onThemeChange, section, onNavigate, onClos
     ...(phones ? { phones: phones.length } : {}),
   };
   const current = SECTIONS.find((s) => s.key === shown)!;
+  // A page within the section, when the address names one that exists: it takes the heading.
+  const integration = shown === 'integrations' ? findIntegration(page) : undefined;
+  const heading = integration ?? current;
 
   return (
     <main className="no-print flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5">
@@ -200,15 +214,23 @@ export function SettingsPage({ theme, onThemeChange, section, onNavigate, onClos
         <section
           aria-labelledby="settings-section-title"
           className={`${section ? 'block' : 'hidden md:block'} min-w-0 space-y-4 text-xs`}>
-          <TextButton onClick={() => go(null)} className="md:hidden -ml-1 px-1 py-1 text-sm">
-            <ArrowLeft className="w-4 h-4" />
-            <span>All settings</span>
-          </TextButton>
+          {integration ? (
+            // Back to the section's own list, on every screen size.
+            <TextButton onClick={() => go(shown)} className="-ml-1 px-1 py-1 text-sm">
+              <ArrowLeft className="w-4 h-4" />
+              <span>{current.label}</span>
+            </TextButton>
+          ) : (
+            <TextButton onClick={() => go(null)} className="md:hidden -ml-1 px-1 py-1 text-sm">
+              <ArrowLeft className="w-4 h-4" />
+              <span>All settings</span>
+            </TextButton>
+          )}
           <div className="space-y-1">
             <h3 id="settings-section-title" className="text-base font-semibold">
-              {current.label}
+              {heading.label}
             </h3>
-            {current.intro && <p className="text-muted">{current.intro}</p>}
+            {heading.intro && <p className="text-muted">{heading.intro}</p>}
           </div>
 
           {settingsQuery.error && (
@@ -220,7 +242,7 @@ export function SettingsPage({ theme, onThemeChange, section, onNavigate, onClos
           {banner.message && <Notice tone="success">{banner.message}</Notice>}
           {banner.error && <Notice>{banner.error}</Notice>}
 
-          {shown === 'general' && <GeneralSection theme={theme} onThemeChange={onThemeChange} banner={banner} />}
+          {shown === 'general' && <GeneralSection theme={theme} onThemeChange={onThemeChange} />}
           {shown === 'areas' && (
             <NamedListSection
               items={areas}
@@ -253,6 +275,13 @@ export function SettingsPage({ theme, onThemeChange, section, onNavigate, onClos
           )}
           {shown === 'tags' && <TagsSection banner={banner} />}
           {shown === 'backups' && <BackupsSection runAction={banner.runAction} setMessage={banner.setMessage} />}
+          {shown === 'integrations' && (
+            <IntegrationsSection
+              banner={banner}
+              page={integration?.key ?? null}
+              onOpen={(key) => go('integrations', key)}
+            />
+          )}
           {shown === 'trash' && <TrashSection retentionDays={trashRetentionDays} banner={banner} />}
           {shown === 'phones' && <PhonesSection banner={banner} />}
           {shown === 'api' && <ApiKeySection banner={banner} />}

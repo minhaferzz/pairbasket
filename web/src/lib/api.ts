@@ -17,6 +17,8 @@ import {
   type Protocol,
   type Area,
   type Tag,
+  type ZWaveJsUiEntry,
+  type ZWaveJsUiImportResult,
 } from '@pairbasket/shared';
 
 /**
@@ -215,6 +217,18 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(bundle),
+      signal,
+    }),
+
+  /**
+   * Z-Wave JS UI's SmartStart list (its exported provisioningEntries.json). A dry run says what
+   * would happen to each entry and changes nothing; to import some entries only, send just those.
+   */
+  importZWaveJsUi: (entries: ZWaveJsUiEntry[], opts: { dryRun: boolean }, signal?: AbortSignal) =>
+    request<ZWaveJsUiImportResult>(`/api/v1/import/zwave-js-ui?dryRun=${opts.dryRun}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(entries),
       signal,
     }),
 

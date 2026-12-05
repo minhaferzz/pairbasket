@@ -7,14 +7,13 @@ import {
   type BackupLogItem,
 } from '@pairbasket/shared';
 import { AlertCircle, Download, FileJson, FileSpreadsheet, FileArchive, HardDrive, Upload } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { ActionMenu } from '../ActionMenu.js';
 import { Button, TextButton, buttonClass } from '../Button.js';
-import { cardClass } from '../Card.js';
 import { Notice } from '../Notice.js';
-import { cx } from '../../lib/cx.js';
 import { useBackUpNow, useRestoreBackup } from '../../lib/mutations.js';
 import { useBackups, useRestorePreview, useServerSettings } from '../../lib/queries.js';
+import { SettingsGroup } from './SettingsGroup.js';
 
 interface BackupsSectionProps {
   /** The page's error handling: failures land in its banner. */
@@ -26,15 +25,6 @@ const NO_BACKUPS: BackupLogItem[] = [];
 
 /** How many backups are listed before "Show all". */
 const FIRST = 5;
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className={cx(cardClass, 'p-4 space-y-3')}>
-      <h4 className="text-sm font-semibold">{title}</h4>
-      {children}
-    </section>
-  );
-}
 
 const DOWNLOADS = [
   {
@@ -124,7 +114,7 @@ export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
 
   return (
     <div className="space-y-4">
-      <Group title="Automatic backups">
+      <SettingsGroup title="Automatic backups">
         <p className="text-soft leading-relaxed">
           {settings
             ? `${describeSchedule(settings.autoBackupCron)}, the server saves a backup and keeps the newest ${settings.autoBackupRetention}.`
@@ -190,9 +180,9 @@ export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
             {showAll ? 'Show fewer' : `Show all ${listed.length}`}
           </TextButton>
         )}
-      </Group>
+      </SettingsGroup>
 
-      <Group title="Download a copy">
+      <SettingsGroup title="Download a copy">
         {/* Side by side where there's room, stacked on a phone. */}
         <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {DOWNLOADS.map((d) => (
@@ -210,9 +200,9 @@ export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
             </li>
           ))}
         </ul>
-      </Group>
+      </SettingsGroup>
 
-      <Group title="Restore from a backup">
+      <SettingsGroup title="Restore from a backup">
         {!importFile ? (
           <>
             <p className="text-soft">
@@ -292,7 +282,7 @@ export function BackupsSection({ runAction, setMessage }: BackupsSectionProps) {
             </div>
           </div>
         )}
-      </Group>
+      </SettingsGroup>
     </div>
   );
 }

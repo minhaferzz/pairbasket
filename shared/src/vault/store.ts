@@ -5,7 +5,15 @@ import { assertDistinct, matterIdentity, reparse, type CodeIdentity } from './co
 import { type SqlValue } from './sql.js';
 import { TrashAndMergeStore } from './trashAndMerge.js';
 import { type DeviceRow, DEVICE_COLUMNS, lower, groupBy } from './storeBase.js';
-import type { ImportOptions } from './storeTypes.js';
+import type { ImportOptions, ImportOutcome } from './storeTypes.js';
+import {
+  ZWaveJsUiImportRequestSchema,
+  readZWaveJsUiEntries,
+  zwaveJsUiBundle,
+  type ZWaveJsUiDevice,
+  type ZWaveJsUiImportResult,
+  type ZWaveJsUiOutcome,
+} from '../zwaveJsUi.js';
 
 export * from './storeTypes.js';
 
@@ -133,7 +141,11 @@ export class VaultStore extends TrashAndMergeStore {
         }
       );
 
-      for (const item of bundle.devices) {
+      for (const [index, item] of bundle.devices.entries()) {
+        const note = (outcome: ImportOutcome) => {
+          summary[outcome]++;
+          options.onDevice?.(index, outcome);
+        };
         // Re-parse every code: it normalizes formatting and drops anything unreadable.
         let codes: ParsedPairingCode[];
         try {
@@ -141,11 +153,11 @@ export class VaultStore extends TrashAndMergeStore {
           assertDistinct(codes);
         } catch (err) {
           if (!(err instanceof PairingCodeError)) throw err;
-          summary.invalid++;
+          note('invalid');
           continue;
         }
         if (codes.length === 0) {
-          summary.invalid++;
+          note('invalid');
           continue;
         }
         const identity = matterIdentity(codes);
@@ -162,7 +174,7 @@ export class VaultStore extends TrashAndMergeStore {
         // The file's device would collide with a different live device: for example a
         // backup row whose id matches device A while its code now belongs to device B.
         if (this.findBlockingOwner(codes, existing?.id ?? item.id)) {
-          summary.skipped++;
+          note('skipped');
           continue;
         }
 
@@ -186,11 +198,11 @@ export class VaultStore extends TrashAndMergeStore {
           // A match only in Trash isn't "existing" to the user: importing it brings it back.
           const fromTrash = existing.deletedAt !== null;
           if (options.strategy === 'skip' && !fromTrash) {
-            summary.skipped++;
+            note('skipped');
             continue;
           }
-          if (fromTrash) summary.restored++;
-          else summary.updated++;
+          if (fromTrash) note('restored');
+          else note('updated');
           if (options.dryRun) continue;
           const now = this.now();
           // Old codes go first: reviving a device from Trash makes its codes live, and a
@@ -210,7 +222,7 @@ export class VaultStore extends TrashAndMergeStore {
           this.insertCodes(existing.id, codes, 0, now);
           this.setDeviceTags(existing.id, item.tags ?? []);
         } else {
-          summary.added++;
+          note('added');
           if (options.dryRun) continue;
           const id = item.id || this.newId();
           const now = this.now();
@@ -241,6 +253,69 @@ export class VaultStore extends TrashAndMergeStore {
       });
     }
     return summary;
+  }
+
+  /**
+   * Imports Z-Wave JS UI's SmartStart list (its `provisioningEntries.json`): one device per
+   * DSK, named and placed from the entry. A DSK already in the vault, scanned or typed, is left
+   * as it is; one in Trash comes back. The first pass only looks, so the second saves just the
+   * entries that change something: no area is made for devices that are all skipped.
+   */
+  importZWaveJsUi(rawEntries: unknown, options: { dryRun: boolean; appVersion: string }): ZWaveJsUiImportResult {
+    const read = readZWaveJsUiEntries(ZWaveJsUiImportRequestSchema.parse(rawEntries));
+    const outcomes = new Map<number, ZWaveJsUiOutcome>();
+    // A DSK seen earlier in the same file: only its first entry goes in.
+    const seen = new Set<string>();
+    const unique = read.filter((d) => {
+      if (d.dsk === null) return true;
+      if (seen.has(d.dsk)) {
+        outcomes.set(d.index, 'repeat');
+        return false;
+      }
+      seen.add(d.dsk);
+      return true;
+    });
+    const bundleOf = (devices: ZWaveJsUiDevice[]) =>
+      zwaveJsUiBundle(devices, { newId: this.newId, now: this.now(), appVersion: options.appVersion });
+    const toOutcome: Record<ImportOutcome, ZWaveJsUiOutcome> = {
+      added: 'new',
+      updated: 'saved',
+      skipped: 'saved',
+      restored: 'inTrash',
+      invalid: 'invalid',
+    };
+
+    this.importBundle(bundleOf(unique), {
+      dryRun: true,
+      strategy: 'skip',
+      onDevice: (i, outcome) => outcomes.set(unique[i]!.index, toOutcome[outcome]),
+    });
+    const changing = unique.filter((d) => {
+      const outcome = outcomes.get(d.index);
+      return outcome === 'new' || outcome === 'inTrash';
+    });
+    const summary = this.importBundle(bundleOf(changing), { dryRun: options.dryRun, strategy: 'skip' });
+
+    const entries = read.map((d) => ({
+      index: d.index,
+      name: d.name,
+      location: d.location,
+      manufacturer: d.manufacturer,
+      model: d.model,
+      pin: d.pin,
+      outcome: outcomes.get(d.index) ?? 'invalid',
+    }));
+    const count = (o: ZWaveJsUiOutcome) => entries.filter((e) => e.outcome === o).length;
+    return {
+      dryRun: options.dryRun,
+      totalInFile: read.length,
+      added: count('new'),
+      skipped: count('saved') + count('repeat'),
+      restored: count('inTrash'),
+      invalid: count('invalid'),
+      areasCreated: summary.areasCreated,
+      entries,
+    };
   }
 
   /**

@@ -3,6 +3,19 @@
 Notable changes to PairBasket. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow [Semantic Versioning](https://semver.org/). Docker images are tagged with each release version.
 
+## [Unreleased]
+
+### Added
+
+- **Settings › Integrations** in the web app: a list of integrations, each with a page of its own.
+  - **Z-Wave JS UI:** drop in the SmartStart list it exports (`provisioningEntries.json`) and tick the entries you
+    want. Each DSK becomes a device with its name, and its location becomes an area. DSKs already saved are left
+    alone, and the list shows new entries first and those already saved last.
+  - **Matter device lookup:** the switch for looking up a Matter device's maker and model, moved here from General.
+  - **Home Assistant:** whether PairBasket can be shown on a dashboard (`FRAME_ANCESTORS`), and how to set it up. ([#30](https://github.com/minhaferzz/pairbasket/issues/30))
+- **API:** `POST /api/v1/import/zwave-js-ui`, with `dryRun` reporting what happens to each entry; `frameAncestors`
+  in `GET /api/v1/settings`.
+
 ## [1.0.0] - 2026-12-05
 
 ### Added

@@ -1,8 +1,8 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BackupLogItem, ImportSummary } from '@pairbasket/shared';
+import type { BackupLogItem, ImportSummary, ZWaveJsUiImportResult } from '@pairbasket/shared';
 import { CATEGORIES, AREAS, makeDevice, makeMeta, makeTrashed, matterCode } from './fixtures.js';
 
 vi.mock('../src/lib/api.js', async (importOriginal) => {
@@ -24,6 +24,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       deleteArea: vi.fn(),
       renameTag: vi.fn(),
       importBundle: vi.fn(),
+      importZWaveJsUi: vi.fn(),
       runBackupNow: vi.fn(),
       updateSettings: vi.fn(),
     },
@@ -50,6 +51,7 @@ beforeEach(() => {
     dclLookupEnabled: false,
     autoBackupCron: '0 3 * * *',
     autoBackupRetention: 7,
+    frameAncestors: [],
     hasApiKey: false,
   });
   vi.mocked(api.listBackups).mockResolvedValue([]);
@@ -63,7 +65,9 @@ function renderSettings(devices = [makeDevice()]) {
   const onThemeChange = vi.fn();
   // The app keeps the section in the address; here it's plain state.
   function Page() {
-    const [section, setSection] = useState<SettingsSection | null>(null);
+    const [{ section, page }, setView] = useState<{ section: SettingsSection | null; page?: string }>({
+      section: null,
+    });
     const [theme, setTheme] = useState<ThemePreference>('system');
     return (
       <SettingsPage
@@ -73,7 +77,8 @@ function renderSettings(devices = [makeDevice()]) {
           setTheme(t);
         }}
         section={section}
-        onNavigate={setSection}
+        page={page ?? null}
+        onNavigate={(next, nextPage) => setView({ section: next, page: nextPage })}
         onClose={onClose}
       />
     );
@@ -385,7 +390,7 @@ describe('Settings · the page', () => {
       nav()
         .getAllByRole('button')
         .map((b) => b.textContent?.replace(/\d+$/, ''))
-    ).toEqual(['General', 'Areas', 'Categories', 'Tags', 'Backups', 'Trash', 'Mobile app', 'API key']);
+    ).toEqual(['General', 'Areas', 'Categories', 'Tags', 'Backups', 'Integrations', 'Trash', 'Mobile app', 'API key']);
     // Trash's count: the two trashed devices. Backups: none yet.
     await waitFor(() => expect(nav().getByRole('button', { name: /Trash/ }).textContent).toBe('Trash2'));
     expect(nav().getByRole('button', { name: /Backups/ }).textContent).toBe('Backups0');
@@ -441,11 +446,14 @@ describe('Settings · General', () => {
   });
 });
 
-describe('Settings · General · device details', () => {
-  it('turns the CSA maker and model lookup on', async () => {
+describe('Settings · Integrations · Matter device lookup', () => {
+  it('turns the CSA maker and model lookup on, from its page and not General', async () => {
     vi.mocked(api.updateSettings).mockResolvedValue({} as never);
     const { user } = renderSettings();
     await user.click(nav().getByRole('button', { name: 'General' }));
+    expect(screen.queryByRole('switch', { name: 'Look up maker and model' })).toBeNull();
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+    await user.click(screen.getByRole('button', { name: /Matter device lookup/ }));
     const toggle = await screen.findByRole('switch', { name: 'Look up maker and model' });
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     await user.click(toggle);
@@ -472,6 +480,7 @@ describe('Settings · Tags', () => {
           theme="system"
           onThemeChange={vi.fn()}
           section={section}
+          page={null}
           onNavigate={setSection}
           onClose={vi.fn()}
         />
@@ -538,6 +547,7 @@ describe('Settings · API key', () => {
       dclLookupEnabled: false,
       autoBackupCron: '0 3 * * *',
       autoBackupRetention: 7,
+      frameAncestors: [],
       hasApiKey: true,
       apiKey: 'pb.new-secret-key',
     });
@@ -654,5 +664,161 @@ describe('Settings · Mobile app', () => {
     await screen.findByText('Waiting for the app…');
     unmount();
     expect(api.endPairing).toHaveBeenCalledTimes(2);
+  });
+
+  async function openZWaveJsUi(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+    await user.click(screen.getByRole('button', { name: /Z-Wave JS UI/ }));
+  }
+
+  it('lists the integrations; each opens a page of its own, with a way back to the list', async () => {
+    vi.mocked(api.getSettings).mockResolvedValue({
+      authMode: 'none',
+      autoJsonMirror: true,
+      mirrorLastSyncedAt: null,
+      mirrorExists: false,
+      dclLookupEnabled: true,
+      autoBackupCron: '0 3 * * *',
+      autoBackupRetention: 7,
+      frameAncestors: [],
+      hasApiKey: false,
+    });
+    const { user } = renderSettings();
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+    const rows = () => screen.getAllByRole('button', { name: /Z-Wave JS UI|Matter device lookup|Home Assistant/ });
+    expect(rows().map((r) => r.querySelector('.text-sm')!.textContent)).toEqual([
+      'Z-Wave JS UI',
+      'Matter device lookup',
+      'Home Assistant',
+    ]);
+    // What's set on the server says On or Off.
+    await waitFor(() => expect(rows()[1]!.textContent).toContain('On'));
+    expect(rows()[2]!.textContent).toContain('Off');
+
+    await user.click(rows()[2]!);
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Home Assistant');
+    expect(screen.getByText(/set FRAME_ANCESTORS on the container/)).toBeTruthy();
+    expect(screen.queryByText('Z-Wave JS UI')).toBeNull();
+
+    // The page's own way back, not the sidebar's.
+    await user.click(
+      within(screen.getByRole('region', { name: 'Home Assistant' })).getByRole('button', { name: 'Integrations' })
+    );
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Integrations');
+    await user.click(screen.getByRole('button', { name: /Matter device lookup/ }));
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Matter device lookup');
+    expect((await screen.findByRole('switch', { name: 'Look up maker and model' })).getAttribute('aria-checked')).toBe(
+      'true'
+    );
+  });
+
+  it('imports the picked entries of a Z-Wave JS UI SmartStart export', async () => {
+    const entries = [
+      { dsk: '18234-50219-33781-04456-29903-61127-08845-52390', name: 'Front door lock', location: 'Entry' },
+      { dsk: '40001-11111-22222-33333-44444-55555-00666-07777', name: 'Hallway switch' },
+      { dsk: '00042-65535-00000-12345-54321-09876-11223-34455', label: 'ZEN32', manufacturer: 'Zooz' },
+      { dsk: '51234-00001-00002-00003-00004-00005-00006-00007' },
+    ];
+    const preview: ZWaveJsUiImportResult = {
+      dryRun: true,
+      totalInFile: 4,
+      added: 3,
+      skipped: 1,
+      restored: 0,
+      invalid: 0,
+      areasCreated: 1,
+      entries: [
+        {
+          index: 0,
+          name: 'Front door lock',
+          location: 'Entry',
+          manufacturer: null,
+          model: null,
+          pin: '18234',
+          outcome: 'new',
+        },
+        {
+          index: 1,
+          name: 'Hallway switch',
+          location: null,
+          manufacturer: null,
+          model: null,
+          pin: '40001',
+          outcome: 'saved',
+        },
+        { index: 2, name: 'ZEN32', location: null, manufacturer: 'Zooz', model: 'ZEN32', pin: '00042', outcome: 'new' },
+        { index: 3, name: null, location: null, manufacturer: null, model: null, pin: '51234', outcome: 'new' },
+      ],
+    };
+    vi.mocked(api.importZWaveJsUi)
+      .mockResolvedValueOnce(preview)
+      .mockResolvedValueOnce({ ...preview, dryRun: false, added: 2, skipped: 0, entries: [] });
+    const { user } = renderSettings();
+    await openZWaveJsUi(user);
+
+    const file = new File([JSON.stringify(entries)], 'provisioningEntries.json', { type: 'application/json' });
+    await user.upload(screen.getByLabelText('Choose a Z-Wave JS UI SmartStart export'), file);
+    expect(await screen.findByText('Front door lock')).toBeTruthy();
+    expect(vi.mocked(api.importZWaveJsUi).mock.calls[0]![1]).toEqual({ dryRun: true });
+    expect(screen.getByText('Entry · PIN 18234')).toBeTruthy();
+    // New entries on top, those already saved at the bottom; each section keeps the file's order.
+    const sections = screen.getAllByRole('region').filter((r) => ['New', 'Already saved'].includes(r.ariaLabel ?? ''));
+    expect(sections.map((r) => r.ariaLabel)).toEqual(['New', 'Already saved']);
+    const names = (region: HTMLElement) =>
+      within(region)
+        .getAllByRole('checkbox')
+        .map((c) => c.closest('label')!.querySelector('.text-sm')!.textContent);
+    expect(names(sections[0]!)).toEqual(['Front door lock', 'ZEN32', 'Unnamed device']);
+    expect(names(sections[1]!)).toEqual(['Hallway switch']);
+    expect(screen.getByText('Unnamed device')).toBeTruthy();
+    expect((screen.getByRole('checkbox', { name: /Hallway switch/ }) as HTMLInputElement).disabled).toBe(true);
+
+    await user.click(screen.getByRole('checkbox', { name: /ZEN32/ }));
+    await user.click(screen.getByRole('button', { name: 'Import 2 devices' }));
+    // Only the entries still ticked are sent.
+    expect(vi.mocked(api.importZWaveJsUi).mock.calls[1]).toEqual([[entries[0], entries[3]], { dryRun: false }]);
+    expect(await screen.findByText('Imported from Z-Wave JS UI: 2 devices added, 1 new area.')).toBeTruthy();
+    expect(refreshed()).toEqual(['areas', 'backups', 'categories', 'devices', 'meta', 'tags', 'trash']);
+  });
+
+  it('says so when the file isn’t a Z-Wave JS UI export', async () => {
+    const { user } = renderSettings();
+    await openZWaveJsUi(user);
+    const file = new File([JSON.stringify({ schemaVersion: 2 })], 'vault.json', { type: 'application/json' });
+    await user.upload(screen.getByLabelText('Choose a Z-Wave JS UI SmartStart export'), file);
+    expect(await screen.findByText(/vault.json isn’t a Z-Wave JS UI SmartStart export/)).toBeTruthy();
+    expect(api.importZWaveJsUi).not.toHaveBeenCalled();
+  });
+
+  it('takes a Z-Wave JS UI export dropped on the drop area', async () => {
+    vi.mocked(api.importZWaveJsUi).mockResolvedValueOnce({
+      dryRun: true,
+      totalInFile: 1,
+      added: 1,
+      skipped: 0,
+      restored: 0,
+      invalid: 0,
+      areasCreated: 0,
+      entries: [
+        {
+          index: 0,
+          name: 'Garage sensor',
+          location: null,
+          manufacturer: null,
+          model: null,
+          pin: '18234',
+          outcome: 'new',
+        },
+      ],
+    });
+    const { user } = renderSettings();
+    await openZWaveJsUi(user);
+    const entries = [{ dsk: '18234-50219-33781-04456-29903-61127-08845-52390', name: 'Garage sensor' }];
+    const file = new File([JSON.stringify(entries)], 'provisioningEntries.json', { type: 'application/json' });
+    const zone = screen.getByText(/Drop provisioningEntries.json here/).closest('label')!;
+    fireEvent.dragOver(zone, { dataTransfer: { files: [file], dropEffect: 'none' } });
+    fireEvent.drop(zone, { dataTransfer: { files: [file] } });
+    expect(await screen.findByText('Garage sensor')).toBeTruthy();
+    expect(vi.mocked(api.importZWaveJsUi).mock.calls[0]).toEqual([entries, { dryRun: true }, expect.anything()]);
   });
 });

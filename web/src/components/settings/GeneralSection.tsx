@@ -1,10 +1,6 @@
 import type { ThemePreference } from '../../hooks/useTheme.js';
 import { Card } from '../Card.js';
 import { Segmented } from '../Segmented.js';
-import { Switch } from '../Switch.js';
-import type { Banner } from './useBanner.js';
-import { useUpdateSettings } from '../../lib/mutations.js';
-import { useServerSettings } from '../../lib/queries.js';
 
 const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -12,18 +8,14 @@ const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'dark', label: 'Dark' },
 ];
 
-/** Settings › General: the theme (kept in this browser) and the maker and model lookup (the server's). */
+/** Settings › General: the theme, kept in this browser. (The maker and model lookup is in Integrations.) */
 export function GeneralSection({
   theme,
   onThemeChange,
-  banner,
 }: {
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
-  banner: Banner;
 }) {
-  const updateSettings = useUpdateSettings();
-  const { data: settings } = useServerSettings();
   return (
     // One list of settings, each a label on the left and its control on the right.
     <Card className="divide-y divide-line">
@@ -42,27 +34,6 @@ export function GeneralSection({
           options={THEMES}
         />
       </div>
-
-      {settings && (
-        <div className="flex items-center justify-between gap-6 p-4">
-          <div className="min-w-0">
-            <div className="text-sm font-medium">Look up maker and model</div>
-            <div className="text-muted">
-              For new Matter devices, from the CSA’s public product list. Only the product IDs are sent.
-            </div>
-          </div>
-          <Switch
-            label="Look up maker and model"
-            checked={settings.dclLookupEnabled}
-            disabled={updateSettings.isPending}
-            onChange={(checked) =>
-              void banner.runAction('That setting couldn’t be saved', async () => {
-                await updateSettings.mutateAsync({ dclLookupEnabled: checked });
-              })
-            }
-          />
-        </div>
-      )}
     </Card>
   );
 }

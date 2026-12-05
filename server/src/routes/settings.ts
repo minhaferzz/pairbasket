@@ -60,6 +60,7 @@ export function registerSettingsRoutes(app: App, ctx: RouteContext): void {
       dclLookupEnabled: dcl.isEnabled(),
       autoBackupCron: config.autoBackupCron,
       autoBackupRetention: config.autoBackupRetention,
+      frameAncestors: config.frameAncestors,
       // Never echo the key (or a recognizable slice of it) back on a plain read: under
       // AUTH_MODE=none this endpoint answers unauthenticated callers.
       hasApiKey: Boolean(activeKey),

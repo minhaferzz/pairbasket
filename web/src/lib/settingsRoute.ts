@@ -7,6 +7,7 @@ export const SETTINGS_SECTIONS = [
   'categories',
   'tags',
   'backups',
+  'integrations',
   'trash',
   'phones',
   'api',
@@ -15,23 +16,31 @@ export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 /**
  * Where the app is: `null` is the vault; `{ section: null }` is Settings with no section
- * chosen (phones list the sections; wider screens show the first, General).
+ * chosen (phones list the sections; wider screens show the first, General). `page` is a page
+ * within a section, such as one integration in Integrations; the section decides which exist.
  */
-export type SettingsView = { section: SettingsSection | null } | null;
+export type SettingsView = { section: SettingsSection | null; page?: string } | null;
 
 const PREFIX = '#settings';
 
-/** `#settings` → the section list, `#settings/trash` → Trash, anything else → the vault. */
+/**
+ * `#settings` → the section list, `#settings/trash` → Trash, `#settings/integrations/zwave-js-ui`
+ * → a page within Integrations, anything else → the vault.
+ */
 export function parseSettingsHash(hash: string): SettingsView {
   if (hash !== PREFIX && !hash.startsWith(`${PREFIX}/`)) return null;
   const name = hash.slice(PREFIX.length + 1);
   if (!name) return { section: null };
-  return { section: (SETTINGS_SECTIONS as readonly string[]).includes(name) ? (name as SettingsSection) : null };
+  const [sectionName = '', page] = name.split('/');
+  if (!(SETTINGS_SECTIONS as readonly string[]).includes(sectionName)) return { section: null };
+  const section = sectionName as SettingsSection;
+  return page ? { section, page } : { section };
 }
 
 export function settingsHash(view: SettingsView): string {
   if (!view) return '';
-  return view.section ? `${PREFIX}/${view.section}` : PREFIX;
+  if (!view.section) return PREFIX;
+  return view.page ? `${PREFIX}/${view.section}/${view.page}` : `${PREFIX}/${view.section}`;
 }
 
 /**

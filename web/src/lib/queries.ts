@@ -1,4 +1,4 @@
-import type { Area, Category, Device, ExportBundle, Tag } from '@pairbasket/shared';
+import type { Area, Category, Device, ExportBundle, Tag, ZWaveJsUiEntry } from '@pairbasket/shared';
 import { MutationCache, QueryClient, queryOptions, useQuery, type QueryClient as Client } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { TagSuggestion } from '../components/TagInput.js';
@@ -105,6 +105,16 @@ export const useRestorePreview = (file: { id: number; bundle: ExportBundle } | n
     // While the other choice is being checked, the answer for this file stays on show (marked
     // as a placeholder), so the page doesn't jump; another file's answer never does.
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === file?.id ? previous : undefined),
+  });
+
+/** What importing a Z-Wave JS UI file would do, entry by entry; checked once per file chosen. */
+export const useZWaveJsUiPreview = (file: { id: number; entries: ZWaveJsUiEntry[] } | null) =>
+  useQuery({
+    queryKey: ['zwaveJsUiPreview', file?.id ?? null],
+    queryFn: ({ signal }) => api.importZWaveJsUi(file!.entries, { dryRun: true }, signal),
+    enabled: file !== null,
+    staleTime: Infinity,
+    retry: false,
   });
 
 /** The same empty list each time, so a memo over a list still loading holds. */
