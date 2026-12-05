@@ -5,7 +5,12 @@
 <h1 align="center">PairBasket Mobile</h1>
 
 <p align="center">
-  The iPhone, iPad, and Android app for PairBasket — keep every <b>Matter</b>, <b>HomeKit</b>, and <b>Z-Wave</b> pairing code in your pocket, with or without a server.
+  The mobile app for PairBasket — keep every <b>Matter</b>, <b>HomeKit</b>, and <b>Z-Wave</b> pairing code in your pocket, with or without a server.
+</p>
+
+<p align="center">
+  <b>Android:</b> coming soon to Google Play ·
+  <b>iPhone &amp; iPad:</b> planned if there's interest, <a href="https://github.com/minhaferzz/pairbasket/issues/28">give it a 👍</a>
 </p>
 
 <p align="center">

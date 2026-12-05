@@ -4,13 +4,28 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    # The mobile app ships through Expo and the website through pages.yml, not this image:
-    # app- or site-only commits don't rebuild or publish `latest`. (Tag pushes ignore path
-    # filters, so a v* tag always builds.)
-    paths-ignore: ['mobile/**', 'site/**']
+    # Only changes that end up in the image rebuild it. The mobile app ships through Expo,
+    # the website through pages.yml, and the Unraid template is read straight from the repo.
+    # Markdown docs (anywhere in the repo) and GitHub templates aren't in the image either.
+    # Every rebuild publishes a new `latest`, which Unraid and Watchtower
+    # show as an update, so docs-only commits skip it. (Tag pushes ignore path filters, so
+    # a v* tag always builds.) LICENSE and NOTICE are copied into the image, so they build.
+    # If the app ever imports a Markdown file (an in-app changelog, say), remove '**.md'.
+    paths-ignore:
+      - 'mobile/**'
+      - 'site/**'
+      - 'unraid/**'
+      - '**.md'
+      - '.github/ISSUE_TEMPLATE/**'
   pull_request:
     branches: [main]
-    paths-ignore: ['mobile/**', 'site/**']
+    # Same list as above.
+    paths-ignore:
+      - 'mobile/**'
+      - 'site/**'
+      - 'unraid/**'
+      - '**.md'
+      - '.github/ISSUE_TEMPLATE/**'
 
 # A newer push to the same branch supersedes a build still in progress.
 concurrency:
