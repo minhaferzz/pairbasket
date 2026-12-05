@@ -1,8 +1,14 @@
-import type { Device, ExportBundle, ScriptDevice } from '@pairbasket/shared';
+import type {
+  Device,
+  ExportBundle,
+  HomeAssistantConnection,
+  HomeAssistantStatus,
+  ScriptDevice,
+} from '@pairbasket/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.js';
 import { resizeImageForUpload } from './qrScanner.js';
-import { lists, type Change } from './queries.js';
+import { keys, lists, type Change } from './queries.js';
 
 /**
  * Every change the web app makes to the vault, each saying which lists it touches. The query
@@ -128,6 +134,23 @@ export function useUpdateSettings() {
     onSuccess: ({ apiKey: _shownOnce, ...settings }) => client.setQueryData(lists.settings.queryKey, settings),
   });
 }
+/** Saving or removing the connection to Home Assistant: the settings show it, and its devices are read afresh. */
+export function useHomeAssistantConnection() {
+  const client = useQueryClient();
+  const onSuccess = (homeAssistant: HomeAssistantStatus) => {
+    client.setQueryData(lists.settings.queryKey, (settings) => settings && { ...settings, homeAssistant });
+    client.removeQueries({ queryKey: keys.homeAssistantDevices });
+  };
+  return {
+    save: useMutation({ mutationFn: (c: HomeAssistantConnection) => api.saveHomeAssistant(c), onSuccess }),
+    remove: useMutation({ mutationFn: () => api.removeHomeAssistant(), onSuccess }),
+  };
+}
+export const useLinkHomeAssistant = () =>
+  useSave('devices', (links: Parameters<typeof api.linkHomeAssistantDevices>[0]) =>
+    api.linkHomeAssistantDevices(links)
+  );
+
 export function useRenamePhone() {
   const client = useQueryClient();
   return useMutation({

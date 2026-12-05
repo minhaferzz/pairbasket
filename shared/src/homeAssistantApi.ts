@@ -1,0 +1,111 @@
+import { z } from 'zod';
+
+/**
+ * The server's connection to Home Assistant (Settings › Integrations › Home Assistant): its
+ * address and a long-lived access token, kept on the server. The token is never sent back.
+ */
+
+/** Home Assistant's device ids: 32 hex digits. */
+export const HomeAssistantDeviceIdSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[0-9a-f]{32}$/, 'A Home Assistant device id is 32 hex digits.');
+
+/**
+ * The address to connect to: the origin of what was typed (`http://homeassistant.local:8123`),
+ * so a pasted page address works too. Null when it isn't an http or https address.
+ */
+export function normalizeHomeAssistantUrl(input: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(input.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  if (url.username || url.password) return null;
+  return url.origin;
+}
+
+/** In the settings answer: where it connects, and whether a token is saved (never the token). */
+export const HomeAssistantStatusSchema = z.object({
+  url: z.string().nullable(),
+  hasToken: z.boolean(),
+});
+export type HomeAssistantStatus = z.infer<typeof HomeAssistantStatusSchema>;
+
+const UrlSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(500)
+  .refine((s) => normalizeHomeAssistantUrl(s) !== null, 'Use Home Assistant’s http or https address.');
+const TokenSchema = z.string().trim().max(2000);
+
+/** Saving the connection. A blank token keeps the saved one, only while the address stays the same. */
+export const HomeAssistantConnectionSchema = z.object({
+  url: UrlSchema,
+  token: TokenSchema.optional(),
+});
+export type HomeAssistantConnection = z.infer<typeof HomeAssistantConnectionSchema>;
+
+/** Testing a connection before saving it: what's left out is the saved one. */
+export const HomeAssistantTestRequestSchema = z.object({
+  url: UrlSchema.optional(),
+  token: TokenSchema.optional(),
+});
+
+export const HomeAssistantTestResultSchema = z.object({
+  version: z.string(),
+  deviceCount: z.number().int(),
+});
+export type HomeAssistantTestResult = z.infer<typeof HomeAssistantTestResultSchema>;
+
+/** A device in Home Assistant's device registry, as PairBasket shows it. */
+export const HomeAssistantDeviceSchema = z.object({
+  id: z.string(),
+  /** The name given in Home Assistant, else the integration's. */
+  name: z.string(),
+  manufacturer: z.string().nullable(),
+  model: z.string().nullable(),
+  serialNumber: z.string().nullable(),
+  /** Its area's name. */
+  area: z.string().nullable(),
+  /** The integration it comes from, such as `zwave_js`, `matter` or `hue`. */
+  integration: z.string().nullable(),
+});
+export type HomeAssistantDevice = z.infer<typeof HomeAssistantDeviceSchema>;
+
+export const HomeAssistantDevicesResponseSchema = z.object({
+  /** The address connected to; a device's page is `<url>/config/devices/device/<id>`. */
+  url: z.string(),
+  version: z.string(),
+  devices: z.array(HomeAssistantDeviceSchema),
+});
+export type HomeAssistantDevicesResponse = z.infer<typeof HomeAssistantDevicesResponseSchema>;
+
+export const HomeAssistantLinksRequestSchema = z.object({
+  links: z
+    .array(z.object({ deviceId: z.string().min(1), haDeviceId: HomeAssistantDeviceIdSchema }))
+    .min(1)
+    .max(2000),
+});
+export type HomeAssistantLinksRequest = z.infer<typeof HomeAssistantLinksRequestSchema>;
+
+export const HomeAssistantLinkOutcomeSchema = z.enum(['linked', 'taken', 'missing']);
+export type HomeAssistantLinkOutcome = z.infer<typeof HomeAssistantLinkOutcomeSchema>;
+
+export const HomeAssistantLinksResultSchema = z.object({
+  linked: z.number().int(),
+  results: z.array(
+    z.object({
+      deviceId: z.string(),
+      haDeviceId: z.string(),
+      /** `taken`: another device has that Home Assistant device; `missing`: the device is gone. */
+      outcome: HomeAssistantLinkOutcomeSchema,
+      existingDeviceId: z.string().nullable(),
+    })
+  ),
+});
+export type HomeAssistantLinksResult = z.infer<typeof HomeAssistantLinksResultSchema>;

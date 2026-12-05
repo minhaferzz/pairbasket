@@ -8,7 +8,7 @@ import { fromPhoneKey, type App, type RouteContext } from './context.js';
 
 /** The vault's metadata, and the server's settings. */
 export function registerSettingsRoutes(app: App, ctx: RouteContext): void {
-  const { config, sqlite, store, sync, mirror, dcl, trash, vaultId } = ctx;
+  const { config, sqlite, store, sync, mirror, dcl, trash, vaultId, homeAssistant } = ctx;
 
   // Meta endpoint for lightweight mobile sync checks
   app.openapi(
@@ -64,6 +64,7 @@ export function registerSettingsRoutes(app: App, ctx: RouteContext): void {
       // Never echo the key (or a recognizable slice of it) back on a plain read: under
       // AUTH_MODE=none this endpoint answers unauthenticated callers.
       hasApiKey: Boolean(activeKey),
+      homeAssistant: homeAssistant.settings.status(),
       ...(revealedApiKey !== undefined ? { apiKey: revealedApiKey } : {}),
     };
   };

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HomeAssistantStatusSchema } from './homeAssistantApi.js';
 import { ApiErrorSchema, DeviceSchema } from './schemas.js';
 
 /**
@@ -34,6 +35,8 @@ export const SettingsResponseSchema = z.object({
   frameAncestors: z.array(z.string()).default([]),
   hasApiKey: z.boolean(),
   apiKey: z.string().nullable().optional(),
+  /** The connection to Home Assistant, if one is set up. */
+  homeAssistant: HomeAssistantStatusSchema.default({ url: null, hasToken: false }),
 });
 export type SettingsResponse = z.infer<typeof SettingsResponseSchema>;
 

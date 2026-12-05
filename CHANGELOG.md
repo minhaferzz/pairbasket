@@ -26,8 +26,18 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   `#device/homeassistant/<Home Assistant device id>` opens the device's codes, so a dashboard card can open them to
   pair it again; **Settings › Integrations › Home Assistant** has one to copy. An id from an import shows in the same
   place and can be forgotten there. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
+- **Connect to Home Assistant and match devices:** **Settings › Integrations › Home Assistant** saves Home Assistant's
+  address and a long-lived access token on the server (never sent back, and not in backups). **Match devices** reads
+  its device list and suggests a Home Assistant device for each device by serial number, maker and model, or name and
+  area, to check and link all at once; devices it can't place are picked by hand, and Home Assistant's devices with no
+  codes saved yet are listed. A device's Edit dialog lists Home Assistant's devices to pick from, likeliest first.
+  Home Assistant is only asked when you match or pick: there's no connection kept open.
+  ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
 - **API:** `external` in `PATCH /api/v1/devices/{id}` sets a device's id in another system (`{ source, id }`) or
   forgets it (`null`); one another device has is refused with `409 EXTERNAL_ID_TAKEN`.
+- **API:** `/api/v1/integrations/home-assistant`: `PUT` and `DELETE` the connection, `POST …/test` it,
+  `GET …/devices` for Home Assistant's devices, and `POST …/links` to link many devices at once. The settings answer
+  has `homeAssistant: { url, hasToken }`.
 - The same list can be imported from a file in **Settings › Integrations › Your own scripts**, with the same
   per-device preview as the Z-Wave JS UI import, and a **Default source** for ids whose device doesn't give one.
 - Devices carry `externalSource` and `externalId` in the API, backups and sync.

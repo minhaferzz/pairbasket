@@ -1,5 +1,5 @@
 import type { Device, ParseResponse } from '@pairbasket/shared';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { render } from './queries.js';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +18,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       uploadDeviceImage: vi.fn(),
       createArea: vi.fn(),
       createCategory: vi.fn(),
+      listHomeAssistantDevices: vi.fn(),
     },
   };
 });
@@ -330,6 +331,67 @@ describe('Edit: pairing codes', () => {
 
     await user.clear(field);
     await user.type(field, `http://homeassistant.local:8123/config/devices/device/${HA_ID}`);
+    expect(screen.getByText(`Linked to Home Assistant device ${HA_ID} when you press Save.`)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(api.updateDevice).toHaveBeenCalledWith(
+      'eve',
+      expect.objectContaining({ external: { source: 'homeassistant', id: HA_ID } })
+    );
+  });
+
+  it('picks the Home Assistant device from a list once connected, likeliest first', async () => {
+    vi.mocked(api.updateDevice).mockResolvedValue(makeDevice());
+    const other = 'b'.repeat(32);
+    vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
+      url: 'http://ha.local:8123',
+      version: '2026.12.1',
+      devices: [
+        {
+          id: other,
+          name: 'Bridge',
+          manufacturer: 'Signify',
+          model: null,
+          serialNumber: null,
+          area: null,
+          integration: 'hue',
+        },
+        {
+          id: HA_ID,
+          name: 'Eve Energy',
+          manufacturer: 'Eve',
+          model: null,
+          serialNumber: null,
+          area: null,
+          integration: 'matter',
+        },
+      ],
+    });
+    render(
+      <EditDeviceModal
+        device={makeDevice({ id: 'eve', name: 'Eve Energy', codes: [matterCode(MATTER)] })}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+      {
+        lists: {
+          ...LISTS,
+          devices: [makeDevice({ id: 'hub', name: 'Hub', externalSource: 'homeassistant', externalId: other })],
+          settings: { ...(await api.getSettings()), homeAssistant: { url: 'http://ha.local:8123', hasToken: true } },
+        },
+      }
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Link to Home Assistant' }));
+    const picker = screen.getByRole('combobox', { name: 'Home Assistant device' });
+    await waitFor(() => expect(within(picker).getAllByRole('option')).toHaveLength(3));
+    const options = within(picker).getAllByRole('option');
+    expect(options.map((o) => o.textContent)).toEqual([
+      'Choose its Home Assistant device…',
+      'Eve Energy · Eve',
+      'Bridge · Signify (linked to Hub)',
+    ]);
+    expect(options[2]).toHaveProperty('disabled', true);
+    await user.selectOptions(picker, HA_ID);
     expect(screen.getByText(`Linked to Home Assistant device ${HA_ID} when you press Save.`)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(api.updateDevice).toHaveBeenCalledWith(

@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import {
+  namesClose,
+  rankHomeAssistantDevices,
+  suggestHomeAssistantLinks,
+  type HomeAssistantDevice,
+  type MatchableDevice,
+} from '../src/index.js';
+
+const hex = (n: number) => n.toString(16).padStart(32, '0');
+
+function ha(n: number, fields: Partial<HomeAssistantDevice> = {}): HomeAssistantDevice {
+  return {
+    id: hex(n),
+    name: `Device ${n}`,
+    manufacturer: null,
+    model: null,
+    serialNumber: null,
+    area: null,
+    integration: 'matter',
+    ...fields,
+  };
+}
+
+function pb(id: string, fields: Partial<MatchableDevice> = {}): MatchableDevice {
+  return {
+    id,
+    name: null,
+    manufacturer: null,
+    model: null,
+    serialNumber: null,
+    areaId: null,
+    externalSource: null,
+    externalId: null,
+    ...fields,
+  };
+}
+
+const areas = new Map([
+  ['kitchen', 'Kitchen'],
+  ['hall', 'Hall'],
+]);
+
+describe('namesClose', () => {
+  it('ignores case, spacing and punctuation, and an added word such as the area', () => {
+    expect(namesClose('Pantry light', 'pantry-LIGHT')).toBe(true);
+    expect(namesClose('Pantry light', 'Kitchen Pantry Light')).toBe(true);
+    expect(namesClose('Café lamp', 'Cafe lamp')).toBe(true);
+    expect(namesClose('Pantry light', 'Porch light')).toBe(false);
+    expect(namesClose(null, 'Porch light')).toBe(false);
+  });
+});
+
+describe('suggestHomeAssistantLinks', () => {
+  it('matches by serial number, then maker, model and name, then name and area', () => {
+    const devices = [
+      pb('lock', { name: 'Front door', serialNumber: 'SN-12345' }),
+      pb('plug', { name: 'Desk plug', manufacturer: 'Eve', model: 'Energy' }),
+      pb('light', { name: 'Pantry light', areaId: 'kitchen' }),
+      pb('none', { name: 'Garage opener' }),
+    ];
+    const haDevices = [
+      ha(1, { name: 'Lock', serialNumber: 'sn 12345' }),
+      ha(2, { name: 'Office desk plug', manufacturer: 'EVE', model: 'energy' }),
+      ha(3, { name: 'Kitchen pantry light', area: 'Kitchen' }),
+      ha(4, { name: 'Pantry light', area: 'Hall' }),
+    ];
+    const suggestions = suggestHomeAssistantLinks(devices, haDevices, areas);
+    expect(Object.fromEntries(suggestions)).toEqual({
+      lock: { haDeviceId: hex(1), reason: 'serial' },
+      plug: { haDeviceId: hex(2), reason: 'model' },
+      light: { haDeviceId: hex(3), reason: 'area' },
+    });
+  });
+
+  it('ignores a serial number too short to mean anything', () => {
+    const suggestions = suggestHomeAssistantLinks(
+      [pb('a', { serialNumber: '0' })],
+      [ha(1, { serialNumber: '0' })],
+      areas
+    );
+    expect(suggestions.size).toBe(0);
+  });
+
+  it('suggests nothing when a device fits two equally', () => {
+    const suggestions = suggestHomeAssistantLinks(
+      [pb('a', { name: 'Light', areaId: 'kitchen' })],
+      [ha(1, { name: 'Kitchen light', area: 'Kitchen' }), ha(2, { name: 'Ceiling light', area: 'Kitchen' })],
+      areas
+    );
+    expect(suggestions.size).toBe(0);
+  });
+
+  it('gives a wanted device to the one that fits it best, or to neither', () => {
+    const target = ha(1, { name: 'Lamp', area: 'Kitchen', serialNumber: 'ABCD-1' });
+    const bySerial = suggestHomeAssistantLinks(
+      [pb('serial', { serialNumber: 'abcd1' }), pb('name', { name: 'Lamp', areaId: 'kitchen' })],
+      [target],
+      areas
+    );
+    expect(Object.fromEntries(bySerial)).toEqual({ serial: { haDeviceId: hex(1), reason: 'serial' } });
+
+    const tie = suggestHomeAssistantLinks(
+      [pb('a', { name: 'Lamp', areaId: 'kitchen' }), pb('b', { name: 'lamp', areaId: 'kitchen' })],
+      [target],
+      areas
+    );
+    expect(tie.size).toBe(0);
+  });
+
+  it('skips devices already linked, Home Assistant devices taken, and ids from another source', () => {
+    const devices = [
+      pb('linked', { name: 'Lamp', areaId: 'kitchen', externalSource: 'homeassistant', externalId: hex(1) }),
+      pb('wants-taken', { name: 'Lamp', areaId: 'kitchen' }),
+      pb('scripted', { name: 'Fan', areaId: 'hall', externalSource: 'my-script', externalId: 'fan-1' }),
+    ];
+    const suggestions = suggestHomeAssistantLinks(
+      devices,
+      [ha(1, { name: 'Lamp', area: 'Kitchen' }), ha(2, { name: 'Fan', area: 'Hall' })],
+      areas
+    );
+    expect(suggestions.size).toBe(0);
+  });
+});
+
+describe('rankHomeAssistantDevices', () => {
+  it('puts the likeliest first, then sorts by name', () => {
+    const device = pb('a', { name: 'Pantry light', manufacturer: 'Eve', model: 'Light', areaId: 'kitchen' });
+    const ranked = rankHomeAssistantDevices(
+      device,
+      [
+        ha(1, { name: 'Zigbee hub' }),
+        ha(2, { name: 'Another hub' }),
+        ha(3, { name: 'Pantry light', area: 'Kitchen' }),
+        ha(4, { name: 'Strip', manufacturer: 'Eve', model: 'Light' }),
+      ],
+      'Kitchen'
+    );
+    expect(ranked.map((d) => d.name)).toEqual(['Pantry light', 'Strip', 'Another hub', 'Zigbee hub']);
+  });
+});

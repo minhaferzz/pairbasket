@@ -23,6 +23,7 @@ import { registerBackupRoutes } from './routes/backups.js';
 import type { RouteContext } from './routes/context.js';
 import { registerDeviceRoutes } from './routes/devices.js';
 import { registerImageRoutes } from './routes/images.js';
+import { registerHomeAssistantRoutes } from './routes/homeAssistant.js';
 import { registerIntegrationRoutes } from './routes/integrations.js';
 import { registerSettingsRoutes } from './routes/settings.js';
 import { registerSyncRoutes } from './routes/sync.js';
@@ -32,6 +33,7 @@ import { registerTrashRoutes } from './routes/trash.js';
 import { BackupService } from './services/backup.js';
 import { DclService } from './services/dcl.js';
 import { DeviceTokenService } from './services/deviceTokens.js';
+import { HomeAssistantSettings, type WebSocketFactory } from './services/homeAssistant.js';
 import { VaultMirrorService } from './services/mirror.js';
 import { TrashService } from './services/trash.js';
 import { UploadsFolder } from './services/uploads.js';
@@ -52,7 +54,11 @@ export interface ServerContext {
  * request passes, and the routes, one file per area in routes/. The web app is served from
  * WEB_DIST_DIR when it's there.
  */
-export function createPairBasketServer(config: AppConfig): ServerContext {
+export function createPairBasketServer(
+  config: AppConfig,
+  /** For tests: a stand-in for the WebSocket to Home Assistant. */
+  options: { homeAssistantWebSocket?: WebSocketFactory } = {}
+): ServerContext {
   fs.mkdirSync(config.dataDir, { recursive: true });
   fs.mkdirSync(config.uploadsDir, { recursive: true });
   fs.mkdirSync(config.backupsDir, { recursive: true });
@@ -109,6 +115,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
     trash,
     uploads,
     deviceTokens,
+    homeAssistant: { settings: new HomeAssistantSettings(sqlite), webSocket: options.homeAssistantWebSocket },
     vaultId,
     copyPhoto: (from, _id, kind) => {
       const src = uploads.tryFile(from);
@@ -168,6 +175,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
   registerTaxonomyRoutes(app, ctx);
   registerBackupRoutes(app, ctx);
   registerIntegrationRoutes(app, ctx);
+  registerHomeAssistantRoutes(app, ctx);
 
   // Serve built React SPA if present
   if (fs.existsSync(config.webDistDir)) {

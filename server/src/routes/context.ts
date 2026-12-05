@@ -7,6 +7,7 @@ import { jsonError } from '../http/openapi.js';
 import type { BackupService } from '../services/backup.js';
 import type { DclService } from '../services/dcl.js';
 import type { DeviceTokenService } from '../services/deviceTokens.js';
+import type { HomeAssistantSettings, WebSocketFactory } from '../services/homeAssistant.js';
 import type { VaultMirrorService } from '../services/mirror.js';
 import type { TrashService } from '../services/trash.js';
 import type { UploadsFolder } from '../services/uploads.js';
@@ -23,6 +24,8 @@ export interface RouteContext {
   trash: TrashService;
   uploads: UploadsFolder;
   deviceTokens: DeviceTokenService;
+  /** The saved connection to Home Assistant, and (in tests) a stand-in for its WebSocket. */
+  homeAssistant: { settings: HomeAssistantSettings; webSocket?: WebSocketFactory };
   /** This vault's id, made once (settings `vault_id`). */
   vaultId: string;
   /** A merge copies a photo the kept device lacks: copied, not moved, as the other keeps its own. */

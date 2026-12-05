@@ -1,10 +1,10 @@
 import type { Area, Category, Device } from '@pairbasket/shared';
-import { ChevronDown, ChevronRight, QrCode } from 'lucide-react';
+import { QrCode } from 'lucide-react';
 import type { AreaGroup } from '../hooks/useDeviceFilters.js';
 import type { Selection } from '../hooks/useSelection.js';
 import { Button, TextButton } from './Button.js';
-import { Chip } from './Chip.js';
 import { DeviceCard } from './DeviceCard.js';
+import { DisclosureHeading } from './DisclosureHeading.js';
 
 const GRID = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4';
 
@@ -83,19 +83,12 @@ export function DeviceGrid({
         return (
           <section key={group.key} className="space-y-3">
             <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-line">
-              <button
-                type="button"
-                onClick={() => onToggleArea(group.key)}
-                aria-expanded={!isCollapsed}
-                className="flex items-center gap-2 text-left cursor-pointer group">
-                {isCollapsed ? (
-                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-control" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-control" />
-                )}
-                <h2 className="text-sm font-semibold">{group.name}</h2>
-                <Chip className="border border-line">{group.devices.length}</Chip>
-              </button>
+              <DisclosureHeading
+                open={!isCollapsed}
+                onToggle={() => onToggleArea(group.key)}
+                count={group.devices.length}>
+                {group.name}
+              </DisclosureHeading>
               {selection.selecting && (
                 <TextButton onClick={() => selection.add(group.devices)} className="text-xs">
                   Select area

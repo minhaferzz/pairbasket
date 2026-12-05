@@ -27,14 +27,18 @@ export function IntegrationsSection({ banner, page, onOpen }: IntegrationsSectio
 
   if (page === 'zwave-js-ui') return <ZWaveJsUiPage banner={banner} />;
   if (page === 'matter-lookup') return <MatterLookupPage banner={banner} />;
-  if (page === 'home-assistant') return <HomeAssistantPage />;
+  if (page === 'home-assistant') return <HomeAssistantPage banner={banner} />;
   if (page === 'scripts') return <ScriptsPage banner={banner} />;
 
   /** On or Off for an integration that's set on the server; nothing for one that's just a tool. */
   const status = (key: IntegrationKey): boolean | null => {
     if (!settings) return null;
     if (key === 'matter-lookup') return settings.dclLookupEnabled;
-    if (key === 'home-assistant') return (settings.frameAncestors ?? []).length > 0;
+    // Connected, or allowed to show PairBasket on a dashboard.
+    if (key === 'home-assistant')
+      return (
+        Boolean(settings.homeAssistant?.url && settings.homeAssistant.hasToken) || settings.frameAncestors.length > 0
+      );
     return null;
   };
 

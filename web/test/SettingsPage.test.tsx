@@ -35,6 +35,11 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       importDevices: vi.fn(),
       runBackupNow: vi.fn(),
       updateSettings: vi.fn(),
+      saveHomeAssistant: vi.fn(),
+      removeHomeAssistant: vi.fn(),
+      testHomeAssistant: vi.fn(),
+      listHomeAssistantDevices: vi.fn(),
+      linkHomeAssistantDevices: vi.fn(),
     },
   };
 });
@@ -61,6 +66,7 @@ beforeEach(() => {
     autoBackupRetention: 7,
     frameAncestors: [],
     hasApiKey: false,
+    homeAssistant: { url: null, hasToken: false },
   });
   vi.mocked(api.listBackups).mockResolvedValue([]);
   vi.mocked(api.listPhoneKeys).mockResolvedValue([]);
@@ -557,6 +563,7 @@ describe('Settings · API key', () => {
       autoBackupRetention: 7,
       frameAncestors: [],
       hasApiKey: true,
+      homeAssistant: { url: null, hasToken: false },
       apiKey: 'pb.new-secret-key',
     });
     const { user, client } = renderSettings();
@@ -690,6 +697,7 @@ describe('Settings · Mobile app', () => {
       autoBackupRetention: 7,
       frameAncestors: [],
       hasApiKey: false,
+      homeAssistant: { url: null, hasToken: false },
     });
     const { user } = renderSettings();
     await user.click(nav().getByRole('button', { name: /Integrations/ }));
@@ -727,6 +735,117 @@ describe('Settings · Mobile app', () => {
     );
   });
 
+  it('connects to Home Assistant, then links devices it matched and ones picked by hand', async () => {
+    const HA = 'http://ha.local:8123';
+    const ids = { lock: 'a'.repeat(32), lamp: 'b'.repeat(32), hub: 'c'.repeat(32), phone: 'd'.repeat(32) };
+    const lock = makeDevice({
+      id: 'lock',
+      name: 'Front door',
+      serialNumber: 'SN-12345',
+      codes: [matterCode('3497-011-2332')],
+    });
+    const lamp = makeDevice({ id: 'lamp', name: 'Reading lamp', codes: [matterCode('1003-040-6858')] });
+    vi.mocked(api.saveHomeAssistant).mockResolvedValue({ url: HA, hasToken: true });
+    vi.mocked(api.testHomeAssistant).mockResolvedValue({ version: '2026.12.1', deviceCount: 4 });
+    vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
+      url: HA,
+      version: '2026.12.1',
+      devices: [
+        {
+          id: ids.lock,
+          name: 'Lock',
+          manufacturer: 'Yale',
+          model: null,
+          serialNumber: 'sn12345',
+          area: null,
+          integration: 'zwave_js',
+        },
+        {
+          id: ids.lamp,
+          name: 'Hue go',
+          manufacturer: 'Signify',
+          model: 'LLC020',
+          serialNumber: null,
+          area: 'Office',
+          integration: 'hue',
+        },
+        {
+          id: ids.hub,
+          name: 'Bridge',
+          manufacturer: 'Signify',
+          model: 'BSB002',
+          serialNumber: null,
+          area: null,
+          integration: 'hue',
+        },
+        {
+          id: ids.phone,
+          name: 'Pixel',
+          manufacturer: 'Google',
+          model: 'Pixel 9',
+          serialNumber: null,
+          area: null,
+          integration: 'mobile_app',
+        },
+      ],
+    });
+    vi.mocked(api.linkHomeAssistantDevices).mockResolvedValue({
+      linked: 2,
+      results: [
+        { deviceId: 'lock', haDeviceId: ids.lock, outcome: 'linked', existingDeviceId: null },
+        { deviceId: 'lamp', haDeviceId: ids.lamp, outcome: 'linked', existingDeviceId: null },
+      ],
+    });
+    const { user } = renderSettings([lock, lamp]);
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+    await user.click(screen.getByRole('button', { name: /Home Assistant/ }));
+
+    await user.type(await screen.findByLabelText('Address'), `${HA}/lovelace/0`);
+    await user.type(screen.getByLabelText('Long-lived access token'), 'token');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(api.saveHomeAssistant).toHaveBeenCalledWith({ url: `${HA}/lovelace/0`, token: 'token' });
+    expect(await screen.findByText('Connected to Home Assistant 2026.12.1, with 4 devices.')).toBeTruthy();
+    expect(api.testHomeAssistant).toHaveBeenCalledWith({});
+
+    await user.click(screen.getByRole('button', { name: 'Match devices' }));
+    const suggested = await screen.findByRole('region', { name: 'Suggested' });
+    expect(within(suggested).getByText('Front door')).toBeTruthy();
+    expect(within(suggested).getByText('Same serial number')).toBeTruthy();
+    expect(within(suggested).getByRole('checkbox', { name: 'Link Front door' })).toHaveProperty('checked', true);
+
+    // No suggestion for the lamp: picking one ticks it, and that device can't be picked twice.
+    const byHand = screen.getByRole('region', { name: 'Pick by hand' });
+    const picker = within(byHand).getByRole('combobox', { name: 'Home Assistant device for Reading lamp' });
+    expect(within(picker).getByRole('option', { name: /^Lock/ })).toHaveProperty('disabled', true);
+    await user.selectOptions(picker, ids.lamp);
+    expect(within(byHand).getByRole('checkbox', { name: 'Link Reading lamp' })).toHaveProperty('checked', true);
+
+    // Devices with no device here, without phones and the like.
+    const missing = screen.getByRole('region', { name: 'In Home Assistant, not in PairBasket' });
+    // A long list that's seldom needed starts closed.
+    const toggle = within(missing).getByRole('button', { name: /In Home Assistant, not in PairBasket/ });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(within(missing).queryByText('Bridge')).toBeNull();
+    await user.click(toggle);
+    expect(within(missing).getByText('Bridge')).toBeTruthy();
+    expect(within(missing).queryByText('Pixel')).toBeNull();
+    expect(within(missing).queryByText('Hue go')).toBeNull();
+
+    vi.mocked(api.listDevices).mockResolvedValue([
+      { ...lock, externalSource: 'homeassistant', externalId: ids.lock },
+      { ...lamp, externalSource: 'homeassistant', externalId: ids.lamp },
+    ]);
+    await user.click(screen.getByRole('button', { name: 'Link 2 devices' }));
+    expect(api.linkHomeAssistantDevices).toHaveBeenCalledWith([
+      { deviceId: 'lock', haDeviceId: ids.lock },
+      { deviceId: 'lamp', haDeviceId: ids.lamp },
+    ]);
+    expect(await screen.findByText('Linked 2 devices to Home Assistant.')).toBeTruthy();
+    const linked = await screen.findByRole('region', { name: 'Already linked' });
+    await waitFor(() => expect(within(linked).getByText('2')).toBeTruthy());
+    expect(screen.queryByRole('region', { name: 'Suggested' })).toBeNull();
+  });
+
   it('shows how to send codes from a script, for this server, with examples that import as written', async () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       authMode: 'apikey',
@@ -738,6 +857,7 @@ describe('Settings · Mobile app', () => {
       autoBackupRetention: 7,
       frameAncestors: [],
       hasApiKey: true,
+      homeAssistant: { url: null, hasToken: false },
     });
     const { user } = renderSettings();
     const writeText = vi.fn(async (_text: string) => undefined);
