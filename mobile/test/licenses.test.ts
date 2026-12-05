@@ -60,7 +60,7 @@ describe('open-source notices', () => {
     }
     // Kept out of the JavaScript bundle (an asset), and out of the iOS app altogether.
     expect(read('metro.config.js')).toMatch(/assetExts\.push\('txt'\)/);
-    expect(read('src/lib/googleNotices.android.ts')).toContain("require('@/generated/google-notices.txt')");
-    expect(read('src/lib/googleNotices.ts')).not.toContain('require(');
+    expect(read('src/lib/googleNotices.android.ts')).toContain("from '@/generated/google-notices.txt'");
+    expect(read('src/lib/googleNotices.ts')).not.toMatch(/from '@\/generated\/google-notices/);
   });
 });

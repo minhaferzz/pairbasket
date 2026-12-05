@@ -44,7 +44,6 @@ export default function GoogleNoticesScreen() {
 
   useEffect(() => {
     let live = true;
-    setFailed(false);
     loadGoogleNotices().then(
       (notices) => live && setData(notices ? entries(notices) : []),
       () => live && setFailed(true)
@@ -60,7 +59,13 @@ export default function GoogleNoticesScreen() {
         {failed ? (
           <>
             <Text style={styles.intro}>The licenses couldn’t be read.</Text>
-            <Button title="Try again" onPress={() => setAttempt((n) => n + 1)} />
+            <Button
+              title="Try again"
+              onPress={() => {
+                setFailed(false);
+                setAttempt((n) => n + 1);
+              }}
+            />
           </>
         ) : (
           <ActivityIndicator color={colors.accentText} accessibilityLabel="Loading licenses" />
