@@ -6,16 +6,15 @@ on:
     tags: ['v*']
     # Only changes that end up in the image rebuild it. The mobile app ships through Expo,
     # the website through pages.yml, and the Unraid template is read straight from the repo.
-    # Root-level docs (*.md only matches the repo root) and GitHub templates aren't in the
-    # image either. Every rebuild publishes a new `latest`, which Unraid and Watchtower
+    # Markdown docs (anywhere in the repo) and GitHub templates aren't in the image either. Every rebuild publishes a new `latest`, which Unraid and Watchtower
     # show as an update, so docs-only commits skip it. (Tag pushes ignore path filters, so
     # a v* tag always builds.) LICENSE and NOTICE are copied into the image, so they build.
+    # If the app ever imports a Markdown file (an in-app changelog, say), remove '**.md'.
     paths-ignore:
       - 'mobile/**'
       - 'site/**'
       - 'unraid/**'
-      - '*.md'
-      - '.github/*.md'
+      - '**.md'
       - '.github/ISSUE_TEMPLATE/**'
   pull_request:
     branches: [main]
@@ -24,8 +23,7 @@ on:
       - 'mobile/**'
       - 'site/**'
       - 'unraid/**'
-      - '*.md'
-      - '.github/*.md'
+      - '**.md'
       - '.github/ISSUE_TEMPLATE/**'
 
 # A newer push to the same branch supersedes a build still in progress.
