@@ -50,6 +50,12 @@ export class SyncController {
   private readonly listeners = new Set<() => void>();
   private running = false;
   private again = false;
+  /**
+   * Counts requests for a full pull. One that comes in during a run, or a full run that fails,
+   * leaves it above the count the last full pull finished, so the next run is full too.
+   */
+  private fullAsked = 0;
+  private fullDone = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly deps: SyncDeps) {}
@@ -76,6 +82,7 @@ export class SyncController {
       if (local.purgeExpired()) this.deps.onVaultChanged();
       return;
     }
+    if (options.full) this.fullAsked += 1;
     if (this.running) {
       this.again = true;
       return;
@@ -86,7 +93,10 @@ export class SyncController {
       do {
         this.again = false;
         const api = await session.ensurePhoneKey(await session.api({ fresh: true }));
-        const summary = await local.sync.run(transportFor(api), options);
+        const asked = this.fullAsked;
+        const full = asked > this.fullDone;
+        const summary = await local.sync.run(transportFor(api), { full });
+        if (full) this.fullDone = asked;
         session.markReached();
         // Connected before vault ids: learn it now, for connecting again later.
         if (!local.sync.vaultId) local.sync.vaultId = (await api.getMeta()).vaultId;

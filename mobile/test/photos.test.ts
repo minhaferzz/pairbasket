@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { ApiClientError } from '@pairbasket/shared';
+
 import { fitWithin, imageType } from '../src/lib/photos';
 import { makePhone, makeServer } from './harness';
 
@@ -128,6 +130,45 @@ describe('sticker photos with a server', () => {
     server.setDown(true);
     await expect(phone.photos.sync(photosFor(phone))).rejects.toThrow('Couldn’t reach');
     server.setDown(false);
+    await sync();
+    expect(onServer(lamp.id)).toMatch(/^server-/);
+  });
+
+  it('aren’t sent again once the server refuses the photo itself', async () => {
+    phone.sync.begin(phone.store, false);
+    const lamp = await phone.createDevice({ codes: [{ payload: CHIP_QR }] });
+    await phone.sync.run(server.transport);
+    await phone.photos.set(lamp.id, 'file:///camera/huge.jpg', true);
+    let tries = 0;
+    const refusing = {
+      ...photosFor(phone),
+      async upload() {
+        tries += 1;
+        throw new ApiClientError(413, 'PAYLOAD_TOO_LARGE', 'Too big');
+      },
+    };
+    await phone.photos.sync(refusing);
+    await phone.photos.sync(refusing);
+    expect(tries).toBe(1);
+    expect(Object.keys(phone.photos.all())).toEqual([lamp.id]);
+  });
+
+  it.each([
+    [500, 'server trouble'],
+    [401, 'signed out'],
+    [503, 'a proxy in between'],
+  ])('wait on the phone after a %i (%s), and go up at the next sync', async (status) => {
+    phone.sync.begin(phone.store, false);
+    const lamp = await phone.createDevice({ codes: [{ payload: CHIP_QR }] });
+    await phone.sync.run(server.transport);
+    await phone.photos.set(lamp.id, 'file:///camera/1.jpg', true);
+    const failing = {
+      ...photosFor(phone),
+      async upload(): Promise<string | null> {
+        throw new ApiClientError(status, 'HTTP_ERROR', `Failed (${status})`);
+      },
+    };
+    await expect(phone.photos.sync(failing)).rejects.toThrow(`Failed (${status})`);
     await sync();
     expect(onServer(lamp.id)).toMatch(/^server-/);
   });

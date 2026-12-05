@@ -217,6 +217,33 @@ describe('syncing', () => {
     expect(net.calls.filter((c) => c === 'syncPull').length).toBe(2);
   });
 
+  it('a full pull asked for during a sync isn’t lost', async () => {
+    const { phone, app } = await connected();
+    const real = phone.sync.run.bind(phone.sync);
+    const full: (boolean | undefined)[] = [];
+    let during: Promise<void> | undefined;
+    phone.sync.run = async (transport, options) => {
+      full.push(options?.full);
+      // A restore asks for a full pull while this sync is already under way.
+      during ??= app.sync.run({ full: true });
+      return real(transport, options);
+    };
+    await app.actions.sync();
+    await during;
+    expect(full).toEqual([false, true]);
+  });
+
+  it('a full pull that fails is full again at the next sync', async () => {
+    const { phone, app } = await connected();
+    const run = vi.spyOn(phone.sync, 'run');
+    server.setDown(true);
+    await app.sync.run({ full: true });
+    server.setDown(false);
+    await app.actions.sync();
+    await app.actions.sync();
+    expect(run.mock.calls.map(([, options]) => options?.full)).toEqual([true, false]);
+  });
+
   it('a burst of changes syncs once, a moment after the last', async () => {
     const { app } = await connected();
     vi.useFakeTimers();
@@ -314,6 +341,17 @@ describe('opening the vault', () => {
     expect(opened.connection).toEqual(connection);
     expect(opened.prefs.lookupMakerModel).toBe(false);
     expect(phone.sync.recording).toBe(true);
+    expect(phone.sync.pendingCount()).toBeGreaterThan(0);
+  });
+
+  it('a phone with only areas or tags sends them too', async () => {
+    const phone = makePhone();
+    phone.store.createArea({ name: 'Garage' });
+    await openVault({
+      createLocal: () => phone,
+      loadConnection: async () => ({ serverUrl: SERVER_URL, apiKey: MAIN_KEY, awayUrl: null }),
+      loadPrefs: async () => ({ lookupMakerModel: true }) as never,
+    });
     expect(phone.sync.pendingCount()).toBeGreaterThan(0);
   });
 

@@ -291,3 +291,39 @@ describe('a phone disconnected in the web app', () => {
     expect(phone.sync.vaultId).toBeNull();
   });
 });
+
+describe('a pull of everything cut off partway', () => {
+  it('starts over at the next sync, so what the server deleted is still dropped', async () => {
+    const phone = makePhone();
+    // A device the server never had, not waiting to be sent: a full pull must drop it.
+    await phone.createDevice({ name: 'Gone', codes: [{ payload: HOMEKIT, protocol: 'homekit' }] });
+    phone.sync.begin(phone.store, false);
+    for (const [name, code] of [
+      ['One', '101-48-005'],
+      ['Two', '102-48-006'],
+      ['Three', '103-48-007'],
+    ]) {
+      server.store.createDevice({ name, codes: [{ payload: code!, protocol: 'homekit' }] });
+    }
+
+    // Pages of two, and the connection drops after the first.
+    let pulls = 0;
+    const flaky = {
+      ...server.transport,
+      async pull(since: number) {
+        if (++pulls === 2) throw new Error('Couldn’t reach PairBasket.');
+        return server.transport.pull(since, 2);
+      },
+    };
+    await expect(phone.sync.run(flaky)).rejects.toThrow('Couldn’t reach');
+    expect(phone.sync.cursor()).toBeNull();
+
+    await phone.sync.run(flaky);
+    expect(
+      phone.store
+        .listDevices()
+        .map((d) => d.name)
+        .sort()
+    ).toEqual(['One', 'Three', 'Two']);
+  });
+});

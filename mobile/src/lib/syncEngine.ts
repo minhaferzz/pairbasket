@@ -59,6 +59,15 @@ const TABLES: KindTable[] = [
 ];
 
 /** The device fields an op carries, read from the device as saved. */
+/**
+ * Whether the phone's vault holds anything of its own to send when it connects: devices
+ * (Trash included), areas or tags. Categories don't count: every vault starts with the same
+ * ones.
+ */
+export function hasVaultData(store: Pick<VaultStore, 'listDevices' | 'listTrash' | 'listAreas' | 'listTags'>): boolean {
+  return store.listDevices().length + store.listTrash().length + store.listAreas().length + store.listTags().length > 0;
+}
+
 export function deviceFields(d: Device, keys: readonly (keyof DeviceFields)[]): DeviceFields {
   const out: DeviceFields = {};
   for (const key of keys) {
@@ -274,13 +283,21 @@ export class SyncEngine {
       }
       this.withoutForeignKeys(() => {
         this.applyPage(page, everything ? seen : null);
-        this.setState('cursor', String(page.nextSeq));
+        // A pull of everything moves the cursor only once it's complete, together with dropping
+        // what the server no longer has: cut off partway, the next sync starts it over instead
+        // of carrying on from the middle and never learning what was deleted.
+        if (!everything) this.setState('cursor', String(page.nextSeq));
       });
       summary.pulled += page.records.length + page.tombstones.length;
       since = page.nextSeq;
       if (!page.hasMore) break;
     }
-    if (everything) this.withoutForeignKeys(() => this.dropUnseen(seen, keep));
+    if (everything) {
+      this.withoutForeignKeys(() => {
+        this.dropUnseen(seen, keep);
+        this.setState('cursor', String(since));
+      });
+    }
     return summary;
   }
 

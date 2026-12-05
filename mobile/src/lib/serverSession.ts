@@ -3,7 +3,7 @@ import { ApiClientError } from '@pairbasket/shared';
 import { NetworkError, assertSafeConnection, normalizeServerUrl, type Api, type Connection } from './api';
 import type { LocalVault } from './localVault';
 import { isPhoneKey, phoneKeyParts, type FindResult, type Route } from './route';
-import type { MergePreview, SyncTransport } from './syncEngine';
+import { hasVaultData, type MergePreview, type SyncTransport } from './syncEngine';
 import { here } from './hardware';
 
 /** Thrown by what only a server can do (its backups, its settings) while none is connected. */
@@ -277,11 +277,7 @@ export class ServerSession {
         local.photos.stop();
       }
       await this.deps.saveConnection(connection);
-      const s = local.store;
-      local.sync.begin(
-        s,
-        s.listDevices().length + s.listTrash().length + s.listAreas().length + s.listTags().length > 0
-      );
+      local.sync.begin(local.store, hasVaultData(local.store));
       local.photos.begin();
     }
     local.sync.vaultId = plan.vaultId;

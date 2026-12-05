@@ -31,7 +31,8 @@ export async function downloadAndShare(
 export async function shareTextFile(text: string, filename: string, mimeType: string): Promise<void> {
   const file = exportFile(filename);
   file.create();
-  file.write(text);
+  // Written in full before the share sheet reads it.
+  await file.write(text);
   if (!(await Sharing.isAvailableAsync())) throw new Error(`Sharing isn’t available on this ${here()}.`);
   await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: filename });
 }
