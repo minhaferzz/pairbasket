@@ -1,6 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { addSyncSchema, betterSqliteDb, parseMatterInput } from '@pairbasket/shared';
+import {
+  EXTERNAL_IDS_SQL,
+  EXTERNAL_IDS_UNIQUE_SQL,
+  addSyncSchema,
+  betterSqliteDb,
+  parseMatterInput,
+} from '@pairbasket/shared';
 import type Database from 'better-sqlite3';
 import { newId } from '../utils/id.js';
 
@@ -292,6 +298,14 @@ export const MIGRATIONS: Migration[] = [
         );
       `);
     },
+  },
+  {
+    // A device's id in another system, sent by a script's import (POST /api/v1/import/devices),
+    // kept apart from our own ids so a script's id can never land on one of your devices.
+    // Unique per source here; defined in shared/src/vault/schema.ts.
+    version: 8,
+    name: 'external_ids',
+    up: (sqlite) => sqlite.exec(EXTERNAL_IDS_SQL + EXTERNAL_IDS_UNIQUE_SQL),
   },
 ];
 

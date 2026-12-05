@@ -108,6 +108,16 @@ export const RecordIdSchema = z
   .string()
   .regex(/^[A-Za-z0-9_-]{1,100}$/, 'An id is 1 to 100 letters, digits, "-" or "_"');
 
+/** Which system a script's ids come from: "homeassistant", "my-sheet". '' is the default space. */
+export const ExternalSourceSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9._-]{0,100}$/, 'A source is up to 100 letters, digits, ".", "-" or "_"')
+  // Any case, so HomeAssistant and homeassistant aren't two sets of ids.
+  .toLowerCase();
+
+/** A device's id in another system: anything up to 200 characters. */
+export const ExternalIdSchema = z.string().trim().min(1).max(200);
+
 export const PairingCodeInputSchema = z.object({
   payload: z.string().trim().min(1).max(4096),
   protocol: ProtocolSchema.optional(),
@@ -192,6 +202,12 @@ export const DeviceSchema = z.object({
    * devices; `GET /devices?updatedSince=` does, so sync clients can drop them locally.
    */
   deletedAt: z.string().nullable().default(null),
+  /**
+   * The device's id in another system, set by a script's import (\`POST /api/v1/import/devices\`),
+   * and that system's name ('' for none). Null for a device no script has sent.
+   */
+  externalSource: z.string().nullable().default(null),
+  externalId: z.string().nullable().default(null),
 });
 export type Device = z.infer<typeof DeviceSchema>;
 
@@ -226,6 +242,8 @@ export const UpdateDeviceSchema = z.object({
   notes: z.string().max(4000).nullable().optional(),
   purchaseDate: z.string().max(32).nullable().optional(),
   tagNames: z.array(z.string().trim().min(1).max(60)).optional(),
+  /** null forgets the device's id in another system, so a script's import no longer finds it by that id. */
+  externalId: z.null().optional(),
 });
 
 export const ParseRequestSchema = z.object({
@@ -324,6 +342,9 @@ export const ExportDeviceSchema = z.object({
   tags: z.array(z.string()),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** Its id in another system and that system's name (see Device). Missing in older files. */
+  externalSource: ExternalSourceSchema.nullable().default(null),
+  externalId: ExternalIdSchema.nullable().default(null),
 });
 
 export const ExportBundleSchema = z.object({

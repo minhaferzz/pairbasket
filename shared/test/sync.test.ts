@@ -3,7 +3,7 @@ import Database from 'better-sqlite3';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   SyncService,
-  VAULT_SCHEMA_SQL,
+  CURRENT_VAULT_SCHEMA_SQL,
   VaultStore,
   addSyncSchema,
   betterSqliteDb,
@@ -20,7 +20,7 @@ const CHIP_QR = 'MT:Y.K9042C00KA0648G00';
 function openSyncedDb() {
   const sqlite = new Database(':memory:');
   sqlite.pragma('foreign_keys = ON');
-  sqlite.exec(VAULT_SCHEMA_SQL);
+  sqlite.exec(CURRENT_VAULT_SCHEMA_SQL);
   const db = betterSqliteDb(sqlite);
   seedDefaultCategories(db);
   sqlite.transaction(() => addSyncSchema(db, (s) => sqlite.exec(s)))();

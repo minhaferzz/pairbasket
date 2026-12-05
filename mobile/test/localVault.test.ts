@@ -33,7 +33,10 @@ describe('localDb', () => {
   it('migrates once, records the version and seeds the default categories', () => {
     const db = fakeExpoDb();
     const sql = prepareVaultDb(db);
-    expect(db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version).toBe(3);
+    expect(db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version).toBe(4);
+    // Version 4: a device's id in another system.
+    const columns = sql.all<{ name: string }>('PRAGMA table_info(devices)').map((c) => c.name);
+    expect(columns).toEqual(expect.arrayContaining(['external_source', 'external_id']));
     expect(sql.get<{ n: number }>('SELECT COUNT(*) AS n FROM categories')?.n).toBe(9);
     // Opening again changes nothing.
     migrate(db);

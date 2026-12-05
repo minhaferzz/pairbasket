@@ -121,6 +121,15 @@ export abstract class TrashAndMergeStore extends DeviceWriteStore {
           this.db.run('INSERT OR IGNORE INTO device_tags (device_id, tag_id) VALUES (?, ?)', target.id, t.id);
         }
       }
+      // An id from another system moves to the kept device, if it has none: the script that
+      // sent it then finds the kept device, not one in Trash. The others let go of theirs.
+      const external = target.externalId ? null : others.find((s) => s.externalId);
+      for (const s of others) {
+        if (s.externalId) {
+          this.db.run('UPDATE devices SET external_source = NULL, external_id = NULL WHERE id = ?', s.id);
+        }
+      }
+      if (external) this.claimExternalId(target.id, external.externalSource ?? '', external.externalId);
     });
     return this.getDevice(target.id)!;
   }

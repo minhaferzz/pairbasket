@@ -14,8 +14,18 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   - **Matter device lookup:** the switch for looking up a Matter device's maker and model, moved here from General.
   - **Home Assistant:** whether PairBasket can be shown on a dashboard (`FRAME_ANCESTORS`), and how to set it up. ([#30](https://github.com/minhaferzz/pairbasket/issues/30))
   - **Your own scripts:** how to send codes to PairBasket from a script, with copyable commands for your server.
-- **Docs:** [Importing from a script](IMPORT_FORMAT.md), describing the import file and the other ways in, with
-  examples.
+- **Import from a script:** `POST /api/v1/import/devices` takes a list of devices in a short form (only `codes` is
+  required; areas, categories and tags by name) and matches each to what's saved, so a script can send its whole
+  list every time. A script's `id` is kept as the device's id in that system, apart from PairBasket's own and per
+  `source`. `dryRun` reports what happens to each device, and `check` marks one PairBasket can't place rather than
+  guessing. `overwrite` only changes the fields sent. A device deleted in PairBasket stays in Trash unless the import
+  overwrites, so a script that sends its whole list doesn't undo deletes. `source` is matched in any case, and can also
+  be given on each device, so one list can combine systems. A list can be up to 32 MB.
+- A device's id from an import shows when editing it, on the web and the phone, and can be forgotten there.
+- The same list can be imported from a file in **Settings › Integrations › Your own scripts**, with the same
+  per-device preview as the Z-Wave JS UI import, and a **Default source** for ids whose device doesn't give one.
+- Devices carry `externalSource` and `externalId` in the API, backups and sync.
+- **Docs:** [Importing from a script](IMPORT_FORMAT.md) describes the three ways in, with examples.
 - **API:** `POST /api/v1/import/zwave-js-ui`, with `dryRun` reporting what happens to each entry; `frameAncestors`
   in `GET /api/v1/settings`.
 
@@ -23,6 +33,11 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
 
 - **Docker:** `latest` now updates only when a version is released, not on every change merged into `main`. Use
   the new `edge` tag to follow `main`.
+
+### Fixed
+
+- Restoring a backup with **Overwrite** no longer replaces a device that only shares an id with one in the file, when
+  none of their codes match. It's skipped, so its codes aren't lost.
 
 ## [1.0.0] - 2026-12-05
 

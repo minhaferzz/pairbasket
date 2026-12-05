@@ -3,6 +3,7 @@ import { Plus, Upload } from 'lucide-react';
 import { useId, useState } from 'react';
 import { AddScanModal } from './AddScanModal.js';
 import { duplicateNote } from './CodeCapture.js';
+import { Code } from './CodeBlock.js';
 import { CodeTile } from './CodeTile.js';
 import { Select } from './Select.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
@@ -50,6 +51,8 @@ export function EditDeviceModal({
   const [tags, setTags] = useState<string[]>(device.tags.map((t) => t.name));
   const [notes, setNotes] = useState(device.notes ?? '');
   const [error, setError] = useState<string | null>(null);
+  // Forgetting the device's id in another system waits for Save, like everything else here.
+  const [forgetExternalId, setForgetExternalId] = useState(false);
   const [stickerFile, setStickerFile] = useState<Blob | null>(null);
   // Codes: the saved ones still kept, plus new ones. Both apply only when Save is pressed.
   const [keptCodes, setKeptCodes] = useState<PairingCode[]>(device.codes);
@@ -92,6 +95,7 @@ export function EditDeviceModal({
           status,
           tagNames: tags,
           notes: notes || null,
+          ...(forgetExternalId ? { externalId: null } : {}),
           ...(codesChanged
             ? {
                 codes: [
@@ -284,6 +288,30 @@ export function EditDeviceModal({
                 />
               </label>
             </div>
+
+            {device.externalId && (
+              <div className="sm:col-span-2 space-y-1">
+                <p className="font-medium">Id from an import</p>
+                {forgetExternalId ? (
+                  <p className="text-muted">
+                    Forgotten when you press Save. An import finds this device by its codes from then on.{' '}
+                    <TextButton onClick={() => setForgetExternalId(false)}>Undo</TextButton>
+                  </p>
+                ) : (
+                  <p className="text-muted">
+                    <Code>{device.externalId}</Code>
+                    {device.externalSource ? (
+                      <>
+                        {' '}
+                        from <Code>{device.externalSource}</Code>
+                      </>
+                    ) : null}
+                    . Imports find this device by it.{' '}
+                    <TextButton onClick={() => setForgetExternalId(true)}>Forget</TextButton>
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-line">

@@ -3,9 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  ImportBundleSchema,
+  ScriptImportRequestSchema,
+  ScriptImportResultSchema,
   type BackupLogItem,
   type ImportSummary,
+  type ScriptImportResult,
   type ZWaveJsUiImportResult,
 } from '@pairbasket/shared';
 import { CATEGORIES, AREAS, makeDevice, makeMeta, makeTrashed, matterCode } from './fixtures.js';
@@ -30,6 +32,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       renameTag: vi.fn(),
       importBundle: vi.fn(),
       importZWaveJsUi: vi.fn(),
+      importDevices: vi.fn(),
       runBackupNow: vi.fn(),
       updateSettings: vi.fn(),
     },
@@ -746,12 +749,131 @@ describe('Settings · Mobile app', () => {
     expect(command).toContain(`curl -X POST "${window.location.origin}/api/v1/devices"`);
     expect(command).toContain('Authorization: Bearer <key>');
 
-    // The example file is one the import takes.
-    await user.click(screen.getByRole('button', { name: 'Copy example import file' }));
-    const bundle = ImportBundleSchema.parse(JSON.parse(writeText.mock.lastCall![0]));
-    expect(bundle).toMatchObject({
-      schemaVersion: 2,
-      devices: [{ codes: [{ protocol: 'matter' }, { protocol: 'homekit' }] }],
+    // The list example is one the script import takes, sent to the preview.
+    await user.click(screen.getByRole('button', { name: 'Copy command to preview a list of devices' }));
+    const list = writeText.mock.lastCall![0];
+    expect(list).toContain('/api/v1/import/devices?source=my-sheet&dryRun=true');
+    const devices = ScriptImportRequestSchema.parse(JSON.parse(/-d '([\s\S]*)'$/.exec(list)![1]!));
+    expect(devices).toMatchObject([{ id: 'pantry-light', area: 'Kitchen' }, { name: 'Desk lamp' }]);
+
+    // Its example response is one the server could send.
+    await user.click(screen.getByRole('button', { name: 'Copy example response' }));
+    const answer = ScriptImportResultSchema.parse(JSON.parse(writeText.mock.lastCall![0]));
+    expect(answer.entries.map((e) => e.outcome)).toEqual(['new', 'saved']);
+  });
+
+  describe('importing a list of devices', () => {
+    const devices = [
+      { id: 'pantry-light', codes: [{ payload: '1003-040-6858' }], name: 'Pantry light', area: 'Kitchen' },
+      { codes: [{ payload: '031-45-154', protocol: 'homekit' as const }], name: 'Bridge' },
+      { codes: [{ payload: '3497-011-2332' }], name: 'Desk lamp' },
+    ];
+    const counts = { new: 0, saved: 0, updated: 0, inTrash: 0, restored: 0, invalid: 0, repeat: 0, check: 0 };
+    const answer = (strategy: 'skip' | 'overwrite', saved: 'saved' | 'updated'): ScriptImportResult => ({
+      dryRun: true,
+      strategy,
+      source: '',
+      totalInFile: 3,
+      counts: { ...counts, new: 1, check: 1, [saved]: 1 },
+      areasCreated: 1,
+      categoriesCreated: 0,
+      entries: [
+        {
+          index: 0,
+          id: 'pantry-light',
+          source: 'homeassistant',
+          name: 'Pantry light',
+          outcome: 'new',
+          reason: null,
+          deviceId: null,
+        },
+        {
+          index: 1,
+          id: null,
+          source: '',
+          name: 'Bridge',
+          outcome: 'check',
+          reason: 'Several saved devices have this HomeKit code. Give the device an id to add it.',
+          deviceId: 'd1',
+        },
+        { index: 2, id: null, source: '', name: 'Desk lamp', outcome: saved, reason: null, deviceId: 'd2' },
+      ],
+    });
+
+    async function chooseList(user: ReturnType<typeof userEvent.setup>, contents: unknown, name = 'devices.json') {
+      await user.click(nav().getByRole('button', { name: /Integrations/ }));
+      await user.click(screen.getByRole('button', { name: /Your own scripts/ }));
+      const file = new File([JSON.stringify(contents)], name, { type: 'application/json' });
+      await user.upload(screen.getByLabelText('Choose a list of devices'), file);
+    }
+
+    it('previews each device in sections, and imports the ticked ones with the choice made', async () => {
+      vi.mocked(api.importDevices).mockImplementation(async (_devices, { dryRun, strategy }) =>
+        dryRun
+          ? answer(strategy, strategy === 'skip' ? 'saved' : 'updated')
+          : { ...answer(strategy, 'updated'), dryRun: false, counts: { ...counts, new: 1, updated: 1 } }
+      );
+      const { user } = renderSettings();
+      await chooseList(user, devices);
+
+      expect(await screen.findByText('Pantry light')).toBeTruthy();
+      expect(screen.getByText('Kitchen · id pantry-light from homeassistant')).toBeTruthy();
+      const titles = screen
+        .getAllByRole('region')
+        .map((r) => r.ariaLabel)
+        .filter((t) => ['New', 'Will be updated', 'Needs checking', 'Already saved'].includes(t ?? ''));
+      expect(titles).toEqual(['New', 'Needs checking', 'Already saved']);
+      // A device PairBasket can't place says why, and can't be ticked.
+      expect(screen.getByText(/Several saved devices have this HomeKit code/)).toBeTruthy();
+      expect((screen.getByRole('checkbox', { name: /Bridge/ }) as HTMLInputElement).disabled).toBe(true);
+
+      // Updating the devices already saved checks again, and makes them importable.
+      await user.click(screen.getByRole('radio', { name: 'Update them with the file’s details' }));
+      expect(await screen.findByRole('region', { name: 'Will be updated' })).toBeTruthy();
+      expect(screen.getByText(/Codes are added, never removed/)).toBeTruthy();
+      expect(vi.mocked(api.importDevices).mock.calls[1]![1]).toEqual({
+        dryRun: true,
+        strategy: 'overwrite',
+        source: '',
+      });
+
+      // The file has ids, so it can say which system they're from, as a script does in ?source=.
+      const sourceField = screen.getByLabelText('Default source (optional)');
+      await user.type(sourceField, 'Home Assistant');
+      expect(screen.getByText(/A source is up to 100 letters/)).toBeTruthy();
+      await user.keyboard('{Enter}');
+      expect(api.importDevices).toHaveBeenCalledTimes(2);
+      await user.clear(sourceField);
+      await user.type(sourceField, 'HomeAssistant{Enter}');
+      await waitFor(() => expect(api.importDevices).toHaveBeenCalledTimes(3));
+      expect(vi.mocked(api.importDevices).mock.calls[2]![1]).toEqual({
+        dryRun: true,
+        strategy: 'overwrite',
+        source: 'homeassistant',
+      });
+
+      await user.click(await screen.findByRole('button', { name: 'Import 2 devices' }));
+      expect(vi.mocked(api.importDevices).mock.calls[3]).toEqual([
+        [devices[0], devices[2]],
+        { dryRun: false, strategy: 'overwrite', source: 'homeassistant' },
+      ]);
+      expect(await screen.findByText('Imported: 1 device added, 1 updated, 1 new area.')).toBeTruthy();
+      expect(refreshed()).toEqual(['areas', 'backups', 'categories', 'devices', 'meta', 'tags', 'trash']);
+    });
+
+    it('asks for a default source only when a device with an id has none of its own', async () => {
+      vi.mocked(api.importDevices).mockResolvedValue(answer('skip', 'saved'));
+      const { user } = renderSettings();
+      await chooseList(user, [{ ...devices[0], source: 'homeassistant' }, devices[1], devices[2]]);
+      expect(await screen.findByText('Pantry light')).toBeTruthy();
+      expect(screen.queryByLabelText('Default source (optional)')).toBeNull();
+    });
+
+    it('says so when the file isn’t a list of devices', async () => {
+      const { user } = renderSettings();
+      await chooseList(user, [{ name: 'No codes' }], 'vault.json');
+      expect(await screen.findByText(/vault.json isn’t a list of devices/)).toBeTruthy();
+      expect(api.importDevices).not.toHaveBeenCalled();
     });
   });
 

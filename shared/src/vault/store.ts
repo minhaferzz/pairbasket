@@ -1,9 +1,9 @@
 import type { ImportSummary } from '../api.js';
 import { PairingCodeError, type ParsedPairingCode } from '../codes.js';
 import { ImportBundleSchema, upgradeExportBundle, type ExportBundle } from '../schemas.js';
-import { assertDistinct, matterIdentity, reparse, type CodeIdentity } from './codeRules.js';
+import { assertDistinct, matterIdentity, reparse, sameCode, type CodeIdentity } from './codeRules.js';
 import { type SqlValue } from './sql.js';
-import { TrashAndMergeStore } from './trashAndMerge.js';
+import { ScriptImportStore } from './scriptImport.js';
 import { type DeviceRow, DEVICE_COLUMNS, lower, groupBy } from './storeBase.js';
 import type { ImportOptions, ImportOutcome } from './storeTypes.js';
 import {
@@ -28,7 +28,7 @@ export * from './storeTypes.js';
  * Built in layers, one file per area: storeBase, lists, deviceReads, deviceWrites,
  * trashAndMerge, and here export and import.
  */
-export class VaultStore extends TrashAndMergeStore {
+export class VaultStore extends ScriptImportStore {
   // ---------------------------------------------------------------- export and import
 
   /** Every live device and list, in the portable `vault.json` format. */
@@ -80,6 +80,8 @@ export class VaultStore extends TrashAndMergeStore {
         tags: tagsByDevice.get(d.id) ?? [],
         createdAt: d.createdAt,
         updatedAt: d.updatedAt,
+        externalSource: d.externalId ? (d.externalSource ?? '') : null,
+        externalId: d.externalId,
       })),
     };
   }
@@ -162,6 +164,12 @@ export class VaultStore extends TrashAndMergeStore {
         }
         const identity = matterIdentity(codes);
         const existing = this.findImportMatch(item.id, codes);
+        // Matched by id alone, with none of the same codes: the wrong id (a line copied from
+        // another device), not this device. Taking the file's version would replace its codes.
+        if (existing?.by === 'id' && !this.sharesCode(existing.id, codes)) {
+          note('skipped');
+          continue;
+        }
         const values = {
           name: item.name ?? null,
           vendorId: item.vendorId ?? identity.vendorId,
@@ -221,6 +229,9 @@ export class VaultStore extends TrashAndMergeStore {
           );
           this.insertCodes(existing.id, codes, 0, now);
           this.setDeviceTags(existing.id, item.tags ?? []);
+          if (!this.getDevice(existing.id)?.externalId) {
+            this.claimExternalId(existing.id, item.externalSource ?? '', item.externalId);
+          }
         } else {
           note('added');
           if (options.dryRun) continue;
@@ -241,6 +252,7 @@ export class VaultStore extends TrashAndMergeStore {
           );
           this.insertCodes(id, codes, 0, now);
           this.setDeviceTags(id, item.tags ?? []);
+          this.claimExternalId(id, item.externalSource ?? '', item.externalId);
         }
       }
     };
@@ -347,12 +359,12 @@ export class VaultStore extends TrashAndMergeStore {
   protected findImportMatch(
     id: string,
     codes: ParsedPairingCode[]
-  ): { id: string; deletedAt: string | null } | undefined {
+  ): { id: string; deletedAt: string | null; by: 'id' | 'code' } | undefined {
     const byId = this.db.get<{ id: string; deletedAt: string | null }>(
       'SELECT id, deleted_at AS deletedAt FROM devices WHERE id = ?',
       id
     );
-    if (byId) return byId;
+    if (byId) return { ...byId, by: 'id' };
     for (const code of codes) {
       const byCode = this.db.get<{ id: string; deletedAt: string | null }>(
         `SELECT d.id, d.deleted_at AS deletedAt
@@ -365,8 +377,17 @@ export class VaultStore extends TrashAndMergeStore {
         code.qrPayload,
         code.manualCode
       );
-      if (byCode) return byCode;
+      if (byCode) return { ...byCode, by: 'code' };
     }
     return undefined;
+  }
+
+  /** Whether a saved device (live or in Trash) has any of these codes. */
+  private sharesCode(deviceId: string, codes: CodeIdentity[]): boolean {
+    const saved = this.db.all<CodeIdentity>(
+      'SELECT protocol, qr_payload AS qrPayload, manual_code AS manualCode FROM pairing_codes WHERE device_id = ?',
+      deviceId
+    );
+    return codes.some((c) => saved.some((s) => sameCode(s, c)));
   }
 }

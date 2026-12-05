@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import Database from 'better-sqlite3';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  VAULT_SCHEMA_SQL,
+  CURRENT_VAULT_SCHEMA_SQL,
   VaultStore,
   betterSqliteDb,
   encodeZWaveQr,
@@ -50,7 +50,7 @@ let store: VaultStore;
 beforeEach(() => {
   const sqlite = new Database(':memory:');
   sqlite.pragma('foreign_keys = ON');
-  sqlite.exec(VAULT_SCHEMA_SQL);
+  sqlite.exec(CURRENT_VAULT_SCHEMA_SQL);
   let clock = Date.parse('2026-12-01T00:00:00.000Z');
   store = new VaultStore(betterSqliteDb(sqlite), {
     newId: () => uuidv7((n) => new Uint8Array(crypto.randomBytes(n))),

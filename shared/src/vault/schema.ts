@@ -87,6 +87,28 @@ export const VAULT_SCHEMA_SQL = `
   );
 `;
 
+/**
+ * A device's id in another system: the \`id\` a script sends to \`POST /api/v1/import/devices\`,
+ * kept apart from PairBasket's own id, and the system it came from (\`source\`, '' for none).
+ * Added to an existing vault: version 8 on the server, 4 on the phone. The server also makes
+ * the pair unique (\`EXTERNAL_IDS_UNIQUE_SQL\`); the phone doesn't, since sync may briefly
+ * pass an id from one device to another, and the store checks before it sets one.
+ */
+export const EXTERNAL_IDS_SQL = `
+  ALTER TABLE devices ADD COLUMN external_source TEXT;
+  ALTER TABLE devices ADD COLUMN external_id TEXT;
+  CREATE INDEX IF NOT EXISTS idx_devices_external ON devices(external_source, external_id);
+`;
+
+export const EXTERNAL_IDS_UNIQUE_SQL = `
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_devices_external_unique
+    ON devices(external_source, external_id)
+    WHERE external_id IS NOT NULL;
+`;
+
+/** A whole new vault as it is now, for tests: the tables, then every change since. */
+export const CURRENT_VAULT_SCHEMA_SQL = VAULT_SCHEMA_SQL + EXTERNAL_IDS_SQL + EXTERNAL_IDS_UNIQUE_SQL;
+
 /** The categories a new vault starts with, on the server and the phone alike. */
 export const DEFAULT_CATEGORIES = [
   { id: 'cat_lighting', name: 'Lighting', icon: 'lightbulb', color: '#f59e0b' },

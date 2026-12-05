@@ -100,3 +100,63 @@ describe('Import from Z-Wave JS UI', () => {
     ]);
   });
 });
+
+describe('Import from a script', () => {
+  const LAMP = '3497-011-2332';
+  const PLUG = '1003-040-6858';
+
+  it('previews, imports, and finds the same devices on the next run by their ids', async () => {
+    const ctx = server();
+    const file = [
+      { id: 'light.pantry', codes: [{ payload: LAMP }], name: 'Pantry light', area: 'Kitchen', tags: ['Thread'] },
+      { id: 'switch.kettle', codes: [{ payload: PLUG }], category: 'Plugs' },
+      { codes: [{ payload: 'nope' }] },
+    ];
+
+    const preview = await call(ctx, 'POST', '/api/v1/import/devices?dryRun=true&source=homeassistant', file);
+    expect(preview.status).toBe(200);
+    expect(preview.body).toMatchObject({
+      dryRun: true,
+      source: 'homeassistant',
+      areasCreated: 1,
+      categoriesCreated: 0,
+    });
+    expect(preview.body.entries.map((e: any) => e.outcome)).toEqual(['new', 'new', 'invalid']);
+    expect((await call(ctx, 'GET', '/api/v1/devices')).body).toHaveLength(0);
+
+    const result = await call(ctx, 'POST', '/api/v1/import/devices?source=homeassistant', file);
+    expect(result.body.counts).toMatchObject({ new: 2, invalid: 1 });
+    const devices = (await call(ctx, 'GET', '/api/v1/devices')).body as any[];
+    const pantry = devices.find((d) => d.name === 'Pantry light');
+    expect(pantry).toMatchObject({ externalSource: 'homeassistant', externalId: 'light.pantry' });
+    expect(pantry.id).toBe(result.body.entries[0].deviceId);
+
+    // Overwrite writes only what's sent.
+    const again = await call(ctx, 'POST', '/api/v1/import/devices?source=homeassistant&strategy=overwrite', [
+      { id: 'light.pantry', codes: [{ payload: LAMP }], notes: 'Above the shelf' },
+    ]);
+    expect(again.body.entries[0]).toMatchObject({ outcome: 'updated', deviceId: pantry.id });
+    const updated = (await call(ctx, 'GET', `/api/v1/devices/${pantry.id}`)).body;
+    expect(updated).toMatchObject({ name: 'Pantry light', notes: 'Above the shelf' });
+  });
+
+  it('refuses a body that isn’t a list of devices, unknown fields, and a bad source', async () => {
+    const ctx = server();
+    expect((await call(ctx, 'POST', '/api/v1/import/devices', { devices: [] })).status).toBe(400);
+    expect(
+      (await call(ctx, 'POST', '/api/v1/import/devices', [{ codes: [{ payload: LAMP }], areaId: 'kitchen' }])).status
+    ).toBe(400);
+    expect((await call(ctx, 'POST', '/api/v1/import/devices?source=no%20spaces', [])).status).toBe(400);
+  });
+
+  it('keeps one device per id and source in the database itself', () => {
+    const ctx = server();
+    const { sqlite } = ctx.dbHandle;
+    const insert = sqlite.prepare(
+      `INSERT INTO devices (id, name, created_at, updated_at, external_source, external_id)
+       VALUES (?, NULL, '2026-12-01', '2026-12-01', 'homeassistant', 'light.pantry')`
+    );
+    insert.run('a');
+    expect(() => insert.run('b')).toThrow(/UNIQUE/);
+  });
+});

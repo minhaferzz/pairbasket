@@ -1,4 +1,4 @@
-import type { Area, Category, Device, ExportBundle, Tag, ZWaveJsUiEntry } from '@pairbasket/shared';
+import type { Area, Category, Device, ExportBundle, ScriptDevice, Tag, ZWaveJsUiEntry } from '@pairbasket/shared';
 import { MutationCache, QueryClient, queryOptions, useQuery, type QueryClient as Client } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { TagSuggestion } from '../components/TagInput.js';
@@ -104,6 +104,24 @@ export const useRestorePreview = (file: { id: number; bundle: ExportBundle } | n
     staleTime: Infinity,
     // While the other choice is being checked, the answer for this file stays on show (marked
     // as a placeholder), so the page doesn't jump; another file's answer never does.
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === file?.id ? previous : undefined),
+  });
+
+/**
+ * What importing a list of devices would do, device by device, for the choice made about devices
+ * already saved. While the other choice is checked, this file's answer stays on show as a placeholder.
+ */
+export const useDeviceListPreview = (
+  file: { id: number; devices: ScriptDevice[] } | null,
+  strategy: 'skip' | 'overwrite',
+  source: string
+) =>
+  useQuery({
+    queryKey: ['deviceListPreview', file?.id ?? null, strategy, source],
+    queryFn: ({ signal }) => api.importDevices(file!.devices, { dryRun: true, strategy, source }, signal),
+    enabled: file !== null,
+    staleTime: Infinity,
+    retry: false,
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === file?.id ? previous : undefined),
   });
 
