@@ -103,10 +103,15 @@ export const useRestoreBackup = () =>
     api.importBundle(bundle, { dryRun: false, strategy })
   );
 
+export const useImportZWaveJsUi = () =>
+  useSave('vault', (entries: Parameters<typeof api.importZWaveJsUi>[0]) =>
+    api.importZWaveJsUi(entries, { dryRun: false })
+  );
+
 // The server's settings and its phones: the answer is the new state, so it goes straight into
 // the cache instead of being read again.
 /**
- * Settings › General's lookup switch, and making or rotating the API key. A new key is in the
+ * Settings › Integrations › Matter device lookup's switch, and making or rotating the API key. A new key is in the
  * answer this once, for the page to show; it's kept out of the cache.
  */
 export function useUpdateSettings() {

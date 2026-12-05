@@ -54,9 +54,14 @@ export interface PurgedDevice {
   device: string | null;
 }
 
+/** What an import did, or would do, with one device in the file. */
+export type ImportOutcome = 'added' | 'updated' | 'skipped' | 'restored' | 'invalid';
+
 export interface ImportOptions {
   dryRun: boolean;
   strategy: 'skip' | 'overwrite';
+  /** Told what happens to each device in the file, by its place in `devices`. */
+  onDevice?: (index: number, outcome: ImportOutcome) => void;
 }
 
 export interface VaultStats {

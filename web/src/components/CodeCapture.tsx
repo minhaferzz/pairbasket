@@ -13,6 +13,7 @@ import { PROTOCOL_LABELS, manualCodeName } from '../lib/codes.js';
 import { cameraErrorMessage, createFrameReader, stopStream } from '../lib/cameraScan.js';
 import { decodeQrFromFile, warmUpDecoder } from '../lib/qrScanner.js';
 import { canSwitchToHttps, httpsScanUrl, urlHost, type ScanTarget } from '../lib/secureScan.js';
+import { FileDropZone } from './FileDropZone.js';
 import { Button, TextButton, buttonClass } from './Button.js';
 import { Segmented } from './Segmented.js';
 import { Field, TextInput } from './Field.js';
@@ -563,28 +564,12 @@ export function CodeCapture({
 
       {tab === 'photo' && (
         <div className="space-y-3">
-          <label
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              const file = e.dataTransfer.files?.[0];
-              if (file) void processFile(file);
-            }}
-            className="block rounded-xl border-2 border-dashed border-line-strong bg-field p-8 text-center space-y-2 cursor-pointer hover:border-brand-500 focus-ring-within">
-            <Upload className="w-7 h-7 mx-auto text-slate-400" />
-            <div className="text-xs font-semibold">Take or choose a photo of the sticker</div>
-            <div className="text-xs text-muted">You can also drop or paste one. The photo is read on this device.</div>
-            <input
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                if (file) void processFile(file);
-              }}
-            />
-          </label>
+          <FileDropZone
+            accept="image/*"
+            title="Take or choose a photo of the sticker"
+            hint="You can also drop or paste one. The photo is read on this device."
+            onFile={(file) => void processFile(file)}
+          />
           {onAttachImageChange && (
             <label className="flex items-center gap-2 text-xs cursor-pointer">
               <input

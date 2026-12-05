@@ -30,6 +30,8 @@ export const SettingsResponseSchema = z.object({
   dclLookupEnabled: z.boolean(),
   autoBackupCron: z.string(),
   autoBackupRetention: z.number().int(),
+  /** Sites allowed to show PairBasket in a frame, such as a Home Assistant dashboard (FRAME_ANCESTORS). */
+  frameAncestors: z.array(z.string()).default([]),
   hasApiKey: z.boolean(),
   apiKey: z.string().nullable().optional(),
 });

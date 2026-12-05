@@ -345,7 +345,8 @@ function AppContent() {
           theme={preference}
           onThemeChange={setPreference}
           section={settingsView.section}
-          onNavigate={(section) => navigateSettings({ section })}
+          page={settingsView.page ?? null}
+          onNavigate={(section, page) => navigateSettings(page ? { section, page } : { section })}
           onClose={() => navigateSettings(null)}
         />
       ) : printMode ? (

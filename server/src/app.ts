@@ -23,6 +23,7 @@ import { registerBackupRoutes } from './routes/backups.js';
 import type { RouteContext } from './routes/context.js';
 import { registerDeviceRoutes } from './routes/devices.js';
 import { registerImageRoutes } from './routes/images.js';
+import { registerIntegrationRoutes } from './routes/integrations.js';
 import { registerSettingsRoutes } from './routes/settings.js';
 import { registerSyncRoutes } from './routes/sync.js';
 import { registerSystemRoutes } from './routes/system.js';
@@ -166,6 +167,7 @@ export function createPairBasketServer(config: AppConfig): ServerContext {
   registerImageRoutes(app, ctx);
   registerTaxonomyRoutes(app, ctx);
   registerBackupRoutes(app, ctx);
+  registerIntegrationRoutes(app, ctx);
 
   // Serve built React SPA if present
   if (fs.existsSync(config.webDistDir)) {

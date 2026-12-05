@@ -10,6 +10,7 @@ const SETTINGS: SettingsResponse = {
   dclLookupEnabled: false,
   autoBackupCron: '0 3 * * *',
   autoBackupRetention: 7,
+  frameAncestors: [],
   hasApiKey: false,
 };
 

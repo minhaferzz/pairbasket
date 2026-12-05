@@ -49,6 +49,7 @@ PairBasket runs as a single Docker container (also available in the **Unraid App
 - **Multiple codes per device** — keep both Matter and HomeKit codes on one device, or **Merge** duplicates.
 - **Fast re-pairing** — view each code just like its sticker, copy the code or raw QR text (for `matter.js` or `chip-tool`), download a QR or printable replacement label, or use **Flip through** to re-pair a whole room.
 - **Easy to organize** — areas, categories, tags, instant search, missing-details filters, bulk edit, and a **Print sheet** backup of every code.
+- **Imports from Z-Wave JS UI** — bring in your SmartStart list (DSKs, names and locations) from its exported file, picking the entries you want.
 - **Safe by default** — deleted devices stay in Trash for 30 days with **Undo**, alongside scheduled snapshots, a live `vault.json` mirror, and JSON / ZIP / CSV exports.
 
 ---
@@ -193,6 +194,12 @@ PairBasket refuses to start against a database created by a newer version.
 
 </details>
 
+### Importing from other tools
+
+**Z-Wave JS UI.** To bring in the SmartStart list, open **SmartStart** in Z-Wave JS UI and use **Export** to save `provisioningEntries.json`. Then in PairBasket, go to **Settings → Integrations → Z-Wave JS UI**, drop that file in, tick the entries you want, and import them. Each entry becomes a device with its DSK as a Z-Wave code. Its name comes from the entry (or the product label), and its location becomes an area (matched by name, so an existing "Kitchen" is reused). If a DSK is already saved, whether scanned from the sticker or typed, that device is left as it is. If it's in Trash, it comes back. Z-Wave JS UI keeps only the DSK, not the QR text, so scanning the sticker later still matches the imported code. Devices added with only an S2 PIN aren't on the SmartStart list.
+
+**Scripts.** To bring codes in from your own scripts, see **[Importing from a script](IMPORT_FORMAT.md)**. It covers adding one device (`POST /api/v1/devices`), importing a list of Z-Wave DSKs (`POST /api/v1/import/zwave-js-ui`), and the full import file (`POST /api/v1/import`), with examples you can copy. The same guide is in the app under **Settings → Integrations → Your own scripts**, with your server's address already in the commands.
+
 ---
 
 ## Configuration
@@ -220,7 +227,7 @@ All settings are environment variables, and the defaults work for most setups. I
 | `TLS_SANS` | | Extra names for the generated certificate, e.g. `IP:192.168.1.50,DNS:tower.local` |
 | `TLS_CERT_PATH` / `TLS_KEY_PATH` | `/data/certs/cert.pem` / `key.pem` | Paths to your own TLS certificate and key |
 | `FRAME_ANCESTORS` | | Sites allowed to embed PairBasket in a frame (e.g. `http://homeassistant.local:8123`) |
-| `DCL_LOOKUP_ENABLED` | `true` | Look up Matter maker and model names from the public CSA DCL |
+| `DCL_LOOKUP_ENABLED` | `true` | Look up Matter maker and model names from the public CSA DCL (the default; once it's switched in **Settings → Integrations → Matter device lookup**, that choice wins) |
 | `AUTO_JSON_MIRROR` | `true` | Keep `/data/vault.json` updated after every change |
 | `AUTO_BACKUP_CRON` | `0 3 * * *` | Cron schedule for automatic snapshots |
 | `AUTO_BACKUP_RETENTION` | `14` | Number of snapshots to keep (scheduled and manual; pre-upgrade copies aren't counted) |

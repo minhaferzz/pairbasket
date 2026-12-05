@@ -1,0 +1,58 @@
+import { Chip } from '../Chip.js';
+import { cardClass } from '../Card.js';
+import { NavRow } from '../NavRow.js';
+import { cx } from '../../lib/cx.js';
+import { useServerSettings } from '../../lib/queries.js';
+import { INTEGRATIONS, type IntegrationKey } from './integrations/catalog.js';
+import { HomeAssistantPage } from './integrations/HomeAssistantPage.js';
+import { MatterLookupPage } from './integrations/MatterLookupPage.js';
+import { ScriptsPage } from './integrations/ScriptsPage.js';
+import { ZWaveJsUiPage } from './integrations/ZWaveJsUiPage.js';
+import type { Banner } from './useBanner.js';
+
+interface IntegrationsSectionProps {
+  banner: Banner;
+  /** The integration on show, or null for the list. */
+  page: IntegrationKey | null;
+  /** Opens an integration's page. */
+  onOpen: (page: IntegrationKey) => void;
+}
+
+/**
+ * Settings › Integrations: a list of the other smart-home tools PairBasket works with, each
+ * opening a page of its own, so working in one never crowds the others.
+ */
+export function IntegrationsSection({ banner, page, onOpen }: IntegrationsSectionProps) {
+  const { data: settings = null } = useServerSettings();
+
+  if (page === 'zwave-js-ui') return <ZWaveJsUiPage banner={banner} />;
+  if (page === 'matter-lookup') return <MatterLookupPage banner={banner} />;
+  if (page === 'home-assistant') return <HomeAssistantPage />;
+  if (page === 'scripts') return <ScriptsPage />;
+
+  /** On or Off for an integration that's set on the server; nothing for one that's just a tool. */
+  const status = (key: IntegrationKey): boolean | null => {
+    if (!settings) return null;
+    if (key === 'matter-lookup') return settings.dclLookupEnabled;
+    if (key === 'home-assistant') return (settings.frameAncestors ?? []).length > 0;
+    return null;
+  };
+
+  return (
+    <ul className={cx(cardClass, 'divide-y divide-line overflow-hidden')}>
+      {INTEGRATIONS.map((i) => {
+        const on = status(i.key);
+        return (
+          <NavRow
+            key={i.key}
+            icon={i.icon}
+            title={i.label}
+            description={i.summary}
+            trailing={on === null ? null : <Chip tone={on ? 'brand' : 'neutral'}>{on ? 'On' : 'Off'}</Chip>}
+            onClick={() => onOpen(i.key)}
+          />
+        );
+      })}
+    </ul>
+  );
+}
