@@ -82,6 +82,17 @@ describe('FlipThrough', () => {
     }
   });
 
+  it('moves focus to Close when Next turns disabled on the last card', async () => {
+    const { user } = setup();
+    await user.keyboard('{ArrowRight}');
+    const next = screen.getAllByRole('button', { name: 'Next code' })[0]!;
+    next.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByText('3 of 3')).toBeTruthy();
+    expect((next as HTMLButtonElement).disabled).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
+  });
+
   it('gives focus back to what opened it', () => {
     const opener = document.createElement('button');
     document.body.appendChild(opener);

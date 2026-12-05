@@ -85,6 +85,17 @@ export function FlipThrough({ devices, protocols, scope, onClose }: FlipThroughP
     return () => opener?.focus({ preventScroll: true });
   }, [opener]);
 
+  // Reaching the first or last card disables Previous or Next, and the browser drops focus
+  // from a disabled button to the page (a moment later, in Chrome): move it to Close instead.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const active = document.activeElement;
+    if (!dialog) return;
+    if (!dialog.contains(active) || (active instanceof HTMLButtonElement && active.disabled)) {
+      closeRef.current?.focus();
+    }
+  }, [index]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Tab') {
