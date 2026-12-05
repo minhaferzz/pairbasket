@@ -10,7 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CodeLabel, zwavePin } from '@/components/CodeLabel';
 import { readable } from '@/components/Layout';
 import { Chip } from '@/components/ui';
-import { type Colors, palettes } from '@/theme';
+import { type Colors, DarkTheme, palettes } from '@/theme';
 import { useVault } from '@/vault';
 
 const colors = palettes.dark;
@@ -84,92 +84,99 @@ export default function FlipScreen() {
   const maker = step ? [step.device.manufacturer, step.device.model].filter(Boolean).join(' · ') : '';
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.top}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.count} accessibilityLiveRegion="polite">
-            {steps.length ? `${index + 1} of ${steps.length}` : 'No codes'}
-            {paired.size ? <Text style={{ color: colors.green }}> · {paired.size} paired</Text> : null}
-          </Text>
-          <Text style={styles.scope} numberOfLines={1}>
-            {scope || 'All devices'}
-          </Text>
+    <DarkTheme>
+      <SafeAreaView style={styles.screen}>
+        <View style={styles.top}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.count} accessibilityLiveRegion="polite">
+              {steps.length ? `${index + 1} of ${steps.length}` : 'No codes'}
+              {paired.size ? <Text style={{ color: colors.green }}> · {paired.size} paired</Text> : null}
+            </Text>
+            <Text style={styles.scope} numberOfLines={1}>
+              {scope || 'All devices'}
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            onPress={() => router.back()}
+            style={styles.close}>
+            <Text style={styles.closeText}>✕</Text>
+          </Pressable>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          onPress={() => router.back()}
-          style={styles.close}>
-          <Text style={styles.closeText}>✕</Text>
-        </Pressable>
-      </View>
-      {steps.length > 1 ? (
-        <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {steps.map((s, i) => (
-            <View
-              key={s.key}
-              style={[
-                styles.segment,
-                { backgroundColor: paired.has(s.key) ? colors.green : i === index ? colors.accentText : colors.border },
-              ]}
-            />
-          ))}
-        </View>
-      ) : null}
+        {steps.length > 1 ? (
+          <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {steps.map((s, i) => (
+              <View
+                key={s.key}
+                style={[
+                  styles.segment,
+                  {
+                    backgroundColor: paired.has(s.key) ? colors.green : i === index ? colors.accentText : colors.border,
+                  },
+                ]}
+              />
+            ))}
+          </View>
+        ) : null}
 
-      <View style={styles.middle} onTouchStart={(e) => (touchX.current = e.nativeEvent.pageX)} onTouchEnd={onTouchEnd}>
-        {step ? (
-          <>
-            <CodeLabel key={step.key} code={step.code} size="lg" />
-            <View style={{ alignItems: 'center', gap: 6 }}>
-              <Text style={styles.title}>{title}</Text>
-              <View style={{ flexDirection: 'row', gap: 6 }}>
-                {area ? <Chip label={area.name} tone="area" /> : null}
-                <Chip label={PROTOCOL_LABELS[step.code.protocol]} />
+        <View
+          style={styles.middle}
+          onTouchStart={(e) => (touchX.current = e.nativeEvent.pageX)}
+          onTouchEnd={onTouchEnd}>
+          {step ? (
+            <>
+              <CodeLabel key={step.key} code={step.code} size="lg" />
+              <View style={{ alignItems: 'center', gap: 6 }}>
+                <Text style={styles.title}>{title}</Text>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  {area ? <Chip label={area.name} tone="area" /> : null}
+                  <Chip label={PROTOCOL_LABELS[step.code.protocol]} />
+                </View>
+                {maker ? <Text style={styles.maker}>{maker}</Text> : null}
               </View>
-              {maker ? <Text style={styles.maker}>{maker}</Text> : null}
-            </View>
-            <Pressable accessibilityRole="button" onPress={() => void copy()} style={styles.copy}>
-              <Text style={styles.copyText}>
-                {copied ? 'Copied' : step.code.protocol === 'zwave' ? 'Copy PIN' : 'Copy code'}
+              <Pressable accessibilityRole="button" onPress={() => void copy()} style={styles.copy}>
+                <Text style={styles.copyText}>
+                  {copied ? 'Copied' : step.code.protocol === 'zwave' ? 'Copy PIN' : 'Copy code'}
+                </Text>
+              </Pressable>
+            </>
+          ) : (
+            <Text style={styles.maker}>No codes match the current filter.</Text>
+          )}
+        </View>
+
+        {step ? (
+          <View style={styles.bar}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Previous code"
+              disabled={index === 0}
+              onPress={() => go(-1)}
+              style={[styles.arrow, index === 0 && { opacity: 0.35 }]}>
+              <Text style={styles.arrowText}>‹</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: isPaired }}
+              onPress={togglePaired}
+              style={[styles.mark, isPaired && styles.markOn]}>
+              <Text style={[styles.markText, isPaired && { color: colors.green }]}>
+                {isPaired ? '✓ Paired' : 'Mark paired'}
               </Text>
             </Pressable>
-          </>
-        ) : (
-          <Text style={styles.maker}>No codes match the current filter.</Text>
-        )}
-      </View>
-
-      {step ? (
-        <View style={styles.bar}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Previous code"
-            disabled={index === 0}
-            onPress={() => go(-1)}
-            style={[styles.arrow, index === 0 && { opacity: 0.35 }]}>
-            <Text style={styles.arrowText}>‹</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: isPaired }}
-            onPress={togglePaired}
-            style={[styles.mark, isPaired && styles.markOn]}>
-            <Text style={[styles.markText, isPaired && { color: colors.green }]}>
-              {isPaired ? '✓ Paired' : 'Mark paired'}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Next code"
-            disabled={index >= steps.length - 1}
-            onPress={() => go(1)}
-            style={[styles.arrow, styles.next, index >= steps.length - 1 && { opacity: 0.35 }]}>
-            <Text style={[styles.arrowText, { color: '#fff' }]}>›</Text>
-          </Pressable>
-        </View>
-      ) : null}
-    </SafeAreaView>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Next code"
+              disabled={index >= steps.length - 1}
+              onPress={() => go(1)}
+              style={[styles.arrow, styles.next, index >= steps.length - 1 && { opacity: 0.35 }]}>
+              <Text style={[styles.arrowText, { color: '#fff' }]}>›</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </SafeAreaView>
+    </DarkTheme>
   );
 }
 

@@ -204,6 +204,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
+/**
+ * For a screen that is dark in either theme (Flip through): the components inside it, such as
+ * chips, take the dark palette too, rather than dark text on its black background.
+ */
+export function DarkTheme({ children }: { children: ReactNode }) {
+  const outer = useTheme();
+  const value = useMemo<ThemeValue>(
+    () => ({ ...outer, scheme: 'dark', colors: palettes.dark, badges: badges.dark }),
+    [outer]
+  );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
 export function useTheme(): ThemeValue {
   const value = useContext(ThemeContext);
   if (!value) throw new Error('useTheme must be used inside ThemeProvider');
