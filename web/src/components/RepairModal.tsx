@@ -15,7 +15,7 @@ import { DeviceLinks } from './DeviceLinks.js';
 
 const hex4 = (n: number) => `0x${n.toString(16).toUpperCase().padStart(4, '0')}`;
 
-/** A titled box in the details, under the code: Location & Reset Notes, Linked to. */
+/** A titled box in the details, under the code: Location & Reset Notes. */
 function DetailBox({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
@@ -298,11 +298,7 @@ export function RepairModal({ device, area, category, onClose, onEdit, onDelete 
       )}
 
       {/* Its ids in other systems, such as its Home Assistant device. */}
-      {device.external.length > 0 && (
-        <DetailBox title="Linked to">
-          <DeviceLinks links={device.external} />
-        </DetailBox>
-      )}
+      {device.external.length > 0 && <DeviceLinks links={device.external} />}
 
       {/* Attached Sticker Photo */}
       {device.stickerImagePath && (

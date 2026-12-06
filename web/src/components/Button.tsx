@@ -12,7 +12,7 @@ import { cx } from '../lib/cx.js';
 /** A link within text: the About links, the API docs. */
 export const linkClass = 'underline hover:text-brand-600 dark:hover:text-brand-400';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'danger-soft' | 'dashed';
+export type ButtonVariant = 'primary' | 'secondary' | 'brand-soft' | 'danger' | 'danger-soft' | 'dashed';
 /** sm in toolbars and lists, md in dialogs and forms, lg for a full-width call to action. */
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
@@ -20,6 +20,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-brand-600 text-white hover:bg-brand-700',
   // Raised, with a stronger border: it stands out on a card, a dialog or a panel alike.
   secondary: 'border border-line-strong bg-raised text-control hover:bg-raised-hover',
+  // Green, but quieter than primary: a side action on a card, such as Open in Home Assistant.
+  'brand-soft': 'border border-brand-600/40 bg-brand-600/10 text-brand-700 hover:bg-brand-600/20 dark:text-brand-400',
   danger: 'bg-red-600 text-white hover:bg-red-700',
   'danger-soft': 'bg-red-600/10 text-red-600 hover:bg-red-600/20 dark:text-red-400',
   dashed: 'border border-dashed border-line-strong text-control hover:border-brand-500',
