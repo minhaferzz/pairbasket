@@ -203,7 +203,9 @@ const repoLicenses = new Map();
 /** A GitHub repository's license text, from its default branch; one request per repository. */
 async function githubLicense(repo) {
   if (!repoLicenses.has(repo)) {
-    const res = await fetch(`https://api.github.com/repos/${repo}/license`, {
+    // `owner/repo@ref` reads the license at that tag, for a library whose license has changed since.
+    const [name, ref] = repo.split('@');
+    const res = await fetch(`https://api.github.com/repos/${name}/license${ref ? `?ref=${ref}` : ''}`, {
       headers: {
         Accept: 'application/vnd.github.raw+json',
         ...(githubToken ? { Authorization: `Bearer ${githubToken}` } : {}),
@@ -214,8 +216,14 @@ async function githubLicense(repo) {
   return repoLicenses.get(repo);
 }
 
-/** Libraries whose POM points at a website rather than their GitHub repository. */
-const REPOS = { 'org.brotli:dec': 'google/brotli' };
+/**
+ * Libraries whose POM points at a website rather than their GitHub repository. Reactive Streams
+ * 1.0.3 (from react-native-ble-plx, through RxJava) is CC0; the project moved to MIT-0 later.
+ */
+const REPOS = {
+  'org.brotli:dec': 'google/brotli',
+  'org.reactivestreams:reactive-streams': 'reactive-streams/reactive-streams-jvm@v1.0.3',
+};
 
 /** owner/repo from a GitHub URL, or null. */
 function githubRepo(...urls) {

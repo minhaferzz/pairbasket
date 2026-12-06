@@ -46,6 +46,7 @@ PairBasket runs as a single Docker container (also available in the **Unraid App
   - **HomeKit:** `X-HM://` QR codes and 8-digit setup codes.
   - **Z-Wave:** SmartStart QR codes and 40-digit DSKs.
 - **Batch scanning** — unboxing a pile of devices? Scan several stickers in a row into an area and name them later.
+- **Find this device** — in the phone app, put a Matter device in pairing mode and hold your phone near it: PairBasket hears its Bluetooth signal and shows its saved code, even when the sticker is gone and you have a dozen alike. Nothing secret is sent over the air; the device only says its maker, model and a short id that's also in its QR code.
 - **Multiple codes per device** — keep both Matter and HomeKit codes on one device, or **Merge** duplicates.
 - **Fast re-pairing** — view each code just like its sticker, copy the code or raw QR text (for `matter.js` or `chip-tool`), download a QR or printable replacement label, or use **Flip through** to re-pair a whole room.
 - **Easy to organize** — areas, categories, tags, instant search, missing-details filters, bulk edit, and a **Print sheet** backup of every code.

@@ -22,9 +22,12 @@ export function Scanner({
   overlay,
   overlayHeight = 0,
   paused,
+  problem,
 }: {
   onCode: (data: string) => Promise<void> | void;
   hint: string;
+  /** What was wrong with the last code read: shown in place of the hint, with the frame in amber. */
+  problem?: string | null;
   /**
    * Shown over the bottom of the camera, such as the found-code sheet. It's laid out in a box
    * as tall as the camera and at most `PANEL_WIDTH` (plus margins) wide, centred: on a tablet
@@ -40,9 +43,12 @@ export function Scanner({
   const [closeUp, setCloseUp] = useState(false);
   const [hasUltraWide, setHasUltraWide] = useState(false);
   const [found, setFound] = useState(false);
-  // The frame shrinks when the space above the overlay is short, and the hint goes first.
+  // The frame shrinks when the space above the overlay is short, and the hint goes first. A
+  // problem always shows, so the frame also leaves room for it (its height, plus the gap).
   const [room, setRoom] = useState(0);
-  const frameSize = room ? Math.max(120, Math.min(230, room - 40)) : 230;
+  const [problemHeight, setProblemHeight] = useState(0);
+  const reserve = problem ? Math.max(40, problemHeight + 16 + 16) : 40;
+  const frameSize = room ? Math.max(120, Math.min(230, room - reserve)) : 230;
   const showHint = !room || room - frameSize >= 64;
   // The camera's own width, not the window's: in an iPad form sheet the two differ.
   const [width, setWidth] = useState(0);
@@ -103,8 +109,24 @@ export function Scanner({
         pointerEvents="none"
         style={[styles.frameWrap, { bottom: overlayHeight }]}
         onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
-        <View style={[styles.frame, { width: frameSize, height: frameSize }, found && { borderColor: colors.green }]} />
-        {showHint ? <Text style={styles.hint}>{hint}</Text> : null}
+        <View
+          style={[
+            styles.frame,
+            { width: frameSize, height: frameSize },
+            problem ? styles.frameProblem : found && { borderColor: colors.green },
+          ]}
+        />
+        {problem ? (
+          // Shown even when the hint wouldn't fit: the frame shrinks to make room for it.
+          <Text
+            style={styles.problem}
+            accessibilityLiveRegion="polite"
+            onLayout={(e) => setProblemHeight(e.nativeEvent.layout.height)}>
+            {problem}
+          </Text>
+        ) : showHint ? (
+          <Text style={styles.hint}>{hint}</Text>
+        ) : null}
       </View>
       <View style={styles.controls}>
         {Platform.OS === 'ios' && hasUltraWide ? (
@@ -152,6 +174,7 @@ const makeStyles = (colors: Colors) =>
       gap: 16,
     },
     frame: { borderRadius: 24, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)' },
+    frameProblem: { borderColor: colors.amber },
     hint: {
       color: '#e2e8f0',
       fontSize: 15,
@@ -159,6 +182,20 @@ const makeStyles = (colors: Colors) =>
       paddingHorizontal: 12,
       paddingVertical: 6,
       borderRadius: 999,
+      overflow: 'hidden',
+    },
+    problem: {
+      maxWidth: '88%',
+      color: colors.amber,
+      fontSize: 15,
+      lineHeight: 20,
+      textAlign: 'center',
+      backgroundColor: 'rgba(40,28,8,0.85)',
+      borderWidth: 1,
+      borderColor: 'rgba(251,191,36,0.45)',
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 16,
       overflow: 'hidden',
     },
     controls: { position: 'absolute', top: 16, right: 16, flexDirection: 'row', gap: 8 },

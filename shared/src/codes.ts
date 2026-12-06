@@ -11,6 +11,10 @@ import { ZWaveParseError, looksLikeZWaveQr, parseZWaveDsk, parseZWaveQr } from '
  * 8 digits is HomeKit, 11 or 21 is Matter, 40 is a Z-Wave DSK.
  */
 
+/** The message for input that's none of the code types, so a screen can show a shorter form of it. */
+export const NOT_A_PAIRING_CODE =
+  'Not a pairing code PairBasket knows. Matter codes are 11 or 21 digits, HomeKit codes 8, and a Z-Wave DSK 40.';
+
 export class PairingCodeError extends Error {
   constructor(
     message: string,
@@ -191,9 +195,7 @@ export function parsePairingInput(raw: string, protocol?: Protocol | null): Pars
         throw new PairingCodeError((err as Error).message, 'zwave');
       }
     }
-    throw new PairingCodeError(
-      'Not a pairing code PairBasket knows. Matter codes are 11 or 21 digits, HomeKit codes 8, and a Z-Wave DSK 40.'
-    );
+    throw new PairingCodeError(NOT_A_PAIRING_CODE);
   }
   try {
     return parseAs(chosen, trimmed);
