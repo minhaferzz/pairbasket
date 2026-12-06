@@ -37,7 +37,8 @@ export function DeviceLinks({ links }: { links: readonly ExternalRef[] }) {
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{name}</p>
                 <p className="flex items-center gap-1 text-xs text-muted">
-                  <span className="min-w-0 break-all">
+                  {/* On one line: an id too long for the card ends in "…", whole on hover and when copied. */}
+                  <span className="min-w-0 truncate" title={id}>
                     <Code>{id}</Code>
                   </span>
                   <CopyButton iconOnly label={`${name} id`} value={id} />

@@ -92,6 +92,8 @@ describe('RepairModal links to other systems', () => {
     expect(within(box).getByText('desk-lamp')).toBeTruthy();
     // The whole id, not cut short, with a button to copy it.
     expect(within(box).getByText('a'.repeat(32))).toBeTruthy();
+    // On one line, ending in "…" only when it's too long for the card, and whole on hover.
+    expect(within(box).getByTitle('a'.repeat(32)).className).toMatch(/\btruncate\b/);
     expect(within(box).getByRole('button', { name: 'Copy home assistant id' })).toBeTruthy();
     expect(within(box).getByRole('link', { name: 'Open in Home Assistant' }).getAttribute('href')).toBe(
       `http://ha.local:8123/config/devices/device/${'a'.repeat(32)}`
