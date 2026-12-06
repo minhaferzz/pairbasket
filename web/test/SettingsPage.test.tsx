@@ -40,6 +40,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       testHomeAssistant: vi.fn(),
       listHomeAssistantDevices: vi.fn(),
       linkHomeAssistantDevices: vi.fn(),
+      updateDevice: vi.fn(),
       ignoreHomeAssistantDevices: vi.fn(),
     },
   };
@@ -872,7 +873,14 @@ describe('Settings · Mobile app', () => {
       { deviceId: 'lock', haDeviceId: ids.lock },
       { deviceId: 'lamp', haDeviceId: ids.lamp },
     ]);
-    expect(await screen.findByText('Linked 2 devices to Home Assistant.')).toBeTruthy();
+    // Their blanks are filled from Home Assistant as they're linked.
+    expect(
+      await screen.findByText('Linked 2 devices to Home Assistant. Filled in blanks on 2 devices from Home Assistant.')
+    ).toBeTruthy();
+    expect(vi.mocked(api.updateDevice).mock.calls).toEqual([
+      ['lock', { manufacturer: 'Yale' }],
+      ['lamp', { manufacturer: 'Signify', model: 'LLC020' }],
+    ]);
     // With nothing left to link, it opens on Linked and offers only Done.
     expect(await screen.findByRole('tabpanel', { name: 'Linked' })).toBeTruthy();
     expect(screen.getByText(/Every device here is linked/)).toBeTruthy();
@@ -1090,7 +1098,13 @@ describe('Settings · Mobile app', () => {
     const picker = screen.getByRole('dialog', { name: 'Choose the device here' });
     await user.click(within(within(picker).getByRole('listbox')).getByRole('option', { name: /^Kettle/ }));
     expect(api.linkHomeAssistantDevices).toHaveBeenCalledWith([{ deviceId: 'kettle', haDeviceId: plugId }]);
-    expect(await screen.findByText('Kettle is linked to Home Assistant’s Kettle plug.')).toBeTruthy();
+    // Its empty maker and model are filled from the Home Assistant device as it's linked.
+    expect(
+      await screen.findByText(
+        'Kettle is linked to Home Assistant’s Kettle plug. Filled in blanks on 1 device from Home Assistant.'
+      )
+    ).toBeTruthy();
+    expect(api.updateDevice).toHaveBeenCalledWith('kettle', { manufacturer: 'Eve', model: 'Energy' });
   });
 
   it('shows how to send codes from a script, for this server, with examples that import as written', async () => {

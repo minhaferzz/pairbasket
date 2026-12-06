@@ -36,6 +36,17 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   already saved, or **Ignored**: set aside so it isn't suggested or counted, listed under **Show ignored**, and kept
   on the server and in backups. A device's Edit dialog uses the same search. Home Assistant is only asked when you
   match or pick: there's no connection kept open. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
+- **Fill blanks from Home Assistant:** a linked device's empty manufacturer, model, serial number and area can be
+  filled in from its Home Assistant device, in the web app while connected. Only empty fields are filled: nothing
+  with a value is changed. The area is matched to one in PairBasket by name; one PairBasket doesn't have is only
+  added when you say so. In a device's Edit dialog, **Fill blanks from Home Assistant** shows what each field would
+  get, and **Fill** puts it in the form, saved with **Save**. **Settings › Integrations › Home Assistant › Fill
+  blanks** lists every linked device with blanks to fill and what it would get, to tick and fill together.
+  **Match devices** fills them as it links, with **Fill blanks from Home Assistant** (on unless you untick it); an
+  area PairBasket doesn't have is left for **Fill blanks**, which asks.
+- **Links in a device's details:** under **Linked to**, a card for each system the device is linked to, Home
+  Assistant first, with its whole id there and a button to copy it. Home Assistant's card has **Open** to go to the
+  device's page there, once Home Assistant's address is saved.
 - **API:** `external` in `PATCH /api/v1/devices/{id}` is a list of changes to a device's ids in other systems, one per
   system: `{ source, id }` sets its id from that system, `{ source, id: null }` forgets it, and ids from systems not
   listed stay. An id another device has from that system is refused with `409 EXTERNAL_ID_TAKEN`.

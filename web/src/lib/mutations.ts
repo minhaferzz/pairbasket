@@ -53,6 +53,26 @@ export const useUpdateDevice = () =>
       if (sticker) await uploadSticker(id, sticker);
     }
   );
+/**
+ * Fills devices' blanks from their Home Assistant devices (see `homeAssistantFill`): each device's
+ * changes, one after another, and the device list read once at the end. Answers with how many
+ * were saved; when one fails, the ones before it stay saved and the error says how many.
+ */
+export const useFillFromHomeAssistant = () =>
+  useSave('devices', async (fills: { id: string; changes: DeviceChanges }[]) => {
+    let saved = 0;
+    for (const { id, changes } of fills) {
+      try {
+        await api.updateDevice(id, changes);
+      } catch (err) {
+        if (!saved) throw err;
+        const reason = err instanceof Error && err.message ? ` ${err.message}` : '';
+        throw new Error(`Filled in ${saved} of ${fills.length} devices, then one couldn’t be saved.${reason}`);
+      }
+      saved++;
+    }
+    return saved;
+  });
 export const useBulkUpdateDevices = () => useSave('devices', api.bulkUpdateDevices);
 
 // Into and out of Trash

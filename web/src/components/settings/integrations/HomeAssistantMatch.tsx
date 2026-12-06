@@ -1,4 +1,5 @@
 import {
+  homeAssistantFill,
   HOME_ASSISTANT_SOURCE,
   deviceTitle,
   externalIdFor,
@@ -11,7 +12,7 @@ import {
   type HomeAssistantDevice,
 } from '@pairbasket/shared';
 import { Check, Ellipsis, Link2, Plus, RefreshCw, Undo2 } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   MATCH_REASONS,
   deviceDetails,
@@ -20,7 +21,12 @@ import {
   haPage,
   homeAssistantItems,
 } from '../../../lib/homeAssistantItems.js';
-import { useIgnoreHomeAssistant, useLinkHomeAssistant, useUpdateDevice } from '../../../lib/mutations.js';
+import {
+  useFillFromHomeAssistant,
+  useIgnoreHomeAssistant,
+  useLinkHomeAssistant,
+  useUpdateDevice,
+} from '../../../lib/mutations.js';
 import {
   useAreaList,
   useDeviceList,
@@ -32,7 +38,6 @@ import { cx } from '../../../lib/cx.js';
 import { ActionMenu, type ActionMenuItem } from '../../ActionMenu.js';
 import { AddScanModal } from '../../AddScanModal.js';
 import { Button, iconButtonClass, TextButton, textButtonClass } from '../../Button.js';
-import { panelClass } from '../../Card.js';
 import { Checkbox, CheckboxLabel } from '../../Checkbox.js';
 import { Chip } from '../../Chip.js';
 import { TextInput } from '../../Field.js';
@@ -40,7 +45,7 @@ import { FindPicker } from '../../FindPicker.js';
 import { Notice } from '../../Notice.js';
 import { Segmented } from '../../Segmented.js';
 import { SettingsGroup } from '../SettingsGroup.js';
-import { MatchHeader, MatchRow, MatchTarget } from './MatchRow.js';
+import { MatchHeader, MatchRow, MatchTarget, RowText, TabList, listRowClass, stickyFooterClass } from './MatchRow.js';
 import { MatchSummary } from './MatchSummary.js';
 import type { Banner } from '../useBanner.js';
 
@@ -58,35 +63,6 @@ const readOldHidden = (): string[] => {
     return [];
   }
 };
-
-/** A tab's label: its name and how many it holds. */
-/** A list in a tab, or what's said when it's empty. */
-function TabList({ empty, header, children }: { empty: string; header?: ReactNode; children: ReactNode[] }) {
-  if (children.length === 0) return <p className="px-1 py-3 text-muted">{empty}</p>;
-  return (
-    <ul className={cx(panelClass, '@container max-h-128 overflow-y-auto divide-y divide-line')}>
-      {header}
-      {children}
-    </ul>
-  );
-}
-
-/** A row's name, a word on it, and the line under it. */
-function RowText({ name, chips, details }: { name: string; chips?: ReactNode; details: string }) {
-  return (
-    <span className="block min-w-0">
-      <span className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium">{name || 'Unnamed device'}</span>
-        {chips}
-      </span>
-      {details && (
-        <span className="block truncate text-muted" title={details}>
-          {details}
-        </span>
-      )}
-    </span>
-  );
-}
 
 /** A Home Assistant device on the right of a MatchRow, with why it's suggested. */
 /**
@@ -154,7 +130,7 @@ function MissingRow({
         ]),
   ];
   return (
-    <li className="flex items-center gap-3 px-4 py-2.5">
+    <li className={listRowClass}>
       <span className="min-w-0 flex-1">
         <RowText name={ha.name} details={haDetails(ha)} />
       </span>
@@ -257,6 +233,9 @@ type Picking =
 
 function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchListProps) {
   const link = useLinkHomeAssistant();
+  const fillBlanksNow = useFillFromHomeAssistant();
+  // Fill blanks as devices are linked: only empty fields, so it's on unless turned off.
+  const [fillBlanks, setFillBlanks] = useState(true);
   const update = useUpdateDevice();
   const meta = useMeta().data;
   const httpsPort = meta?.httpsEnabled ? meta.publicHttpsPort : null;
@@ -373,17 +352,46 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /**
+   * With Fill blanks ticked, fills the empty manufacturer, model, serial number and area of
+   * devices just linked from their Home Assistant devices. Says what it did, to add to the
+   * message; an area PairBasket doesn't have is left for the Fill blanks screen, which asks.
+   */
+  const fillLinked = async (pairs: { deviceId: string; haDeviceId: string }[]): Promise<string> => {
+    if (!fillBlanks) return '';
+    const newAreas = new Set<string>();
+    const fills = [];
+    for (const { deviceId, haDeviceId } of pairs) {
+      const device = byId.get(deviceId);
+      const ha = haById.get(haDeviceId);
+      if (!device || !ha) continue;
+      const fill = homeAssistantFill(device, ha, areas);
+      if (fill.newArea) newAreas.add(fill.newArea);
+      if (fill.items.length) fills.push({ id: deviceId, changes: fill.changes });
+    }
+    const filled = fills.length ? await fillBlanksNow.mutateAsync(fills) : 0;
+    return (
+      (filled ? ` Filled in blanks on ${plural(filled, 'device')} from Home Assistant.` : '') +
+      (newAreas.size
+        ? ` ${[...newAreas].join(', ')} ${newAreas.size === 1 ? 'isn’t an area' : 'aren’t areas'} in PairBasket yet: Fill blanks on the Home Assistant page can add ${newAreas.size === 1 ? 'it' : 'them'}.`
+        : '')
+    );
+  };
+  const linkedPairs = (result: Awaited<ReturnType<typeof link.mutateAsync>>) =>
+    result.results.filter((r) => r.outcome === 'linked');
+
   const runLink = () =>
     banner.runAction('The devices couldn’t be linked', async () => {
       const result = await link.mutateAsync(picked.map((d) => ({ deviceId: d.id, haDeviceId: choices.get(d.id)! })));
       const notLinked = result.results.length - result.linked;
-      banner.setMessage(
+      const linkedMessage =
         `Linked ${plural(result.linked, 'device')} to Home Assistant.` +
-          (notLinked
-            ? ` ${plural(notLinked, 'device wasn’t', 'devices weren’t')} linked: another device has its Home Assistant device, or it was deleted.`
-            : '')
-      );
+        (notLinked
+          ? ` ${plural(notLinked, 'device wasn’t', 'devices weren’t')} linked: another device has its Home Assistant device, or it was deleted.`
+          : '');
+      banner.setMessage(linkedMessage);
       if (result.linked === toLink.length) setTab('linked');
+      banner.setMessage(linkedMessage + (await fillLinked(linkedPairs(result))));
     });
 
   /** Links one device straight away, which moves it to Linked: a row's Link, Change, and Link to a device here. */
@@ -391,9 +399,11 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
     banner.runAction('The device couldn’t be linked', async () => {
       const result = await link.mutateAsync([{ deviceId: device.id, haDeviceId: ha.id }]);
       if (!result.linked) throw new Error('Another device is already linked to that Home Assistant device.');
-      banner.setMessage(`${deviceTitle(device)} is linked to Home Assistant’s ${ha.name || 'device'}.`);
+      const linkedMessage = `${deviceTitle(device)} is linked to Home Assistant’s ${ha.name || 'device'}.`;
+      banner.setMessage(linkedMessage);
       // The last one to link: what's left to see is what's linked.
       if (tab !== 'missing' && toLink.length === 1 && toLink[0]!.id === device.id) setTab('linked');
+      banner.setMessage(linkedMessage + (await fillLinked(linkedPairs(result))));
     });
 
   const forget = (device: Device) =>
@@ -610,14 +620,23 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
       </div>
 
       {/* Stays in view at the bottom while the page scrolls. */}
-      <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line bg-surface/95 px-1 py-3 backdrop-blur">
+      <div className={stickyFooterClass}>
         {toLink.length > 0 && (
-          <Button variant="primary" disabled={picked.length === 0 || link.isPending} onClick={() => void runLink()}>
+          <Button
+            variant="primary"
+            disabled={picked.length === 0 || link.isPending || fillBlanksNow.isPending}
+            onClick={() => void runLink()}>
             <Link2 aria-hidden="true" className="size-3.5" />
             {link.isPending ? 'Linking…' : picked.length ? `Link ${plural(picked.length, 'device')}` : 'Link'}
           </Button>
         )}
         <Button onClick={onDone}>Done</Button>
+        <CheckboxLabel
+          checked={fillBlanks}
+          onChange={setFillBlanks}
+          title="As each device is linked, fill its empty manufacturer, model, serial number and area from its Home Assistant device. Fields with a value aren’t changed.">
+          Fill blanks from Home Assistant
+        </CheckboxLabel>
         {toLink.length > 0 && (
           <span className="ml-auto text-muted" aria-live="polite">
             {picked.length > 0 ? (
@@ -689,11 +708,18 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
           note={`Linked to Home Assistant’s ${adding.name || 'device'} when you save it.`}
           onCreated={async (device) => {
             const result = await link.mutateAsync([{ deviceId: device.id, haDeviceId: adding.id }]);
-            banner.setMessage(
-              result.linked
-                ? `Added ${deviceTitle(device)}, linked to Home Assistant’s ${adding.name || 'device'}.`
-                : `Added ${deviceTitle(device)}. It couldn’t be linked: another device has that Home Assistant device.`
-            );
+            if (!result.linked) {
+              banner.setMessage(
+                `Added ${deviceTitle(device)}. It couldn’t be linked: another device has that Home Assistant device.`
+              );
+              return;
+            }
+            // The form filled in what it could; this adds the rest, such as its serial number.
+            const fill = homeAssistantFill(device, adding, areas);
+            if (fillBlanks && fill.items.length) {
+              await fillBlanksNow.mutateAsync([{ id: device.id, changes: fill.changes }]);
+            }
+            banner.setMessage(`Added ${deviceTitle(device)}, linked to Home Assistant’s ${adding.name || 'device'}.`);
           }}
         />
       )}

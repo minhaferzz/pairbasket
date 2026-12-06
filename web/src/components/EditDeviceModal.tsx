@@ -1,8 +1,11 @@
 import {
+  HOME_ASSISTANT_SOURCE,
+  externalIdFor,
   ApiClientError,
   KEEP_LINK,
   deviceTitle,
   externalLinkChange,
+  parseHomeAssistantDeviceId,
   type Device,
   type ExternalLinkDraft,
   type PairingCode,
@@ -13,6 +16,7 @@ import { useId, useState } from 'react';
 import { AddScanModal } from './AddScanModal.js';
 import { duplicateNote } from './CodeCapture.js';
 import { ExternalLinkField } from './ExternalLinkField.js';
+import { HomeAssistantFillAction } from './HomeAssistantFillAction.js';
 import { CodeTile } from './CodeTile.js';
 import { Select } from './Select.js';
 import { TaxonomySelect } from './TaxonomySelect.js';
@@ -22,7 +26,7 @@ import { Button, TextButton } from './Button.js';
 import { Notice } from './Notice.js';
 import { Field, TextArea, TextInput } from './Field.js';
 import { useCreateArea, useCreateCategory, useUpdateDevice } from '../lib/mutations.js';
-import { useAreaList, useCategoryList, useDeviceList, useTagSuggestions } from '../lib/queries.js';
+import { useAreaList, useCategoryList, useDeviceList, useServerSettings, useTagSuggestions } from '../lib/queries.js';
 
 interface EditDeviceModalProps {
   device: Device;
@@ -64,6 +68,15 @@ export function EditDeviceModal({
   const [link, setLink] = useState<ExternalLinkDraft>(KEEP_LINK);
   const [forgottenIds, setForgottenIds] = useState<string[]>([]);
   const devices = useDeviceList();
+  const { data: settings } = useServerSettings();
+  const haConnected = Boolean(settings?.homeAssistant?.url && settings.homeAssistant.hasToken);
+  // The Home Assistant device it's linked to, or is being linked to: fills its blanks.
+  const haDeviceId =
+    link.kind === 'link'
+      ? parseHomeAssistantDeviceId(link.text)
+      : link.kind === 'keep'
+        ? externalIdFor(device, HOME_ASSISTANT_SOURCE)
+        : null;
   const linkedElsewhere = (deviceId: unknown) => {
     const other = devices.find((d) => d.id === deviceId);
     return other ? deviceTitle(other) : 'Another device';
@@ -243,6 +256,22 @@ export function EditDeviceModal({
                 placeholder="e.g., Behind TV console, top outlet"
               />
             </Field>
+
+            {haConnected && haDeviceId && (
+              <div className="sm:col-span-2">
+                <HomeAssistantFillAction
+                  haDeviceId={haDeviceId}
+                  draft={{ manufacturer, model, serialNumber, areaId }}
+                  onFill={(changes) => {
+                    if (changes.manufacturer) setManufacturer(changes.manufacturer);
+                    if (changes.model) setModel(changes.model);
+                    if (changes.serialNumber) setSerialNumber(changes.serialNumber);
+                    if (changes.areaId) setAreaId(changes.areaId);
+                  }}
+                  onCreateArea={async (name) => (await createArea.mutateAsync(name)).id}
+                />
+              </div>
+            )}
 
             <Field htmlFor={`${fieldId}-manufacturer`} label="Manufacturer">
               <TextInput

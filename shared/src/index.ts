@@ -14,3 +14,4 @@ export * from './format.js';
 export * from './backupText.js';
 export * from './homeAssistant.js';
 export * from './homeAssistantMatch.js';
+export * from './homeAssistantFill.js';
