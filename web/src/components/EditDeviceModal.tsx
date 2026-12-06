@@ -1,9 +1,10 @@
 import {
+  HOME_ASSISTANT_SOURCE,
+  externalIdFor,
   ApiClientError,
   KEEP_LINK,
   deviceTitle,
   externalLinkChange,
-  linkedHomeAssistantId,
   parseHomeAssistantDeviceId,
   type Device,
   type ExternalLinkDraft,
@@ -63,8 +64,9 @@ export function EditDeviceModal({
   const [tags, setTags] = useState<string[]>(device.tags.map((t) => t.name));
   const [notes, setNotes] = useState(device.notes ?? '');
   const [error, setError] = useState<string | null>(null);
-  // Its link to Home Assistant or an import's id: changed only when Save is pressed.
+  // Its link to Home Assistant, and the ids from imports to forget: changed only when Save is pressed.
   const [link, setLink] = useState<ExternalLinkDraft>(KEEP_LINK);
+  const [forgottenIds, setForgottenIds] = useState<string[]>([]);
   const devices = useDeviceList();
   const { data: settings } = useServerSettings();
   const haConnected = Boolean(settings?.homeAssistant?.url && settings.homeAssistant.hasToken);
@@ -73,7 +75,7 @@ export function EditDeviceModal({
     link.kind === 'link'
       ? parseHomeAssistantDeviceId(link.text)
       : link.kind === 'keep'
-        ? linkedHomeAssistantId(device)
+        ? externalIdFor(device, HOME_ASSISTANT_SOURCE)
         : null;
   const linkedElsewhere = (deviceId: unknown) => {
     const other = devices.find((d) => d.id === deviceId);
@@ -109,7 +111,7 @@ export function EditDeviceModal({
     setError(null);
     let linkChange: ReturnType<typeof externalLinkChange>;
     try {
-      linkChange = externalLinkChange(link);
+      linkChange = externalLinkChange(link, forgottenIds);
     } catch (err) {
       setError((err as Error).message);
       return;
@@ -341,7 +343,14 @@ export function EditDeviceModal({
             </div>
 
             <Field htmlFor={`${fieldId}-link`} label="Linked to" className="sm:col-span-2">
-              <ExternalLinkField id={`${fieldId}-link`} device={device} draft={link} onChange={setLink} />
+              <ExternalLinkField
+                id={`${fieldId}-link`}
+                device={device}
+                draft={link}
+                onChange={setLink}
+                forgotten={forgottenIds}
+                onForgottenChange={setForgottenIds}
+              />
             </Field>
           </div>
 

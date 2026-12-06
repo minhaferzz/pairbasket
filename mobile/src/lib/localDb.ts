@@ -1,5 +1,5 @@
 import {
-  EXTERNAL_IDS_SQL,
+  DEVICE_EXTERNAL_IDS_SQL,
   VAULT_SCHEMA_SQL,
   seedDefaultCategories,
   type SqlDb,
@@ -15,7 +15,8 @@ const MIGRATIONS: { version: number; up: (db: SQLiteDatabase) => void }[] = [
   { version: 1, up: (db) => db.execSync(VAULT_SCHEMA_SQL) },
   { version: 2, up: (db) => db.execSync(SYNC_TABLES_SQL) },
   { version: 3, up: (db) => db.execSync(PHOTOS_TABLE_SQL) },
-  { version: 4, up: (db) => db.execSync(EXTERNAL_IDS_SQL) },
+  // A device's ids in other systems, one per system (see schema.ts).
+  { version: 4, up: (db) => db.execSync(DEVICE_EXTERNAL_IDS_SQL) },
 ];
 
 /**

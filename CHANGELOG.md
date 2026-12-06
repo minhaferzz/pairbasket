@@ -42,15 +42,24 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   added when you say so. In a device's Edit dialog, **Fill blanks from Home Assistant** shows what each field would
   get, and **Fill** puts it in the form, saved with **Save**. **Settings › Integrations › Home Assistant › Fill
   blanks** lists every linked device with blanks to fill and what it would get, to tick and fill together.
-- **API:** `external` in `PATCH /api/v1/devices/{id}` sets a device's id in another system (`{ source, id }`) or
-  forgets it (`null`); one another device has is refused with `409 EXTERNAL_ID_TAKEN`.
+- **API:** `external` in `PATCH /api/v1/devices/{id}` is a list of changes to a device's ids in other systems, one per
+  system: `{ source, id }` sets its id from that system, `{ source, id: null }` forgets it, and ids from systems not
+  listed stay. An id another device has from that system is refused with `409 EXTERNAL_ID_TAKEN`.
 - **API:** `/api/v1/integrations/home-assistant`: `PUT` and `DELETE` the connection, `POST …/test` it,
   `GET …/devices` for Home Assistant's devices, `POST …/links` to link many devices at once, and `POST …/ignored` to
   ignore Home Assistant devices or stop. The settings answer has `homeAssistant: { url, hasToken, ignored }`, and
   exports and JSON backups have `homeAssistantIgnored`, which an import adds to the list.
 - The same list can be imported from a file in **Settings › Integrations › Your own scripts**, with the same
   per-device preview as the Z-Wave JS UI import, and a **Default source** for ids whose device doesn't give one.
-- Devices carry `externalSource` and `externalId` in the API, backups and sync.
+- **A device can be in several systems at once:** it keeps one id per system (Home Assistant, Hubitat, a script's
+  `source`), and each system's id belongs to one device. An import from a second system adds its id rather than
+  passing over it, merging devices keeps every system's id (the kept device's wins where both have one), and a device
+  in Trash keeps its ids. Devices carry them as `external: [{ source, id }]` in the API, backups and sync. The Edit
+  dialog, on the web and the phone, lists every system's id, each of which can be forgotten. A link to Home Assistant
+  made on the phone now reaches the server when it syncs. With a server too old to keep them, links changed on the
+  phone stay there, the phone says so, and they're sent once the server is updated.
+- **API:** `GET /api/v1/meta` has `features`, what the server can do (`externalIds`), so an app can check that
+  rather than compare version numbers.
 - **Docs:** [Importing from a script](IMPORT_FORMAT.md) describes the three ways in, with examples.
 - **API:** `POST /api/v1/import/zwave-js-ui`, with `dryRun` reporting what happens to each entry; `frameAncestors`
   in `GET /api/v1/settings`.

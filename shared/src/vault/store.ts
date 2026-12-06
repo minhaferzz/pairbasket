@@ -51,6 +51,15 @@ export class VaultStore extends ScriptImportStore {
       (r) => r.deviceId,
       (r): CodeIdentity => ({ protocol: r.protocol, qrPayload: r.qrPayload, manualCode: r.manualCode })
     );
+    const externalByDevice = groupBy(
+      this.db.all<{ deviceId: string; source: string; id: string }>(
+        `SELECT e.device_id AS deviceId, e.source, e.external_id AS id
+         FROM device_external_ids e JOIN devices d ON d.id = e.device_id
+         WHERE d.deleted_at IS NULL ORDER BY e.source`
+      ),
+      (r) => r.deviceId,
+      (r) => ({ source: r.source, id: r.id })
+    );
     const devices = this.db.all<DeviceRow>(
       `SELECT ${DEVICE_COLUMNS} FROM devices d WHERE d.deleted_at IS NULL ORDER BY d.created_at ASC`
     );
@@ -80,8 +89,7 @@ export class VaultStore extends ScriptImportStore {
         tags: tagsByDevice.get(d.id) ?? [],
         createdAt: d.createdAt,
         updatedAt: d.updatedAt,
-        externalSource: d.externalId ? (d.externalSource ?? '') : null,
-        externalId: d.externalId,
+        external: externalByDevice.get(d.id) ?? [],
       })),
     };
   }
@@ -229,9 +237,8 @@ export class VaultStore extends ScriptImportStore {
           );
           this.insertCodes(existing.id, codes, 0, now);
           this.setDeviceTags(existing.id, item.tags ?? []);
-          if (!this.getDevice(existing.id)?.externalId) {
-            this.claimExternalId(existing.id, item.externalSource ?? '', item.externalId);
-          }
+          // The file's ids join the device's; one it already has from that source stays.
+          for (const e of item.external) this.claimExternalId(existing.id, e.source, e.id);
         } else {
           note('added');
           if (options.dryRun) continue;
@@ -252,7 +259,7 @@ export class VaultStore extends ScriptImportStore {
           );
           this.insertCodes(id, codes, 0, now);
           this.setDeviceTags(id, item.tags ?? []);
-          this.claimExternalId(id, item.externalSource ?? '', item.externalId);
+          for (const e of item.external) this.claimExternalId(id, e.source, e.id);
         }
       }
     };

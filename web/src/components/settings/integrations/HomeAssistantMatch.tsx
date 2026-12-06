@@ -1,6 +1,7 @@
 import {
   HOME_ASSISTANT_SOURCE,
   deviceTitle,
+  externalIdFor,
   homeAssistantProtocol,
   matchesWords,
   plural,
@@ -255,17 +256,18 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
   const [withoutCodes, setWithoutCodes] = useState(false);
   const [search, setSearch] = useState('');
 
-  const isHa = (d: Device) => d.externalSource === HOME_ASSISTANT_SOURCE;
-  const linked = devices.filter((d) => isHa(d) && haById.has(d.externalId!));
+  const haIdOf = (d: Device) => externalIdFor(d, HOME_ASSISTANT_SOURCE);
+  const isHa = (d: Device) => haIdOf(d) !== null;
+  const linked = devices.filter((d) => isHa(d) && haById.has(haIdOf(d)!));
   // Linked to a Home Assistant device that isn't there anymore: to pick again.
-  const gone = devices.filter((d) => isHa(d) && !haById.has(d.externalId!));
+  const gone = devices.filter((d) => isHa(d) && !haById.has(haIdOf(d)!));
   const unlinked = devices.filter((d) => !isHa(d));
   const suggested = unlinked.filter((d) => suggestions.has(d.id));
   const byHand = [...unlinked.filter((d) => !suggestions.has(d.id)), ...gone];
   const toLink = [...suggested, ...byHand];
 
   const byId = new Map(devices.map((d) => [d.id, d]));
-  const linkedTo = new Map(linked.map((d) => [d.externalId!, d]));
+  const linkedTo = new Map(linked.map((d) => [haIdOf(d)!, d]));
   const chosenFor = new Map<string, Device>();
   for (const d of toLink) {
     const haId = choices.get(d.id);
@@ -280,7 +282,7 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
     return taken;
   };
   /** Devices here that can't be picked for a Home Assistant device: those linked to one already. */
-  const linkedDevices = new Map(linked.map((d) => [d.id, `Linked to ${haById.get(d.externalId!)!.name}`]));
+  const linkedDevices = new Map(linked.map((d) => [d.id, `Linked to ${haById.get(haIdOf(d)!)!.name}`]));
 
   const missingAll = haDevices.filter((ha) => !linkedTo.has(ha.id) && !chosenFor.has(ha.id));
   const missingOfKind = missingAll.filter((ha) => withoutCodes || homeAssistantProtocol(ha.integration) !== null);
@@ -366,7 +368,7 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
 
   const forget = (device: Device) =>
     banner.runAction('The link couldn’t be forgotten', async () => {
-      await update.mutateAsync({ id: device.id, changes: { external: null } });
+      await update.mutateAsync({ id: device.id, changes: { external: [{ source: HOME_ASSISTANT_SOURCE, id: null }] } });
       banner.setMessage(`${deviceTitle(device)} isn’t linked to Home Assistant anymore.`);
     });
 
@@ -393,14 +395,7 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
           <RowText
             name={title}
             details={deviceDetails(device, areaNameOf(device))}
-            chips={
-              <>
-                {isHa(device) && <Chip tone="amber">Its Home Assistant device is gone</Chip>}
-                {device.externalSource && !isHa(device) && (
-                  <Chip tone="amber">Replaces its id from {device.externalSource}</Chip>
-                )}
-              </>
-            }
+            chips={<>{isHa(device) && <Chip tone="amber">Its Home Assistant device is gone</Chip>}</>}
           />
         }
         there={
@@ -489,7 +484,7 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
         {tab === 'linked' && (
           <TabList header={<MatchHeader />} empty="No devices are linked yet.">
             {linked.map((device) => {
-              const ha = haById.get(device.externalId!)!;
+              const ha = haById.get(haIdOf(device)!)!;
               const title = deviceTitle(device);
               return (
                 <MatchRow
@@ -616,7 +611,7 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
               title="Choose its Home Assistant device"
               subject={{ name: deviceTitle(device), details: deviceDetails(device, areaName) }}
               items={homeAssistantItems(device, haDevices, areaName, takenFor(device.id), ignored)}
-              value={picking.change ? device.externalId : (choices.get(device.id) ?? null)}
+              value={picking.change ? haIdOf(device) : (choices.get(device.id) ?? null)}
               defaultArea={areaName}
               kindFilter
               onPick={(haId) => {

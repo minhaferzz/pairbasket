@@ -184,6 +184,8 @@ export function registerDeviceRoutes(app: App, ctx: RouteContext): void {
       path: '/api/v1/devices/{id}',
       tags: ['Devices'],
       summary: 'Update device metadata, area, category, tags, or notes',
+      description:
+        'Only the fields sent change. `external` sets the device’s id in one other system, `{ "source": "hubitat", "id": "42" }`, replacing the id it had from that source, or forgets it with `{ "source": "hubitat", "id": null }`. Its ids from other systems stay. An id another device has from that source is refused with `409 EXTERNAL_ID_TAKEN`.',
       request: {
         params: IdParams,
         body: jsonBody(UpdateDeviceSchema),
@@ -192,7 +194,7 @@ export function registerDeviceRoutes(app: App, ctx: RouteContext): void {
         200: jsonResponse('Updated device', DeviceSchema),
         404: errorResponse('Not found'),
         409: errorResponse(
-          'Another device already has this pairing code (DUPLICATE_PAYLOAD), or is already linked to that external id (EXTERNAL_ID_TAKEN)'
+          'Another device already has this pairing code (DUPLICATE_PAYLOAD), or already has that id from that source (EXTERNAL_ID_TAKEN)'
         ),
         422: errorResponse('Invalid payload'),
       },

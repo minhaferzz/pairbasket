@@ -1,4 +1,3 @@
-import { HOME_ASSISTANT_SOURCE } from './homeAssistant.js';
 import type { HomeAssistantDevice } from './homeAssistantApi.js';
 
 /** The fields a device's Home Assistant device can fill: only ones that are empty. */
@@ -44,11 +43,6 @@ const MAX_TEXT = 120;
 const blank = (value: string | null | undefined) => !value?.trim();
 const text = (value: string | null | undefined) => value?.trim().slice(0, MAX_TEXT) || null;
 const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
-
-/** The id of the Home Assistant device a device is linked to, or null. */
-export function linkedHomeAssistantId(device: { externalSource: string | null; externalId: string | null }) {
-  return device.externalSource === HOME_ASSISTANT_SOURCE ? device.externalId : null;
-}
 
 /**
  * What a device's Home Assistant device would fill in: its manufacturer, model, serial number

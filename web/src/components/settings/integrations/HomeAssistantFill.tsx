@@ -1,9 +1,10 @@
 import {
+  HOME_ASSISTANT_SOURCE,
+  externalIdFor,
   HOME_ASSISTANT_FILL_LABELS,
   describeHomeAssistantFill,
   deviceTitle,
   homeAssistantFill,
-  linkedHomeAssistantId,
   plural,
   type Area,
   type Device,
@@ -98,7 +99,7 @@ function FillList({
   const haById = new Map(haDevices.map((ha) => [ha.id, ha]));
   const rows: Row[] = [];
   for (const device of devices) {
-    const ha = haById.get(linkedHomeAssistantId(device) ?? '');
+    const ha = haById.get(externalIdFor(device, HOME_ASSISTANT_SOURCE) ?? '');
     if (!ha) continue;
     const fill = homeAssistantFill(device, ha, areas);
     if (fill.items.length || fill.newArea) rows.push({ device, fill });

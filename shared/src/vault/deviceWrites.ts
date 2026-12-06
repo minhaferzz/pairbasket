@@ -2,9 +2,11 @@ import { parsePairingInput, type ParsedPairingCode } from '../codes.js';
 import {
   CreateDeviceSchema,
   MAX_CODES_PER_DEVICE,
+  MAX_EXTERNAL_IDS,
   PairingCodeInputSchema,
   UpdateDeviceSchema,
   type Device,
+  type ExternalChange,
   type PairingCodeInput,
 } from '../schemas.js';
 import { assertDistinct, isForeignKeyError, matterIdentity, parseCodeInputs, reparse } from './codeRules.js';
@@ -97,16 +99,12 @@ export abstract class DeviceWriteStore extends DeviceReadStore {
     }
 
     this.assertReferences(body.areaId, body.categoryId);
-    if (body.external) {
-      const holder = this.db.get<{ id: string }>(
-        'SELECT id FROM devices WHERE external_source = ? AND external_id = ? AND id <> ?',
-        body.external.source,
-        body.external.id,
-        id
-      );
+    for (const change of body.external ?? []) {
+      const holder = change.id ? this.externalIdHolder(change.source, change.id, id) : null;
       if (holder) {
         throw new VaultError('EXTERNAL_ID_TAKEN', 'Another device is already linked to that.', {
-          existingDeviceId: holder.id,
+          existingDeviceId: holder,
+          source: change.source,
         });
       }
     }
@@ -155,33 +153,82 @@ export abstract class DeviceWriteStore extends DeviceReadStore {
         this.insertCodes(id, newCodes, keptIds.length, now);
       }
       if (body.tagNames !== undefined) this.setDeviceTags(id, body.tagNames);
-      if (body.external !== undefined) {
-        this.db.run(
-          'UPDATE devices SET external_source = ?, external_id = ? WHERE id = ?',
-          body.external?.source ?? null,
-          body.external?.id ?? null,
-          id
-        );
-      }
+      for (const change of body.external ?? []) this.setExternalId(id, change.source, change.id);
     });
     return this.getDevice(id, opts)!;
   }
 
   /**
-   * Gives a device its id in another system (see EXTERNAL_IDS_SQL), unless another device
-   * already has that id from that source. Returns whether it did. Not a change the user made,
-   * so updated_at stays; sync still sends the device again.
+   * Changes a device's ids in other systems (live or in Trash), as sync sends them: a set that
+   * another device's id from that source would clash with is left out, and the rest go ahead.
+   * Not a change the user made here, so updated_at stays. Returns the sources left out.
+   */
+  applyExternalChanges(deviceId: string, changes: readonly ExternalChange[]): string[] {
+    const skipped: string[] = [];
+    this.db.transaction(() => {
+      for (const change of changes) {
+        if (change.id && this.externalIdHolder(change.source, change.id, deviceId)) skipped.push(change.source);
+        else this.setExternalId(deviceId, change.source, change.id);
+      }
+    });
+    return skipped;
+  }
+
+  /** The device, other than `excludeDeviceId`, that has this id from this source (live or in Trash). */
+  protected externalIdHolder(source: string, externalId: string, excludeDeviceId = ''): string | null {
+    return (
+      this.db.get<{ deviceId: string }>(
+        'SELECT device_id AS deviceId FROM device_external_ids WHERE source = ? AND external_id = ? AND device_id <> ?',
+        source,
+        externalId,
+        excludeDeviceId
+      )?.deviceId ?? null
+    );
+  }
+
+  /** The device's id from this source, or null. */
+  protected externalIdOf(deviceId: string, source: string): string | null {
+    return (
+      this.db.get<{ id: string }>(
+        'SELECT external_id AS id FROM device_external_ids WHERE device_id = ? AND source = ?',
+        deviceId,
+        source
+      )?.id ?? null
+    );
+  }
+
+  /** Sets a device's id from one source (replacing the one it had), or forgets it (null). No checks. */
+  protected setExternalId(deviceId: string, source: string, externalId: string | null): void {
+    if (externalId === null) {
+      this.db.run('DELETE FROM device_external_ids WHERE device_id = ? AND source = ?', deviceId, source);
+      return;
+    }
+    if (this.externalIdOf(deviceId, source) === externalId) return;
+    this.db.run(
+      `INSERT INTO device_external_ids (device_id, source, external_id) VALUES (?, ?, ?)
+       ON CONFLICT (device_id, source) DO UPDATE SET external_id = excluded.external_id`,
+      deviceId,
+      source,
+      externalId
+    );
+  }
+
+  /**
+   * Gives a device its id in another system (see DEVICE_EXTERNAL_IDS_SQL), unless it already has
+   * one from that source or another device has that id from that source. Its ids from other
+   * sources stay. Returns whether it did. Not a change the user made, so updated_at stays; sync
+   * still sends the device again.
    */
   protected claimExternalId(deviceId: string, source: string, externalId: string | null | undefined): boolean {
     if (!externalId) return false;
-    const holder = this.db.get<{ id: string }>(
-      'SELECT id FROM devices WHERE external_source = ? AND external_id = ? AND id <> ?',
-      source,
-      externalId,
+    if (this.externalIdOf(deviceId, source) !== null) return false;
+    const { count } = this.db.get<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM device_external_ids WHERE device_id = ?',
       deviceId
-    );
-    if (holder) return false;
-    this.db.run('UPDATE devices SET external_source = ?, external_id = ? WHERE id = ?', source, externalId, deviceId);
+    )!;
+    if (count >= MAX_EXTERNAL_IDS) return false;
+    if (this.externalIdHolder(source, externalId, deviceId)) return false;
+    this.setExternalId(deviceId, source, externalId);
     return true;
   }
 

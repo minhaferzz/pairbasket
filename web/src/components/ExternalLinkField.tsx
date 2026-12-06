@@ -2,6 +2,7 @@ import {
   HOME_ASSISTANT_SOURCE,
   KEEP_LINK,
   deviceTitle,
+  externalIdFor,
   parseHomeAssistantDeviceId,
   type Device,
   type ExternalLinkDraft,
@@ -42,9 +43,10 @@ function HomeAssistantPicker({
   const taken = useMemo(
     () =>
       new Map(
-        devices
-          .filter((d) => d.externalSource === HOME_ASSISTANT_SOURCE && d.id !== device.id)
-          .map((d) => [d.externalId!, `Linked to ${deviceTitle(d)}`])
+        devices.flatMap((d) => {
+          const haId = d.id === device.id ? null : externalIdFor(d, HOME_ASSISTANT_SOURCE);
+          return haId ? [[haId, `Linked to ${deviceTitle(d)}`] as const] : [];
+        })
       ),
     [devices, device.id]
   );
@@ -83,22 +85,15 @@ function HomeAssistantPicker({
   );
 }
 
-/** How a device's link reads: "Home Assistant device 3f2a9c0d…", or an import's id and source. */
-function LinkName({ device }: { device: Device }) {
-  if (device.externalSource === HOME_ASSISTANT_SOURCE) {
-    return (
-      <>
-        Home Assistant device <Code>{device.externalId}</Code>
-      </>
-    );
-  }
+/** An id from a system other than Home Assistant: "42 from hubitat", or "from an import". */
+function OtherIdName({ source, externalId }: { source: string; externalId: string }) {
   return (
     <>
-      <Code>{device.externalId}</Code>
-      {device.externalSource ? (
+      <Code>{externalId}</Code>
+      {source ? (
         <>
           {' '}
-          from <Code>{device.externalSource}</Code>
+          from <Code>{source}</Code>
         </>
       ) : (
         ' from an import'
@@ -107,11 +102,33 @@ function LinkName({ device }: { device: Device }) {
   );
 }
 
-/**
- * A device's link to another system, in its Edit dialog: its Home Assistant device, or the id a
- * script's import gave it. Link, change or forget it; nothing changes until the form is saved.
- */
-export function ExternalLinkField({
+/** A device's id from one system other than Home Assistant, which can be forgotten on Save. */
+function OtherIdRow({
+  source,
+  externalId,
+  forgotten,
+  onForget,
+}: {
+  source: string;
+  externalId: string;
+  forgotten: boolean;
+  onForget: (forget: boolean) => void;
+}) {
+  return forgotten ? (
+    <p className="text-muted">
+      <OtherIdName source={source} externalId={externalId} /> is forgotten when you press Save.{' '}
+      <TextButton onClick={() => onForget(false)}>Undo</TextButton>
+    </p>
+  ) : (
+    <p className="text-muted">
+      <OtherIdName source={source} externalId={externalId} />.{' '}
+      <TextButton onClick={() => onForget(true)}>Forget</TextButton>
+    </p>
+  );
+}
+
+/** The device's link to its Home Assistant device: link, change or forget it. */
+function HomeAssistantLinkRow({
   id,
   device,
   draft,
@@ -122,7 +139,7 @@ export function ExternalLinkField({
   draft: ExternalLinkDraft;
   onChange: (draft: ExternalLinkDraft) => void;
 }) {
-  const linked = device.externalId !== null;
+  const haId = externalIdFor(device, HOME_ASSISTANT_SOURCE);
   const keep = () => onChange(KEEP_LINK);
   const { data: settings } = useServerSettings();
   const connected = Boolean(settings?.homeAssistant?.url && settings.homeAssistant.hasToken);
@@ -130,7 +147,7 @@ export function ExternalLinkField({
   if (draft.kind === 'forget') {
     return (
       <p className="text-muted">
-        Forgotten when you press Save. <TextButton onClick={keep}>Undo</TextButton>
+        Its Home Assistant link is forgotten when you press Save. <TextButton onClick={keep}>Undo</TextButton>
       </p>
     );
   }
@@ -138,14 +155,13 @@ export function ExternalLinkField({
   if (draft.kind === 'link') {
     const text = draft.text.trim();
     const parsed = text ? parseHomeAssistantDeviceId(text) : null;
-    const replaces = linked && device.externalSource !== HOME_ASSISTANT_SOURCE;
     return (
       <div className="space-y-1">
         {connected && (
           <HomeAssistantPicker
             device={device}
             value={parsed}
-            onPick={(haId) => onChange({ kind: 'link', text: haId })}
+            onPick={(haDeviceId) => onChange({ kind: 'link', text: haDeviceId })}
           />
         )}
         <TextInput
@@ -171,7 +187,6 @@ export function ExternalLinkField({
               : connected
                 ? 'Pick it from Home Assistant’s devices, or paste the address of its page.'
                 : 'In Home Assistant, open the device under Settings › Devices & services › Devices, and paste the page’s address here.'}{' '}
-          {replaces && 'This replaces its id from an import. '}
           <TextButton onClick={keep}>Cancel</TextButton>
         </p>
       </div>
@@ -179,19 +194,57 @@ export function ExternalLinkField({
   }
 
   const startLinking = () => onChange({ kind: 'link', text: '' });
-  return linked ? (
+  return haId ? (
     <p className="text-muted">
-      <LinkName device={device} />.{' '}
+      Home Assistant device <Code>{haId}</Code>.{' '}
       <span className="inline-flex gap-3">
-        <TextButton onClick={startLinking}>
-          {device.externalSource === HOME_ASSISTANT_SOURCE ? 'Change' : 'Link to Home Assistant'}
-        </TextButton>
+        <TextButton onClick={startLinking}>Change</TextButton>
         <TextButton onClick={() => onChange({ kind: 'forget' })}>Forget</TextButton>
       </span>
     </p>
   ) : (
     <p className="text-muted">
-      Not linked. <TextButton onClick={startLinking}>Link to Home Assistant</TextButton>
+      Not linked to Home Assistant. <TextButton onClick={startLinking}>Link to Home Assistant</TextButton>
     </p>
+  );
+}
+
+/**
+ * A device's links to other systems, in its Edit dialog: its Home Assistant device, and the ids
+ * scripts' imports gave it, one per system. Link, change or forget its Home Assistant device, and
+ * forget the others; nothing changes until the form is saved.
+ */
+export function ExternalLinkField({
+  id,
+  device,
+  draft,
+  onChange,
+  forgotten,
+  onForgottenChange,
+}: {
+  id: string;
+  device: Device;
+  draft: ExternalLinkDraft;
+  onChange: (draft: ExternalLinkDraft) => void;
+  /** Sources other than Home Assistant whose ids are forgotten on Save. */
+  forgotten: readonly string[];
+  onForgottenChange: (sources: string[]) => void;
+}) {
+  const others = device.external.filter((e) => e.source !== HOME_ASSISTANT_SOURCE);
+  return (
+    <div className="space-y-1">
+      <HomeAssistantLinkRow id={id} device={device} draft={draft} onChange={onChange} />
+      {others.map((e) => (
+        <OtherIdRow
+          key={e.source}
+          source={e.source}
+          externalId={e.id}
+          forgotten={forgotten.includes(e.source)}
+          onForget={(forget) =>
+            onForgottenChange(forget ? [...forgotten, e.source] : forgotten.filter((source) => source !== e.source))
+          }
+        />
+      ))}
+    </div>
   );
 }

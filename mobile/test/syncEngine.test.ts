@@ -60,11 +60,40 @@ describe('two phones and a server', () => {
     });
     await a.sync.run(server.transport);
     const [pulled] = a.store.listDevices();
-    expect(pulled).toMatchObject({ externalSource: 'homeassistant', externalId: 'light.pantry' });
+    expect(pulled!.external).toEqual([{ source: 'homeassistant', id: 'light.pantry' }]);
 
     await a.updateDevice(pulled!.id, { name: 'Pantry light' });
     await a.sync.run(server.transport);
-    expect(server.store.getDevice(pulled!.id)).toMatchObject({ name: 'Pantry light', externalId: 'light.pantry' });
+    expect(server.store.getDevice(pulled!.id)).toMatchObject({
+      name: 'Pantry light',
+      external: [{ source: 'homeassistant', id: 'light.pantry' }],
+    });
+  });
+
+  it('send ids set and forgotten on a phone, keeping ones the phone hasn’t heard of yet', async () => {
+    server.store.importDevices([{ id: 'light.pantry', codes: [{ payload: CHIP_QR }], name: 'Pantry' }], {
+      source: 'homeassistant',
+    });
+    await a.sync.run(server.transport);
+    const [pulled] = a.store.listDevices();
+    // Meanwhile a second system sends the same device to the server.
+    server.store.importDevices([{ id: '42', codes: [{ payload: CHIP_QR }] }], { source: 'hubitat' });
+
+    await a.updateDevice(pulled!.id, {
+      external: [
+        { source: 'homeassistant', id: null },
+        { source: 'my-sheet', id: 'pantry' },
+      ],
+    });
+    await a.sync.run(server.transport);
+    const expected = [
+      { source: 'hubitat', id: '42' },
+      { source: 'my-sheet', id: 'pantry' },
+    ];
+    expect(server.store.getDevice(pulled!.id)!.external).toEqual(expected);
+    expect(a.store.getDevice(pulled!.id)!.external).toEqual(expected);
+    await b.sync.run(server.transport);
+    expect(b.store.getDevice(pulled!.id)!.external).toEqual(expected);
   });
 
   it('end up with the same vault after editing offline, synced in either order', async () => {

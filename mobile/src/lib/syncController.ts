@@ -27,6 +27,11 @@ export interface SyncStatus {
   lastSyncError: string | null;
   /** When the last sync finished (phone clock). */
   lastSyncedAt: string | null;
+  /**
+   * What the server can do (its meta's `features`, see SERVER_FEATURES), as of the last sync.
+   * Null until a sync has asked, and without a server.
+   */
+  serverFeatures: readonly string[] | null;
 }
 
 export interface SyncDeps {
@@ -46,7 +51,7 @@ export interface SyncDeps {
  * vault, then the photos. Without a server it only empties expired Trash.
  */
 export class SyncController {
-  private current: SyncStatus = { syncing: false, lastSyncError: null, lastSyncedAt: null };
+  private current: SyncStatus;
   private readonly listeners = new Set<() => void>();
   private running = false;
   private again = false;
@@ -58,7 +63,14 @@ export class SyncController {
   private fullDone = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private readonly deps: SyncDeps) {}
+  constructor(private readonly deps: SyncDeps) {
+    this.current = {
+      syncing: false,
+      lastSyncError: null,
+      lastSyncedAt: null,
+      serverFeatures: deps.local.sync.serverFeatures,
+    };
+  }
 
   get status(): SyncStatus {
     return this.current;
@@ -93,13 +105,24 @@ export class SyncController {
       do {
         this.again = false;
         const api = await session.ensurePhoneKey(await session.api({ fresh: true }));
+        // What the server can do, which an update can change; and, for a phone connected before
+        // vault ids, its vault id, for connecting again later.
+        const meta = await api.getMeta();
+        if (!local.sync.vaultId) local.sync.vaultId = meta.vaultId;
+        const before = local.sync.serverFeatures;
+        const features = meta.features ?? [];
+        // Updated since the last sync to keep external ids: send the ones kept on this phone
+        // meanwhile, before the pull brings the server's list (without them).
+        if (before && !before.includes('externalIds') && features.includes('externalIds')) {
+          local.resendExternalIds();
+        }
+        local.sync.serverFeatures = features;
+        this.set({ serverFeatures: features });
         const asked = this.fullAsked;
         const full = asked > this.fullDone;
         const summary = await local.sync.run(transportFor(api), { full });
         if (full) this.fullDone = asked;
         session.markReached();
-        // Connected before vault ids: learn it now, for connecting again later.
-        if (!local.sync.vaultId) local.sync.vaultId = (await api.getMeta()).vaultId;
         // Photos after the vault, so new devices are on the server before their photos.
         this.deps.onVaultChanged();
         await local.photos.sync(this.deps.photoTransport(api));
@@ -140,6 +163,10 @@ export class SyncController {
 
   /** Forgets the last sync: after connecting to a server, or disconnecting. */
   reset({ keepLastSynced = false }: { keepLastSynced?: boolean } = {}): void {
-    this.set({ lastSyncError: null, ...(keepLastSynced ? {} : { lastSyncedAt: null }) });
+    this.set({
+      lastSyncError: null,
+      serverFeatures: this.deps.local.sync.serverFeatures,
+      ...(keepLastSynced ? {} : { lastSyncedAt: null }),
+    });
   }
 }

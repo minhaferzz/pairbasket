@@ -3,6 +3,7 @@ import {
   readApiResponse,
   type BackupLogItem,
   type Device,
+  type ExternalChange,
   type ImportSummary,
   type MetaResponse,
   type NewPhoneKey,
@@ -47,7 +48,11 @@ export interface DeviceFields {
 }
 
 export type CreateDeviceInput = DeviceFields & { codes: PairingCodeInput[] };
-export type UpdateDeviceInput = DeviceFields & { codes?: PairingCodeUpdate[] };
+export type UpdateDeviceInput = DeviceFields & {
+  codes?: PairingCodeUpdate[];
+  /** Its ids in other systems to set (`id`) or forget (null), one per system; others stay. */
+  external?: ExternalChange[];
+};
 
 /** Changes for several devices at once. Fields left out stay as they are; tags are added, never removed. */
 export interface BulkUpdateInput {

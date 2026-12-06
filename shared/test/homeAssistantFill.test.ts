@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  HOME_ASSISTANT_SOURCE,
-  describeHomeAssistantFill,
-  homeAssistantFill,
-  linkedHomeAssistantId,
-  type FillableDevice,
-} from '../src/index.js';
+import { describeHomeAssistantFill, homeAssistantFill, type FillableDevice } from '../src/index.js';
 
 const EMPTY: FillableDevice = { manufacturer: null, model: null, serialNumber: null, areaId: null };
 const HA = { manufacturer: 'Aqara', model: 'Presence Sensor FP2', serialNumber: 'SN-1', area: 'Kitchen' };
@@ -77,13 +71,5 @@ describe('describeHomeAssistantFill', () => {
   it('reads as one line', () => {
     const { items } = homeAssistantFill({ ...EMPTY, serialNumber: 'X' }, HA, AREAS);
     expect(describeHomeAssistantFill(items)).toBe('Manufacturer: Aqara · Model: Presence Sensor FP2 · Area: Kitchen');
-  });
-});
-
-describe('linkedHomeAssistantId', () => {
-  it('is the id only for a Home Assistant link', () => {
-    expect(linkedHomeAssistantId({ externalSource: HOME_ASSISTANT_SOURCE, externalId: 'abc' })).toBe('abc');
-    expect(linkedHomeAssistantId({ externalSource: 'hubitat', externalId: 'abc' })).toBeNull();
-    expect(linkedHomeAssistantId({ externalSource: null, externalId: null })).toBeNull();
   });
 });

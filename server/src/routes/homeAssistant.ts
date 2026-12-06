@@ -178,7 +178,7 @@ export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
       tags: ['Integrations'],
       summary: 'Link devices to their Home Assistant devices',
       description:
-        'Links each device to a Home Assistant device id, replacing any id it had. A link another device has is reported as `taken`, with that device’s id; a device that isn’t there (or is in Trash) as `missing`. The rest are saved together. Home Assistant isn’t asked: the ids aren’t checked against it.',
+        'Links each device to a Home Assistant device id, replacing the Home Assistant id it had. Its ids from other systems stay. A link another device has is reported as `taken`, with that device’s id; a device that isn’t there (or is in Trash) as `missing`. The rest are saved together. Home Assistant isn’t asked: the ids aren’t checked against it.',
       request: { body: jsonBody(HomeAssistantLinksRequestSchema) },
       responses: {
         200: jsonResponse('What happened to each link', HomeAssistantLinksResultSchema),
@@ -197,7 +197,7 @@ export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
             continue;
           }
           try {
-            store.updateDevice(deviceId, { external: { source: HOME_ASSISTANT_SOURCE, id: haDeviceId } });
+            store.updateDevice(deviceId, { external: [{ source: HOME_ASSISTANT_SOURCE, id: haDeviceId }] });
             results.push({ ...result, outcome: 'linked' });
           } catch (err) {
             if (!(err instanceof VaultError) || err.code !== 'EXTERNAL_ID_TAKEN') throw err;

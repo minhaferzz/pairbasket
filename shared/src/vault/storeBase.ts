@@ -24,8 +24,6 @@ export interface DeviceRow {
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
-  externalSource: string | null;
-  externalId: string | null;
 }
 
 export const DEVICE_COLUMNS = `
@@ -34,7 +32,7 @@ export const DEVICE_COLUMNS = `
   d.serial_number AS serialNumber, d.status, d.is_favorite AS isFavorite, d.notes,
   d.sticker_image_path AS stickerImagePath, d.device_image_path AS deviceImagePath,
   d.purchase_date AS purchaseDate, d.created_at AS createdAt, d.updated_at AS updatedAt,
-  d.deleted_at AS deletedAt, d.external_source AS externalSource, d.external_id AS externalId`;
+  d.deleted_at AS deletedAt`;
 
 /** Above this many ids, one full scan beats a long IN list (and stays under SQLite's parameter limit). */
 export const IN_LIST_MAX = 500;

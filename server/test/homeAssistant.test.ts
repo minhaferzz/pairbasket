@@ -247,7 +247,7 @@ describe('Linking devices to Home Assistant in bulk', () => {
     const lamp = await create('3497-011-2332');
     const lock = await create('1003-040-6858');
     const plug = await create('48291357');
-    await call(ctx, 'PATCH', `/api/v1/devices/${plug}`, { external: { source: 'homeassistant', id: LOCK } });
+    await call(ctx, 'PATCH', `/api/v1/devices/${plug}`, { external: [{ source: 'homeassistant', id: LOCK }] });
 
     const result = await call(ctx, 'POST', `${BASE}/links`, {
       links: [
@@ -268,8 +268,7 @@ describe('Linking devices to Home Assistant in bulk', () => {
       },
     });
     expect((await call(ctx, 'GET', `/api/v1/devices/${lamp}`)).body).toMatchObject({
-      externalSource: 'homeassistant',
-      externalId: LAMP,
+      external: [{ source: 'homeassistant', id: LAMP }],
     });
     expect((await call(ctx, 'POST', `${BASE}/links`, { links: [{ deviceId: lamp, haDeviceId: 'x' }] })).status).toBe(
       400

@@ -1,6 +1,6 @@
 import { HOME_ASSISTANT_SOURCE } from './homeAssistant.js';
 import type { HomeAssistantDevice } from './homeAssistantApi.js';
-import type { Device, Protocol } from './schemas.js';
+import { externalIdFor, type Device, type Protocol } from './schemas.js';
 
 /**
  * Suggesting which Home Assistant device each PairBasket device is, for the matching screen and
@@ -23,7 +23,7 @@ export interface HomeAssistantSuggestion {
 /** What a PairBasket device is matched by. Its codes, when given, say which integration it's likely in. */
 export type MatchableDevice = Pick<
   Device,
-  'id' | 'name' | 'manufacturer' | 'model' | 'serialNumber' | 'areaId' | 'externalSource' | 'externalId'
+  'id' | 'name' | 'manufacturer' | 'model' | 'serialNumber' | 'areaId' | 'external'
 > &
   Partial<Pick<Device, 'codes'>>;
 
@@ -167,8 +167,8 @@ export function rankHomeAssistantDevices(
 
 /**
  * A suggestion for each PairBasket device not linked to Home Assistant yet: the Home Assistant
- * device it fits best that no device is linked to. Devices with an id from another source (a
- * script's import) get none, since linking would replace that id: they're left to pick by hand.
+ * device it fits best that no device is linked to. Ids a device has from other systems don't
+ * matter: a Home Assistant link joins them.
  *
  * A device that fits two Home Assistant devices equally well gets none. A Home Assistant device
  * wanted by two PairBasket devices goes to the one that fits it best, if only one does; otherwise
@@ -180,14 +180,14 @@ export function suggestHomeAssistantLinks(
   areaNames: ReadonlyMap<string, string>
 ): Map<string, HomeAssistantSuggestion> {
   const linked = new Set(
-    devices.filter((d) => d.externalSource === HOME_ASSISTANT_SOURCE).map((d) => d.externalId as string)
+    devices.map((d) => externalIdFor(d, HOME_ASSISTANT_SOURCE)).filter((id): id is string => id !== null)
   );
   const free = haDevices.filter((ha) => !linked.has(ha.id));
 
   // Each device's best fit, when there's exactly one at its best tier.
   const wanted = new Map<string, { deviceId: string; reason: HomeAssistantMatchReason }[]>();
   for (const device of devices) {
-    if (device.externalId !== null) continue;
+    if (externalIdFor(device, HOME_ASSISTANT_SOURCE) !== null) continue;
     const areaName = device.areaId ? (areaNames.get(device.areaId) ?? null) : null;
     let best: HomeAssistantDevice[] = [];
     let bestTier = 0;

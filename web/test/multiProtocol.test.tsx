@@ -305,15 +305,49 @@ describe('Edit: pairing codes', () => {
   it('shows an id from an import, and forgets it on Save', async () => {
     vi.mocked(api.updateDevice).mockResolvedValue(makeDevice());
     const { user } = renderEdit(
-      makeDevice({ id: 'hall', externalSource: 'my-sheet', externalId: 'hall-light', codes: [matterCode(MATTER)] })
+      makeDevice({ id: 'hall', external: [{ source: 'my-sheet', id: 'hall-light' }], codes: [matterCode(MATTER)] })
     );
     expect(screen.getByText('hall-light')).toBeTruthy();
     expect(screen.getByText('my-sheet')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Forget' }));
-    expect(screen.getByText(/Forgotten when you press Save/)).toBeTruthy();
+    expect(screen.getByText(/is forgotten when you press Save/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(api.updateDevice).toHaveBeenCalledWith('hall', expect.objectContaining({ external: null }));
+    expect(api.updateDevice).toHaveBeenCalledWith(
+      'hall',
+      expect.objectContaining({ external: [{ source: 'my-sheet', id: null }] })
+    );
+  });
+
+  it('shows every system’s id, and links Home Assistant without touching the others', async () => {
+    vi.mocked(api.updateDevice).mockResolvedValue(makeDevice());
+    const { user } = renderEdit(
+      makeDevice({
+        id: 'hall',
+        external: [
+          { source: 'hubitat', id: '42' },
+          { source: 'my-sheet', id: 'hall-light' },
+        ],
+        codes: [matterCode(MATTER)],
+      })
+    );
+    expect(screen.getByText('42')).toBeTruthy();
+    expect(screen.getByText('hall-light')).toBeTruthy();
+    expect(screen.getByText(/Not linked to Home Assistant/)).toBeTruthy();
+
+    await user.click(screen.getAllByRole('button', { name: 'Forget' })[0]!);
+    await user.click(screen.getByRole('button', { name: 'Link to Home Assistant' }));
+    await user.type(screen.getByLabelText('Linked to'), HA_ID);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(api.updateDevice).toHaveBeenCalledWith(
+      'hall',
+      expect.objectContaining({
+        external: [
+          { source: 'hubitat', id: null },
+          { source: 'homeassistant', id: HA_ID },
+        ],
+      })
+    );
   });
 
   it('links a device to Home Assistant from its page’s address', async () => {
@@ -335,7 +369,7 @@ describe('Edit: pairing codes', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(api.updateDevice).toHaveBeenCalledWith(
       'eve',
-      expect.objectContaining({ external: { source: 'homeassistant', id: HA_ID } })
+      expect.objectContaining({ external: [{ source: 'homeassistant', id: HA_ID }] })
     );
   });
 
@@ -375,7 +409,7 @@ describe('Edit: pairing codes', () => {
       {
         lists: {
           ...LISTS,
-          devices: [makeDevice({ id: 'hub', name: 'Hub', externalSource: 'homeassistant', externalId: other })],
+          devices: [makeDevice({ id: 'hub', name: 'Hub', external: [{ source: 'homeassistant', id: other }] })],
           settings: {
             ...(await api.getSettings()),
             homeAssistant: { url: 'http://ha.local:8123', hasToken: true, ignored: [] },
@@ -397,7 +431,7 @@ describe('Edit: pairing codes', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(api.updateDevice).toHaveBeenCalledWith(
       'eve',
-      expect.objectContaining({ external: { source: 'homeassistant', id: HA_ID } })
+      expect.objectContaining({ external: [{ source: 'homeassistant', id: HA_ID }] })
     );
   });
 
@@ -425,7 +459,7 @@ describe('Edit: pairing codes', () => {
   it('shows a Home Assistant link, and sends nothing about it when it isn’t changed', async () => {
     vi.mocked(api.updateDevice).mockResolvedValue(makeDevice());
     const { user } = renderEdit(
-      makeDevice({ id: 'eve', externalSource: 'homeassistant', externalId: HA_ID, codes: [matterCode(MATTER)] })
+      makeDevice({ id: 'eve', external: [{ source: 'homeassistant', id: HA_ID }], codes: [matterCode(MATTER)] })
     );
     expect(screen.getByText(/Home Assistant device/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Change' })).toBeTruthy();
