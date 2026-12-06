@@ -58,6 +58,17 @@ interface RegistryArea {
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
+/** The most one message from Home Assistant may be: a registry of thousands of devices fits. */
+const MAX_MESSAGE_CHARS = 32 * 1024 * 1024;
+
+/**
+ * Every failure before the far end shows it's Home Assistant (by asking for a token): refused,
+ * silent, closed, or something else answering. One answer for all, so the address field can't
+ * be used to learn what's listening on other hosts and ports the server can reach.
+ */
+const NOT_REACHED =
+  'Couldn’t reach Home Assistant at that address. Check the address, and that Home Assistant is running.';
+
 /** `http://ha.local:8123` → `ws://ha.local:8123/api/websocket`. */
 export const webSocketUrl = (url: string) => `${url.replace(/^http/, 'ws')}/api/websocket`;
 
@@ -77,6 +88,8 @@ export function withHomeAssistant<T>(
   return new Promise<T>((resolve, reject) => {
     let socket: WebSocketLike;
     let settled = false;
+    // Set once the far end asks for a token: from then on, failures can say more.
+    let isHomeAssistant = false;
     let nextId = 1;
     const pending = new Map<number, { resolve: (value: unknown) => void; reject: (err: Error) => void }>();
 
@@ -95,21 +108,21 @@ export function withHomeAssistant<T>(
       else resolve(value as T);
     };
 
+    /** A failure: `known` once it's Home Assistant, else the one answer for every address. */
+    const fail = (code: HomeAssistantErrorCode, known: string) =>
+      finish(
+        isHomeAssistant ? new HomeAssistantError(code, known) : new HomeAssistantError('HA_UNREACHABLE', NOT_REACHED)
+      );
+
     const timer = setTimeout(
-      () =>
-        finish(
-          new HomeAssistantError(
-            'HA_TIMEOUT',
-            `Home Assistant didn’t answer within ${Math.round(timeoutMs / 1000)} seconds. Check the address.`
-          )
-        ),
+      () => fail('HA_TIMEOUT', `Home Assistant didn’t answer within ${Math.round(timeoutMs / 1000)} seconds.`),
       timeoutMs
     );
 
     try {
       socket = open(webSocketUrl(connection.url));
     } catch {
-      finish(new HomeAssistantError('HA_UNREACHABLE', 'That address can’t be connected to.'));
+      fail('HA_UNREACHABLE', NOT_REACHED);
       return;
     }
 
@@ -125,9 +138,11 @@ export function withHomeAssistant<T>(
     const handle = (message: HomeAssistantMessage) => {
       switch (message.type) {
         case 'auth_required':
+          isHomeAssistant = true;
           send({ type: 'auth', access_token: connection.token });
           return;
         case 'auth_invalid':
+          if (!isHomeAssistant) return fail('HA_ERROR', '');
           finish(
             new HomeAssistantError(
               'HA_AUTH_FAILED',
@@ -136,6 +151,7 @@ export function withHomeAssistant<T>(
           );
           return;
         case 'auth_ok':
+          if (!isHomeAssistant) return fail('HA_ERROR', '');
           work({ version: String(message.ha_version ?? ''), call }).then(
             (value) => finish(null, value),
             (err: unknown) =>
@@ -151,7 +167,7 @@ export function withHomeAssistant<T>(
             waiting.reject(
               new HomeAssistantError(
                 'HA_ERROR',
-                `Home Assistant couldn’t do that: ${message.error?.message ?? 'no reason given'}.`
+                `Home Assistant couldn’t do that: ${String(message.error?.message ?? 'no reason given').slice(0, 200)}.`
               )
             );
           return;
@@ -160,23 +176,21 @@ export function withHomeAssistant<T>(
     };
 
     socket.addEventListener('message', (event) => {
+      const data = String(event.data);
+      if (data.length > MAX_MESSAGE_CHARS) return fail('HA_ERROR', 'Home Assistant sent more than PairBasket reads.');
       let parsed: unknown;
       try {
-        parsed = JSON.parse(String(event.data));
+        parsed = JSON.parse(data);
       } catch {
-        finish(new HomeAssistantError('HA_ERROR', 'That address answered, but not like Home Assistant.'));
+        fail('HA_ERROR', 'Home Assistant answered in a way PairBasket doesn’t understand.');
         return;
       }
       for (const message of Array.isArray(parsed) ? parsed : [parsed]) {
         if (message && typeof message === 'object') handle(message as HomeAssistantMessage);
       }
     });
-    socket.addEventListener('error', () =>
-      finish(new HomeAssistantError('HA_UNREACHABLE', 'Couldn’t connect to Home Assistant at that address.'))
-    );
-    socket.addEventListener('close', () =>
-      finish(new HomeAssistantError('HA_UNREACHABLE', 'Home Assistant closed the connection.'))
-    );
+    socket.addEventListener('error', () => fail('HA_UNREACHABLE', 'The connection to Home Assistant failed.'));
+    socket.addEventListener('close', () => fail('HA_UNREACHABLE', 'Home Assistant closed the connection.'));
   });
 }
 
@@ -283,5 +297,35 @@ export class HomeAssistantSettings {
 
   clear(): void {
     this.sqlite.prepare("DELETE FROM settings WHERE key IN ('ha_url', 'ha_token')").run();
+  }
+}
+
+/**
+ * Limits connections out to Home Assistant: a few at once, and so many a minute. Each takes up
+ * to the time limit, and the address can be any the server reaches, so this keeps the
+ * connection test from being run in bulk.
+ */
+export class ConnectionLimiter {
+  private active = 0;
+  private readonly started: number[] = [];
+
+  constructor(
+    private readonly limits: { concurrent: number; perMinute: number } = { concurrent: 2, perMinute: 20 },
+    private readonly now: () => number = Date.now
+  ) {}
+
+  /** A slot to connect, with the function that gives it back; null when the limit is reached. */
+  acquire(): (() => void) | null {
+    const now = this.now();
+    while (this.started.length && this.started[0]! <= now - 60_000) this.started.shift();
+    if (this.active >= this.limits.concurrent || this.started.length >= this.limits.perMinute) return null;
+    this.active++;
+    this.started.push(now);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.active--;
+    };
   }
 }

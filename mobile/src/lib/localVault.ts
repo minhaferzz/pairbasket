@@ -158,21 +158,31 @@ export class LocalVault {
     });
   }
 
-  /**
-   * Records every device's ids in other systems to send again: for a server just updated to
-   * keep them, which ignored the ones sent before. Returns how many devices.
-   */
-  resendExternalIds(): number {
+  /** Every device's ids in other systems, as kept on this phone, by device. */
+  externalIdsSnapshot(): Map<string, { source: string; id: string }[]> {
     const devices = [...this.store.listDevices(), ...this.store.listTrash()].filter((d) => d.external.length);
-    this.sync.record(
-      devices.map((d) => ({
-        kind: 'device',
-        op: 'upsert',
-        id: d.id,
-        fields: { external: d.external.map((e) => ({ source: e.source, id: e.id })) },
-      }))
-    );
-    return devices.length;
+    return new Map(devices.map((d) => [d.id, d.external.map((e) => ({ source: e.source, id: e.id }))]));
+  }
+
+  /**
+   * After a full pull from a server that has just started keeping ids in other systems: records,
+   * to send, the ids from a snapshot taken before it that the server's copy has no id for from
+   * that system. Those are links made here while the server ignored them. An id the server has
+   * from that system, set on the web meanwhile, is left as it is. Returns how many devices.
+   */
+  sendMissingExternalIds(snapshot: ReadonlyMap<string, readonly { source: string; id: string }[]>): number {
+    const ops: NewOp[] = [];
+    for (const [deviceId, ids] of snapshot) {
+      const device = this.store.getDevice(deviceId, { includeDeleted: true });
+      if (!device) continue;
+      const missing = ids.filter((e) => !device.external.some((s) => s.source === e.source));
+      if (missing.length === 0) continue;
+      // Kept here too, until the server's copy comes back with them.
+      this.store.applyExternalChanges(deviceId, missing);
+      ops.push({ kind: 'device', op: 'upsert', id: deviceId, fields: { external: missing } });
+    }
+    if (ops.length) this.sync.record(ops);
+    return ops.length;
   }
 
   deleteDevices(ids: string[]) {

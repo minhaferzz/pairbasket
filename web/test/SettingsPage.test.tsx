@@ -1245,6 +1245,28 @@ describe('Settings · Mobile app', () => {
       expect(refreshed()).toEqual(['areas', 'backups', 'categories', 'devices', 'meta', 'tags', 'trash']);
     });
 
+    it('links the file’s ids to devices already saved, and can’t be cancelled mid-import', async () => {
+      const withId = [devices[0], devices[1], { ...devices[2], id: 'desk-lamp' }];
+      const preview = answer('skip', 'saved');
+      preview.entries[2] = { ...preview.entries[2]!, id: 'desk-lamp' };
+      let finish!: (result: ScriptImportResult) => void;
+      vi.mocked(api.importDevices).mockImplementation(async (_devices, { dryRun }) =>
+        dryRun ? preview : new Promise<ScriptImportResult>((resolve) => (finish = resolve))
+      );
+      const { user } = renderSettings();
+      await chooseList(user, withId);
+
+      await user.click(await screen.findByRole('button', { name: 'Import 1 device' }));
+      // The saved desk lamp goes too, so its id is linked, as a script sending the file would.
+      expect(vi.mocked(api.importDevices).mock.calls[1]).toEqual([
+        [withId[0], withId[2]],
+        { dryRun: false, strategy: 'skip', source: '' },
+      ]);
+      expect(screen.getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', true);
+      finish({ ...preview, dryRun: false, counts: { ...counts, new: 1, saved: 1 } });
+      expect(await screen.findByText('Imported: 1 device added, 1 new area.')).toBeTruthy();
+    });
+
     it('asks for a default source only when a device with an id has none of its own', async () => {
       vi.mocked(api.importDevices).mockResolvedValue(answer('skip', 'saved'));
       const { user } = renderSettings();

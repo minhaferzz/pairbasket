@@ -84,7 +84,8 @@ export function ZWaveJsUiPage({ banner }: { banner: Banner }) {
         res.areasCreated ? `${plural(res.areasCreated, 'new area')}` : null,
       ].filter(Boolean);
       setMessage(`Imported from Z-Wave JS UI${done.length ? `: ${done.join(', ')}` : ''}.`);
-      cancel();
+      // Only this file's preview closes: not one chosen since.
+      setFile((current) => (current?.id === file.id ? null : current));
     });
 
   return (

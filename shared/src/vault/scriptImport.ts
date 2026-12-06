@@ -88,66 +88,72 @@ export abstract class ScriptImportStore extends TrashAndMergeStore {
         if (item.id) seenIds.add(idKey(source, item.id));
         seenCodes.push(...codes);
 
+        // One device's changes land together: one the vault refuses part way (a code another
+        // device has, say) is undone whole, not left restored from Trash or holding the id.
+        const before = { ...created };
         try {
-          const match = this.findScriptMatch(source, item.id ?? null, codes);
-          if (match.kind === 'check') {
-            note('check', { reason: match.reason, deviceId: match.deviceId });
-            continue;
-          }
+          this.db.transaction(() => {
+            const match = this.findScriptMatch(source, item.id ?? null, codes);
+            if (match.kind === 'check') {
+              note('check', { reason: match.reason, deviceId: match.deviceId });
+              return;
+            }
 
-          if (match.kind === 'none') {
-            const device = this.createDevice({
-              name: item.name,
-              codes: item.codes,
-              areaId: item.area ? this.listIdFor('areas', item.area, created) : null,
-              categoryId: item.category ? this.listIdFor('categories', item.category, created) : null,
-              locationDetail: item.locationDetail,
-              manufacturer: item.manufacturer,
-              model: item.model,
-              serialNumber: item.serialNumber,
-              notes: item.notes,
-              purchaseDate: item.purchaseDate,
-              status: item.status,
-              isFavorite: item.isFavorite,
-              tagNames: item.tags ?? [],
-            });
-            this.claimExternalId(device.id, source, item.id);
-            note('new', { deviceId: dryRun ? null : device.id });
-            continue;
-          }
+            if (match.kind === 'none') {
+              const device = this.createDevice({
+                name: item.name,
+                codes: item.codes,
+                areaId: item.area ? this.listIdFor('areas', item.area, created) : null,
+                categoryId: item.category ? this.listIdFor('categories', item.category, created) : null,
+                locationDetail: item.locationDetail,
+                manufacturer: item.manufacturer,
+                model: item.model,
+                serialNumber: item.serialNumber,
+                notes: item.notes,
+                purchaseDate: item.purchaseDate,
+                status: item.status,
+                isFavorite: item.isFavorite,
+                tagNames: item.tags ?? [],
+              });
+              this.claimExternalId(device.id, source, item.id);
+              note('new', { deviceId: dryRun ? null : device.id });
+              return;
+            }
 
-          const existing = match.device;
-          const newCodes = item.codes.filter((_, i) => !existing.codes.some((saved) => sameCode(saved, codes[i]!)));
-          if (existing.codes.length + newCodes.length > MAX_CODES_PER_DEVICE) {
-            note('check', {
-              reason: `The saved device would have more than ${MAX_CODES_PER_DEVICE} codes.`,
-              deviceId: existing.id,
-            });
-            continue;
-          }
-          // A device deleted in the app stays deleted, unless the script asks to overwrite: a
-          // script that sends its whole list every run would otherwise undo every delete.
-          const inTrash = existing.deletedAt !== null;
-          if (inTrash && strategy !== 'overwrite') {
+            const existing = match.device;
+            const newCodes = item.codes.filter((_, i) => !existing.codes.some((saved) => sameCode(saved, codes[i]!)));
+            if (existing.codes.length + newCodes.length > MAX_CODES_PER_DEVICE) {
+              note('check', {
+                reason: `The saved device would have more than ${MAX_CODES_PER_DEVICE} codes.`,
+                deviceId: existing.id,
+              });
+              return;
+            }
+            // A device deleted in the app stays deleted, unless the script asks to overwrite: a
+            // script that sends its whole list every run would otherwise undo every delete.
+            const inTrash = existing.deletedAt !== null;
+            if (inTrash && strategy !== 'overwrite') {
+              this.claimExternalId(existing.id, source, item.id);
+              note('inTrash', { deviceId: existing.id });
+              return;
+            }
+            if (inTrash && !this.restore(existing.id).ok) {
+              note('check', { reason: 'It’s in Trash, and another device now has its code.', deviceId: existing.id });
+              return;
+            }
+            // Its id from this system joins the ids it has from others.
             this.claimExternalId(existing.id, source, item.id);
-            note('inTrash', { deviceId: existing.id });
-            continue;
-          }
-          if (inTrash && !this.restore(existing.id).ok) {
-            note('check', { reason: 'It’s in Trash, and another device now has its code.', deviceId: existing.id });
-            continue;
-          }
-          // Its id from this system joins the ids it has from others.
-          this.claimExternalId(existing.id, source, item.id);
-          if (strategy === 'overwrite') {
-            this.updateDevice(existing.id, this.scriptChanges(item, existing, newCodes, created));
-            note(inTrash ? 'restored' : 'updated', { deviceId: existing.id });
-          } else {
-            note('saved', { deviceId: existing.id });
-          }
+            if (strategy === 'overwrite') {
+              this.updateDevice(existing.id, this.scriptChanges(item, existing, newCodes, created));
+              note(inTrash ? 'restored' : 'updated', { deviceId: existing.id });
+            } else {
+              note('saved', { deviceId: existing.id });
+            }
+          });
         } catch (err) {
           // Something about this device the vault won't take: report it and go on.
           if (!(err instanceof VaultError)) throw err;
+          Object.assign(created, before);
           note('invalid', { reason: err.message });
         }
       }
@@ -194,6 +200,12 @@ export abstract class ScriptImportStore extends TrashAndMergeStore {
             reason: 'That id belongs to a saved device with different codes.',
             deviceId: device.id,
           };
+        }
+        // Its other codes on another device: putting them on this one would be refused, or take
+        // them from that device. Matched by code, the same list is a `check` too.
+        const elsewhere = codes.map((c) => this.ownersOf(c, true)[0]).find((owner) => owner && owner !== device.id);
+        if (elsewhere) {
+          return { kind: 'check', reason: 'Its codes are on different saved devices.', deviceId: elsewhere };
         }
         return { kind: 'device', device };
       }

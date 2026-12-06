@@ -9,6 +9,7 @@ import {
   parseMatterInput,
 } from '@pairbasket/shared';
 import type Database from 'better-sqlite3';
+import { withoutSecretsForBackup } from '../services/backup.js';
 import { newId } from '../utils/id.js';
 
 /**
@@ -362,6 +363,9 @@ export function runMigrations(
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     snapshotPath = path.join(options.backupsDir, `pre-migration-v${fromVersion}-to-v${latest}-${stamp}.db`);
     sqlite.prepare('VACUUM INTO ?').run(snapshotPath);
+    // Like a backup, without the Home Assistant token: it sits beside them. A rollback with this
+    // file means pasting the token again.
+    withoutSecretsForBackup(snapshotPath);
   }
 
   const applied: string[] = [];

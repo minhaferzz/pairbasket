@@ -108,6 +108,12 @@ export abstract class DeviceWriteStore extends DeviceReadStore {
         });
       }
     }
+    if (body.external && this.externalCountAfter(id, body.external) > MAX_EXTERNAL_IDS) {
+      throw new VaultError(
+        'TOO_MANY_EXTERNAL_IDS',
+        `A device can be linked to up to ${MAX_EXTERNAL_IDS} systems. Forget one first.`
+      );
+    }
     const dupId = this.findBlockingOwner(newCodes, id);
     if (dupId) throw duplicateError(dupId);
 
@@ -167,11 +173,28 @@ export abstract class DeviceWriteStore extends DeviceReadStore {
     const skipped: string[] = [];
     this.db.transaction(() => {
       for (const change of changes) {
-        if (change.id && this.externalIdHolder(change.source, change.id, deviceId)) skipped.push(change.source);
+        const taken = change.id && this.externalIdHolder(change.source, change.id, deviceId);
+        // A new system past the limit is left out too, as an edit here would refuse it.
+        const tooMany = change.id && this.externalCountAfter(deviceId, [change]) > MAX_EXTERNAL_IDS;
+        if (taken || tooMany) skipped.push(change.source);
         else this.setExternalId(deviceId, change.source, change.id);
       }
     });
     return skipped;
+  }
+
+  /** How many systems the device would be linked to after these changes. */
+  private externalCountAfter(deviceId: string, changes: readonly ExternalChange[]): number {
+    const sources = new Set(
+      this.db
+        .all<{ source: string }>('SELECT source FROM device_external_ids WHERE device_id = ?', deviceId)
+        .map((r) => r.source)
+    );
+    for (const change of changes) {
+      if (change.id) sources.add(change.source);
+      else sources.delete(change.source);
+    }
+    return sources.size;
   }
 
   /** The device, other than `excludeDeviceId`, that has this id from this source (live or in Trash). */

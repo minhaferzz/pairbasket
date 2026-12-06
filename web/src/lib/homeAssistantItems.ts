@@ -43,7 +43,9 @@ export const deviceDetails = (device: Device, areaName: string | null) =>
   [areaName, makerModel(device)].filter(Boolean).join(' · ');
 
 /** The page of a Home Assistant device in Home Assistant. */
-export const haPage = (url: string, haDeviceId: string) => `${url}/config/devices/device/${haDeviceId}`;
+// Encoded: an id from an import can be any text, and must stay one path segment.
+export const haPage = (url: string, haDeviceId: string) =>
+  `${url}/config/devices/device/${encodeURIComponent(haDeviceId)}`;
 
 /**
  * Home Assistant's devices to pick from for a device here, scored for it. `taken` says why one

@@ -139,6 +139,8 @@ export function HomeAssistantConnectionGroup({
           <p id={`${id}-token-note`} className="mt-1 text-muted">
             In Home Assistant, open your profile, then <strong>Security</strong>, and create a long-lived access token.
             It’s kept on the PairBasket server, never in backups, and never shown again.
+            {typedUrl?.startsWith('http://') &&
+              ' Over http://, it goes to Home Assistant unencrypted: fine on your own network, but use https:// across one you don’t trust.'}
           </p>
         </Field>
         <div className="flex flex-wrap items-center gap-2">

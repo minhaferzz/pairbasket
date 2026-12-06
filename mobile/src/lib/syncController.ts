@@ -111,17 +111,18 @@ export class SyncController {
         if (!local.sync.vaultId) local.sync.vaultId = meta.vaultId;
         const before = local.sync.serverFeatures;
         const features = meta.features ?? [];
-        // Updated since the last sync to keep external ids: send the ones kept on this phone
-        // meanwhile, before the pull brings the server's list (without them).
-        if (before && !before.includes('externalIds') && features.includes('externalIds')) {
-          local.resendExternalIds();
-        }
+        // Keeping external ids, and not known to before (updated since, or never asked): links
+        // made on this phone may be missing there. A full pull brings the server's lists, then the
+        // phone sends those missing from them; it never replaces one the server has.
+        const catchUp =
+          !before?.includes('externalIds') && features.includes('externalIds') ? local.externalIdsSnapshot() : null;
         local.sync.serverFeatures = features;
         this.set({ serverFeatures: features });
         const asked = this.fullAsked;
-        const full = asked > this.fullDone;
+        const full = asked > this.fullDone || catchUp !== null;
         const summary = await local.sync.run(transportFor(api), { full });
-        if (full) this.fullDone = asked;
+        if (asked > this.fullDone) this.fullDone = asked;
+        if (catchUp && local.sendMissingExternalIds(catchUp) > 0) this.again = true;
         session.markReached();
         // Photos after the vault, so new devices are on the server before their photos.
         this.deps.onVaultChanged();

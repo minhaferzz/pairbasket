@@ -12,7 +12,8 @@ export type VaultErrorCode =
   | 'NOTHING_TO_MERGE'
   | 'DUPLICATE_AREA'
   | 'DUPLICATE_CATEGORY'
-  | 'EXTERNAL_ID_TAKEN';
+  | 'EXTERNAL_ID_TAKEN'
+  | 'TOO_MANY_EXTERNAL_IDS';
 
 /** The HTTP status the server answers each code with. */
 export const VAULT_ERROR_STATUS: Readonly<Record<VaultErrorCode, 404 | 409 | 422>> = {
@@ -26,6 +27,7 @@ export const VAULT_ERROR_STATUS: Readonly<Record<VaultErrorCode, 404 | 409 | 422
   DUPLICATE_AREA: 409,
   DUPLICATE_CATEGORY: 409,
   EXTERNAL_ID_TAKEN: 409,
+  TOO_MANY_EXTERNAL_IDS: 422,
 };
 
 export class VaultError extends Error {

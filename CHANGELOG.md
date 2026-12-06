@@ -78,6 +78,22 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
 
 - Restoring a backup with **Overwrite** no longer replaces a device that only shares an id with one in the file, when
   none of their codes match. It's skipped, so its codes aren't lost.
+- **Import from a script:** a device the vault refuses part way through is now undone whole, so it's no longer brought
+  back from Trash while reported `invalid`. A device found by its id, with a code another device has, is reported as
+  `check` rather than refused.
+- A device can be linked to at most 20 systems, in edits and sync as well as imports, so its backup still restores.
+- **Phone:** when its server starts keeping links, the phone now sends only the ones the server has no link for from
+  that system, so a link set on the web meanwhile is kept. It also catches up after a reinstall or a new connection.
+- **Add to PairBasket** (Home Assistant matching): a link that fails after the device is saved is reported in the page's
+  message, and no longer looks like a failed save.
+- **Home Assistant connection:** every address that doesn't answer as Home Assistant gets the same error, without the
+  text it sent; connections out are limited to 2 at once and 20 a minute (`429 HA_BUSY`), and messages to 32 MB. The
+  token is left out of the snapshot taken before a schema migration, and the form notes that `http://` sends it
+  unencrypted.
+- Linking the same device twice in one request is refused (`400`), rather than reported linked twice with only the last
+  kept. Open in Home Assistant keeps an imported id to one path segment.
+- **Import a list of devices** (web): saved devices with an id are sent too, so their ids are linked as when a script
+  sends the file; Cancel waits while an import is under way, and a finishing import no longer clears the next file.
 
 ## [1.0.0] - 2026-12-05
 

@@ -697,6 +697,30 @@ describe("A new device's second code over plain HTTP", () => {
   });
 });
 
+describe('Saving a device with something to do after (a link)', () => {
+  it('closes once saved, even when that fails, rather than offering to save it again', async () => {
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
+    vi.mocked(api.createDevice).mockResolvedValue(makeDevice({ id: 'new-eve' }));
+    const onClose = vi.fn();
+    let finish!: () => void;
+    const onCreated = vi.fn(() => new Promise<void>((_, reject) => (finish = () => reject(new Error('Link refused')))));
+    render(<AddScanModal httpsPort={8443} onClose={onClose} onCreated={onCreated} />, { lists: LISTS });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '34970112332');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    // Saved, and linking: Save waits.
+    expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: 'new-eve' }));
+    expect(screen.getByRole('button', { name: 'Saving…' })).toHaveProperty('disabled', true);
+    finish();
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(screen.queryByText(/already saved|couldn’t be saved|Link refused/)).toBeNull();
+    expect(api.createDevice).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('Copying from the label', () => {
   const withQr = {
     ...matterCode(MATTER),

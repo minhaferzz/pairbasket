@@ -40,7 +40,8 @@ interface AddScanModalProps {
   note?: string;
   /**
    * Called with the device once it's saved, before the dialog closes, such as to link it. Adding
-   * one device at a time only: Scan several isn't offered.
+   * one device at a time only: Scan several isn't offered. It reports its own trouble: the device
+   * is saved either way, so the dialog closes even if it throws.
    */
   onCreated?: (device: Device) => Promise<void>;
 }
@@ -122,6 +123,8 @@ export function AddScanModal({
   const [uploadedBlob, setUploadedBlob] = useState<Blob | null>(null);
 
   const [saving, setSaving] = useState(false);
+  // From Save until the dialog is done with it, onCreated included.
+  const [submitting, setSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -239,9 +242,12 @@ export function AddScanModal({
       return;
     }
     setError(null);
+    setSubmitting(true);
     try {
       const saved = await createFromForm();
-      await onCreated?.(saved);
+      // Saved now: what onCreated does after (a link) can't make it a failed save, which would
+      // leave the form ready to save the same codes again.
+      await onCreated?.(saved).catch(() => undefined);
       // Without its photo the device is still saved: say so here rather than close, and clear
       // the form, which would otherwise only save the same codes again.
       if (!addAnother && !saved.stickerFailed) {
@@ -270,6 +276,8 @@ export function AddScanModal({
       );
     } catch (err) {
       setError(saveErrorMessage(err));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -603,14 +611,14 @@ export function AddScanModal({
             {!onCreated && (
               <Button
                 onClick={() => void handleSave(true)}
-                disabled={create.isPending || isDuplicate}
+                disabled={create.isPending || submitting || isDuplicate}
                 variant="secondary"
                 size="lg">
                 Save &amp; add another
               </Button>
             )}
-            <Button type="submit" disabled={create.isPending || isDuplicate} variant="primary" size="lg">
-              {create.isPending ? 'Saving…' : 'Save'}
+            <Button type="submit" disabled={create.isPending || submitting || isDuplicate} variant="primary" size="lg">
+              {create.isPending || submitting ? 'Saving…' : 'Save'}
             </Button>
           </div>
         </form>
