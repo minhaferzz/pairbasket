@@ -86,9 +86,10 @@ export function FindPicker({
   );
   const [query, setQuery] = useState('');
   const [withoutCodes, setWithoutCodes] = useState(false);
-  const [area, setArea] = useState(() =>
-    defaultArea ? (areas.find((a) => a.toLowerCase() === defaultArea.toLowerCase()) ?? '') : ''
-  );
+  const [areaTouched, setAreaTouched] = useState(false);
+  const defaultMatch = defaultArea ? (areas.find((a) => a.toLowerCase() === defaultArea.toLowerCase()) ?? '') : '';
+  const [area, setArea] = useState(defaultMatch);
+  if (!areaTouched && !area && defaultMatch) setArea(defaultMatch);
   const [hideTaken, setHideTaken] = useState(true);
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -241,7 +242,10 @@ export function FindPicker({
               size="sm"
               wrapperClassName="w-auto"
               value={area}
-              onChange={(e) => refilter(setArea)(e.target.value)}>
+              onChange={(e) => {
+                setAreaTouched(true);
+                refilter(setArea)(e.target.value);
+              }}>
               <option value="">Any area</option>
               {areas.map((a) => (
                 <option key={a} value={a}>

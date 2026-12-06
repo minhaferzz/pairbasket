@@ -9,7 +9,7 @@ import {
   type ExternalChange,
   type PairingCodeInput,
 } from '../schemas.js';
-import { assertDistinct, isForeignKeyError, matterIdentity, parseCodeInputs, reparse } from './codeRules.js';
+import { assertDistinct, isForeignKeyError, matterIdentity, parseCodeInputs, reparse, sameCode } from './codeRules.js';
 import { VaultError, duplicateError, invalidReferenceError } from './errors.js';
 import { type SqlValue } from './sql.js';
 import { DeviceReadStore } from './deviceReads.js';
@@ -264,8 +264,9 @@ export abstract class DeviceWriteStore extends DeviceReadStore {
     const { payload, protocol } = PairingCodeInputSchema.parse(input);
     const code = parseCodes(() => parsePairingInput(payload, protocol));
     // Here the device itself counts too: the same code twice on one device is a mistake.
-    const owner = this.findCodeOwner(code);
-    if (owner?.blocking || (owner && owner.deviceId === id)) throw duplicateError(owner.deviceId);
+    if (existing.codes.some((c) => sameCode(c, code))) throw duplicateError(id);
+    const owner = this.findCodeOwner(code, id);
+    if (owner?.blocking) throw duplicateError(owner.deviceId);
 
     const now = this.after(existing.updatedAt);
     this.guardDuplicates([code], undefined, () => {

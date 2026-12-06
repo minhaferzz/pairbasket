@@ -337,6 +337,7 @@ export function EditDeviceModal({
                 fillAction={
                   haConnected && haDeviceId ? (
                     <HomeAssistantFillAction
+                      key={haDeviceId}
                       haDeviceId={haDeviceId}
                       draft={{ manufacturer, model, serialNumber, areaId }}
                       onFill={(changes) => {

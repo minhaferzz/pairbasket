@@ -164,6 +164,8 @@ export type ServerSettings = Pick<
 >;
 
 export function createApi(connection: Connection, fetchImpl: typeof fetch = fetch) {
+  assertSafeUrl(connection.serverUrl);
+
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -184,6 +186,7 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
     } finally {
       clearTimeout(timer);
     }
+    if (res.url) assertSafeUrl(res.url);
     return readApiResponse<T>(res);
   }
 

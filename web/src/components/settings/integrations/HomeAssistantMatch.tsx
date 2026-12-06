@@ -16,7 +16,7 @@ import {
   type ScriptImportResult,
 } from '@pairbasket/shared';
 import { Check, Download, Ellipsis, Link2, Plus, RefreshCw, Undo2 } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   MATCH_REASONS,
   deviceDetails,
@@ -354,8 +354,10 @@ function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartSta
   const [picking, setPicking] = useState<Picking>(null);
   const [adding, setAdding] = useState<HomeAssistantDevice | null>(null);
   const [addingCode, setAddingCode] = useState<ParseResponse | null>(null);
+  const addReq = useRef(0);
   // Importable Z-Wave SmartStart devices start ticked unless explicitly unticked.
   const [untickedImport, setUntickedImport] = useState<ReadonlySet<string>>(new Set());
+  const [importingBusy, setImportingBusy] = useState(false);
   const [showIgnored, setShowIgnored] = useState(false);
   const [withoutCodes, setWithoutCodes] = useState(false);
   const [search, setSearch] = useState('');
@@ -452,6 +454,15 @@ function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartSta
       }
       return next;
     });
+  const clearSelections = (deviceIds: readonly string[]) => {
+    if (!deviceIds.length) return;
+    setChoices((prev) => {
+      const next = new Map(prev);
+      for (const id of deviceIds) next.delete(id);
+      return next;
+    });
+    tick([...deviceIds], false);
+  };
   const isSelected = (device: Device) => ticked.has(device.id) && Boolean(choices.get(device.id));
   const setIgnored = (ha: HomeAssistantDevice, on: boolean) =>
     banner.runAction(on ? 'It couldn’t be ignored' : 'It couldn’t be taken back', async () => {
@@ -506,6 +517,8 @@ function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartSta
     banner.runAction('The devices couldn’t be linked', async () => {
       if (!picked.length) return;
       const result = await link.mutateAsync(picked.map((d) => ({ deviceId: d.id, haDeviceId: choices.get(d.id)! })));
+      const pairs = linkedPairs(result);
+      clearSelections(pairs.map((r) => r.deviceId));
       const notLinked = result.results.length - result.linked;
       const message =
         `Linked ${plural(result.linked, 'device')} to Home Assistant.` +
@@ -514,33 +527,39 @@ function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartSta
           : '');
       banner.setMessage(message);
       if (result.linked === toLink.length) setTab('linked');
-      const more = await fillLinked(linkedPairs(result));
+      const more = await fillLinked(pairs);
       if (more) banner.setMessage(message + more);
     });
 
   /** Scoped to the Not in PairBasket SmartStart block: dry-run preview then bulk import. */
   const runImport = () =>
     banner.runAction('The devices couldn’t be imported', async () => {
+      if (importingBusy) return;
       const items = importing.map(toScriptDevice);
       if (!items.length) return;
-      const preview = await api.importDevices(items, {
-        dryRun: true,
-        strategy: 'skip',
-        source: HOME_ASSISTANT_SOURCE,
-      });
-      const go = await confirm({
-        title: `Import ${plural(items.length, 'device')}?`,
-        message: <ImportPreview preview={preview} />,
-        confirmLabel: 'Import',
-      });
-      if (!go) return;
-      const result = await importNow.mutateAsync({
-        devices: items,
-        strategy: 'skip',
-        source: HOME_ASSISTANT_SOURCE,
-      });
-      setUntickedImport(new Set());
-      banner.setMessage(importedMessage(result));
+      setImportingBusy(true);
+      try {
+        const preview = await api.importDevices(items, {
+          dryRun: true,
+          strategy: 'skip',
+          source: HOME_ASSISTANT_SOURCE,
+        });
+        const go = await confirm({
+          title: `Import ${plural(items.length, 'device')}?`,
+          message: <ImportPreview preview={preview} />,
+          confirmLabel: 'Import',
+        });
+        if (!go) return;
+        const result = await importNow.mutateAsync({
+          devices: items,
+          strategy: 'skip',
+          source: HOME_ASSISTANT_SOURCE,
+        });
+        setUntickedImport(new Set());
+        banner.setMessage(importedMessage(result));
+      } finally {
+        setImportingBusy(false);
+      }
     });
 
   /** Links one device straight away (used from Change on Linked and Link on Not in PairBasket). */
@@ -548,6 +567,7 @@ function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartSta
     banner.runAction('The device couldn’t be linked', async () => {
       const result = await link.mutateAsync([{ deviceId: device.id, haDeviceId: ha.id }]);
       if (!result.linked) throw new Error('Another device is already linked to that Home Assistant device.');
+      clearSelections([device.id]);
       const linkedMessage = `${deviceTitle(device)} is linked to Home Assistant’s ${ha.name || 'device'}.`;
       banner.setMessage(linkedMessage);
       if (tab !== 'missing' && toLink.length === 1 && toLink[0]!.id === device.id) setTab('linked');
@@ -559,6 +579,7 @@ function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartSta
     banner.runAction('The link couldn’t be forgotten', async () => {
       const prevHaId = haIdOf(device);
       await update.mutateAsync({ id: device.id, changes: { external: [{ source: HOME_ASSISTANT_SOURCE, id: null }] } });
+      clearSelections([device.id]);
       banner.setMessage(
         `${deviceTitle(device)} isn’t linked to Home Assistant anymore.`,
         prevHaId
@@ -674,9 +695,11 @@ function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartSta
 
   /** Opens Add for a Home Assistant device, with its Z-Wave code filled in when Home Assistant has it. */
   const startAdding = async (ha: HomeAssistantDevice) => {
+    const token = ++addReq.current;
     let code: ParseResponse | null = null;
     if (ha.zwaveDsk) {
       code = await api.parsePayload(ha.zwaveDsk, 'zwave').catch(() => null);
+      if (token !== addReq.current) return;
       if (code?.duplicateDeviceId) code = null;
     }
     setAddingCode(code);
@@ -789,7 +812,7 @@ function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartSta
                     <Button
                       size="sm"
                       variant="primary"
-                      disabled={importing.length === 0 || importNow.isPending}
+                      disabled={importing.length === 0 || importNow.isPending || importingBusy}
                       onClick={() => void runImport()}>
                       <Download aria-hidden="true" className="size-3.5" />
                       {importNow.isPending
@@ -1041,8 +1064,10 @@ function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartSta
               kindFilter
               onPick={(haId) => {
                 setPicking(null);
-                if (picking.change) void linkNow(device, haById.get(haId)!);
-                else choose(device.id, haId);
+                if (picking.change) {
+                  const ha = haById.get(haId);
+                  if (ha) void linkNow(device, ha);
+                } else choose(device.id, haId);
               }}
               onClear={
                 picking.change
@@ -1066,15 +1091,18 @@ function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartSta
           onPick={(deviceId) => {
             const ha = picking.ha;
             setPicking(null);
-            void linkNow(byId.get(deviceId)!, ha);
+            const target = byId.get(deviceId);
+            if (target) void linkNow(target, ha);
           }}
           onClose={() => setPicking(null)}
         />
       )}
       {adding && (
         <AddScanModal
+          key={adding.id}
           httpsPort={httpsPort}
           onClose={() => {
+            addReq.current += 1;
             setAdding(null);
             setAddingCode(null);
           }}

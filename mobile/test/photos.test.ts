@@ -190,6 +190,89 @@ describe('sticker photos with a server', () => {
     await sync();
     expect(onServer(lamp.id)).toMatch(/^server-/);
   });
+
+  it('rejects invalid deviceIds with path traversal segments', async () => {
+    await expect(phone.photos.set('../evil', 'file:///camera/1.jpg', false)).rejects.toThrow();
+  });
+
+  it('keeps a photo added while an older delete was in flight', async () => {
+    phone.sync.begin(phone.store, false);
+    const lamp = await phone.createDevice({ codes: [{ payload: CHIP_QR }] });
+    await phone.photos.set(lamp.id, 'file:///camera/old.jpg', true);
+    await sync();
+
+    phone.photos.remove(lamp.id, true);
+    await phone.photos.sync({
+      ...photosFor(phone),
+      async remove(id) {
+        await server.photos.remove(id);
+        await phone.photos.set(lamp.id, 'file:///camera/new.jpg', true);
+      },
+    });
+    expect(Object.keys(phone.photos.all())).toEqual([lamp.id]);
+    await sync();
+    expect(onServer(lamp.id)).toMatch(/^server-/);
+  });
+
+  it('keeps a replacement photo and uploads it when the user swaps during an upload', async () => {
+    phone.sync.begin(phone.store, false);
+    const lamp = await phone.createDevice({ codes: [{ payload: CHIP_QR }] });
+    await phone.sync.run(server.transport);
+    await phone.photos.set(lamp.id, 'file:///camera/first.jpg', true);
+
+    await phone.photos.sync({
+      ...photosFor(phone),
+      async upload(id, uri) {
+        const res = await server.photos.upload(id, uri);
+        await phone.photos.set(lamp.id, 'file:///camera/second.jpg', true);
+        return res;
+      },
+    });
+    // Replacing did not mark the second photo as already on the server.
+    expect(onServer(lamp.id)).toMatch(/^server-.*-1\.jpg$/);
+    await phone.photos.sync(photosFor(phone));
+    expect(onServer(lamp.id)).toMatch(/^server-.*-2\.jpg$/);
+  });
+
+  it('queues a server removal if the user deletes a photo while its upload is in flight', async () => {
+    phone.sync.begin(phone.store, false);
+    const lamp = await phone.createDevice({ codes: [{ payload: CHIP_QR }] });
+    await phone.sync.run(server.transport);
+    await phone.photos.set(lamp.id, 'file:///camera/first.jpg', true);
+
+    await phone.photos.sync({
+      ...photosFor(phone),
+      async upload(id, uri) {
+        const res = await server.photos.upload(id, uri);
+        phone.photos.remove(lamp.id, true);
+        return res;
+      },
+    });
+    expect(phone.photos.all()).toEqual({});
+    expect(onServer(lamp.id)).not.toBeNull();
+    await phone.photos.sync(photosFor(phone));
+    expect(onServer(lamp.id)).toBeNull();
+  });
+
+  it('discards an in-flight download when a local change happens concurrently', async () => {
+    phone.sync.begin(phone.store, false);
+    const lamp = server.store.createDevice({ codes: [{ payload: CHIP_QR }] });
+    server.store.setPhotoPath(lamp.id, 'sticker', 'web.jpg');
+    await phone.sync.run(server.transport);
+
+    let downloadedName = '';
+    await phone.photos.sync({
+      ...photosFor(phone),
+      async download(id, name) {
+        downloadedName = name;
+        await photosFor(phone).download(id, name);
+        await phone.photos.set(lamp.id, 'file:///camera/local.jpg', true);
+        return true;
+      },
+    });
+    expect(phone.files.contents.has(downloadedName)).toBe(false);
+    expect([...phone.files.contents.values()]).toEqual(['copy of file:///camera/local.jpg']);
+  });
 });
 
 describe('imageType', () => {

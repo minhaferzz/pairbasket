@@ -1,4 +1,4 @@
-import type { SqlDb } from '@pairbasket/shared';
+import { RecordIdSchema, type SqlDb } from '@pairbasket/shared';
 
 /**
  * Sticker photos on the phone. Each is a file in the app's own folder, with a row in `photos`
@@ -57,6 +57,7 @@ export class PhotoStore {
 
   /** A new file name each time, even within one millisecond, so a replaced photo's file never collides. */
   private fileName(deviceId: string): string {
+    RecordIdSchema.parse(deviceId);
     return `${deviceId}-${KIND}-${this.now()}-${++this.made}.jpg`;
   }
 
@@ -137,10 +138,13 @@ export class PhotoStore {
       "SELECT device_id, file, server_path, pending FROM photos WHERE pending = 'delete'"
     )) {
       await transport.remove(r.device_id);
-      // As with an upload, the phone's copy of the device follows at once.
+      // The server copy is gone now; drop the delete row unless a new photo replaced it.
       this.db.transaction(() => {
-        this.db.run('DELETE FROM photos WHERE device_id = ? AND kind = ?', r.device_id, KIND);
+        const current = this.row(r.device_id);
         this.db.run('UPDATE devices SET sticker_image_path = NULL WHERE id = ?', r.device_id);
+        if (current?.pending === 'delete') {
+          this.db.run('DELETE FROM photos WHERE device_id = ? AND kind = ?', r.device_id, KIND);
+        }
       });
     }
 
@@ -171,23 +175,50 @@ export class PhotoStore {
         // and isn't sent again, so it can't hold up the rest. Anything else (no answer, signed
         // out, server trouble) stops this sync and the photo is sent next time.
         if (!isPhotoRefused(err)) throw err;
-        this.db.run('UPDATE photos SET pending = NULL WHERE device_id = ? AND kind = ?', r.device_id, KIND);
+        this.db.transaction(() => {
+          const current = this.row(r.device_id);
+          if (current?.pending === 'upload' && current.file === r.file) {
+            this.db.run('UPDATE photos SET pending = NULL WHERE device_id = ? AND kind = ?', r.device_id, KIND);
+          }
+        });
         continue;
       }
       if (path === null) {
-        this.forget(r);
+        this.db.transaction(() => {
+          const current = this.row(r.device_id);
+          if (current?.pending === 'upload' && current.file === r.file) this.forget(current);
+        });
         continue;
       }
-      // The phone's copy of the device learns the server's path now, not at the next pull,
-      // so the photo isn't taken for one the server doesn't have.
       this.db.transaction(() => {
-        this.db.run(
-          'UPDATE photos SET server_path = ?, pending = NULL WHERE device_id = ? AND kind = ?',
-          path,
-          r.device_id,
-          KIND
-        );
-        this.db.run('UPDATE devices SET sticker_image_path = ? WHERE id = ?', path, r.device_id);
+        const current = this.row(r.device_id);
+        if (current?.pending === 'upload' && current.file === r.file) {
+          // The phone's copy of the device learns the server's path now, not at the next pull,
+          // so the photo isn't taken for one the server doesn't have.
+          this.db.run(
+            'UPDATE photos SET server_path = ?, pending = NULL WHERE device_id = ? AND kind = ?',
+            path,
+            r.device_id,
+            KIND
+          );
+          this.db.run('UPDATE devices SET sticker_image_path = ? WHERE id = ?', path, r.device_id);
+        } else if (!current) {
+          // The user removed the photo locally before server_path was recorded: queue a delete.
+          this.db.run(
+            "INSERT INTO photos (device_id, kind, file, server_path, pending) VALUES (?, ?, NULL, ?, 'delete')",
+            r.device_id,
+            KIND,
+            path
+          );
+          this.db.run('UPDATE devices SET sticker_image_path = ? WHERE id = ?', path, r.device_id);
+        } else if (current.pending === 'delete') {
+          if (!current.server_path) {
+            this.db.run('UPDATE photos SET server_path = ? WHERE device_id = ? AND kind = ?', path, r.device_id, KIND);
+          }
+          this.db.run('UPDATE devices SET sticker_image_path = ? WHERE id = ?', path, r.device_id);
+        }
+        // Else the user replaced the photo while uploading: keep the replacement pending and leave
+        // devices.sticker_image_path untouched so the next sync doesn't drop the new photo.
       });
     }
 
@@ -207,15 +238,22 @@ export class PhotoStore {
       if (r?.server_path === d.path && r.file) continue;
       const name = this.fileName(d.id);
       if (!(await transport.download(d.id, name))) continue;
-      this.db.run(
-        `INSERT INTO photos (device_id, kind, file, server_path, pending) VALUES (?, ?, ?, ?, NULL)
-         ON CONFLICT(device_id, kind) DO UPDATE SET file = excluded.file, server_path = excluded.server_path, pending = NULL`,
-        d.id,
-        KIND,
-        name,
-        d.path
-      );
-      if (r?.file) this.files.remove(r.file);
+      let removeFile: string | null = name;
+      this.db.transaction(() => {
+        const current = this.row(d.id);
+        const currentDevice = serverPath(d.id);
+        if (current?.pending || currentDevice?.path !== d.path) return;
+        this.db.run(
+          `INSERT INTO photos (device_id, kind, file, server_path, pending) VALUES (?, ?, ?, ?, NULL)
+           ON CONFLICT(device_id, kind) DO UPDATE SET file = excluded.file, server_path = excluded.server_path, pending = NULL`,
+          d.id,
+          KIND,
+          name,
+          d.path
+        );
+        removeFile = current?.file && current.file !== name ? current.file : null;
+      });
+      if (removeFile) this.files.remove(removeFile);
     }
     this.sweep();
   }

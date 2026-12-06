@@ -137,14 +137,16 @@ export function AddScanModal({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   const rememberPhoto = (blob?: Blob) => {
     if (!blob) return;
     setUploadedBlob(blob);
-    setPreviewUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return URL.createObjectURL(blob);
-    });
+    setPreviewUrl(URL.createObjectURL(blob));
   };
 
   const fillFromDcl = (res: ParseResponse) => {
@@ -154,7 +156,7 @@ export function AddScanModal({
 
   // A code from step 1: saved straight away when scanning several, otherwise on to details.
   const handlePrimaryCode = async (res: ParseResponse, { blob }: { blob?: Blob }) => {
-    if (batchMode) {
+    if (batchMode && tab !== 'type') {
       if (res.duplicateDeviceId && res.duplicateBlocking) {
         setStatusMessage('Already saved (skipped)');
         return;
@@ -237,6 +239,7 @@ export function AddScanModal({
     setError(null);
     try {
       const created = await createFromForm();
+      await onCreated?.(created).catch(() => undefined);
       navigateTo(httpsScanUrl(httpsPort, undefined, undefined, { deviceId: created.id, from: 'edit' }));
     } catch (err) {
       setError(saveErrorMessage(err));

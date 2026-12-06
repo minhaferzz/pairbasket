@@ -6,6 +6,7 @@ import {
   VaultError,
   VaultStore,
   betterSqliteDb,
+  encodeHomeKitQr,
   uuidv7,
   type ScriptImportOptions,
 } from '../src/index.js';
@@ -411,5 +412,28 @@ describe('External ids elsewhere', () => {
     expect(result).toMatchObject({ skipped: 1, updated: 0 });
     expect(store.getDevice(mine.id)).toMatchObject({ name: 'My lock', notes: 'garage side' });
     expect(store.getDevice(mine.id)!.codes.map((c) => c.manualCode)).toEqual([MATTER_A]);
+  });
+
+  it('does not match distinct HomeKit QR payloads or multi-code devices onto an unrelated shared HomeKit code', () => {
+    const qr1 = encodeHomeKitQr({ setupCode: HOMEKIT, setupId: 'AA11', category: 7 });
+    const qr2 = encodeHomeKitQr({ setupCode: HOMEKIT, setupId: 'BB22', category: 7 });
+    const first = store.createDevice({ name: 'Unit 1', codes: [{ payload: qr1 }] });
+
+    const resQr = run([{ id: 'unit-2', name: 'Unit 2', codes: [{ payload: qr2 }] }], {
+      source: 'homekit',
+      strategy: 'overwrite',
+    });
+    expect(outcomes(resQr)).toEqual(['new']);
+    expect(store.listDevices()).toHaveLength(2);
+    expect(store.getDevice(first.id)!.codes).toHaveLength(1);
+
+    const third = store.createDevice({ name: 'Shared manual', codes: [{ payload: HOMEKIT, protocol: 'homekit' }] });
+    const resMulti = run([{ id: 'unit-3', name: 'Combo device', codes: [code(MATTER_A), code(HOMEKIT, 'homekit')] }], {
+      source: 'homekit',
+      strategy: 'overwrite',
+    });
+    expect(outcomes(resMulti)).toEqual(['new']);
+    expect(store.listDevices()).toHaveLength(4);
+    expect(store.getDevice(third.id)!.codes).toHaveLength(1);
   });
 });

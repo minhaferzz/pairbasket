@@ -39,6 +39,8 @@ export interface HomeAssistantFill {
 
 /** The longest manufacturer, model or serial number a device takes. */
 const MAX_TEXT = 120;
+/** The longest area name `CreateAreaSchema` takes. */
+const MAX_AREA = 100;
 
 const blank = (value: string | null | undefined) => !value?.trim();
 const text = (value: string | null | undefined) => value?.trim().slice(0, MAX_TEXT) || null;
@@ -68,7 +70,8 @@ export function homeAssistantFill(
       fill.items.push({ field: 'area', value: area.name });
       fill.changes.areaId = area.id;
     } else {
-      fill.newArea = areaName;
+      const capped = areaName.slice(0, MAX_AREA).trim();
+      if (capped) fill.newArea = capped;
     }
   }
   return fill;

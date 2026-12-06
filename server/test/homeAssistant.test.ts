@@ -481,4 +481,111 @@ describe('Ignoring Home Assistant devices', () => {
     expect((await call(other, 'POST', '/api/v1/import', exported.body)).status).toBe(200);
     expect((await call(other, 'GET', '/api/v1/settings')).body.homeAssistant.ignored).toEqual([LAMP, LOCK]);
   });
+
+  it('guards duplicate auth_ok, handles send throws, skips SmartStart on /test, reads multi-identifier zwave_js, and mirrors /ignored', async () => {
+    let calls = 0;
+    const duplicateAuthFactory: WebSocketFactory = () => {
+      const listeners: Record<string, ((event?: any) => void)[]> = {};
+      const emit = (type: string, event?: unknown) => listeners[type]?.forEach((l) => l(event));
+      const socket: WebSocketLike = {
+        addEventListener: (type, listener) => {
+          (listeners[type] ??= []).push(listener);
+        },
+        close: () => {},
+        send: () => {
+          setTimeout(() => {
+            emit('message', { data: JSON.stringify({ type: 'auth_ok', ha_version: '2026.12.1' }) });
+            emit('message', { data: JSON.stringify({ type: 'auth_ok', ha_version: '2026.12.1' }) });
+          }, 0);
+        },
+      };
+      setTimeout(() => emit('message', { data: JSON.stringify({ type: 'auth_required' }) }), 0);
+      return socket;
+    };
+
+    const result = await withHomeAssistant(
+      { url: 'http://ha.local:8123', token: TOKEN },
+      async () => {
+        calls++;
+        await new Promise((r) => setTimeout(r, 20));
+        return 'ok';
+      },
+      { webSocket: duplicateAuthFactory }
+    );
+    expect(result).toBe('ok');
+    expect(calls).toBe(1);
+
+    const throwingSendFactory: WebSocketFactory = () => {
+      const listeners: Record<string, ((event?: any) => void)[]> = {};
+      const emit = (type: string, event?: unknown) => listeners[type]?.forEach((l) => l(event));
+      const socket: WebSocketLike = {
+        addEventListener: (type, listener) => {
+          (listeners[type] ??= []).push(listener);
+        },
+        close: () => {},
+        send: () => {
+          throw new Error('socket dead');
+        },
+      };
+      setTimeout(() => emit('message', { data: JSON.stringify({ type: 'auth_required' }) }), 0);
+      return socket;
+    };
+    await expect(
+      withHomeAssistant({ url: 'http://ha.local:8123', token: TOKEN }, async () => 'never', {
+        webSocket: throwingSendFactory,
+      })
+    ).rejects.toMatchObject({ code: 'HA_UNREACHABLE' });
+
+    const seenCommands: string[] = [];
+    const SWITCH = 'e'.repeat(32);
+    const DSK = '58159-12345-23456-34567-45678-56789-01234-12345';
+    const commands: Commands = {
+      'config/device_registry/list': [
+        {
+          id: SWITCH,
+          name: 'Hall switch',
+          name_by_user: null,
+          manufacturer: 'Zooz',
+          model: 'ZEN71',
+          area_id: null,
+          entry_type: null,
+          disabled_by: null,
+          identifiers: [
+            ['mqtt', 'some-topic'],
+            ['zwave_js', '3612158797-8'],
+          ],
+        },
+      ],
+      'config/area_registry/list': [],
+      'auth/current_user': () => {
+        seenCommands.push('auth/current_user');
+        return { id: 'u1', is_admin: true };
+      },
+      'config_entries/get': [{ entry_id: 'e1', domain: 'zwave_js', state: 'loaded' }],
+      'zwave_js/get_provisioning_entries': () => {
+        seenCommands.push('zwave_js/get_provisioning_entries');
+        return [{ dsk: DSK, device_id: SWITCH }];
+      },
+    };
+
+    const ctx = server(fakeHomeAssistant('ok', commands).factory, { autoJsonMirror: true });
+    await call(ctx, 'PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
+
+    // POST /test skips SmartStart queries.
+    const testRes = await call(ctx, 'POST', `${BASE}/test`, {});
+    expect(testRes).toEqual({ status: 200, body: { version: '2026.12.1', deviceCount: 1 } });
+    expect(seenCommands).toEqual([]);
+
+    // GET /devices checks all identifiers and reads SmartStart for multi-identifier zwave_js devices.
+    const devRes = await call(ctx, 'GET', `${BASE}/devices`);
+    expect(devRes.status).toBe(200);
+    expect(devRes.body.devices[0]).toMatchObject({ id: SWITCH, integration: 'zwave_js', zwaveDsk: DSK });
+    expect(seenCommands).toEqual(['auth/current_user', 'zwave_js/get_provisioning_entries']);
+
+    // POST /ignored schedules vault.json mirror.
+    await call(ctx, 'POST', `${BASE}/ignored`, { add: [SWITCH] });
+    await new Promise((r) => setTimeout(r, 250));
+    const mirror = JSON.parse(fs.readFileSync(ctx.config.mirrorPath, 'utf8'));
+    expect(mirror.homeAssistantIgnored).toEqual([SWITCH]);
+  });
 });

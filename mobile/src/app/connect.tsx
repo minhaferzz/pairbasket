@@ -125,8 +125,8 @@ export default function ConnectScreen() {
     setBusy(true);
     setError(null);
     try {
-      pending.current = null;
       await connect(next);
+      pending.current = null;
       close();
     } catch (err) {
       setError(explain(err));
@@ -140,13 +140,18 @@ export default function ConnectScreen() {
     setBusy(true);
     setError(null);
     try {
+      if (pending.current) {
+        void cancelConnect(pending.current);
+        pending.current = null;
+      }
       const next = await prepareConnect(c);
+      pending.current = next;
       if (!next.merge) {
         await connect(next);
+        pending.current = null;
         close();
         return;
       }
-      pending.current = next;
       setPlan(next);
       setMode('review');
     } catch (err) {

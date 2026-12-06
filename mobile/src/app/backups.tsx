@@ -128,7 +128,7 @@ export default function BackupsScreen() {
   const downloadBackup = (b: BackupLogItem) =>
     void run(b.id, 'Couldn’t download the backup', () =>
       shareServerFile(
-        `/api/v1/backups/${b.id}/download?format=json`,
+        `/api/v1/backups/${encodeURIComponent(b.id)}/download?format=json`,
         `pairbasket-backup-${b.createdAt.slice(0, 10)}.json`,
         'application/json'
       )

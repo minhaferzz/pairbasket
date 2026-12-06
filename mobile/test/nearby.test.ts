@@ -115,6 +115,15 @@ describe('nearbyVerdict', () => {
     expect(same.kind === 'same' && same.matches.map((m) => m.device.id)).toEqual(['Plug 1', 'Plug 2']);
     expect(nearbyVerdict([])).toEqual({ kind: 'none' });
   });
+
+  it('drops likely matches when multiple exact matches exist', () => {
+    const exact1 = { kind: 'exact' as const, device: plugDevice('Exact 1', PLUG_QR), codeId: 'Exact 1-code' };
+    const exact2 = { kind: 'exact' as const, device: plugDevice('Exact 2', PLUG_QR), codeId: 'Exact 2-code' };
+    const typed = { kind: 'likely' as const, device: plugDevice('Typed', PLUG_QR), codeId: 'Typed-code' };
+    const verdict = nearbyVerdict([exact1, typed, exact2]);
+    expect(verdict.kind).toBe('same');
+    if (verdict.kind === 'same') expect(verdict.matches.map((m) => m.device.id)).toEqual(['Exact 1', 'Exact 2']);
+  });
 });
 
 describe('nearness', () => {

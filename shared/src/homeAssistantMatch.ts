@@ -40,7 +40,7 @@ const CODE_INTEGRATIONS: Readonly<Record<string, Protocol>> = {
 
 /** The kind of pairing code a Home Assistant device would have, from its integration; null when none. */
 export function homeAssistantProtocol(integration: string | null): Protocol | null {
-  return (integration && CODE_INTEGRATIONS[integration]) || null;
+  return integration && Object.hasOwn(CODE_INTEGRATIONS, integration) ? CODE_INTEGRATIONS[integration]! : null;
 }
 
 /** Whether every word typed is found in the text (case, accents and punctuation ignored). */

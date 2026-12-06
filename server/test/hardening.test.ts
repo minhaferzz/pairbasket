@@ -396,4 +396,28 @@ describe('changes sent by another website', () => {
       (await ctx.app.request('/api/v1/areas', newArea({ Cookie: cookie, 'Sec-Fetch-Site': 'same-origin' }))).status
     ).toBe(201);
   });
+
+  it('rotating the API key reissues the requesting browser’s session cookie and signs out others', async () => {
+    const ctx = createTestServer({ authMode: 'apikey', apiKey: API_KEY });
+    const browserA = (await ctx.app.request('/api/v1/auth/session', unlock(API_KEY))).headers
+      .get('set-cookie')!
+      .split(';')[0]!;
+    const browserB = (await ctx.app.request('/api/v1/auth/session', unlock(API_KEY))).headers
+      .get('set-cookie')!
+      .split(';')[0]!;
+
+    const rotated = await ctx.app.request('/api/v1/settings', {
+      method: 'PATCH',
+      headers: { Cookie: browserA, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rotateApiKey: true }),
+    });
+    expect(rotated.status).toBe(200);
+    const body = (await rotated.json()) as { apiKey?: string };
+    expect(body.apiKey).toMatch(/^pb_/);
+    const renewedA = rotated.headers.get('set-cookie')?.split(';')[0];
+    expect(renewedA).toBeTruthy();
+
+    expect((await ctx.app.request('/api/v1/settings', { headers: { Cookie: renewedA! } })).status).toBe(200);
+    expect((await ctx.app.request('/api/v1/settings', { headers: { Cookie: browserB } })).status).toBe(401);
+  });
 });

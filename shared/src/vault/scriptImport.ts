@@ -234,8 +234,12 @@ export abstract class ScriptImportStore extends TrashAndMergeStore {
       return { kind: 'device', device };
     }
 
-    // Only typed HomeKit codes left, which devices can share. A holder with another id from
-    // this source is another of this script's devices, so it's not this one.
+    // Only typed HomeKit codes left, which devices can share. A device with any unique code
+    // (such as a HomeKit QR payload or a Matter/Z-Wave code) must not fall back to matching
+    // another unit that happens to share a default 8-digit HomeKit setup code.
+    if (!codes.every((c) => c.protocol === 'homekit' && !c.qrPayload)) {
+      return { kind: 'none' };
+    }
     const candidates = new Set<string>();
     for (const code of codes) {
       for (const id of this.ownersOf(code, false)) {

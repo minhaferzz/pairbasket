@@ -602,4 +602,43 @@ describe('App · a link to one device', () => {
     expect(await screen.findByText('No device in PairBasket is linked to that Home Assistant device.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('401 sign-out clears an open device dialog so it does not reopen on unlock, and MergeModal closes when selection shrinks', async () => {
+    const user = await renderApp();
+    await user.click(screen.getByText('Desk Lamp'));
+    expect(screen.getByRole('dialog', { name: /Desk Lamp/ })).toBeTruthy();
+
+    const onUnauthorized = vi.mocked(setUnauthorizedHandler).mock.calls.at(-1)?.[0];
+    act(() => onUnauthorized!());
+    await screen.findByRole('button', { name: /^unlock$/i });
+
+    await user.type(screen.getByLabelText(/API key/i), 'the-key');
+    await user.click(screen.getByRole('button', { name: /^unlock$/i }));
+    await screen.findByText('Desk Lamp');
+    expect(screen.queryByRole('dialog', { name: /Desk Lamp/ })).toBeNull();
+
+    // Open MergeModal with 2 selected devices, then shrink devices via focus refetch so only 1 remains selected.
+    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await user.click(screen.getByText('Desk Lamp'));
+    await user.click(screen.getByText('Kettle Plug'));
+    await user.click(screen.getByRole('button', { name: 'Merge' }));
+    expect(screen.getByRole('dialog', { name: /Merge 2 devices/ })).toBeTruthy();
+
+    vi.mocked(api.listDevices).mockResolvedValue([lamp]);
+    const later = Date.now() + 60_000;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(later);
+    try {
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: /Merge/ })).toBeNull());
+    } finally {
+      now.mockRestore();
+      focusManager.setFocused(undefined);
+    }
+    // Escape exits selection mode cleanly now that MergeModal is closed.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'Done selecting' })).toBeNull();
+  });
 });

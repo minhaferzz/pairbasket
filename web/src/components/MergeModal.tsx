@@ -29,18 +29,20 @@ const completeness = (d: Device) =>
 export function MergeModal({ devices, onClose, onMerged }: MergeModalProps) {
   const areas = useAreaList();
   const [keepId, setKeepId] = useState(() => [...devices].sort((a, b) => completeness(b) - completeness(a))[0]!.id);
+  const merge = useMergeDevices();
 
-  const keep = devices.find((d) => d.id === keepId)!;
-  const others = devices.filter((d) => d.id !== keepId);
+  const keep = devices.find((d) => d.id === keepId) ?? devices[0];
+  if (!keep) return null;
+  const effectiveKeepId = keep.id;
+  const others = devices.filter((d) => d.id !== effectiveKeepId);
   const codeKeys = new Set(devices.flatMap((d) => d.codes.map((c) => `${c.protocol}:${c.qrPayload ?? c.manualCode}`)));
   const protocols = [...new Set(devices.flatMap((d) => d.codes.map((c) => c.protocol)))];
   const tooMany = codeKeys.size > MAX_CODES_PER_DEVICE;
   const areaName = (id: string | null) => (id ? areas.find((r) => r.id === id)?.name : null);
 
-  const merge = useMergeDevices();
   const runMerge = () =>
     merge.mutate(
-      { keepId, otherIds: others.map((d) => d.id) },
+      { keepId: effectiveKeepId, otherIds: others.map((d) => d.id) },
       { onSuccess: (merged) => onMerged(merged, others.length) }
     );
 
@@ -61,12 +63,12 @@ export function MergeModal({ devices, onClose, onMerged }: MergeModalProps) {
           <label
             key={d.id}
             className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer ${
-              d.id === keepId ? 'border-brand-500 bg-brand-500/10' : 'border-line bg-field'
+              d.id === effectiveKeepId ? 'border-brand-500 bg-brand-500/10' : 'border-line bg-field'
             }`}>
             <input
               type="radio"
               name="merge-keep"
-              checked={d.id === keepId}
+              checked={d.id === effectiveKeepId}
               onChange={() => setKeepId(d.id)}
               className="accent-brand-600"
             />

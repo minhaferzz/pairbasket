@@ -462,4 +462,145 @@ describe('external ids in sync', () => {
       { source: 'hubitat', id: '42' },
     ]);
   });
+
+  it('does not delete pre-existing server lists when an offline-created duplicate is deleted before push', () => {
+    const { db } = openSyncedDb();
+    const store = new VaultStore(db, { newId });
+    const sync = new SyncService(store, db);
+
+    const serverArea = store.createArea({ name: 'Kitchen' });
+    const serverCat = store.createCategory({ name: 'SmartSensors' });
+    const serverTag = store.createTag({ name: 'Matter' });
+    const serverDevice = store.createDevice({
+      name: 'Server Lamp',
+      areaId: serverArea.id,
+      categoryId: serverCat.id,
+      tagNames: ['Matter'],
+      codes: [{ payload: M1! }],
+    });
+
+    const { results } = sync.push(
+      {
+        clientId: 'phone-a',
+        ops: [
+          { opId: 'op-1', kind: 'area', op: 'upsert', id: 'local-area', fields: { name: 'Kitchen' } },
+          { opId: 'op-2', kind: 'area', op: 'delete', id: 'local-area' },
+          { opId: 'op-3', kind: 'category', op: 'upsert', id: 'local-cat', fields: { name: 'SmartSensors' } },
+          { opId: 'op-4', kind: 'category', op: 'delete', id: 'local-cat' },
+          { opId: 'op-5', kind: 'tag', op: 'upsert', id: 'local-tag', fields: { name: 'Matter' } },
+          { opId: 'op-6', kind: 'tag', op: 'delete', id: 'local-tag' },
+        ],
+      },
+      {}
+    );
+
+    expect(results).toEqual([
+      { opId: 'op-1', status: 'merged', id: serverArea.id },
+      { opId: 'op-2', status: 'gone', id: 'local-area' },
+      { opId: 'op-3', status: 'merged', id: serverCat.id },
+      { opId: 'op-4', status: 'gone', id: 'local-cat' },
+      { opId: 'op-5', status: 'merged', id: serverTag.id },
+      { opId: 'op-6', status: 'gone', id: 'local-tag' },
+    ]);
+    expect(store.listAreas().some((a) => a.id === serverArea.id)).toBe(true);
+    expect(store.listCategories().some((c) => c.id === serverCat.id)).toBe(true);
+    expect(store.listTags().some((t) => t.id === serverTag.id)).toBe(true);
+    expect(store.getDevice(serverDevice.id)!.areaId).toBe(serverArea.id);
+  });
+
+  it('merges follow-up upserts on a newly-merged device instead of wiping server codes, and resolves chained merges', () => {
+    const { db } = openSyncedDb();
+    const store = new VaultStore(db, { newId });
+    const sync = new SyncService(store, db);
+
+    const serverDevice = store.createDevice({
+      name: 'Living Room Lamp',
+      codes: [{ payload: M1! }, { payload: '482-91-357', protocol: 'homekit' }],
+    });
+    const tagB = store.createTag({ name: 'Beta' });
+    const tagC = store.createTag({ name: 'Gamma' });
+
+    const hk = parsePairingInput('482-91-357', 'homekit');
+    const { results } = sync.push(
+      {
+        clientId: 'phone-a',
+        ops: [
+          {
+            opId: 'op-tag-1',
+            kind: 'tag',
+            op: 'upsert',
+            id: 'local-tag',
+            fields: { name: 'Beta' },
+          },
+          {
+            opId: 'op-tag-2',
+            kind: 'tag',
+            op: 'upsert',
+            id: 'local-tag',
+            fields: { name: 'Gamma' },
+          },
+          {
+            opId: 'op-dev-1',
+            kind: 'device',
+            op: 'upsert',
+            id: 'local-dev',
+            fields: { name: 'Phone Lamp', codes: [code(M1!)], tagIds: ['local-tag'] },
+          },
+          {
+            opId: 'op-dev-2',
+            kind: 'device',
+            op: 'upsert',
+            id: 'local-dev',
+            fields: { name: 'Edited Phone Lamp', codes: [code(M1!), code(M2!)] },
+          },
+        ],
+      },
+      {}
+    );
+
+    expect(results).toEqual([
+      { opId: 'op-tag-1', status: 'merged', id: tagB.id },
+      { opId: 'op-tag-2', status: 'merged', id: tagC.id },
+      { opId: 'op-dev-1', status: 'merged', id: serverDevice.id },
+      { opId: 'op-dev-2', status: 'merged', id: serverDevice.id },
+    ]);
+
+    const updated = store.getDevice(serverDevice.id)!;
+    expect(updated.name).toBe('Living Room Lamp');
+    expect(updated.codes.map((c) => c.manualCode)).toEqual([
+      parsePairingInput(M1!, 'matter').manualCode,
+      hk.manualCode,
+      parsePairingInput(M2!, 'matter').manualCode,
+    ]);
+    expect(updated.tags.map((t) => t.name)).toEqual(['Gamma']);
+  });
+
+  it('never calls copyPhoto during a dryRun push with a merge op', () => {
+    const { db } = openSyncedDb();
+    const store = new VaultStore(db, { newId });
+    const sync = new SyncService(store, db);
+
+    const a = store.createDevice({ codes: [{ payload: M1! }] });
+    const b = store.createDevice({ codes: [{ payload: M2! }] });
+    store.setPhotoPath(b.id, 'sticker', 'sticker-b.jpg');
+
+    let copied = 0;
+    const outcome = sync.push(
+      {
+        clientId: 'phone-a',
+        ops: [{ opId: 'm1', kind: 'device', op: 'merge', id: a.id, sourceIds: [b.id] }],
+      },
+      {
+        dryRun: true,
+        copyPhoto: () => {
+          copied++;
+          return 'copied.jpg';
+        },
+      }
+    );
+
+    expect(outcome.results).toEqual([{ opId: 'm1', status: 'applied', id: a.id }]);
+    expect(copied).toBe(0);
+    expect(store.getDevice(a.id)!.codes).toHaveLength(1);
+  });
 });

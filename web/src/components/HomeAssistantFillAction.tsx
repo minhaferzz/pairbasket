@@ -7,7 +7,7 @@ import {
   type HomeAssistantFill,
 } from '@pairbasket/shared';
 import { Download } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAreaList, useCachedHomeAssistantDevices, useHomeAssistantDevices } from '../lib/queries.js';
 import { Button, TextButton } from './Button.js';
 import { Notice } from './Notice.js';
@@ -34,6 +34,13 @@ export function HomeAssistantFillAction({
   const [filled, setFilled] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [addingArea, setAddingArea] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const areas = useAreaList();
   const cached = useCachedHomeAssistantDevices();
   const query = useHomeAssistantDevices({ enabled: open && !cached });
@@ -46,11 +53,13 @@ export function HomeAssistantFillAction({
     setError(null);
     setAddingArea(true);
     try {
-      onFill({ areaId: await onCreateArea(name) });
+      const areaId = await onCreateArea(name);
+      if (!mounted.current) return;
+      onFill({ areaId });
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : 'The area couldn’t be added.');
+      if (mounted.current) setError(err instanceof Error && err.message ? err.message : 'The area couldn’t be added.');
     } finally {
-      setAddingArea(false);
+      if (mounted.current) setAddingArea(false);
     }
   };
 
