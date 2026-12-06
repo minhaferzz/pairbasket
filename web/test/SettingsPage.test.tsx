@@ -818,7 +818,7 @@ describe('Settings · Mobile app', () => {
     const suggested = screen.getByRole('tabpanel', { name: 'Suggested' });
     expect(within(suggested).getByText('Front door')).toBeTruthy();
     expect(within(suggested).getByText('Same serial number')).toBeTruthy();
-    expect(within(suggested).getByRole('checkbox', { name: 'Link Front door' })).toHaveProperty('checked', true);
+    expect(within(suggested).getByRole('checkbox', { name: 'Select Front door' })).toHaveProperty('checked', true);
 
     // No suggestion for the lamp: it's found in the picker, by search, once All kinds are shown.
     await user.click(within(tabs).getByRole('tab', { name: /Pick by hand/ }));
@@ -839,10 +839,12 @@ describe('Settings · Mobile app', () => {
     await user.click(within(picker).getByRole('combobox', { name: 'Search' }));
     await user.keyboard('{ArrowDown}{Enter}');
     expect(screen.queryByRole('dialog', { name: 'Choose its Home Assistant device' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Home Assistant device for Reading lamp' }).textContent).toBe(
-      'Hue go · Office · Signify LLC020'
-    );
-    expect(screen.getByRole('checkbox', { name: 'Link Reading lamp' })).toHaveProperty('checked', true);
+    // Side by side: the device here on the left, its Home Assistant device on the right.
+    const lampMatch = screen.getByRole('button', { name: 'Home Assistant device for Reading lamp' });
+    expect(within(lampMatch).getByText('Hue go')).toBeTruthy();
+    expect(within(lampMatch).getByText('Office · Signify LLC020 · hue')).toBeTruthy();
+    expect(within(lampMatch).getByText('In Home Assistant')).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Select Reading lamp' })).toHaveProperty('checked', true);
 
     // Home Assistant's devices with no device here: only ones that can have codes, unless All.
     await user.click(within(tabs).getByRole('tab', { name: /Not in PairBasket/ }));
@@ -867,6 +869,81 @@ describe('Settings · Mobile app', () => {
     expect(await screen.findByRole('tabpanel', { name: 'Linked' })).toBeTruthy();
     expect(screen.getByText(/Every device here is linked/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Link/ })).toBeNull();
+  });
+
+  it('links one device at a time, keeping the choices made for the others', async () => {
+    const HA = 'http://ha.local:8123';
+    const [plugId, lampId] = ['a'.repeat(32), 'b'.repeat(32)];
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...(await (await import('./apiMock.js')).reads().getSettings()),
+      homeAssistant: { url: HA, hasToken: true },
+    });
+    const haDevice = (id: string, name: string, model: string) => ({
+      id,
+      name,
+      manufacturer: 'Eve',
+      model,
+      serialNumber: null,
+      area: null,
+      integration: 'matter',
+    });
+    vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
+      url: HA,
+      version: '2026.12.1',
+      devices: [haDevice(plugId, 'Kettle plug', 'Energy'), haDevice(lampId, 'Desk lamp', 'Light')],
+    });
+    vi.mocked(api.linkHomeAssistantDevices).mockResolvedValue({
+      linked: 1,
+      results: [{ deviceId: 'kettle', haDeviceId: plugId, outcome: 'linked', existingDeviceId: null }],
+    });
+    const kettle = makeDevice({ id: 'kettle', name: 'Kettle plug', manufacturer: 'Eve', model: 'Energy' });
+    const lamp = makeDevice({ id: 'lamp', name: 'Desk lamp', manufacturer: 'Eve', model: 'Light' });
+    const { user } = renderSettings([kettle, lamp]);
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+    await user.click(screen.getByRole('button', { name: /Home Assistant/ }));
+    await user.click(await screen.findByRole('button', { name: 'Match devices' }));
+    const tabs = await screen.findByRole('tablist', { name: 'Devices to match' });
+
+    // Unticking the lamp is a choice kept after the kettle is linked on its own.
+    await user.click(screen.getByRole('checkbox', { name: 'Select Desk lamp' }));
+    const selectAll = () => screen.getByRole('checkbox', { name: 'Select all' });
+    expect(selectAll()).toHaveProperty('indeterminate', true);
+    expect(screen.getByText('(1 selected)')).toBeTruthy();
+    vi.mocked(api.listDevices).mockResolvedValue([
+      { ...kettle, externalSource: 'homeassistant', externalId: plugId },
+      lamp,
+    ]);
+    await user.click(screen.getByRole('button', { name: 'Link Kettle plug now' }));
+    expect(api.linkHomeAssistantDevices).toHaveBeenCalledWith([{ deviceId: 'kettle', haDeviceId: plugId }]);
+    expect(await screen.findByText('Kettle plug is linked to Home Assistant’s Kettle plug.')).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        within(tabs)
+          .getAllByRole('tab')
+          .map((t) => t.textContent)
+      ).toEqual(['Suggested1', 'Pick by hand0', 'Linked1', 'Not in PairBasket0'])
+    );
+    expect(screen.queryByText('Link Kettle plug now')).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Select Desk lamp' })).toHaveProperty('checked', false);
+    expect(screen.getByText(/Select matches to link them together/)).toBeTruthy();
+
+    // Select all selects the rows on this tab; Clear unselects them everywhere.
+    await user.click(selectAll());
+    expect(screen.getByRole('checkbox', { name: 'Select Desk lamp' })).toHaveProperty('checked', true);
+    expect(screen.getByRole('button', { name: 'Link 1 device' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(selectAll()).toHaveProperty('checked', false);
+    // Clear match in the picker takes the lamp's choice back.
+    await user.click(screen.getByRole('button', { name: 'Home Assistant device for Desk lamp' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Choose its Home Assistant device' })).getByRole('button', {
+        name: 'Clear match',
+      })
+    );
+    expect(screen.getByRole('button', { name: 'Home Assistant device for Desk lamp' }).textContent).toContain(
+      'Choose its Home Assistant device…'
+    );
+    expect(screen.getByRole('checkbox', { name: 'Select Desk lamp' })).toHaveProperty('disabled', true);
   });
 
   it('flags links to Home Assistant devices that are gone, and links from Home Assistant’s side', async () => {

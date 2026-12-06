@@ -1,8 +1,9 @@
 import { matchesWords } from '@pairbasket/shared';
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { cx } from '../lib/cx.js';
-import { Button } from './Button.js';
+import { Button, TextButton } from './Button.js';
+import { Checkbox } from './Checkbox.js';
 import { panelClass } from './Card.js';
 import { Chip } from './Chip.js';
 import { inputClass, TextInput } from './Field.js';
@@ -44,6 +45,8 @@ interface FindPickerProps {
   /** What "linked" means in the filter: "Hide linked". */
   hideTakenLabel?: string;
   onPick: (id: string) => void;
+  /** Takes back the one chosen: offered as Clear match while there is one. */
+  onClear?: () => void;
   onClose: () => void;
 }
 
@@ -67,6 +70,7 @@ export function FindPicker({
   kindFilter = false,
   hideTakenLabel = 'Hide linked',
   onPick,
+  onClear,
   onClose,
 }: FindPickerProps) {
   const id = useId();
@@ -120,11 +124,16 @@ export function FindPicker({
     e.preventDefault();
   };
 
-  const group = (label: string, list: PickerItem[]) =>
+  const group = (label: string, list: PickerItem[], hint = false) =>
     list.length > 0 && (
       <div role="group" aria-label={label}>
-        <div className="sticky top-0 z-10 px-3 py-1.5 bg-subtle border-b border-line text-xs font-semibold text-soft">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-3 py-1.5 bg-subtle border-b border-line text-xs font-semibold text-soft">
           {label}
+          {hint && (
+            <span aria-hidden="true" className="hidden sm:inline font-normal text-muted">
+              ↑↓ to navigate · Enter to choose
+            </span>
+          )}
         </div>
         {list.map((item) => {
           const isActive = item.id === activeItem?.id;
@@ -140,17 +149,24 @@ export function FindPicker({
               onClick={() => !item.taken && onPick(item.id)}
               onMouseMove={() => !item.taken && setActive(pickable.indexOf(item))}
               className={cx(
-                'block w-full text-left px-3 py-2 border-b border-line last:border-b-0',
+                'flex w-full items-center gap-3 text-left px-3 py-2 border-b border-line last:border-b-0',
                 item.taken ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer',
                 isActive && 'bg-brand-500/10'
               )}>
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium">{item.name || 'Unnamed device'}</span>
-                {item.id === value && <Chip tone="brand">Chosen</Chip>}
-                {item.reason && <Chip tone="outline">{item.reason}</Chip>}
-                {item.taken && <Chip>{item.taken}</Chip>}
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium">{item.name || 'Unnamed device'}</span>
+                  {item.id === value && <Chip tone="brand">Chosen</Chip>}
+                  {item.reason && <Chip tone="outline">{item.reason}</Chip>}
+                  {item.taken && <Chip>{item.taken}</Chip>}
+                </span>
+                {item.details && <span className="block text-muted">{item.details}</span>}
               </span>
-              {item.details && <span className="block text-muted">{item.details}</span>}
+              {item.id === value && (
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-500/15 text-brand-600 dark:text-brand-400">
+                  <Check aria-hidden="true" className="size-3.5" />
+                </span>
+              )}
             </button>
           );
         })}
@@ -176,8 +192,9 @@ export function FindPicker({
         onChange={(e) => refilter(setQuery)(e.target.value)}
         onKeyDown={onKeyDown}
       />
-      <div className="flex flex-wrap items-center gap-2">
-        {kindFilter && (
+      {/* The kind on the left, the area on the right; Hide linked under them. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {kindFilter ? (
           <Segmented
             label="Which devices"
             kind="radio"
@@ -187,6 +204,8 @@ export function FindPicker({
             className="inline-grid grid-cols-2"
             optionClassName="px-2.5 py-1"
           />
+        ) : (
+          <span />
         )}
         {areas.length > 0 && (
           // Labelled where it's seen: it can start on the device's own area.
@@ -206,16 +225,11 @@ export function FindPicker({
             </Select>
           </label>
         )}
-        <label className="inline-flex items-center gap-1.5 cursor-pointer text-soft">
-          <input
-            type="checkbox"
-            checked={hideTaken}
-            onChange={(e) => refilter(setHideTaken)(e.target.checked)}
-            className="accent-brand-600"
-          />
-          {hideTakenLabel}
-        </label>
       </div>
+      <label className="flex w-fit items-center gap-1.5 cursor-pointer text-soft">
+        <Checkbox checked={hideTaken} onChange={(e) => refilter(setHideTaken)(e.target.checked)} />
+        {hideTakenLabel}
+      </label>
 
       <div
         ref={listRef}
@@ -223,20 +237,27 @@ export function FindPicker({
         role="listbox"
         aria-label={title}
         className={cx(panelClass, 'max-h-96 overflow-y-auto')}>
-        {group('Best matches', best)}
-        {group(best.length ? 'Everything else' : 'All devices', rest)}
+        {group('Best matches', best, true)}
+        {group(best.length ? 'Everything else' : 'All devices', rest, best.length === 0)}
         {ordered.length === 0 && (
           <p className="px-3 py-4 text-muted">
             Nothing matches. {area || (kindFilter && kind === 'codes') ? 'Try Any area, or All.' : ''}
           </p>
         )}
       </div>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center gap-4">
         <span className="text-muted">
           {shown.length} of {items.length}
           {hidden > 0 ? ' shown' : ''}
         </span>
-        <Button onClick={onClose}>Cancel</Button>
+        {value && onClear && (
+          <TextButton tone="muted" className="underline" onClick={onClear}>
+            Clear match
+          </TextButton>
+        )}
+        <Button className="ml-auto" onClick={onClose}>
+          Cancel
+        </Button>
       </div>
     </Modal>
   );
