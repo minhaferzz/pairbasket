@@ -128,15 +128,26 @@ const BASE = '/api/v1/integrations/home-assistant';
 describe('Connecting to Home Assistant', () => {
   it('saves the address as its origin, and never sends the token back', async () => {
     const ctx = server(fakeHomeAssistant().factory);
-    expect((await call(ctx, 'GET', '/api/v1/settings')).body.homeAssistant).toEqual({ url: null, hasToken: false });
+    expect((await call(ctx, 'GET', '/api/v1/settings')).body.homeAssistant).toEqual({
+      url: null,
+      hasToken: false,
+      ignored: [],
+    });
 
     const saved = await call(ctx, 'PUT', BASE, {
       url: 'http://homeassistant.local:8123/lovelace/0',
       token: TOKEN,
     });
-    expect(saved).toEqual({ status: 200, body: { url: 'http://homeassistant.local:8123', hasToken: true } });
+    expect(saved).toEqual({
+      status: 200,
+      body: { url: 'http://homeassistant.local:8123', hasToken: true, ignored: [] },
+    });
     const settings = await call(ctx, 'GET', '/api/v1/settings');
-    expect(settings.body.homeAssistant).toEqual({ url: 'http://homeassistant.local:8123', hasToken: true });
+    expect(settings.body.homeAssistant).toEqual({
+      url: 'http://homeassistant.local:8123',
+      hasToken: true,
+      ignored: [],
+    });
     expect(JSON.stringify(settings.body)).not.toContain(TOKEN);
 
     // A blank token keeps the saved one for the same address, but not for a new one.
@@ -146,7 +157,7 @@ describe('Connecting to Home Assistant', () => {
 
     expect((await call(ctx, 'PUT', BASE, { url: 'ftp://homeassistant.local', token: TOKEN })).status).toBe(400);
 
-    expect(await call(ctx, 'DELETE', BASE)).toEqual({ status: 200, body: { url: null, hasToken: false } });
+    expect(await call(ctx, 'DELETE', BASE)).toEqual({ status: 200, body: { url: null, hasToken: false, ignored: [] } });
   });
 
   it('tests a connection, typed or saved, and says why one fails', async () => {
@@ -219,6 +230,12 @@ describe('Connecting to Home Assistant', () => {
     const phoneKey = ((await made.json()) as any).token as string;
     const res = await ctx.app.request(`${BASE}/devices`, { headers: { Authorization: `Bearer ${phoneKey}` } });
     expect(res.status).toBe(403);
+    const ignore = await ctx.app.request(`${BASE}/ignored`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${phoneKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ add: [LAMP] }),
+    });
+    expect(ignore.status).toBe(403);
   });
 });
 
@@ -257,5 +274,56 @@ describe('Linking devices to Home Assistant in bulk', () => {
     expect((await call(ctx, 'POST', `${BASE}/links`, { links: [{ deviceId: lamp, haDeviceId: 'x' }] })).status).toBe(
       400
     );
+  });
+});
+
+describe('Ignoring Home Assistant devices', () => {
+  it('keeps the list on the server, past Disconnect, and checks the ids', async () => {
+    const ctx = server(fakeHomeAssistant().factory);
+    await call(ctx, 'PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
+
+    const added = await call(ctx, 'POST', `${BASE}/ignored`, { add: [LOCK, LAMP.toUpperCase()] });
+    expect(added).toEqual({
+      status: 200,
+      body: { url: 'http://ha.local:8123', hasToken: true, ignored: [LAMP, LOCK] },
+    });
+    const removed = await call(ctx, 'POST', `${BASE}/ignored`, { remove: [LOCK] });
+    expect(removed.body.ignored).toEqual([LAMP]);
+    expect((await call(ctx, 'POST', `${BASE}/ignored`, { add: ['not-an-id'] })).status).toBe(400);
+
+    // Disconnecting forgets the address and token, not what's ignored.
+    expect((await call(ctx, 'DELETE', BASE)).body).toEqual({ url: null, hasToken: false, ignored: [LAMP] });
+    expect((await call(ctx, 'GET', '/api/v1/settings')).body.homeAssistant.ignored).toEqual([LAMP]);
+  });
+
+  it('puts the list in exports and backups, restores it on import, and keeps the token out', async () => {
+    const ctx = server(fakeHomeAssistant().factory);
+    await call(ctx, 'PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
+    await call(ctx, 'POST', `${BASE}/ignored`, { add: [LAMP] });
+
+    const exported = await call(ctx, 'GET', '/api/v1/export');
+    expect(exported.body.homeAssistantIgnored).toEqual([LAMP]);
+
+    // The backup: the JSON has the list; the database copy has the list but not the token.
+    const snapshot = await ctx.backup.runSnapshot();
+    expect(snapshot.status).toBe('success');
+    const dir = ctx.config.backupsDir;
+    const json = JSON.parse(fs.readFileSync(path.join(dir, snapshot.filePath!.replace(/\.db$/, '.json')), 'utf8'));
+    expect(json.homeAssistantIgnored).toEqual([LAMP]);
+    const dbBytes = fs.readFileSync(path.join(dir, snapshot.filePath!));
+    expect(dbBytes.includes(Buffer.from(TOKEN))).toBe(false);
+    expect(dbBytes.includes(Buffer.from(LAMP))).toBe(true);
+    expect(fs.existsSync(path.join(dir, `${snapshot.filePath}-wal`))).toBe(false);
+    // The server's own copy still has its token.
+    expect((await call(ctx, 'POST', `${BASE}/test`, {})).status).toBe(200);
+
+    // Importing the export somewhere else ignores the same devices, alongside its own.
+    const other = server(fakeHomeAssistant().factory);
+    await call(other, 'POST', `${BASE}/ignored`, { add: [LOCK] });
+    const dryRun = await call(other, 'POST', '/api/v1/import?dryRun=true', exported.body);
+    expect(dryRun.status).toBe(200);
+    expect((await call(other, 'GET', '/api/v1/settings')).body.homeAssistant.ignored).toEqual([LOCK]);
+    expect((await call(other, 'POST', '/api/v1/import', exported.body)).status).toBe(200);
+    expect((await call(other, 'GET', '/api/v1/settings')).body.homeAssistant.ignored).toEqual([LAMP, LOCK]);
   });
 });

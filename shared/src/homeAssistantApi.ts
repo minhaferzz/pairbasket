@@ -28,12 +28,23 @@ export function normalizeHomeAssistantUrl(input: string): string | null {
   return url.origin;
 }
 
-/** In the settings answer: where it connects, and whether a token is saved (never the token). */
+/**
+ * In the settings answer: where it connects, whether a token is saved (never the token), and
+ * the Home Assistant devices set aside on the matching screen, which outlast a disconnect.
+ */
 export const HomeAssistantStatusSchema = z.object({
   url: z.string().nullable(),
   hasToken: z.boolean(),
+  ignored: z.array(z.string()).default([]),
 });
 export type HomeAssistantStatus = z.infer<typeof HomeAssistantStatusSchema>;
+
+/** Setting Home Assistant devices aside (Ignore), or taking them back (Stop ignoring). */
+export const HomeAssistantIgnoredRequestSchema = z.object({
+  add: z.array(HomeAssistantDeviceIdSchema).max(5000).default([]),
+  remove: z.array(HomeAssistantDeviceIdSchema).max(5000).default([]),
+});
+export type HomeAssistantIgnoredRequest = z.input<typeof HomeAssistantIgnoredRequestSchema>;
 
 const UrlSchema = z
   .string()

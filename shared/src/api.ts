@@ -36,7 +36,7 @@ export const SettingsResponseSchema = z.object({
   hasApiKey: z.boolean(),
   apiKey: z.string().nullable().optional(),
   /** The connection to Home Assistant, if one is set up. */
-  homeAssistant: HomeAssistantStatusSchema.default({ url: null, hasToken: false }),
+  homeAssistant: HomeAssistantStatusSchema.default({ url: null, hasToken: false, ignored: [] }),
 });
 export type SettingsResponse = z.infer<typeof SettingsResponseSchema>;
 

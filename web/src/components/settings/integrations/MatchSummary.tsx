@@ -31,11 +31,15 @@ export function MatchSummary({
   linked,
   haDevices,
   haWithCodes,
+  ignored = 0,
 }: {
   devices: number;
   linked: number;
   haDevices: number;
+  /** Can have codes, ignored ones left out. */
   haWithCodes: number;
+  /** Set aside on the matching screen. */
+  ignored?: number;
 }) {
   const left = devices - linked;
   return (
@@ -62,7 +66,9 @@ export function MatchSummary({
         </Side>
         <Side name={MATCH_SIDES.there}>
           <Figure value={haDevices}>{haDevices === 1 ? 'device' : 'devices'}</Figure>
-          <p className="text-muted">{haWithCodes} can have codes (Matter, Z-Wave, HomeKit).</p>
+          <p className="text-muted">
+            {haWithCodes} can have codes (Matter, Z-Wave, HomeKit){ignored > 0 ? `, besides ${ignored} ignored` : ''}.
+          </p>
         </Side>
       </div>
     </div>

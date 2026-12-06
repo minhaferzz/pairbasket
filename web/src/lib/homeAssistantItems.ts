@@ -47,13 +47,15 @@ export const haPage = (url: string, haDeviceId: string) => `${url}/config/device
 
 /**
  * Home Assistant's devices to pick from for a device here, scored for it. `taken` says why one
- * can't be picked (another device is linked to it, or it's chosen for one).
+ * can't be picked (another device is linked to it, or it's chosen for one); `ignored` are the
+ * ones set aside, which go last.
  */
 export function homeAssistantItems(
   device: Device,
   haDevices: HomeAssistantDevice[],
   areaName: string | null,
-  taken: ReadonlyMap<string, string>
+  taken: ReadonlyMap<string, string>,
+  ignored: ReadonlySet<string> = new Set()
 ): PickerItem[] {
   return haDevices.map((ha) => {
     const reason = matchReason(device, ha, areaName);
@@ -67,6 +69,7 @@ export function homeAssistantItems(
       reason: reason ? MATCH_REASONS[reason] : null,
       canHaveCodes: homeAssistantProtocol(ha.integration) !== null,
       taken: taken.get(ha.id) ?? null,
+      ignored: ignored.has(ha.id),
     };
   });
 }

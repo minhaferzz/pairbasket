@@ -22,7 +22,7 @@ export function HomeAssistantPage({ banner }: { banner: Banner }) {
   const { data: settings = null } = useServerSettings();
   const sites = settings?.frameAncestors ?? [];
   const linked = useDeviceList().filter((d) => d.externalSource === HOME_ASSISTANT_SOURCE).length;
-  const connection = settings?.homeAssistant ?? { url: null, hasToken: false };
+  const connection = settings?.homeAssistant ?? { url: null, hasToken: false, ignored: [] };
   const [matching, setMatching] = useState(false);
 
   if (matching && connection.url && connection.hasToken) {

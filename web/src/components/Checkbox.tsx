@@ -1,4 +1,4 @@
-import { useEffect, useRef, type InputHTMLAttributes } from 'react';
+import { useEffect, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
 import { cx } from '../lib/cx.js';
 
 /**
@@ -22,5 +22,28 @@ export function Checkbox({
       className={cx('size-4 shrink-0 cursor-pointer accent-brand-600 disabled:cursor-not-allowed', className)}
       {...props}
     />
+  );
+}
+
+/** A checkbox with its words beside it, all of it clickable: a filter such as "Hide linked". */
+export function CheckboxLabel({
+  checked,
+  onChange,
+  children,
+  className,
+  title,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  children: ReactNode;
+  className?: string;
+  /** More on what it does, shown on hover. */
+  title?: string;
+}) {
+  return (
+    <label title={title} className={cx('inline-flex w-fit items-center gap-1.5 cursor-pointer text-soft', className)}>
+      <Checkbox checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      {children}
+    </label>
   );
 }

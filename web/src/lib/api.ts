@@ -23,6 +23,7 @@ import {
   type ZWaveJsUiImportResult,
   type HomeAssistantConnection,
   type HomeAssistantDevicesResponse,
+  type HomeAssistantIgnoredRequest,
   type HomeAssistantLinksRequest,
   type HomeAssistantLinksResult,
   type HomeAssistantStatus,
@@ -303,6 +304,13 @@ export const api = {
     }),
   listHomeAssistantDevices: (signal?: AbortSignal) =>
     request<HomeAssistantDevicesResponse>('/api/v1/integrations/home-assistant/devices', { signal }),
+  /** Sets Home Assistant devices aside on the matching screen, or takes them back. */
+  ignoreHomeAssistantDevices: (change: HomeAssistantIgnoredRequest) =>
+    request<HomeAssistantStatus>('/api/v1/integrations/home-assistant/ignored', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(change),
+    }),
   linkHomeAssistantDevices: (links: HomeAssistantLinksRequest['links']) =>
     request<HomeAssistantLinksResult>('/api/v1/integrations/home-assistant/links', {
       method: 'POST',

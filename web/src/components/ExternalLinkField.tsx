@@ -8,7 +8,13 @@ import {
 } from '@pairbasket/shared';
 import { useMemo, useState } from 'react';
 import { deviceDetails, haLabel, homeAssistantItems } from '../lib/homeAssistantItems.js';
-import { useAreaList, useDeviceList, useHomeAssistantDevices, useServerSettings } from '../lib/queries.js';
+import {
+  useAreaList,
+  useDeviceList,
+  useHomeAssistantDevices,
+  useHomeAssistantIgnored,
+  useServerSettings,
+} from '../lib/queries.js';
 import { TextButton } from './Button.js';
 import { Code } from './CodeBlock.js';
 import { TextInput } from './Field.js';
@@ -30,6 +36,7 @@ function HomeAssistantPicker({
   const query = useHomeAssistantDevices();
   const areas = useAreaList();
   const devices = useDeviceList();
+  const ignored = useHomeAssistantIgnored();
   const [open, setOpen] = useState(true);
   const areaName = (device.areaId && areas.find((a) => a.id === device.areaId)?.name) || null;
   const taken = useMemo(
@@ -61,7 +68,7 @@ function HomeAssistantPicker({
         <FindPicker
           title="Choose its Home Assistant device"
           subject={{ name: deviceTitle(device), details: deviceDetails(device, areaName) }}
-          items={homeAssistantItems(device, query.data.devices, areaName, taken)}
+          items={homeAssistantItems(device, query.data.devices, areaName, taken, ignored)}
           value={value}
           defaultArea={areaName}
           kindFilter

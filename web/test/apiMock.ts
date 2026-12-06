@@ -12,7 +12,7 @@ const SETTINGS: SettingsResponse = {
   autoBackupRetention: 7,
   frameAncestors: [],
   hasApiKey: false,
-  homeAssistant: { url: null, hasToken: false },
+  homeAssistant: { url: null, hasToken: false, ignored: [] },
 };
 
 /**

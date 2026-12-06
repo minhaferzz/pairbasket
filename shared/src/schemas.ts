@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HomeAssistantDeviceIdSchema } from './homeAssistantApi.js';
 
 export const DeviceStatusSchema = z.enum(['active', 'storage', 'retired']);
 export type DeviceStatus = z.infer<typeof DeviceStatusSchema>;
@@ -358,6 +359,11 @@ export const ExportBundleSchema = z.object({
   categories: z.array(CategorySchema),
   tags: z.array(TagSchema),
   devices: z.array(ExportDeviceSchema),
+  /**
+   * Home Assistant devices set aside on the matching screen (Ignore). Only the server's exports
+   * carry it; an import adds them to the list.
+   */
+  homeAssistantIgnored: z.array(HomeAssistantDeviceIdSchema).max(5000).optional(),
 });
 export type ExportBundle = z.infer<typeof ExportBundleSchema>;
 

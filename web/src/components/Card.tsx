@@ -8,6 +8,9 @@ export const cardClass = 'rounded-2xl border border-line bg-surface';
 export const panelClass = 'rounded-xl border border-line bg-field';
 
 /** A menu or list that opens over the page: Actions, a filter's options, tag suggestions. */
+/** Small capitals over a section of a list or a panel: "In PairBasket", "Best matches". */
+export const eyebrowClass = 'text-[11px] font-semibold uppercase tracking-wide';
+
 export const popoverClass = 'rounded-xl border border-line-strong bg-raised shadow-xl';
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {

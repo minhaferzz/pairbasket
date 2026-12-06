@@ -33,13 +33,15 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   in a search with filters for its area and for devices that can have codes (Matter, Z-Wave, HomeKit), likeliest
   first. A device linked to a Home Assistant device that's gone is flagged to pick again. From Home Assistant's side,
   a device can be added to PairBasket (its name, maker, model and area filled in, and linked on Save) or linked to one
-  already saved. A device's Edit dialog uses the same search. Home Assistant is only asked when you match or pick:
-  there's no connection kept open. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
+  already saved, or **Ignored**: set aside so it isn't suggested or counted, listed under **Show ignored**, and kept
+  on the server and in backups. A device's Edit dialog uses the same search. Home Assistant is only asked when you
+  match or pick: there's no connection kept open. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
 - **API:** `external` in `PATCH /api/v1/devices/{id}` sets a device's id in another system (`{ source, id }`) or
   forgets it (`null`); one another device has is refused with `409 EXTERNAL_ID_TAKEN`.
 - **API:** `/api/v1/integrations/home-assistant`: `PUT` and `DELETE` the connection, `POST …/test` it,
-  `GET …/devices` for Home Assistant's devices, and `POST …/links` to link many devices at once. The settings answer
-  has `homeAssistant: { url, hasToken }`.
+  `GET …/devices` for Home Assistant's devices, `POST …/links` to link many devices at once, and `POST …/ignored` to
+  ignore Home Assistant devices or stop. The settings answer has `homeAssistant: { url, hasToken, ignored }`, and
+  exports and JSON backups have `homeAssistantIgnored`, which an import adds to the list.
 - The same list can be imported from a file in **Settings › Integrations › Your own scripts**, with the same
   per-device preview as the Z-Wave JS UI import, and a **Default source** for ids whose device doesn't give one.
 - Devices carry `externalSource` and `externalId` in the API, backups and sync.

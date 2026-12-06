@@ -35,3 +35,10 @@ export function render(
   // The cache too, for a test that checks what was (or wasn't) kept in it.
   return { ...result, client };
 }
+
+/** An element's text as a screen reader gets it: without what's `aria-hidden`, such as a key hint. */
+export function shownText(el: Element): string {
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove());
+  return copy.textContent ?? '';
+}

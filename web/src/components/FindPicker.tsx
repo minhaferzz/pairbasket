@@ -1,14 +1,14 @@
 import { matchesWords } from '@pairbasket/shared';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, CornerDownLeft, Star } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { cx } from '../lib/cx.js';
 import { Button, TextButton } from './Button.js';
-import { Checkbox } from './Checkbox.js';
-import { panelClass } from './Card.js';
+import { CheckboxLabel } from './Checkbox.js';
+import { eyebrowClass, panelClass } from './Card.js';
 import { Chip } from './Chip.js';
 import { inputClass, TextInput } from './Field.js';
+import { Kbd } from './Kbd.js';
 import { Modal, ModalHeader } from './Modal.js';
-import { Segmented } from './Segmented.js';
 import { Select } from './Select.js';
 
 /** One thing to pick in a FindPicker: a Home Assistant device, or a device here. */
@@ -24,10 +24,12 @@ export interface PickerItem {
   score: number;
   /** A word on why it's likely, such as "Same serial number". */
   reason?: string | null;
-  /** False for one that can't have a pairing code (a Chromecast); hidden while "Can have codes" is on. */
+  /** False for one that can't have a pairing code (a Chromecast); hidden unless "Any protocol" is ticked. */
   canHaveCodes: boolean;
   /** Why it can't be picked, such as "Linked to Plug": shown greyed, or hidden while "Hide linked" is on. */
   taken?: string | null;
+  /** Set aside (Ignore on the matching screen): never under Best matches, last in the list, and marked. */
+  ignored?: boolean;
 }
 
 interface FindPickerProps {
@@ -40,7 +42,7 @@ interface FindPickerProps {
   value: string | null;
   /** The area to start filtered to, if any item is in it. */
   defaultArea?: string | null;
-  /** Offer "Can have codes" and "All": for Home Assistant's devices, not for devices here, which all have codes. */
+  /** Offer "Any protocol", for devices that can't have codes too: for Home Assistant's devices, not for devices here, which all have codes. */
   kindFilter?: boolean;
   /** What "linked" means in the filter: "Hide linked". */
   hideTakenLabel?: string;
@@ -49,12 +51,6 @@ interface FindPickerProps {
   onClear?: () => void;
   onClose: () => void;
 }
-
-type Kind = 'codes' | 'all';
-const KINDS = [
-  { value: 'codes', label: 'Can have codes' },
-  { value: 'all', label: 'All' },
-] as const;
 
 /**
  * A dialog to find one device in a long list: a search box (focused), filters for the kind of
@@ -80,23 +76,29 @@ export function FindPicker({
     [items]
   );
   const [query, setQuery] = useState('');
-  const [kind, setKind] = useState<Kind>('codes');
+  const [withoutCodes, setWithoutCodes] = useState(false);
   const [area, setArea] = useState(() =>
     defaultArea ? (areas.find((a) => a.toLowerCase() === defaultArea.toLowerCase()) ?? '') : ''
   );
   const [hideTaken, setHideTaken] = useState(true);
   const [active, setActive] = useState(0);
+  // Whether the keyboard has the highlight (not the mouse): then its row shows Enter. True at
+  // first, with the search box focused, so the top row says Enter picks it.
+  const [usingKeys, setUsingKeys] = useState(true);
   const listRef = useRef<HTMLDivElement>(null);
 
   const shown = items.filter(
     (item) =>
-      (!kindFilter || kind === 'all' || item.canHaveCodes || item.id === value) &&
+      (!kindFilter || withoutCodes || item.canHaveCodes || item.id === value) &&
       (!area || item.area === area) &&
       (!hideTaken || !item.taken || item.id === value) &&
       matchesWords(query, item.name, ...item.search)
   );
-  const best = shown.filter((i) => i.score > 0).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
-  const rest = shown.filter((i) => i.score <= 0).sort((a, b) => a.name.localeCompare(b.name));
+  const isBest = (i: PickerItem) => i.score > 0 && !i.ignored;
+  const best = shown.filter(isBest).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  const rest = shown
+    .filter((i) => !isBest(i))
+    .sort((a, b) => Number(Boolean(a.ignored)) - Number(Boolean(b.ignored)) || a.name.localeCompare(b.name));
   const ordered = [...best, ...rest];
   const pickable = ordered.filter((i) => !i.taken);
   const hidden = items.length - shown.length;
@@ -117,59 +119,86 @@ export function FindPicker({
   }, [activeItem?.id]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'ArrowDown') setActive((a) => Math.min(a + 1, pickable.length - 1));
-    else if (e.key === 'ArrowUp') setActive((a) => Math.max(a - 1, 0));
-    else if (e.key === 'Enter' && activeItem) onPick(activeItem.id);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setActive((a) => Math.min(Math.max(a + step, 0), pickable.length - 1));
+      setUsingKeys(true);
+    } else if (e.key === 'Enter' && activeItem) onPick(activeItem.id);
     else return;
     e.preventDefault();
   };
 
-  const group = (label: string, list: PickerItem[], hint = false) =>
+  // Each group is a card of its own under a heading with how many it holds: Best matches with a
+  // star and a faint green border. The row the arrow keys are on has a green tint; the one already
+  // chosen, a ✓.
+  const group = (label: string, list: PickerItem[], best = false) =>
     list.length > 0 && (
       <div role="group" aria-label={label}>
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-3 py-1.5 bg-subtle border-b border-line text-xs font-semibold text-soft">
+        <div
+          className={cx(
+            'flex items-center gap-2 px-1 pb-2',
+            eyebrowClass,
+            best ? 'text-brand-600 dark:text-brand-400' : 'text-soft'
+          )}>
+          {best && <Star aria-hidden="true" className="size-3.5" />}
           {label}
-          {hint && (
-            <span aria-hidden="true" className="hidden sm:inline font-normal text-muted">
-              ↑↓ to navigate · Enter to choose
-            </span>
-          )}
+          <span
+            className={cx(
+              'rounded-full border px-1.5 py-px tabular-nums tracking-normal',
+              best ? 'border-brand-500/40' : 'border-line-strong'
+            )}>
+            {list.length}
+          </span>
         </div>
-        {list.map((item) => {
-          const isActive = item.id === activeItem?.id;
-          return (
-            <button
-              key={item.id}
-              id={optionId(item.id)}
-              type="button"
-              role="option"
-              tabIndex={-1}
-              aria-selected={item.id === value}
-              aria-disabled={Boolean(item.taken)}
-              onClick={() => !item.taken && onPick(item.id)}
-              onMouseMove={() => !item.taken && setActive(pickable.indexOf(item))}
-              className={cx(
-                'flex w-full items-center gap-3 text-left px-3 py-2 border-b border-line last:border-b-0',
-                item.taken ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer',
-                isActive && 'bg-brand-500/10'
-              )}>
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium">{item.name || 'Unnamed device'}</span>
-                  {item.id === value && <Chip tone="brand">Chosen</Chip>}
-                  {item.reason && <Chip tone="outline">{item.reason}</Chip>}
-                  {item.taken && <Chip>{item.taken}</Chip>}
+        <div className={cx(panelClass, 'overflow-hidden divide-y divide-line', best && 'border-brand-500/35')}>
+          {list.map((item) => {
+            const isActive = item.id === activeItem?.id;
+            return (
+              <button
+                key={item.id}
+                id={optionId(item.id)}
+                type="button"
+                role="option"
+                tabIndex={-1}
+                aria-selected={item.id === value}
+                aria-disabled={Boolean(item.taken)}
+                onClick={() => !item.taken && onPick(item.id)}
+                onMouseMove={() => {
+                  setUsingKeys(false);
+                  if (!item.taken) setActive(pickable.indexOf(item));
+                }}
+                className={cx(
+                  'flex w-full items-center gap-3 text-left px-3.5 py-2.5',
+                  item.taken ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer',
+                  isActive && 'bg-brand-500/10'
+                )}>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-sm font-medium">{item.name || 'Unnamed device'}</span>
+                    {item.reason && <Chip tone="brand-outline">{item.reason}</Chip>}
+                    {item.taken && <Chip>{item.taken}</Chip>}
+                    {item.ignored && <Chip>Ignored</Chip>}
+                  </span>
+                  {item.details && <span className="block text-muted">{item.details}</span>}
                 </span>
-                {item.details && <span className="block text-muted">{item.details}</span>}
-              </span>
-              {item.id === value && (
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-500/15 text-brand-600 dark:text-brand-400">
-                  <Check aria-hidden="true" className="size-3.5" />
-                </span>
-              )}
-            </button>
-          );
-        })}
+                {/* What Enter does, on the row it would pick: not while the mouse is in use. */}
+                {isActive && usingKeys && (
+                  <Kbd aria-hidden="true" className="hidden sm:inline-flex">
+                    <CornerDownLeft className="size-3" />
+                    Enter
+                  </Kbd>
+                )}
+                {item.id === value && (
+                  <span
+                    title="Chosen now"
+                    className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-500/15 text-brand-600 dark:text-brand-400">
+                    <Check aria-label="Chosen now" className="size-3.5" />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
     );
 
@@ -192,21 +221,21 @@ export function FindPicker({
         onChange={(e) => refilter(setQuery)(e.target.value)}
         onKeyDown={onKeyDown}
       />
-      {/* The kind on the left, the area on the right; Hide linked under them. */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {kindFilter ? (
-          <Segmented
-            label="Which devices"
-            kind="radio"
-            options={KINDS}
-            value={kind}
-            onChange={refilter(setKind)}
-            className="inline-grid grid-cols-2"
-            optionClassName="px-2.5 py-1"
-          />
-        ) : (
-          <span />
-        )}
+      {/* What to leave out on the left, the area on the right. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <CheckboxLabel checked={hideTaken} onChange={refilter(setHideTaken)}>
+            {hideTakenLabel}
+          </CheckboxLabel>
+          {kindFilter && (
+            <CheckboxLabel
+              checked={withoutCodes}
+              onChange={refilter(setWithoutCodes)}
+              title="Also devices that can’t have pairing codes, such as Hue lights or Chromecasts">
+              Any protocol
+            </CheckboxLabel>
+          )}
+        </span>
         {areas.length > 0 && (
           // Labelled where it's seen: it can start on the device's own area.
           <label className="inline-flex items-center gap-1.5 text-soft">
@@ -226,26 +255,24 @@ export function FindPicker({
           </label>
         )}
       </div>
-      <label className="flex w-fit items-center gap-1.5 cursor-pointer text-soft">
-        <Checkbox checked={hideTaken} onChange={(e) => refilter(setHideTaken)(e.target.checked)} />
-        {hideTakenLabel}
-      </label>
 
       <div
         ref={listRef}
         id={`${id}-list`}
         role="listbox"
         aria-label={title}
-        className={cx(panelClass, 'max-h-96 overflow-y-auto')}>
+        // Room on each side for the cards' borders and the highlight, inside the scrolling box.
+        className="-mx-1 max-h-96 space-y-4 overflow-y-auto px-1 pt-1">
         {group('Best matches', best, true)}
-        {group(best.length ? 'Everything else' : 'All devices', rest, best.length === 0)}
+        {group(best.length ? 'Everything else' : 'All devices', rest)}
         {ordered.length === 0 && (
-          <p className="px-3 py-4 text-muted">
-            Nothing matches. {area || (kindFilter && kind === 'codes') ? 'Try Any area, or All.' : ''}
+          <p className={cx(panelClass, 'px-3 py-4 text-muted')}>
+            Nothing matches.{' '}
+            {area ? 'Try Any area.' : kindFilter && !withoutCodes ? 'Tick Any protocol for devices without codes.' : ''}
           </p>
         )}
       </div>
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3">
         <span className="text-muted">
           {shown.length} of {items.length}
           {hidden > 0 ? ' shown' : ''}

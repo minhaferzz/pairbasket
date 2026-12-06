@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import type Database from 'better-sqlite3';
+import Database from 'better-sqlite3';
 import cron, { type ScheduledTask } from 'node-cron';
 import { newId } from '../utils/id.js';
 import { buildExportBundle } from './exportImport.js';
@@ -30,6 +30,23 @@ function describeFailure(err: unknown): string {
   if (code === 'ENOSPC') return 'The disk is full.';
   if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') return 'The backups folder can’t be written to.';
   return 'The backup couldn’t be saved. The server log has the details.';
+}
+
+/**
+ * Takes out of a database copy what isn't to be in backups: the Home Assistant access token.
+ * VACUUM rewrites the file, so the deleted value isn't left in its free pages. (The server's own
+ * API key stays: restoring the copy is how the server is moved, key and all.)
+ */
+export function withoutSecretsForBackup(dbFile: string): void {
+  const copy = new Database(dbFile);
+  try {
+    // A plain file, with no -wal beside it once closed.
+    copy.pragma('journal_mode = DELETE');
+    copy.prepare("DELETE FROM settings WHERE key = 'ha_token'").run();
+    copy.exec('VACUUM');
+  } finally {
+    copy.close();
+  }
 }
 
 /**
@@ -97,6 +114,7 @@ export class BackupService {
       await fsp.mkdir(this.backupsDir, { recursive: true });
       // Safe WAL-consistent snapshot using SQLite backup API
       await this.sqlite.backup(dbFile);
+      withoutSecretsForBackup(dbFile);
 
       // Companion JSON snapshot, written whole or not at all.
       const bundle = buildExportBundle(this.sqlite, this.appVersion);

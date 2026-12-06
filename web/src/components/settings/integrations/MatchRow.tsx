@@ -1,12 +1,13 @@
 import { ArrowRight, ChevronsUpDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cx } from '../../../lib/cx.js';
+import { eyebrowClass } from '../../Card.js';
 import { Checkbox } from '../../Checkbox.js';
 
 /** What each side of a match is: a device here, and the Home Assistant device it's linked to. */
 export const MATCH_SIDES = { here: 'In PairBasket', there: 'In Home Assistant' } as const;
 
-export const sideLabelClass = 'text-[11px] font-semibold uppercase tracking-wide text-muted';
+export const sideLabelClass = cx(eyebrowClass, 'text-muted');
 /** The two sides with an arrow between: side by side when the list (a `@container`) is wide enough. */
 const sidesClass = 'grid gap-2 @lg:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)] @lg:items-center @lg:gap-4';
 /** A row: its checkbox, the two sides, and its button, which goes on the first line when narrow. */
@@ -117,7 +118,8 @@ export function MatchRow({
 
 /**
  * The Home Assistant side of a MatchRow: the device chosen, as a card that opens the picker to
- * choose another, or a dashed one asking for a choice when there's none.
+ * choose another, or a dashed one asking for a choice when there's none; either way with a
+ * dropdown's up and down chevrons.
  */
 export function MatchTarget({
   children,
@@ -147,10 +149,11 @@ export function MatchTarget({
         <SideLabel>{MATCH_SIDES.there}</SideLabel>
         {chosen ? children : <span className="text-soft">{placeholder}</span>}
       </span>
-      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-soft group-hover:text-brand-600 dark:group-hover:text-brand-400">
-        {chosen ? 'Change' : 'Choose'}
-        <ChevronsUpDown aria-hidden="true" className="size-3.5" />
-      </span>
+      {/* Up and down chevrons, as on a dropdown: "Click a match to change it" above says the rest. */}
+      <ChevronsUpDown
+        aria-hidden="true"
+        className="size-4 shrink-0 text-soft group-hover:text-brand-600 dark:group-hover:text-brand-400"
+      />
     </button>
   );
 }

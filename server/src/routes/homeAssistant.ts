@@ -3,6 +3,7 @@ import {
   HOME_ASSISTANT_SOURCE,
   HomeAssistantConnectionSchema,
   HomeAssistantDevicesResponseSchema,
+  HomeAssistantIgnoredRequestSchema,
   HomeAssistantLinksRequestSchema,
   HomeAssistantLinksResultSchema,
   HomeAssistantStatusSchema,
@@ -82,6 +83,28 @@ export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
     (c) => {
       if (fromPhoneKey(c)) return c.json(phoneForbidden(), 403);
       settings.clear();
+      return c.json(settings.status(), 200);
+    }
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: `${BASE}/ignored`,
+      tags: ['Integrations'],
+      summary: 'Ignore Home Assistant devices, or stop ignoring them',
+      description:
+        'Sets Home Assistant devices aside on the matching screen (`add`), or takes them back (`remove`), by their Home Assistant device ids. Ignored devices aren’t suggested, aren’t counted, and are listed apart. The list is kept on the server, outlasts Disconnect, and is in backups and exports (`homeAssistantIgnored`). Answers with the connection, the list included.',
+      request: { body: jsonBody(HomeAssistantIgnoredRequestSchema) },
+      responses: {
+        200: jsonResponse('The connection, with the ignore list as it now is', HomeAssistantStatusSchema),
+        403: errorResponse('Called with a phone key'),
+      },
+    }),
+    (c) => {
+      if (fromPhoneKey(c)) return c.json(phoneForbidden(), 403);
+      const { add, remove } = c.req.valid('json');
+      settings.updateIgnored(add, remove);
       return c.json(settings.status(), 200);
     }
   );

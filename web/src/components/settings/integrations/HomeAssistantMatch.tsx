@@ -9,8 +9,8 @@ import {
   type Device,
   type HomeAssistantDevice,
 } from '@pairbasket/shared';
-import { Check, Link2, RefreshCw } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { Check, Ellipsis, Link2, Plus, RefreshCw, Undo2 } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   MATCH_REASONS,
   deviceDetails,
@@ -19,13 +19,20 @@ import {
   haPage,
   homeAssistantItems,
 } from '../../../lib/homeAssistantItems.js';
-import { useLinkHomeAssistant, useUpdateDevice } from '../../../lib/mutations.js';
-import { useAreaList, useDeviceList, useHomeAssistantDevices, useMeta } from '../../../lib/queries.js';
+import { useIgnoreHomeAssistant, useLinkHomeAssistant, useUpdateDevice } from '../../../lib/mutations.js';
+import {
+  useAreaList,
+  useDeviceList,
+  useHomeAssistantDevices,
+  useHomeAssistantIgnored,
+  useMeta,
+} from '../../../lib/queries.js';
 import { cx } from '../../../lib/cx.js';
+import { ActionMenu, type ActionMenuItem } from '../../ActionMenu.js';
 import { AddScanModal } from '../../AddScanModal.js';
-import { Button, TextButton, textButtonClass } from '../../Button.js';
+import { Button, iconButtonClass, TextButton, textButtonClass } from '../../Button.js';
 import { panelClass } from '../../Card.js';
-import { Checkbox } from '../../Checkbox.js';
+import { Checkbox, CheckboxLabel } from '../../Checkbox.js';
 import { Chip } from '../../Chip.js';
 import { TextInput } from '../../Field.js';
 import { FindPicker } from '../../FindPicker.js';
@@ -37,19 +44,17 @@ import { MatchSummary } from './MatchSummary.js';
 import type { Banner } from '../useBanner.js';
 
 type Tab = 'suggested' | 'pick' | 'linked' | 'missing';
-type Kind = 'codes' | 'all';
 
-const KINDS = [
-  { value: 'codes', label: 'Can have codes' },
-  { value: 'all', label: 'All' },
-] as const;
-
-const HIDDEN_KEY = 'pb.homeAssistant.hidden';
-const readHidden = (): Set<string> => {
+/** Where Hide kept its list in this browser, before Ignore kept it on the server. */
+const OLD_HIDDEN_KEY = 'pb.homeAssistant.hidden';
+const readOldHidden = (): string[] => {
   try {
-    return new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]') as string[]);
+    const ids: unknown = JSON.parse(localStorage.getItem(OLD_HIDDEN_KEY) ?? '[]');
+    return Array.isArray(ids)
+      ? ids.filter((id): id is string => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id))
+      : [];
   } catch {
-    return new Set();
+    return [];
   }
 };
 
@@ -105,6 +110,83 @@ const HaText = ({ ha, reason }: { ha: HomeAssistantDevice; reason?: string | nul
     )}
   </span>
 );
+
+/**
+ * A Home Assistant device no device here is linked to: its name and details, one button for
+ * what's most often wanted (adding it, or for an ignored one, bringing it back), and the rest in
+ * a ⋯ menu, so a long list doesn't read as rows of links.
+ */
+function MissingRow({
+  ha,
+  haUrl,
+  ignored,
+  busy,
+  onAdd,
+  onLink,
+  onIgnore,
+}: {
+  ha: HomeAssistantDevice;
+  haUrl: string;
+  ignored: boolean;
+  busy: boolean;
+  onAdd: () => void;
+  onLink: () => void;
+  onIgnore: (on: boolean) => void;
+}) {
+  const name = ha.name || 'Unnamed device';
+  const items: ActionMenuItem[] = [
+    ...(ignored
+      ? [
+          {
+            key: 'add',
+            label: 'Add to PairBasket',
+            description: 'A new device, filled in from this one',
+            onSelect: onAdd,
+          },
+        ]
+      : []),
+    { key: 'link', label: 'Link to a device here', description: 'One already in PairBasket', onSelect: onLink },
+    { key: 'open', label: 'Open in Home Assistant', href: haPage(haUrl, ha.id), external: true },
+    ...(ignored
+      ? []
+      : [
+          {
+            key: 'ignore',
+            label: 'Ignore',
+            description: 'Not suggested or counted; listed under Show ignored',
+            onSelect: () => onIgnore(true),
+            separated: true,
+          },
+        ]),
+  ];
+  return (
+    <li className="flex items-center gap-3 px-4 py-2.5">
+      <span className="min-w-0 flex-1">
+        <RowText name={ha.name} details={haDetails(ha)} />
+      </span>
+      {ignored ? (
+        <Button size="sm" disabled={busy} onClick={() => onIgnore(false)} aria-label={`Stop ignoring ${name}`}>
+          <Undo2 aria-hidden="true" className="size-3.5" />
+          Stop ignoring
+        </Button>
+      ) : (
+        <Button size="sm" onClick={onAdd} aria-label={`Add ${name} to PairBasket`}>
+          <Plus aria-hidden="true" className="size-3.5" />
+          <span className="hidden @md:inline">Add to PairBasket</span>
+          <span className="@md:hidden">Add</span>
+        </Button>
+      )}
+      <ActionMenu
+        label={`More for ${name}`}
+        icon={<Ellipsis aria-hidden="true" className="size-4" />}
+        iconOnly
+        align="right"
+        items={items}
+        buttonClassName={iconButtonClass({ size: 'sm' })}
+      />
+    </li>
+  );
+}
 
 const OpenInHomeAssistant = ({ url, id }: { url: string; id: string }) => (
   <a className={textButtonClass()} href={haPage(url, id)} target="_blank" rel="noreferrer">
@@ -189,17 +271,25 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
   const areaNameOf = (device: Device) => (device.areaId ? (areaNames.get(device.areaId) ?? null) : null);
   const haById = useMemo(() => new Map(haDevices.map((ha) => [ha.id, ha])), [haDevices]);
 
-  // Worked out once per round: the lists stay put while choices are made.
-  const [suggestions] = useState(() => suggestHomeAssistantLinks(devices, haDevices, areaNames));
+  const ignored = useHomeAssistantIgnored();
+  const ignore = useIgnoreHomeAssistant();
+  // Worked out once, when Home Assistant's devices are read: the lists stay put while choices are
+  // made. Ignored devices aren't suggested.
+  const [suggestions] = useState(() =>
+    suggestHomeAssistantLinks(
+      devices,
+      haDevices.filter((ha) => !ignored.has(ha.id)),
+      areaNames
+    )
+  );
   const [choices, setChoices] = useState<ReadonlyMap<string, string>>(
     () => new Map([...suggestions].map(([deviceId, s]) => [deviceId, s.haDeviceId]))
   );
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(suggestions.keys()));
   const [picking, setPicking] = useState<Picking>(null);
   const [adding, setAdding] = useState<HomeAssistantDevice | null>(null);
-  const [hidden, setHidden] = useState(readHidden);
-  const [showHidden, setShowHidden] = useState(false);
-  const [kind, setKind] = useState<Kind>('codes');
+  const [showIgnored, setShowIgnored] = useState(false);
+  const [withoutCodes, setWithoutCodes] = useState(false);
   const [search, setSearch] = useState('');
 
   const isHa = (d: Device) => d.externalSource === HOME_ASSISTANT_SOURCE;
@@ -230,12 +320,12 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
   const linkedDevices = new Map(linked.map((d) => [d.id, `Linked to ${haById.get(d.externalId!)!.name}`]));
 
   const missingAll = haDevices.filter((ha) => !linkedTo.has(ha.id) && !chosenFor.has(ha.id));
-  const missingOfKind = missingAll.filter((ha) => kind === 'all' || homeAssistantProtocol(ha.integration) !== null);
-  const hiddenCount = missingOfKind.filter((ha) => hidden.has(ha.id)).length;
-  const missingShown = missingOfKind.filter(
-    (ha) =>
-      (showHidden || !hidden.has(ha.id)) &&
-      matchesWords(search, ha.name, ha.area, ha.manufacturer, ha.model, ha.integration)
+  const missingOfKind = missingAll.filter((ha) => withoutCodes || homeAssistantProtocol(ha.integration) !== null);
+  // Ignored ones are left out of the list and its count, and listed apart under Show ignored.
+  const ignoredOfKind = missingOfKind.filter((ha) => ignored.has(ha.id));
+  const missingToDo = missingOfKind.filter((ha) => !ignored.has(ha.id));
+  const missingShown = (showIgnored ? ignoredOfKind : missingToDo).filter((ha) =>
+    matchesWords(search, ha.name, ha.area, ha.manufacturer, ha.model, ha.integration)
   );
 
   const [tab, setTab] = useState<Tab>(() => (suggested.length ? 'suggested' : byHand.length ? 'pick' : 'linked'));
@@ -275,10 +365,18 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
       return next;
     });
   const isSelected = (device: Device) => ticked.has(device.id) && Boolean(choices.get(device.id));
-  const setHiddenSaved = (next: Set<string>) => {
-    setHidden(next);
-    localStorage.setItem(HIDDEN_KEY, JSON.stringify([...next]));
-  };
+  const setIgnored = (ha: HomeAssistantDevice, on: boolean) =>
+    banner.runAction(on ? 'It couldn’t be ignored' : 'It couldn’t be taken back', async () => {
+      await ignore.mutateAsync(on ? { add: [ha.id] } : { remove: [ha.id] });
+    });
+
+  // Devices hidden in this browser before the list was kept on the server: moved there, once.
+  useEffect(() => {
+    const old = readOldHidden();
+    if (!old.length) return;
+    ignore.mutate({ add: old }, { onSuccess: () => localStorage.removeItem(OLD_HIDDEN_KEY) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const runLink = () =>
     banner.runAction('The devices couldn’t be linked', async () => {
@@ -388,7 +486,7 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
     { value: 'suggested', label: tabLabel('Suggested', suggested.length) },
     { value: 'pick', label: tabLabel('Pick by hand', byHand.length) },
     { value: 'linked', label: tabLabel('Linked', linked.length) },
-    { value: 'missing', label: tabLabel('Not in PairBasket', missingOfKind.length) },
+    { value: 'missing', label: tabLabel('Not in PairBasket', missingToDo.length) },
   ] as const;
   const tabName = { suggested: 'Suggested', pick: 'Pick by hand', linked: 'Linked', missing: 'Not in PairBasket' }[tab];
 
@@ -398,7 +496,10 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
         devices={devices.length}
         linked={linked.length}
         haDevices={haDevices.length}
-        haWithCodes={haDevices.filter((ha) => homeAssistantProtocol(ha.integration) !== null).length}
+        haWithCodes={
+          haDevices.filter((ha) => homeAssistantProtocol(ha.integration) !== null && !ignored.has(ha.id)).length
+        }
+        ignored={haDevices.filter((ha) => ignored.has(ha.id)).length}
       />
       {gone.length > 0 && (
         <Notice tone="warning">
@@ -468,44 +569,43 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-48"
               />
-              <Segmented
-                label="Which devices"
-                kind="radio"
-                options={KINDS}
-                value={kind}
-                onChange={setKind}
-                className="inline-grid grid-cols-2"
-                optionClassName="px-2.5 py-1"
-              />
-              {hiddenCount > 0 && (
-                <TextButton tone="muted" onClick={() => setShowHidden((s) => !s)}>
-                  {showHidden ? 'Leave out hidden' : `Show ${hiddenCount} hidden`}
+              <CheckboxLabel
+                checked={withoutCodes}
+                onChange={setWithoutCodes}
+                title="Also devices that can’t have pairing codes, such as Hue lights or Chromecasts"
+                className="ml-1">
+                Any protocol
+              </CheckboxLabel>
+              {(ignoredOfKind.length > 0 || showIgnored) && (
+                <TextButton tone="muted" className="ml-auto" onClick={() => setShowIgnored((s) => !s)}>
+                  {showIgnored ? 'Back to the list' : `Show ignored (${ignoredOfKind.length})`}
                 </TextButton>
               )}
             </div>
-            <TabList empty={search ? 'Nothing matches.' : 'Every device in Home Assistant is linked.'}>
+            {showIgnored && (
+              <p className="text-muted">
+                Ignored: set aside, so they aren’t suggested or counted. Stop ignoring one to bring it back.
+              </p>
+            )}
+            <TabList
+              empty={
+                search
+                  ? 'Nothing matches.'
+                  : showIgnored
+                    ? 'Nothing is ignored.'
+                    : 'Every device in Home Assistant is linked or ignored.'
+              }>
               {missingShown.map((ha) => (
-                <li key={ha.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-3 py-2.5">
-                  <RowText name={ha.name} details={haDetails(ha)} />
-                  <span className="flex flex-wrap gap-3">
-                    <TextButton onClick={() => setAdding(ha)}>Add to PairBasket</TextButton>
-                    <TextButton onClick={() => setPicking({ for: 'homeAssistant', ha })}>
-                      Link to a device here
-                    </TextButton>
-                    <OpenInHomeAssistant url={haUrl} id={ha.id} />
-                    {hidden.has(ha.id) ? (
-                      <TextButton
-                        tone="muted"
-                        onClick={() => setHiddenSaved(new Set([...hidden].filter((id) => id !== ha.id)))}>
-                        Unhide
-                      </TextButton>
-                    ) : (
-                      <TextButton tone="muted" onClick={() => setHiddenSaved(new Set(hidden).add(ha.id))}>
-                        Hide
-                      </TextButton>
-                    )}
-                  </span>
-                </li>
+                <MissingRow
+                  key={ha.id}
+                  ha={ha}
+                  haUrl={haUrl}
+                  ignored={ignored.has(ha.id)}
+                  busy={ignore.isPending}
+                  onAdd={() => setAdding(ha)}
+                  onLink={() => setPicking({ for: 'homeAssistant', ha })}
+                  onIgnore={(on) => void setIgnored(ha, on)}
+                />
               ))}
             </TabList>
           </>
@@ -543,7 +643,7 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
             <FindPicker
               title="Choose its Home Assistant device"
               subject={{ name: deviceTitle(device), details: deviceDetails(device, areaName) }}
-              items={homeAssistantItems(device, haDevices, areaName, takenFor(device.id))}
+              items={homeAssistantItems(device, haDevices, areaName, takenFor(device.id), ignored)}
               value={picking.change ? device.externalId : (choices.get(device.id) ?? null)}
               defaultArea={areaName}
               kindFilter

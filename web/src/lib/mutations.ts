@@ -146,6 +146,16 @@ export function useHomeAssistantConnection() {
     remove: useMutation({ mutationFn: () => api.removeHomeAssistant(), onSuccess }),
   };
 }
+/** Ignore, Stop ignoring: the list comes back with the connection, and goes into the settings. */
+export function useIgnoreHomeAssistant() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (change: Parameters<typeof api.ignoreHomeAssistantDevices>[0]) =>
+      api.ignoreHomeAssistantDevices(change),
+    onSuccess: (homeAssistant) =>
+      client.setQueryData(lists.settings.queryKey, (settings) => settings && { ...settings, homeAssistant }),
+  });
+}
 export const useLinkHomeAssistant = () =>
   useSave('devices', (links: Parameters<typeof api.linkHomeAssistantDevices>[0]) =>
     api.linkHomeAssistantDevices(links)

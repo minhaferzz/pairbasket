@@ -1,6 +1,6 @@
 import type { Device, ParseResponse } from '@pairbasket/shared';
 import { screen, within } from '@testing-library/react';
-import { render } from './queries.js';
+import { render, shownText } from './queries.js';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES, AREAS, homekitCode, makeDevice, matterCode } from './fixtures.js';
@@ -376,7 +376,10 @@ describe('Edit: pairing codes', () => {
         lists: {
           ...LISTS,
           devices: [makeDevice({ id: 'hub', name: 'Hub', externalSource: 'homeassistant', externalId: other })],
-          settings: { ...(await api.getSettings()), homeAssistant: { url: 'http://ha.local:8123', hasToken: true } },
+          settings: {
+            ...(await api.getSettings()),
+            homeAssistant: { url: 'http://ha.local:8123', hasToken: true, ignored: [] },
+          },
         },
       }
     );
@@ -386,10 +389,7 @@ describe('Edit: pairing codes', () => {
     const picker = await screen.findByRole('dialog', { name: 'Choose its Home Assistant device' });
     await user.click(within(picker).getByRole('checkbox', { name: 'Hide linked' }));
     const options = within(within(picker).getByRole('listbox')).getAllByRole('option');
-    expect(options.map((o) => o.textContent)).toEqual([
-      'Eve EnergyEve · Matter',
-      'BridgeLinked to HubSignify · Matter',
-    ]);
+    expect(options.map(shownText)).toEqual(['Eve EnergyEve · Matter', 'BridgeLinked to HubSignify · Matter']);
     expect(options[1]!.getAttribute('aria-disabled')).toBe('true');
     await user.click(options[0]!);
     expect(screen.getByRole('button', { name: 'Home Assistant device' }).textContent).toBe('Eve Energy · Eve');

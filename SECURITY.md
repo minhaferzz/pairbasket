@@ -41,6 +41,6 @@ says so). Ways around its DNS-rebinding guard are in scope.
 The Home Assistant connection (Settings › Integrations › Home Assistant) makes the server connect to an address someone
 signed in types, which can be anywhere the server can reach, including its own network. Only that connection's
 WebSocket to `/api/websocket` is made, and only when asked. Its access token is kept in the database on the server, in
-plain text since PairBasket needs it to connect; it isn't in backups, `vault.json` or the phone sync, and the API never
-sends it back. A saved token is only sent to the address it was saved with. Getting the token out, or making the server
+plain text since PairBasket needs it to connect; it isn't in backups (it's taken out of the database copy each backup
+saves), `vault.json` or the phone sync, and the API never sends it back. A saved token is only sent to the address it was saved with. Getting the token out, or making the server
 send it elsewhere, is in scope.

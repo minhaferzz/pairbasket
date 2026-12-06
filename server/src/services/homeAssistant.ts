@@ -214,9 +214,11 @@ export async function readHomeAssistantDevices(
 }
 
 /**
- * The saved connection, in the `settings` table (`ha_url`, `ha_token`). The token stays on the
- * server: backups, vault.json and the phone sync don't carry the settings table, and the API only
- * says whether one is saved.
+ * The saved connection, in the `settings` table (`ha_url`, `ha_token`), and the Home Assistant
+ * devices set aside on the matching screen (`ha_ignored`, a JSON list of ids). The token stays on
+ * the server: the JSON backups, vault.json and the phone sync don't carry the settings table, the
+ * database copy in a backup has it taken out, and the API only says whether one is saved. The
+ * ignore list is in the JSON backups and exports (`homeAssistantIgnored`), and outlasts Disconnect.
  */
 export class HomeAssistantSettings {
   constructor(private readonly sqlite: Database.Database) {}
@@ -231,10 +233,38 @@ export class HomeAssistantSettings {
     return { url: this.get('ha_url'), token: this.get('ha_token') };
   }
 
-  /** Where it connects and whether a token is saved: what the settings answer shows. */
-  status(): { url: string | null; hasToken: boolean } {
+  /** Where it connects, whether a token is saved, and what's ignored: what the settings answer shows. */
+  status(): { url: string | null; hasToken: boolean; ignored: string[] } {
     const { url, token } = this.read();
-    return { url, hasToken: token !== null };
+    return { url, hasToken: token !== null, ignored: this.ignored() };
+  }
+
+  /** The ids of the Home Assistant devices set aside, sorted. */
+  ignored(): string[] {
+    try {
+      const ids: unknown = JSON.parse(this.get('ha_ignored') ?? '[]');
+      return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string').sort() : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** Sets devices aside and takes others back, in one go; returns the list as it now is. */
+  updateIgnored(add: readonly string[], remove: readonly string[]): string[] {
+    return this.sqlite.transaction(() => {
+      const ids = new Set(this.ignored());
+      for (const id of add) ids.add(id);
+      for (const id of remove) ids.delete(id);
+      const list = [...ids].sort();
+      if (list.length) {
+        this.sqlite
+          .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('ha_ignored', ?)")
+          .run(JSON.stringify(list));
+      } else {
+        this.sqlite.prepare("DELETE FROM settings WHERE key = 'ha_ignored'").run();
+      }
+      return list;
+    })();
   }
 
   /** The saved connection, or null when it isn't set up. */

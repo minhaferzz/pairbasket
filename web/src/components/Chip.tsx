@@ -4,15 +4,17 @@ import { cx } from '../lib/cx.js';
 
 /**
  * neutral: a plain label (a tag, a count). brand: on, or PairBasket's own (Selected, Paired).
- * amber: needs attention (Incomplete). outline: a quieter label beside filled ones.
+ * amber: needs attention (Incomplete). outline: a quieter label beside filled ones. brand-outline:
+ * a quiet word in favour of something (why it's a best match).
  */
-export type ChipTone = 'neutral' | 'brand' | 'amber' | 'outline';
+export type ChipTone = 'neutral' | 'brand' | 'amber' | 'outline' | 'brand-outline';
 
 const TONES: Record<ChipTone, string> = {
   neutral: 'bg-subtle text-soft',
   brand: 'bg-brand-500/15 text-brand-600 dark:text-brand-400',
   amber: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
   outline: 'border border-line-strong text-soft',
+  'brand-outline': 'border border-brand-500/40 text-brand-600 dark:text-brand-400',
 };
 
 /** The look of a small rounded label, for an element that can't be a Chip (a button chip). */
