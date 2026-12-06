@@ -1,10 +1,18 @@
-import { PROTOCOL_LABELS, PairingCodeError, type Protocol } from '@pairbasket/shared';
+import {
+  HOME_ASSISTANT_SOURCE,
+  PROTOCOL_LABELS,
+  externalIdFor,
+  PairingCodeError,
+  readAppScanRequest,
+  type AppScanRequest,
+  type Protocol,
+} from '@pairbasket/shared';
 import { scanFromURLAsync } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronRight, ImageIcon, Keyboard } from 'lucide-react-native';
+import { ChevronRight, ImageIcon, Keyboard, Link2, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PickerSheet } from '@/components/PickerSheet';
@@ -12,6 +20,7 @@ import { Scanner } from '@/components/Scanner';
 import { shrinkPhoto } from '@/components/StickerPhoto';
 import { TypeCodeSheet } from '@/components/TypeCodeSheet';
 import { Button, ProtocolBadge } from '@/components/ui';
+import { homeAssistantLink, linkFailedMessage, newDeviceParams } from '@/lib/homeAssistantScan';
 import { pairingCodesIn, type PhotoCode } from '@/lib/photoCodes';
 import { quickSaveInput, requestIncompleteReview, savedLine } from '@/lib/scanSeveral';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
@@ -22,12 +31,13 @@ export default function ScanScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const focused = useIsFocused();
-  const { checkCode, snapshot, mode, saveNewDevice, createArea, setStickerPhoto } = useVault();
+  const { checkCode, snapshot, mode, saveNewDevice, createArea, setStickerPhoto, updateDevice } = useVault();
   const [found, setFound] = useState<CheckedCode | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
   // `?type=1` (from the first-run screen's "Type a code") opens the code sheet straight away.
-  const { type } = useLocalSearchParams<{ type?: string }>();
+  const params = useLocalSearchParams<{ type?: string; ha?: string }>();
+  const { type } = params;
   useEffect(() => {
     if (type !== '1' || !focused) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- opening the sheet is the point of the param
@@ -49,6 +59,32 @@ export default function ScanScreen() {
   const [sheetHeight, setSheetHeight] = useState(0);
   // An area deleted elsewhere since it was chosen counts as none.
   const area = snapshot.areas.find((a) => a.id === areaId) ?? null;
+  // `?ha=<id>&name=…` (the web app's "Scan in the PairBasket app"): the device scanned next is
+  // saved linked to that Home Assistant device. Kept here, and the address tidied, so it's for
+  // one device and isn't picked up again.
+  const [haRequest, setHaRequest] = useState<AppScanRequest | null>(null);
+  useEffect(() => {
+    if (!params.ha) return;
+    const request = readAppScanRequest(params);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- taking the link's request is the point of the param
+    setHaRequest(request);
+    if (request) {
+      setSeveral(false);
+      setFound(null);
+    }
+    router.setParams({ ha: undefined, name: undefined, manufacturer: undefined, model: undefined, area: undefined });
+    // Only a new link: the request's other parameters come with it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.ha, router]);
+  // Done once a device here is linked to it: saved from New device, or linked with Link it. Until
+  // then it stays, so cancelling New device comes back to scanning for it.
+  const haDone =
+    haRequest !== null &&
+    snapshot.devices.some((d) => externalIdFor(d, HOME_ASSISTANT_SOURCE) === haRequest.haDeviceId);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the request is finished
+    if (haDone) setHaRequest(null);
+  }, [haDone]);
 
   /** Saves a code straight away (Scan several). A code already saved is skipped. */
   const quickSave = async (code: CheckedCode) => {
@@ -133,6 +169,11 @@ export default function ScanScreen() {
   const existing = found?.duplicateDeviceId ? snapshot.devices.find((d) => d.id === found.duplicateDeviceId) : null;
   const existingName = existing?.name?.trim() || existing?.model || 'a saved device';
   const blocked = !!found?.duplicateDeviceId && found.duplicateBlocking;
+  // Already saved, for the Home Assistant device being scanned for: offer to link it, unless it's
+  // linked to another Home Assistant device, which Link it would quietly replace.
+  const linkedElsewhere = !!existing && externalIdFor(existing, HOME_ASSISTANT_SOURCE) !== null;
+  const offerLink = blocked && !!existing && !!haRequest && !linkedElsewhere;
+  const haName = `Home Assistant’s ${haRequest?.name || 'device'}`;
 
   const sheet = found ? (
     <View style={styles.sheet} onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height + SHEET_BOTTOM)}>
@@ -146,14 +187,35 @@ export default function ScanScreen() {
         <Text style={styles.sub}>
           {found.duplicateDeviceId
             ? blocked
-              ? `Already saved as ${existingName}.`
+              ? offerLink
+                ? `Already saved as ${existingName}. Link it to ${haName}?`
+                : haRequest && linkedElsewhere
+                  ? `Already saved as ${existingName}, linked to another Home Assistant device.`
+                  : `Already saved as ${existingName}.`
               : `${existingName} has this setup code too. Some devices share a default code.`
-            : [found.manufacturer, found.suggestedName].filter(Boolean).join(' · ') || 'New code'}
+            : haRequest
+              ? `New code, for ${haName}`
+              : [found.manufacturer, found.suggestedName].filter(Boolean).join(' · ') || 'New code'}
         </Text>
       </View>
       <View style={styles.row}>
         <Button title="Scan another" style={{ flex: 1 }} onPress={() => setFound(null)} />
-        {blocked && existing ? (
+        {offerLink && existing && haRequest ? (
+          <Button
+            title="Link it"
+            tone="primary"
+            style={{ flex: 1 }}
+            onPress={() => {
+              const request = haRequest;
+              setFound(null);
+              void updateDevice(existing.id, homeAssistantLink(request.haDeviceId))
+                .then(() => {
+                  router.push({ pathname: '/devices/[id]', params: { id: existing.id } });
+                })
+                .catch((err: unknown) => Alert.alert('Couldn’t link it', linkFailedMessage(err)));
+            }}
+          />
+        ) : blocked && existing ? (
           <Button
             title="Open it"
             tone="primary"
@@ -171,16 +233,7 @@ export default function ScanScreen() {
             onPress={() => {
               const code = found;
               setFound(null);
-              router.push({
-                pathname: '/new',
-                params: {
-                  payload: code.payload,
-                  protocol: code.protocol,
-                  name: code.suggestedName ?? '',
-                  manufacturer: code.manufacturer ?? '',
-                  ...(pickedPhoto ? { photo: pickedPhoto } : {}),
-                },
-              });
+              router.push({ pathname: '/new', params: newDeviceParams(code, haRequest, pickedPhoto) });
             }}
           />
         )}
@@ -188,25 +241,43 @@ export default function ScanScreen() {
     </View>
   ) : (
     <View style={styles.sheet} onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height + SHEET_BOTTOM)}>
-      <View style={styles.modes} accessibilityRole="radiogroup">
-        {([false, true] as const).map((on) => (
+      {haRequest ? (
+        <View style={styles.haBanner}>
+          <Link2 size={17} color={colors.accentText} />
+          <Text style={styles.haText} numberOfLines={2}>
+            {`Linked to ${haName} when saved`}
+          </Text>
           <Pressable
-            key={String(on)}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: several === on }}
-            accessibilityHint={on ? 'Each sticker is saved as soon as it’s read' : undefined}
-            onPress={() => {
-              if (several === on) return;
-              setSeveral(on);
-              setStatus(null);
-              setProblem(null);
-              if (!on) setSavedCount(0);
-            }}
-            style={[styles.mode, several === on && styles.modeOn]}>
-            <Text style={[styles.modeText, several === on && styles.modeTextOn]}>{on ? 'Several' : 'One device'}</Text>
+            accessibilityRole="button"
+            accessibilityLabel="Don’t link to Home Assistant"
+            hitSlop={10}
+            onPress={() => setHaRequest(null)}>
+            <X size={18} color={colors.textMuted} />
           </Pressable>
-        ))}
-      </View>
+        </View>
+      ) : (
+        <View style={styles.modes} accessibilityRole="radiogroup">
+          {([false, true] as const).map((on) => (
+            <Pressable
+              key={String(on)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: several === on }}
+              accessibilityHint={on ? 'Each sticker is saved as soon as it’s read' : undefined}
+              onPress={() => {
+                if (several === on) return;
+                setSeveral(on);
+                setStatus(null);
+                setProblem(null);
+                if (!on) setSavedCount(0);
+              }}
+              style={[styles.mode, several === on && styles.modeOn]}>
+              <Text style={[styles.modeText, several === on && styles.modeTextOn]}>
+                {on ? 'Several' : 'One device'}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
       {several ? (
         <>
           <View style={styles.row}>
@@ -365,4 +436,14 @@ const makeStyles = (colors: Colors) =>
     },
     areaLabel: { color: colors.textMuted, fontSize: 14 },
     areaName: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '600' },
+    haBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      minHeight: 42,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      backgroundColor: colors.surfaceRaised,
+    },
+    haText: { flex: 1, color: colors.text, fontSize: 15, lineHeight: 20 },
   });

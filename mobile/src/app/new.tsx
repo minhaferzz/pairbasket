@@ -10,6 +10,7 @@ import { DeviceForm, EMPTY_VALUES, fieldsFromValues, type FormValues } from '@/c
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { readable } from '@/components/Layout';
 import { HeaderButton } from '@/components/ui';
+import { areaIdNamed, homeAssistantLink, linkFailedMessage } from '@/lib/homeAssistantScan';
 import { useVault } from '@/vault';
 
 /** Saving a scanned or typed code as a new device, on the phone (and the server at the next sync). */
@@ -24,13 +25,19 @@ export default function NewDeviceScreen() {
     manufacturer?: string;
     /** The photo the code was read from (Choose photo on the Scan tab). */
     photo?: string;
+    /** The Home Assistant device to link it to, and its model and area (see homeAssistantScan). */
+    ha?: string;
+    model?: string;
+    area?: string;
   }>();
-  const { saveNewDevice, setStickerPhoto } = useVault();
+  const { saveNewDevice, setStickerPhoto, updateDevice, snapshot } = useVault();
   const [keepPhoto, setKeepPhoto] = useState(true);
   const [values, setValues] = useState<FormValues>({
     ...EMPTY_VALUES,
     name: params.name ?? '',
     manufacturer: params.manufacturer ?? '',
+    model: params.model ?? '',
+    areaId: areaIdNamed(snapshot.areas, params.area),
   });
   const [saving, setSaving] = useState(false);
 
@@ -53,6 +60,12 @@ export default function NewDeviceScreen() {
         codes: [{ payload: params.payload, protocol }],
       });
       if (params.photo && keepPhoto) await setStickerPhoto(device.id, params.photo).catch(() => undefined);
+      // Saved either way: a link that fails is said, and can be made from Edit.
+      if (params.ha) {
+        await updateDevice(device.id, homeAssistantLink(params.ha)).catch((err: unknown) =>
+          Alert.alert('Saved, but not linked to Home Assistant', linkFailedMessage(err))
+        );
+      }
       router.dismissTo({ pathname: '/devices/[id]', params: { id: device.id } });
     } catch (err) {
       Alert.alert('Couldn’t save', err instanceof Error ? err.message : 'Try again.');
@@ -100,6 +113,7 @@ export default function NewDeviceScreen() {
             />
           </View>
         ) : null}
+        {params.ha ? <Text style={styles.linkNote}>Linked to its Home Assistant device when you save it.</Text> : null}
         <DeviceForm values={values} onChange={setValues} />
       </FormScroll>
     </>
@@ -112,6 +126,7 @@ const makeStyles = (colors: Colors) =>
     action: { color: colors.accentText, fontSize: 17, paddingHorizontal: 4 },
     bold: { fontWeight: '600' },
     error: { color: colors.red, fontSize: 15 },
+    linkNote: { color: colors.textMuted, fontSize: 14, lineHeight: 19 },
     photoCard: {
       flexDirection: 'row',
       alignItems: 'center',

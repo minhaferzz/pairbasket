@@ -35,6 +35,7 @@ import {
   useMeta,
 } from '../../../lib/queries.js';
 import { cx } from '../../../lib/cx.js';
+import { useLinkOneToHomeAssistant } from '../../../lib/linkHomeAssistant.js';
 import { ActionMenu, type ActionMenuItem } from '../../ActionMenu.js';
 import { AddScanModal } from '../../AddScanModal.js';
 import { Button, iconButtonClass, TextButton, textButtonClass } from '../../Button.js';
@@ -48,9 +49,6 @@ import { SettingsGroup } from '../SettingsGroup.js';
 import { MatchHeader, MatchRow, MatchTarget, RowText, TabList, listRowClass, stickyFooterClass } from './MatchRow.js';
 import { MatchSummary } from './MatchSummary.js';
 import type { Banner } from '../useBanner.js';
-
-/** An error's message, for a sentence that ends with it. */
-const messageOf = (err: unknown) => (err instanceof Error && err.message) || 'something went wrong.';
 
 type Tab = 'suggested' | 'pick' | 'linked' | 'missing';
 
@@ -237,6 +235,7 @@ type Picking =
 function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchListProps) {
   const link = useLinkHomeAssistant();
   const fillBlanksNow = useFillFromHomeAssistant();
+  const linkOne = useLinkOneToHomeAssistant();
   // Fill blanks as devices are linked: only empty fields, so it's on unless turned off.
   const [fillBlanks, setFillBlanks] = useState(true);
   const update = useUpdateDevice();
@@ -711,34 +710,7 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
           note={`Linked to Home Assistant’s ${adding.name || 'device'} when you save it.`}
           onCreated={async (device) => {
             // The device is saved: a link or fill that fails says so here, and doesn't undo it.
-            const result = await link
-              .mutateAsync([{ deviceId: device.id, haDeviceId: adding.id }])
-              .catch((err: unknown) => {
-                banner.setMessage(`Added ${deviceTitle(device)}. It couldn’t be linked: ${messageOf(err)}`);
-                return null;
-              });
-            if (!result) return;
-            if (!result.linked) {
-              banner.setMessage(
-                `Added ${deviceTitle(device)}. It couldn’t be linked: another device has that Home Assistant device.`
-              );
-              return;
-            }
-            // The form filled in what it could; this adds the rest, such as its serial number.
-            const fill = homeAssistantFill(device, adding, areas);
-            if (fillBlanks && fill.items.length) {
-              const filled = await fillBlanksNow
-                .mutateAsync([{ id: device.id, changes: fill.changes }])
-                .then(() => true)
-                .catch((err: unknown) => {
-                  banner.setMessage(
-                    `Added ${deviceTitle(device)}, linked to Home Assistant’s ${adding.name || 'device'}. Its blanks couldn’t be filled: ${messageOf(err)}`
-                  );
-                  return false;
-                });
-              if (!filled) return;
-            }
-            banner.setMessage(`Added ${deviceTitle(device)}, linked to Home Assistant’s ${adding.name || 'device'}.`);
+            banner.setMessage((await linkOne.run(device, adding.id, adding, { added: true, fillBlanks })).message);
           }}
         />
       )}

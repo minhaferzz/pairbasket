@@ -1,8 +1,17 @@
-import { ApiClientError, NO_CRITERIA, deviceTitle, plural, type Device } from '@pairbasket/shared';
+import {
+  ApiClientError,
+  HOME_ASSISTANT_SOURCE,
+  NO_CRITERIA,
+  deviceTitle,
+  parseHomeAssistantDeviceId,
+  plural,
+  type Device,
+} from '@pairbasket/shared';
 import { AlertCircle } from 'lucide-react';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AddScanModal } from './components/AddScanModal.js';
+import { NotLinkedModal } from './components/NotLinkedModal.js';
 import { AppHeader, SearchField } from './components/AppHeader.js';
 import { BulkEditModal } from './components/BulkEditModal.js';
 import { Button, TextButton } from './components/Button.js';
@@ -104,9 +113,15 @@ function AppContent() {
   const [scanTarget, setScanTarget] = useState<ScanTarget | null>(scanRequest?.target ?? null);
   // Opened from a link to one device (#device/homeassistant/<id>): its codes, once loaded.
   const [deviceLink, deviceLinkDone] = useDeviceLink();
+  /** The Home Assistant device such a link was for, when no device here is linked to it. */
+  const [notLinkedHaId, setNotLinkedHaId] = useState<string | null>(null);
   // Settings is a page with its own address (#settings, #settings/trash), not a dialog.
   const [settingsView, navigateSettings] = useSettingsRoute();
   const [activeDevice, setActiveDevice] = useState<Device | null>(null);
+  const openFromNotLinked = useCallback((device: Device) => {
+    setNotLinkedHaId(null);
+    setActiveDevice(device);
+  }, []);
   /** The device in the Edit dialog, and whether it opens adding a code (from the scan switch). */
   const [editing, setEditing] = useState<{ device: Device; addingCode?: boolean } | null>(null);
   const [showBulkEditModal, setShowBulkEditModal] = useState(false);
@@ -160,7 +175,18 @@ function AppContent() {
     if (device) {
       setEditing(null);
       setActiveDevice(device);
-    } else setNotice({ kind: 'error', message: missingDeviceMessage(deviceLink) });
+    } else {
+      // A Home Assistant device not in PairBasket yet: offer to add it, or link it to one here.
+      const haId =
+        'source' in deviceLink && deviceLink.source === HOME_ASSISTANT_SOURCE
+          ? parseHomeAssistantDeviceId(deviceLink.externalId)
+          : null;
+      if (haId) {
+        setEditing(null);
+        setActiveDevice(null);
+        setNotLinkedHaId(haId);
+      } else setNotice({ kind: 'error', message: missingDeviceMessage(deviceLink) });
+    }
   }
 
   const openAddModal = () => {
@@ -455,6 +481,16 @@ function AppContent() {
             setShowAddModal(false);
             filters.update({ ...NO_CRITERIA, incompleteOnly: true });
           }}
+        />
+      )}
+
+      {notLinkedHaId && (
+        <NotLinkedModal
+          haDeviceId={notLinkedHaId}
+          httpsPort={httpsPort}
+          onClose={() => setNotLinkedHaId(null)}
+          onOpen={openFromNotLinked}
+          onNotice={setNotice}
         />
       )}
 

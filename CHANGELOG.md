@@ -26,6 +26,11 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   `#device/homeassistant/<Home Assistant device id>` opens the device's codes, so a dashboard card can open them to
   pair it again; **Settings › Integrations › Home Assistant** has one to copy. An id from an import shows in the same
   place and can be forgotten there. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
+- **Add a Home Assistant device from its link:** a `#device/homeassistant/<id>` link for a device not in PairBasket
+  yet opens **Not in PairBasket yet**: add it (linked to that Home Assistant device, with its name, maker, model and
+  area filled in), link it to a device that's already here, or on a phone scan its sticker in the PairBasket app
+  (`pairbasket://scan?ha=<id>`). The app saves the device it scans linked to that Home Assistant device, or offers to
+  link one already saved; the web page opens the device once the app has synced it.
 - **Connect to Home Assistant and match devices:** **Settings › Integrations › Home Assistant** saves Home Assistant's
   address and a long-lived access token on the server (never sent back, and not in backups). **Match devices** reads
   its device list and sorts your devices into tabs: **Suggested** (matched by serial number, maker and model with a

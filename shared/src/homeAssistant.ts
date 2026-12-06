@@ -55,3 +55,57 @@ export function externalLinkChange(
 export function externalSourceLabel(source: string): string {
   return source === HOME_ASSISTANT_SOURCE ? 'Home Assistant' : source || 'an import';
 }
+
+/**
+ * Scanning a Home Assistant device's sticker in the phone app, from the web app's "not in
+ * PairBasket yet" dialog: its Home Assistant device id, and what Home Assistant says about it,
+ * to start the new device's form with. The app saves the device linked to that id.
+ */
+export interface AppScanRequest {
+  haDeviceId: string;
+  name: string | null;
+  manufacturer: string | null;
+  model: string | null;
+  /** Its area's name in Home Assistant, matched to an area of the same name in the app. */
+  area: string | null;
+}
+
+/** The phone app's Scan tab, which its `pairbasket://` scheme opens. */
+export const APP_SCAN_URL = 'pairbasket://scan';
+
+const APP_SCAN_TEXT = ['name', 'manufacturer', 'model', 'area'] as const;
+/** The most of each detail read from a link: the longest its device field takes. */
+const APP_SCAN_MAX = { name: 150, manufacturer: 120, model: 120, area: 120 } as const;
+
+/** `pairbasket://scan?ha=<id>&name=…`: opens the phone app's scanner for this device. */
+export function appScanLink(request: AppScanRequest): string {
+  const parts = [`ha=${encodeURIComponent(request.haDeviceId)}`];
+  for (const key of APP_SCAN_TEXT) {
+    const value = request[key]?.trim();
+    if (value) parts.push(`${key}=${encodeURIComponent(value)}`);
+  }
+  return `${APP_SCAN_URL}?${parts.join('&')}`;
+}
+
+/**
+ * The request in an app link's parameters (as Expo Router gives them), or null when it has no
+ * Home Assistant device id, or one that isn't one. Details are cut to their field's length.
+ */
+export function readAppScanRequest(
+  params: Readonly<Record<string, string | string[] | undefined>>
+): AppScanRequest | null {
+  const read = (key: string) => {
+    const value = params[key];
+    return (Array.isArray(value) ? value[0] : value)?.trim() || null;
+  };
+  const haDeviceId = read('ha')?.toLowerCase();
+  if (!haDeviceId || !DEVICE_ID.test(haDeviceId)) return null;
+  const detail = (key: (typeof APP_SCAN_TEXT)[number]) => read(key)?.slice(0, APP_SCAN_MAX[key]) ?? null;
+  return {
+    haDeviceId,
+    name: detail('name'),
+    manufacturer: detail('manufacturer'),
+    model: detail('model'),
+    area: detail('area'),
+  };
+}

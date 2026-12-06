@@ -19,6 +19,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       bulkDeleteDevices: vi.fn(),
       restoreDevices: vi.fn(),
       mergeDevices: vi.fn(),
+      linkHomeAssistantDevices: vi.fn(),
       // The Settings page
       getSettings: vi.fn(async () => ({
         authMode: 'none',
@@ -596,10 +597,96 @@ describe('App · a link to one device', () => {
     expect(await screen.findByRole('dialog', { name: /Desk Lamp/ })).toBeTruthy();
   });
 
-  it('says so when no device is linked to it', async () => {
-    window.history.replaceState(null, '', '/#device/homeassistant/00000000000000000000000000000000');
+  it('offers to add a Home Assistant device no device is linked to, or link it to one here', async () => {
+    const other = '00000000000000000000000000000000';
+    window.history.replaceState(null, '', `/#device/homeassistant/${other}`);
     render(<App />);
-    expect(await screen.findByText('No device in PairBasket is linked to that Home Assistant device.')).toBeTruthy();
+    const dialog = await screen.findByRole('dialog', { name: 'This Home Assistant device' });
+    expect(within(dialog).getByText(`Home Assistant device ${other}`)).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Add it' })).toBeTruthy();
+    // Not on a phone: there's no app to open.
+    expect(within(dialog).queryByRole('link', { name: /PairBasket app/ })).toBeNull();
+    expect(window.location.hash).toBe('');
+  });
+
+  it('on a phone, offers the app’s scanner for it first', async () => {
+    const other = '00000000000000000000000000000000';
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query === '(pointer: coarse)',
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        }) as unknown as MediaQueryList
+    );
+    try {
+      window.history.replaceState(null, '', `/#device/homeassistant/${other}`);
+      render(<App />);
+      const dialog = await screen.findByRole('dialog', { name: 'This Home Assistant device' });
+      const appLink = within(dialog).getByRole('link', { name: 'Scan in the PairBasket app' });
+      expect(appLink.getAttribute('href')).toBe(`pairbasket://scan?ha=${other}`);
+      expect(within(dialog).getByRole('button', { name: 'Scan here instead' })).toBeTruthy();
+    } finally {
+      matchMedia.mockRestore();
+    }
+  });
+
+  it('links it to a device picked here, and opens that device', async () => {
+    const other = '00000000000000000000000000000000';
+    vi.mocked(api.linkHomeAssistantDevices).mockImplementation(async () => {
+      vi.mocked(api.listDevices).mockResolvedValue([
+        { ...lamp, external: [{ source: 'homeassistant', id: other }] },
+        plug,
+        linked,
+      ]);
+      return {
+        linked: 1,
+        results: [{ deviceId: 'lamp', haDeviceId: other, existingDeviceId: null, outcome: 'linked' }],
+      };
+    });
+    window.history.replaceState(null, '', `/#device/homeassistant/${other}`);
+    render(<App />);
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole('dialog', { name: 'This Home Assistant device' });
+    await user.click(within(dialog).getByRole('button', { name: 'Link to a device here' }));
+    const picker = await screen.findByRole('dialog', { name: 'Choose the device here' });
+    await user.click(within(picker).getByRole('option', { name: /Desk Lamp/ }));
+    expect(api.linkHomeAssistantDevices).toHaveBeenCalledWith([{ deviceId: 'lamp', haDeviceId: other }]);
+    expect(await screen.findByRole('dialog', { name: /Desk Lamp/ })).toBeTruthy();
+    expect(await screen.findByText('Desk Lamp is linked to Home Assistant’s device.')).toBeTruthy();
+  });
+
+  it('opens the device once one turns up linked to it, such as saved in the phone app', async () => {
+    const other = '00000000000000000000000000000000';
+    window.history.replaceState(null, '', `/#device/homeassistant/${other}`);
+    render(<App />);
+    await screen.findByRole('dialog', { name: 'This Home Assistant device' });
+    const fromPhone = makeDevice({
+      id: 'phone',
+      name: 'Porch Sensor',
+      external: [{ source: 'homeassistant', id: other }],
+    });
+    vi.mocked(api.listDevices).mockResolvedValue([lamp, plug, linked, fromPhone]);
+    // Back to this tab a while later, once the list is old enough to be read again.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 60_000);
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    try {
+      expect(await screen.findByRole('dialog', { name: /Porch Sensor/ })).toBeTruthy();
+      expect(screen.queryByRole('dialog', { name: 'This Home Assistant device' })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+      focusManager.setFocused(undefined);
+    }
+  });
+
+  it('says so when a link’s id from another system isn’t on any device', async () => {
+    window.history.replaceState(null, '', '/#device/zwave/1234');
+    render(<App />);
+    expect(await screen.findByText('No device in PairBasket has that id from zwave.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
