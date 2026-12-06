@@ -84,7 +84,10 @@ describe('RepairModal links to other systems', () => {
   it('lists each system’s id, Home Assistant first, with its page there', () => {
     show('http://ha.local:8123');
     const box = screen.getByRole('region', { name: 'Linked to' });
-    expect([...box.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(['Home Assistant', 'my-sheet']);
+    expect([...box.querySelectorAll('dt > span')].map((name) => name.textContent)).toEqual([
+      'Home Assistant',
+      'my-sheet',
+    ]);
     expect(within(box).getByText('desk-lamp')).toBeTruthy();
     expect(within(box).getByRole('link', { name: 'Open in Home Assistant' }).getAttribute('href')).toBe(
       `http://ha.local:8123/config/devices/device/${'a'.repeat(32)}`

@@ -22,16 +22,19 @@ export function DeviceLinks({ links }: { links: readonly ExternalRef[] }) {
   return (
     <dl className="space-y-1.5">
       {sorted.map(({ source, id }) => (
-        <div key={source} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-          <dt className="font-medium">{source ? externalSourceLabel(source) : 'An import'}</dt>
-          <dd className="flex min-w-0 flex-wrap items-baseline justify-end gap-x-3">
-            <Code>{id}</Code>
+        <div key={source}>
+          {/* Its name, with its page there on the same line; the id under it, which is long. */}
+          <dt className="flex flex-wrap items-baseline justify-between gap-x-3 font-medium">
+            <span>{source ? externalSourceLabel(source) : 'An import'}</span>
             {source === HOME_ASSISTANT_SOURCE && haUrl && (
               <a className={textButtonClass()} href={haPage(haUrl, id)} target="_blank" rel="noreferrer">
                 Open in Home Assistant
                 <ExternalLink aria-hidden="true" className="size-3" />
               </a>
             )}
+          </dt>
+          <dd className="break-all">
+            <Code>{id}</Code>
           </dd>
         </div>
       ))}
