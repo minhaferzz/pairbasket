@@ -1,5 +1,5 @@
 import { matchesWords } from '@pairbasket/shared';
-import { Check, ChevronDown, CornerDownLeft, Star } from 'lucide-react';
+import { Check, ChevronDown, Star } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { cx } from '../lib/cx.js';
 import { Button, TextButton } from './Button.js';
@@ -7,8 +7,8 @@ import { CheckboxLabel } from './Checkbox.js';
 import { eyebrowClass, panelClass } from './Card.js';
 import { Chip } from './Chip.js';
 import { inputClass, TextInput } from './Field.js';
-import { Kbd } from './Kbd.js';
 import { Modal, ModalHeader } from './Modal.js';
+import { Notice } from './Notice.js';
 import { Select } from './Select.js';
 
 /** One thing to pick in a FindPicker: a Home Assistant device, or a device here. */
@@ -49,6 +49,12 @@ interface FindPickerProps {
   onPick: (id: string) => void;
   /** Takes back the one chosen: offered as Clear match while there is one. */
   onClear?: () => void;
+  /** Shown while the list is still loading from the server. */
+  loading?: boolean;
+  /** Error message if loading failed. */
+  error?: string | null;
+  /** Optional secondary action shown in the footer (e.g., "Paste device URL or ID instead"). */
+  footerAction?: ReactNode;
   onClose: () => void;
 }
 
@@ -67,6 +73,9 @@ export function FindPicker({
   hideTakenLabel = 'Hide linked',
   onPick,
   onClear,
+  loading = false,
+  error = null,
+  footerAction,
   onClose,
 }: FindPickerProps) {
   const id = useId();
@@ -82,9 +91,6 @@ export function FindPicker({
   );
   const [hideTaken, setHideTaken] = useState(true);
   const [active, setActive] = useState(0);
-  // Whether the keyboard has the highlight (not the mouse): then its row shows Enter. True at
-  // first, with the search box focused, so the top row says Enter picks it.
-  const [usingKeys, setUsingKeys] = useState(true);
   const listRef = useRef<HTMLDivElement>(null);
 
   const shown = items.filter(
@@ -122,7 +128,6 @@ export function FindPicker({
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       const step = e.key === 'ArrowDown' ? 1 : -1;
       setActive((a) => Math.min(Math.max(a + step, 0), pickable.length - 1));
-      setUsingKeys(true);
     } else if (e.key === 'Enter' && activeItem) onPick(activeItem.id);
     else return;
     e.preventDefault();
@@ -164,7 +169,6 @@ export function FindPicker({
                 aria-disabled={Boolean(item.taken)}
                 onClick={() => !item.taken && onPick(item.id)}
                 onMouseMove={() => {
-                  setUsingKeys(false);
                   if (!item.taken) setActive(pickable.indexOf(item));
                 }}
                 className={cx(
@@ -181,13 +185,6 @@ export function FindPicker({
                   </span>
                   {item.details && <span className="block text-muted">{item.details}</span>}
                 </span>
-                {/* What Enter does, on the row it would pick: not while the mouse is in use. */}
-                {isActive && usingKeys && (
-                  <Kbd aria-hidden="true" className="hidden sm:inline-flex">
-                    <CornerDownLeft className="size-3" />
-                    Enter
-                  </Kbd>
-                )}
                 {item.id === value && (
                   <span
                     title="Chosen now"
@@ -263,25 +260,40 @@ export function FindPicker({
         aria-label={title}
         // Room on each side for the cards' borders and the highlight, inside the scrolling box.
         className="-mx-1 max-h-96 space-y-4 overflow-y-auto px-1 pt-1">
-        {group('Best matches', best, true)}
-        {group(best.length ? 'Everything else' : 'All devices', rest)}
-        {ordered.length === 0 && (
-          <p className={cx(panelClass, 'px-3 py-4 text-muted')}>
-            Nothing matches.{' '}
-            {area ? 'Try Any area.' : kindFilter && !withoutCodes ? 'Tick Any protocol for devices without codes.' : ''}
-          </p>
+        {error ? (
+          <Notice>{error}</Notice>
+        ) : loading ? (
+          <p className={cx(panelClass, 'px-3 py-4 text-muted')}>Reading Home Assistant’s devices…</p>
+        ) : (
+          <>
+            {group('Best matches', best, true)}
+            {group(best.length ? 'Everything else' : 'All devices', rest)}
+            {ordered.length === 0 && (
+              <p className={cx(panelClass, 'px-3 py-4 text-muted')}>
+                Nothing matches.{' '}
+                {area
+                  ? 'Try Any area.'
+                  : kindFilter && !withoutCodes
+                    ? 'Tick Any protocol for devices without codes.'
+                    : ''}
+              </p>
+            )}
+          </>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3">
-        <span className="text-muted">
-          {shown.length} of {items.length}
-          {hidden > 0 ? ' shown' : ''}
-        </span>
+        {!loading && !error && (
+          <span className="text-muted">
+            {shown.length} of {items.length}
+            {hidden > 0 ? ' shown' : ''}
+          </span>
+        )}
         {value && onClear && (
           <TextButton tone="muted" className="underline" onClick={onClear}>
             Clear match
           </TextButton>
         )}
+        {footerAction}
         <Button className="ml-auto" onClick={onClose}>
           Cancel
         </Button>

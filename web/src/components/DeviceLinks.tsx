@@ -2,7 +2,7 @@ import { HOME_ASSISTANT_SOURCE, externalSourceLabel, type ExternalRef } from '@p
 import { ArrowUpRight } from 'lucide-react';
 import { useId } from 'react';
 import { haPage } from '../lib/homeAssistantItems.js';
-import { useServerSettings } from '../lib/queries.js';
+import { useCachedHomeAssistantDevices, useServerSettings } from '../lib/queries.js';
 import { cx } from '../lib/cx.js';
 import { buttonClass } from './Button.js';
 import { eyebrowClass, panelClass } from './Card.js';
@@ -18,6 +18,7 @@ import { CopyButton } from './CopyButton.js';
 export function DeviceLinks({ links }: { links: readonly ExternalRef[] }) {
   const headingId = useId();
   const { data: settings } = useServerSettings();
+  const cachedHa = useCachedHomeAssistantDevices();
   const haUrl = settings?.homeAssistant?.url ?? null;
   const sorted = [...links].sort(
     (a, b) =>
@@ -32,10 +33,20 @@ export function DeviceLinks({ links }: { links: readonly ExternalRef[] }) {
       <ul className="space-y-2">
         {sorted.map(({ source, id }) => {
           const name = source ? externalSourceLabel(source) : 'An import';
+          const haName =
+            source === HOME_ASSISTANT_SOURCE ? (cachedHa?.devices.find((d) => d.id === id)?.name ?? null) : null;
           return (
             <li key={source} className={cx(panelClass, 'flex items-center gap-3 px-4 py-3')}>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">{name}</p>
+                <p className="text-sm font-medium">
+                  {haName ? (
+                    <>
+                      {haName} <span className="text-xs font-normal text-muted">· {name}</span>
+                    </>
+                  ) : (
+                    name
+                  )}
+                </p>
                 <p className="flex items-center gap-1 text-xs text-muted">
                   {/* On one line: an id too long for the card ends in "…", whole on hover and when copied. */}
                   <span className="min-w-0 truncate" title={id}>

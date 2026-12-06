@@ -14,20 +14,30 @@ interface IntegrationsSectionProps {
   banner: Banner;
   /** The integration on show, or null for the list. */
   page: IntegrationKey | null;
-  /** Opens an integration's page. */
-  onOpen: (page: IntegrationKey) => void;
+  /** A subpage within an integration (such as Home Assistant's sync screen). */
+  subpage?: string | null;
+  /** Opens an integration's page or subpage. */
+  onOpen: (page: IntegrationKey, subpage?: string) => void;
 }
 
 /**
  * Settings › Integrations: a list of the other smart-home tools PairBasket works with, each
  * opening a page of its own, so working in one never crowds the others.
  */
-export function IntegrationsSection({ banner, page, onOpen }: IntegrationsSectionProps) {
+export function IntegrationsSection({ banner, page, subpage = null, onOpen }: IntegrationsSectionProps) {
   const { data: settings = null } = useServerSettings();
 
   if (page === 'zwave-js-ui') return <ZWaveJsUiPage banner={banner} />;
   if (page === 'matter-lookup') return <MatterLookupPage banner={banner} />;
-  if (page === 'home-assistant') return <HomeAssistantPage banner={banner} />;
+  if (page === 'home-assistant') {
+    return (
+      <HomeAssistantPage
+        banner={banner}
+        subpage={subpage}
+        onSubpage={(next) => onOpen('home-assistant', next ?? undefined)}
+      />
+    );
+  }
   if (page === 'scripts') return <ScriptsPage banner={banner} />;
 
   /** On or Off for an integration that's set on the server; nothing for one that's just a tool. */

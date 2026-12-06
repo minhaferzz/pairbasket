@@ -54,12 +54,17 @@ describe('namesClose', () => {
 
   it('takes initials for the words they stand for', () => {
     expect(namesClose('Office Air Quality Sensor', 'Office AQS')).toBe(true);
+    expect(namesClose('Living Air Quality Sensor', 'Living Room AQS')).toBe(true);
+    expect(namesClose('Play Air Quality Sensor', 'Play Room AQS')).toBe(true);
     expect(namesClose('Office Air Quality Sensor', 'Office AQX')).toBe(false);
+    expect(namesClose('Living Air Quality Sensor', 'Living Room AQX')).toBe(false);
     expect(namesClose('Olivia Air Quality Sensor', 'Tyler AQS')).toBe(false);
+    expect(namesClose('Olivia Air Quality Sensor', 'Tyler Room AQS')).toBe(false);
   });
 
   it('finds a name that is only its area close to nothing but itself', () => {
     expect(namesClose('Olivia Air Quality Sensor', 'Olivia', ['Olivia'])).toBe(false);
+    expect(namesClose('Living Air Quality Sensor', 'Living', ['Living', 'Living Room'])).toBe(false);
     expect(namesClose('Olivia Lamp', 'Olivia Light', ['Olivia'])).toBe(false);
     expect(namesClose('Olivia', 'Olivia', ['Olivia'])).toBe(true);
   });
@@ -126,6 +131,84 @@ describe('suggestHomeAssistantLinks', () => {
       areas
     );
     expect(suggestions.size).toBe(0);
+  });
+
+  it('breaks same-tier model ties by area agreement and exact name', () => {
+    const rooms = new Map([
+      ['bathroom', 'Bathroom'],
+      ['office', 'Office'],
+    ]);
+    const sensor = { manufacturer: 'IKEA of Sweden', model: 'TIMMERFLOTTE temp/hmd sensor' };
+    const button = { manufacturer: 'IKEA of Sweden', model: 'BILRESA dual button' };
+    const suggestions = suggestHomeAssistantLinks(
+      [
+        pb('bath', { name: 'Bathroom Sensor', areaId: 'bathroom', ...sensor }),
+        pb('bench', { name: 'Office Workbench Button', areaId: 'office', ...button }),
+      ],
+      [
+        ha(1, { name: 'Bathroom Sensor', area: 'Bathroom', ...sensor }),
+        ha(2, { name: 'Master Bathroom Sensor', area: 'Master Bathroom', ...sensor }),
+        ha(3, { name: 'Workbench Button', area: 'Office', ...button }),
+        ha(4, { name: 'Office Button', area: 'Office', ...button }),
+      ],
+      rooms
+    );
+    expect(Object.fromEntries(suggestions)).toEqual({
+      bath: { haDeviceId: hex(1), reason: 'model' },
+      bench: { haDeviceId: hex(3), reason: 'model' },
+    });
+  });
+
+  it('suggests shortened room-named models when initials make the long form shorter', () => {
+    const rooms = new Map([
+      ['living', 'Living'],
+      ['play', 'Play'],
+    ]);
+    const aqs = { manufacturer: 'IKEA of Sweden', model: 'ALPSTUGA air quality monitor' };
+    const suggestions = suggestHomeAssistantLinks(
+      [
+        pb('living', { name: 'Living Air Quality Sensor', areaId: 'living', ...aqs }),
+        pb('play', { name: 'Play Air Quality Sensor', areaId: 'play', ...aqs }),
+      ],
+      [
+        ha(1, { name: 'Living Room AQS', area: 'Living Room', ...aqs }),
+        ha(2, { name: 'Play Room AQS', area: 'Family room', ...aqs }),
+        ha(3, { name: 'Master AQS', area: 'Master', ...aqs }),
+      ],
+      rooms
+    );
+    expect(Object.fromEntries(suggestions)).toEqual({
+      living: { haDeviceId: hex(1), reason: 'model' },
+      play: { haDeviceId: hex(2), reason: 'model' },
+    });
+  });
+
+  it('prefers a close area match over an unrelated or missing area, but still below an exact area match', () => {
+    const rooms = new Map([
+      ['living', 'Living'],
+      ['bathroom', 'Bathroom'],
+    ]);
+    const kind = { manufacturer: 'IKEA of Sweden', model: 'ALPSTUGA air quality monitor' };
+    const closeAreaWin = suggestHomeAssistantLinks(
+      [pb('living', { name: 'Living Air Quality Sensor', areaId: 'living', ...kind })],
+      [
+        ha(1, { name: 'Living Room AQS', area: 'Living Room', ...kind }),
+        ha(2, { name: 'Living Room AQS', area: 'Hall', ...kind }),
+        ha(3, { name: 'Living Room AQS', area: null, ...kind }),
+      ],
+      rooms
+    );
+    expect(closeAreaWin.get('living')).toEqual({ haDeviceId: hex(1), reason: 'model' });
+
+    const exactAreaWin = suggestHomeAssistantLinks(
+      [pb('bath', { name: 'Bath Sensor', areaId: 'bathroom', ...kind })],
+      [
+        ha(1, { name: 'Bath Sensor', area: 'Bathroom', ...kind }),
+        ha(2, { name: 'Bath Sensor', area: 'Master Bathroom', ...kind }),
+      ],
+      rooms
+    );
+    expect(exactAreaWin.get('bath')).toEqual({ haDeviceId: hex(1), reason: 'model' });
   });
 
   it('gives a wanted device to the one that fits it best, or to neither', () => {

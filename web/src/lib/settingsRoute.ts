@@ -19,27 +19,33 @@ export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
  * chosen (phones list the sections; wider screens show the first, General). `page` is a page
  * within a section, such as one integration in Integrations; the section decides which exist.
  */
-export type SettingsView = { section: SettingsSection | null; page?: string } | null;
+export type SettingsView = { section: SettingsSection | null; page?: string; subpage?: string } | null;
 
 const PREFIX = '#settings';
 
 /**
  * `#settings` → the section list, `#settings/trash` → Trash, `#settings/integrations/zwave-js-ui`
- * → a page within Integrations, anything else → the vault.
+ * → a page within Integrations, `#settings/integrations/home-assistant/sync` → a subpage within it,
+ * anything else → the vault.
  */
 export function parseSettingsHash(hash: string): SettingsView {
   if (hash !== PREFIX && !hash.startsWith(`${PREFIX}/`)) return null;
   const name = hash.slice(PREFIX.length + 1);
   if (!name) return { section: null };
-  const [sectionName = '', page] = name.split('/');
+  const [sectionName = '', page, subpage] = name.split('/');
   if (!(SETTINGS_SECTIONS as readonly string[]).includes(sectionName)) return { section: null };
   const section = sectionName as SettingsSection;
-  return page ? { section, page } : { section };
+  return {
+    section,
+    ...(page ? { page } : {}),
+    ...(page && subpage ? { subpage } : {}),
+  };
 }
 
 export function settingsHash(view: SettingsView): string {
   if (!view) return '';
   if (!view.section) return PREFIX;
+  if (view.page && view.subpage) return `${PREFIX}/${view.section}/${view.page}/${view.subpage}`;
   return view.page ? `${PREFIX}/${view.section}/${view.page}` : `${PREFIX}/${view.section}`;
 }
 

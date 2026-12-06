@@ -17,6 +17,11 @@ describe('Settings address', () => {
       section: 'integrations',
       page: 'zwave-js-ui',
     });
+    expect(parseSettingsHash('#settings/integrations/home-assistant/sync')).toEqual({
+      section: 'integrations',
+      page: 'home-assistant',
+      subpage: 'sync',
+    });
     expect(parseSettingsHash('#settings/integrations/')).toEqual({ section: 'integrations' });
   });
 
@@ -31,5 +36,8 @@ describe('Settings address', () => {
     expect(settingsHash({ section: null })).toBe('#settings');
     expect(settingsHash({ section: 'backups' })).toBe('#settings/backups');
     expect(settingsHash({ section: 'integrations', page: 'zwave-js-ui' })).toBe('#settings/integrations/zwave-js-ui');
+    expect(settingsHash({ section: 'integrations', page: 'home-assistant', subpage: 'sync' })).toBe(
+      '#settings/integrations/home-assistant/sync'
+    );
   });
 });

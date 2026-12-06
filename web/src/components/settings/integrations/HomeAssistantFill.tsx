@@ -12,60 +12,14 @@ import {
   type HomeAssistantFill as Fill,
   type HomeAssistantFillItem,
 } from '@pairbasket/shared';
-import { Download, RefreshCw } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { useCreateArea, useFillFromHomeAssistant } from '../../../lib/mutations.js';
-import { useAreaList, useDeviceList, useHomeAssistantDevices } from '../../../lib/queries.js';
 import { cx } from '../../../lib/cx.js';
-import { Button, TextButton } from '../../Button.js';
+import { Button } from '../../Button.js';
 import { Checkbox, CheckboxLabel } from '../../Checkbox.js';
-import { Notice } from '../../Notice.js';
-import { SettingsGroup } from '../SettingsGroup.js';
-import { RowText, StickyFooter, TabList, listHeadClass, listRowClass, sideLabelClass } from './MatchRow.js';
+import { RowText, listRowClass } from './MatchRow.js';
 import type { Banner } from '../useBanner.js';
-
-/**
- * Settings › Integrations › Home Assistant › Fill blanks: the linked devices whose empty
- * manufacturer, model, serial number or area their Home Assistant device can fill, each showing
- * what it would get. Nothing changes until **Fill N devices**, and only empty fields are filled.
- * Areas PairBasket doesn't have are added only when that's ticked.
- */
-export function HomeAssistantFill({ banner, onDone }: { banner: Banner; onDone: () => void }) {
-  const devices = useDeviceList();
-  const areas = useAreaList();
-  const query = useHomeAssistantDevices();
-
-  return (
-    <SettingsGroup
-      title="Fill blanks from Home Assistant"
-      action={
-        query.data && (
-          <TextButton
-            tone="muted"
-            title="Read Home Assistant’s devices again"
-            disabled={query.isFetching}
-            onClick={() => void query.refetch()}>
-            <RefreshCw aria-hidden="true" className={cx('size-3.5', query.isFetching && 'animate-spin')} />
-            {query.isFetching ? 'Refreshing…' : 'Refresh'}
-          </TextButton>
-        )
-      }>
-      {query.isPending ? (
-        <p className="text-muted">Reading Home Assistant’s devices…</p>
-      ) : query.error ? (
-        <div className="space-y-3">
-          <Notice>{query.error.message || 'Home Assistant’s devices couldn’t be read.'}</Notice>
-          <div className="flex gap-2">
-            <Button onClick={() => void query.refetch()}>Try again</Button>
-            <Button onClick={onDone}>Back</Button>
-          </div>
-        </div>
-      ) : (
-        <FillList banner={banner} devices={devices} areas={areas} haDevices={query.data.devices} onDone={onDone} />
-      )}
-    </SettingsGroup>
-  );
-}
 
 interface Row {
   device: Device;
@@ -76,26 +30,29 @@ interface Row {
 const itemsOf = ({ fill }: Row, addAreas: boolean): HomeAssistantFillItem[] =>
   addAreas && fill.newArea ? [...fill.items, { field: 'area', value: `${fill.newArea} (new area)` }] : fill.items;
 
-function FillList({
+/**
+ * Integrated inside the Linked tab of the Match & sync workspace: shows a compact banner when
+ * any linked device has empty manufacturer, model, serial number or area that its Home Assistant
+ * device can fill, expanding inline with a preview and one-click fill.
+ */
+export function HomeAssistantFillPanel({
   banner,
   devices,
   areas,
   haDevices,
-  onDone,
 }: {
   banner: Banner;
   devices: Device[];
   areas: Area[];
   haDevices: HomeAssistantDevice[];
-  onDone: () => void;
 }) {
   const fillNow = useFillFromHomeAssistant();
   const createArea = useCreateArea();
+  const [open, setOpen] = useState(false);
   const [addAreas, setAddAreas] = useState(false);
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
 
-  // Worked out from the devices as they are now, so a filled device drops off the list.
   const haById = new Map(haDevices.map((ha) => [ha.id, ha]));
   const rows: Row[] = [];
   for (const device of devices) {
@@ -104,6 +61,8 @@ function FillList({
     const fill = homeAssistantFill(device, ha, areas);
     if (fill.items.length || fill.newArea) rows.push({ device, fill });
   }
+  if (rows.length === 0) return null;
+
   const fillable = rows.filter((row) => itemsOf(row, addAreas).length > 0);
   const selected = fillable.filter((row) => !unticked.has(row.device.id));
   const newAreas = [
@@ -124,7 +83,6 @@ function FillList({
     banner.runAction('The devices couldn’t be filled in', async () => {
       setBusy(true);
       try {
-        // The areas to add first, once each, whatever their case.
         const made = new Map<string, string>();
         if (addAreas) {
           for (const { fill } of selected) {
@@ -139,6 +97,7 @@ function FillList({
             return { id: device.id, changes: { ...fill.changes, ...(areaId ? { areaId } : {}) } };
           })
         );
+        setOpen(false);
         banner.setMessage(
           `Filled in ${plural(done, 'device')} from Home Assistant` +
             (made.size ? `, and added ${plural(made.size, 'area')}.` : '.')
@@ -149,23 +108,30 @@ function FillList({
     });
 
   return (
-    <div className="space-y-3">
-      <p className="text-soft leading-relaxed">
-        Linked devices with an empty manufacturer, model, serial number or area that their Home Assistant device has.
-        Only empty fields are filled: nothing that has a value is changed.
-      </p>
-      {newAreas.length > 0 && (
-        <CheckboxLabel checked={addAreas} onChange={setAddAreas}>
-          Also add {newAreas.length === 1 ? 'an area' : 'areas'} PairBasket doesn’t have yet: {newAreas.join(', ')}
-        </CheckboxLabel>
-      )}
-      <TabList
-        empty="Nothing to fill: every linked device has these fields, or Home Assistant doesn’t have them either."
-        header={
-          rows.length > 0 && (
-            <li className={cx(listRowClass, listHeadClass, 'bg-subtle', sideLabelClass)}>
+    <div className="space-y-3 rounded-xl border border-brand-500/35 bg-brand-500/5 p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-semibold text-control">
+            {plural(rows.length, 'linked device has', 'linked devices have')} empty fields Home Assistant can fill
+          </p>
+          <p className="text-muted">Only empty manufacturer, model, serial number or area are filled.</p>
+        </div>
+        <Button size="sm" variant={open ? 'secondary' : 'primary'} onClick={() => setOpen((v) => !v)}>
+          {open ? 'Hide preview' : 'Review & fill'}
+        </Button>
+      </div>
+
+      {open && (
+        <div className="space-y-2.5 rounded-xl border border-line bg-surface p-3">
+          {newAreas.length > 0 && (
+            <CheckboxLabel checked={addAreas} onChange={setAddAreas}>
+              Also add {newAreas.length === 1 ? 'an area' : 'areas'} PairBasket doesn’t have yet: {newAreas.join(', ')}
+            </CheckboxLabel>
+          )}
+          <ul className="divide-y divide-line rounded-lg border border-line bg-field">
+            <li className={cx(listRowClass, 'bg-subtle text-[11px] font-semibold uppercase tracking-wide text-muted')}>
               <Checkbox
-                aria-label="Select all"
+                aria-label="Select all fillable devices"
                 checked={selected.length === 0 ? false : selected.length === fillable.length ? true : 'mixed'}
                 disabled={fillable.length === 0}
                 onChange={() =>
@@ -182,37 +148,33 @@ function FillList({
                 )}
               </span>
             </li>
-          )
-        }>
-        {rows.map((row) => {
-          const items = itemsOf(row, addAreas);
-          const title = deviceTitle(row.device);
-          const details = items.length
-            ? describeHomeAssistantFill(items)
-            : `${HOME_ASSISTANT_FILL_LABELS.area}: ${row.fill.newArea} isn’t an area in PairBasket yet`;
-          return (
-            <li key={row.device.id} className={cx(listRowClass, items.length === 0 && 'text-muted')}>
-              <Checkbox
-                checked={items.length > 0 && !unticked.has(row.device.id)}
-                disabled={items.length === 0}
-                aria-label={`Select ${title}`}
-                onChange={(e) => tick([row.device.id], e.target.checked)}
-              />
-              <RowText name={title} details={details} />
-            </li>
-          );
-        })}
-      </TabList>
-
-      <StickyFooter>
-        {fillable.length > 0 && (
-          <Button variant="primary" disabled={selected.length === 0 || busy} onClick={() => void run()}>
-            <Download aria-hidden="true" className="size-3.5" />
-            {busy ? 'Filling…' : selected.length ? `Fill ${plural(selected.length, 'device')}` : 'Fill'}
-          </Button>
-        )}
-        <Button onClick={onDone}>Done</Button>
-      </StickyFooter>
+            {rows.map((row) => {
+              const items = itemsOf(row, addAreas);
+              const title = deviceTitle(row.device);
+              const details = items.length
+                ? describeHomeAssistantFill(items)
+                : `${HOME_ASSISTANT_FILL_LABELS.area}: ${row.fill.newArea} isn’t an area in PairBasket yet`;
+              return (
+                <li key={row.device.id} className={cx(listRowClass, items.length === 0 && 'text-muted')}>
+                  <Checkbox
+                    checked={items.length > 0 && !unticked.has(row.device.id)}
+                    disabled={items.length === 0}
+                    aria-label={`Select ${title}`}
+                    onChange={(e) => tick([row.device.id], e.target.checked)}
+                  />
+                  <RowText name={title} details={details} />
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex justify-end">
+            <Button size="sm" variant="primary" disabled={selected.length === 0 || busy} onClick={() => void run()}>
+              <Download aria-hidden="true" className="size-3.5" />
+              {busy ? 'Filling…' : selected.length ? `Fill ${plural(selected.length, 'device')}` : 'Fill'}
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

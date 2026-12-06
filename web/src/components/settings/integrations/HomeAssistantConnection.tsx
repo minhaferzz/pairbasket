@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { api } from '../../../lib/api.js';
 import { useHomeAssistantConnection } from '../../../lib/mutations.js';
 import { Button, TextButton } from '../../Button.js';
+import { useConfirm } from '../../Confirm.js';
 import { Field, TextInput } from '../../Field.js';
 import { SettingsGroup } from '../SettingsGroup.js';
 import type { Banner } from '../useBanner.js';
@@ -16,19 +17,9 @@ const connectedTo = (version: string, deviceCount: number) =>
  * saved on the server, which reads Home Assistant's device list with them when asked. The token is
  * never shown again once saved.
  */
-export function HomeAssistantConnectionGroup({
-  banner,
-  status,
-  onMatch,
-  onFill,
-}: {
-  banner: Banner;
-  status: HomeAssistantStatus;
-  onMatch: () => void;
-  /** Fill blanks: given once a device is linked. */
-  onFill?: () => void;
-}) {
+export function HomeAssistantConnectionGroup({ banner, status }: { banner: Banner; status: HomeAssistantStatus }) {
   const id = useId();
+  const confirm = useConfirm();
   const { save, remove } = useHomeAssistantConnection();
   const connected = status.url !== null && status.hasToken;
   const [editing, setEditing] = useState(false);
@@ -63,6 +54,14 @@ export function HomeAssistantConnectionGroup({
 
   const disconnect = () =>
     banner.runAction('The connection couldn’t be removed', async () => {
+      const ok = await confirm({
+        title: 'Disconnect from Home Assistant?',
+        message:
+          'PairBasket will forget the address and access token. Devices stay linked to their Home Assistant devices.',
+        confirmLabel: 'Disconnect',
+        destructive: true,
+      });
+      if (!ok) return;
       await remove.mutateAsync();
       setUrl('');
       setToken('');
@@ -78,27 +77,24 @@ export function HomeAssistantConnectionGroup({
   if (connected && !editing) {
     return (
       <SettingsGroup title="Connection">
-        <p className="text-soft leading-relaxed">
-          Connected to <span className="font-mono">{status.url}</span>. PairBasket reads Home Assistant’s devices only
-          when you match or link them.
-        </p>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button variant="primary" onClick={onMatch}>
-            Match devices
-          </Button>
-          {onFill && (
-            <Button onClick={onFill} title="Fill linked devices’ empty manufacturer, model, serial number and area">
-              Fill blanks
-            </Button>
-          )}
-          <TextButton disabled={testing} onClick={() => void test({})}>
-            {testing ? 'Testing…' : 'Test connection'}
-          </TextButton>
-          <TextButton onClick={() => setEditing(true)}>Change</TextButton>
-          <TextButton disabled={remove.isPending} onClick={() => void disconnect()}>
-            Disconnect
-          </TextButton>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4">
+          <p className="flex min-w-0 items-center gap-2 text-soft">
+            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-brand-500" />
+            <span className="min-w-0 truncate">
+              Connected to <span className="font-mono text-control">{status.url}</span>
+            </span>
+          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <TextButton disabled={testing} onClick={() => void test({})}>
+              {testing ? 'Testing…' : 'Test connection'}
+            </TextButton>
+            <TextButton onClick={() => setEditing(true)}>Change</TextButton>
+            <TextButton tone="muted" disabled={remove.isPending} onClick={() => void disconnect()}>
+              Disconnect
+            </TextButton>
+          </div>
         </div>
+        <p className="text-muted">PairBasket reads Home Assistant’s devices only when you match or link them.</p>
       </SettingsGroup>
     );
   }
