@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
 import Database from 'better-sqlite3';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CURRENT_VAULT_SCHEMA_SQL,
+  VaultError,
   VaultStore,
   betterSqliteDb,
   uuidv7,
@@ -280,6 +281,40 @@ describe('Importing from a script', () => {
     expect(store.getDevice(saved.id)!.codes).toHaveLength(2);
   });
 
+  it('matched by id, with a code another device has, needs checking and changes nothing', () => {
+    run([{ id: 'lamp', codes: [code(MATTER_A)], name: 'Lamp' }], { source: 'my-sheet' });
+    const lamp = store.listDevices().find((d) => d.name === 'Lamp')!;
+    store.softDelete([lamp.id]);
+    const plug = store.createDevice({ name: 'Plug', codes: [{ payload: MATTER_B }] });
+
+    const result = run([{ id: 'lamp', codes: [code(MATTER_A), code(MATTER_B)], name: 'Renamed' }], {
+      source: 'my-sheet',
+      strategy: 'overwrite',
+    });
+    expect(result.entries[0]).toMatchObject({ outcome: 'check', deviceId: plug.id });
+    expect(store.getDevice(lamp.id, { includeDeleted: true })).toMatchObject({ name: 'Lamp' });
+    expect(store.getDevice(lamp.id, { includeDeleted: true })!.deletedAt).not.toBeNull();
+  });
+
+  it('undoes a device the vault refuses part way: not restored, no id, no new area', () => {
+    const saved = store.createDevice({ name: 'Old', codes: [{ payload: MATTER_A }] });
+    store.softDelete([saved.id]);
+    vi.spyOn(store, 'updateDevice').mockImplementationOnce(() => {
+      throw new VaultError('DUPLICATE_PAYLOAD', 'Refused.');
+    });
+
+    const result = run([{ id: 'lamp', codes: [code(MATTER_A)], name: 'Back', area: 'Porch' }], {
+      source: 'my-sheet',
+      strategy: 'overwrite',
+    });
+    expect(result.entries[0]).toMatchObject({ outcome: 'invalid', reason: 'Refused.' });
+    expect(result.areasCreated).toBe(0);
+    const device = store.getDevice(saved.id, { includeDeleted: true })!;
+    expect(device.deletedAt).not.toBeNull();
+    expect(device.external).toEqual([]);
+    expect(store.listAreas().map((a) => a.name)).not.toContain('Porch');
+  });
+
   it('refuses a request that isn’t a list of devices, or has fields it doesn’t know', () => {
     expect(() => run({ devices: [] })).toThrow();
     expect(() => run([{ name: 'No codes' }])).toThrow();
@@ -299,6 +334,24 @@ describe('External ids elsewhere', () => {
     store.updateDevice(old.id, { external: [{ source: 'my-sheet', id: null }] });
     expect(store.getDevice(old.id)!.external).toEqual([]);
     expect(outcomes(run(replaced, { source: 'my-sheet' }))).toEqual(['new']);
+  });
+
+  it('stop at 20 systems on a device, so its backup still restores', () => {
+    const device = store.createDevice({ name: 'Hub', codes: [{ payload: MATTER_A }] });
+    const links = (from: number, n: number) =>
+      Array.from({ length: n }, (_, i) => ({ source: `system-${from + i}`, id: String(from + i) }));
+    store.updateDevice(device.id, { external: links(0, 20) });
+    expect(() => store.updateDevice(device.id, { external: links(20, 1) })).toThrow(
+      expect.objectContaining({ code: 'TOO_MANY_EXTERNAL_IDS' })
+    );
+    // Replacing one it has, or forgetting one and adding another, is fine.
+    store.updateDevice(device.id, { external: [{ source: 'system-0', id: 'new' }] });
+    store.updateDevice(device.id, { external: [{ source: 'system-1', id: null }, ...links(20, 1)] });
+    expect(store.getDevice(device.id)!.external).toHaveLength(20);
+    // Sync leaves a system past the limit out, as it does an id another device has.
+    expect(store.applyExternalChanges(device.id, links(21, 2))).toEqual(['system-21', 'system-22']);
+    expect(store.getDevice(device.id)!.external).toHaveLength(20);
+    expect(() => store.importBundle(store.exportBundle('test'), { dryRun: true, strategy: 'skip' })).not.toThrow();
   });
 
   it('travel in a backup, every system’s, and come back on restore', () => {

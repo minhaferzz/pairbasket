@@ -137,6 +137,34 @@ describe('Schema migrations', () => {
     expect(seq()).toBeGreaterThan(after);
   });
 
+  it('leaves the Home Assistant token out of the snapshot taken before migrating', () => {
+    const dir = makeTempDir();
+    const sqlite = new Database(path.join(dir, 'pairbasket.db'));
+    runMigrations(sqlite);
+    sqlite
+      .prepare(
+        "INSERT INTO settings (key, value) VALUES ('ha_url', 'http://ha.local:8123'), ('ha_token', 'secret-token')"
+      )
+      .run();
+    const next = { version: LATEST_SCHEMA_VERSION + 1, name: 'next', up: () => {} };
+    const { snapshotPath } = runMigrations(sqlite, {
+      backupsDir: path.join(dir, 'backups'),
+      migrations: [...MIGRATIONS, next],
+    });
+
+    const snap = new Database(snapshotPath!, { readonly: true });
+    const keys = (snap.prepare('SELECT key FROM settings').all() as { key: string }[]).map((r) => r.key);
+    snap.close();
+    expect(keys).toContain('ha_url');
+    expect(keys).not.toContain('ha_token');
+    expect(fs.readFileSync(snapshotPath!).includes('secret-token')).toBe(false);
+    // The vault itself keeps it.
+    expect(sqlite.prepare("SELECT value FROM settings WHERE key = 'ha_token'").get()).toEqual({
+      value: 'secret-token',
+    });
+    sqlite.close();
+  });
+
   it('refuses to open a database written by a newer build', () => {
     const sqlite = new Database(':memory:');
     sqlite.pragma(`user_version = ${LATEST_SCHEMA_VERSION + 5}`);

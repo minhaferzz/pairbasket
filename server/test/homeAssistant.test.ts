@@ -4,7 +4,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createPairBasketServer, type ServerContext } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
-import { withHomeAssistant, type WebSocketFactory, type WebSocketLike } from '../src/services/homeAssistant.js';
+import {
+  ConnectionLimiter,
+  withHomeAssistant,
+  type WebSocketFactory,
+  type WebSocketLike,
+} from '../src/services/homeAssistant.js';
 
 const TOKEN = 'good-token';
 const LAMP = 'a'.repeat(32);
@@ -50,7 +55,7 @@ const REGISTRY = {
 };
 
 /** A stand-in for Home Assistant's WebSocket API. `behaviour` makes it fail in the ways it can. */
-function fakeHomeAssistant(behaviour: 'ok' | 'refuse' | 'silent' | 'unreachable' = 'ok') {
+function fakeHomeAssistant(behaviour: 'ok' | 'refuse' | 'silent' | 'unreachable' | 'stalls' | 'other' = 'ok') {
   const opened: string[] = [];
   const factory: WebSocketFactory = (url) => {
     opened.push(url);
@@ -65,6 +70,7 @@ function fakeHomeAssistant(behaviour: 'ok' | 'refuse' | 'silent' | 'unreachable'
       send: (data) => {
         const message = JSON.parse(data);
         if (message.type === 'auth') {
+          if (behaviour === 'stalls') return;
           reply(
             message.access_token === TOKEN && behaviour !== 'refuse'
               ? { type: 'auth_ok', ha_version: '2026.12.1' }
@@ -82,6 +88,8 @@ function fakeHomeAssistant(behaviour: 'ok' | 'refuse' | 'silent' | 'unreachable'
     };
     setTimeout(() => {
       if (behaviour === 'unreachable') emit('error');
+      // Something else listening: it answers, but not as Home Assistant does.
+      else if (behaviour === 'other') emit('message', { data: 'SSH-2.0-OpenSSH_9.6 internal-host' });
       else if (behaviour !== 'silent') emit('message', { data: JSON.stringify({ type: 'auth_required' }) });
     }, 0);
     return socket;
@@ -179,12 +187,50 @@ describe('Connecting to Home Assistant', () => {
     await call(unreachable, 'PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
     expect((await call(unreachable, 'GET', `${BASE}/devices`)).body.error.code).toBe('HA_UNREACHABLE');
 
+    // Once it's known to be Home Assistant, a timeout says so.
     await expect(
       withHomeAssistant({ url: 'http://ha.local:8123', token: TOKEN }, async () => 'never', {
-        webSocket: fakeHomeAssistant('silent').factory,
+        webSocket: fakeHomeAssistant('stalls').factory,
         timeoutMs: 20,
       })
     ).rejects.toMatchObject({ code: 'HA_TIMEOUT' });
+  });
+
+  it('gives one answer for any address that isn’t Home Assistant, so it can’t map the network', async () => {
+    const tried = async (behaviour: 'unreachable' | 'silent' | 'other') => {
+      const err = await withHomeAssistant({ url: 'http://10.0.0.5:22', token: TOKEN }, async () => 'never', {
+        webSocket: fakeHomeAssistant(behaviour).factory,
+        timeoutMs: 20,
+      }).catch((e: unknown) => e as { code: string; message: string });
+      return { code: (err as { code: string }).code, message: (err as { message: string }).message };
+    };
+    const answers = await Promise.all([tried('unreachable'), tried('silent'), tried('other')]);
+    expect(new Set(answers.map((a) => JSON.stringify(a))).size).toBe(1);
+    expect(answers[0]).toMatchObject({ code: 'HA_UNREACHABLE' });
+    expect(answers[0]!.message).not.toMatch(/SSH|internal-host/);
+  });
+
+  it('limits connections to Home Assistant, at once and in a minute', async () => {
+    let now = 0;
+    const limiter = new ConnectionLimiter({ concurrent: 1, perMinute: 2 }, () => now);
+    const first = limiter.acquire()!;
+    expect(limiter.acquire()).toBeNull();
+    first();
+    first();
+    limiter.acquire()!();
+    expect(limiter.acquire()).toBeNull();
+    now = 60_001;
+    expect(limiter.acquire()).not.toBeNull();
+
+    // Past the limit, the routes answer 429 without connecting.
+    const ha = fakeHomeAssistant();
+    const ctx = server(ha.factory);
+    await call(ctx, 'PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
+    const answers = [];
+    for (let i = 0; i < 21; i++) answers.push((await call(ctx, 'POST', `${BASE}/test`, {})).status);
+    expect(answers.slice(0, 20).every((s) => s === 200)).toBe(true);
+    expect(answers[20]).toBe(429);
+    expect(ha.opened).toHaveLength(20);
   });
 
   it('lists Home Assistant’s devices, without service entries or disabled ones', async () => {
@@ -273,6 +319,14 @@ describe('Linking devices to Home Assistant in bulk', () => {
     expect((await call(ctx, 'POST', `${BASE}/links`, { links: [{ deviceId: lamp, haDeviceId: 'x' }] })).status).toBe(
       400
     );
+    // The same device twice: refused, rather than both reported linked with only the last kept.
+    const twice = {
+      links: [
+        { deviceId: lamp, haDeviceId: LAMP },
+        { deviceId: lamp, haDeviceId: LOCK },
+      ],
+    };
+    expect((await call(ctx, 'POST', `${BASE}/links`, twice)).status).toBe(400);
   });
 });
 

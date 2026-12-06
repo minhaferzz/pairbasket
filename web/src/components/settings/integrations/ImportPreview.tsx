@@ -194,7 +194,8 @@ export function ImportPreview<O extends string>({
           variant="primary">
           {importing ? 'Importing…' : picked.length ? `Import ${plural(picked.length, 'device')}` : 'Import'}
         </Button>
-        <Button onClick={onCancel} variant="secondary">
+        {/* Cancel can't stop an import under way: it waits, like Import. */}
+        <Button onClick={onCancel} disabled={importing} variant="secondary">
           Cancel
         </Button>
       </div>

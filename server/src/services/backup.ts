@@ -42,7 +42,9 @@ export function withoutSecretsForBackup(dbFile: string): void {
   try {
     // A plain file, with no -wal beside it once closed.
     copy.pragma('journal_mode = DELETE');
-    copy.prepare("DELETE FROM settings WHERE key = 'ha_token'").run();
+    // A vault from before settings existed (a pre-migration snapshot of a very old one) has none.
+    const hasSettings = copy.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'settings'").get();
+    if (hasSettings) copy.prepare("DELETE FROM settings WHERE key = 'ha_token'").run();
     copy.exec('VACUUM');
   } finally {
     copy.close();

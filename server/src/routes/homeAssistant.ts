@@ -14,7 +14,7 @@ import {
   type HomeAssistantLinksResult,
 } from '@pairbasket/shared';
 import { errorResponse, jsonBody, jsonError, jsonResponse } from '../http/openapi.js';
-import { HomeAssistantError, readHomeAssistantDevices } from '../services/homeAssistant.js';
+import { ConnectionLimiter, HomeAssistantError, readHomeAssistantDevices } from '../services/homeAssistant.js';
 import { fromPhoneKey, type App, type RouteContext } from './context.js';
 
 const BASE = '/api/v1/integrations/home-assistant';
@@ -22,6 +22,8 @@ const phoneForbidden = () => jsonError('FORBIDDEN', 'Home Assistant is set up in
 const notSetUp = () =>
   jsonError('HA_NOT_SET_UP', 'Connect to Home Assistant first, in Settings › Integrations › Home Assistant.');
 const tokenRequired = () => jsonError('HA_TOKEN_REQUIRED', 'Paste a long-lived access token from Home Assistant.');
+const busy = () =>
+  jsonError('HA_BUSY', 'PairBasket is already talking to Home Assistant a lot. Wait a minute, then try again.');
 
 /**
  * The connection to Home Assistant (Settings › Integrations › Home Assistant), its device list,
@@ -31,6 +33,7 @@ const tokenRequired = () => jsonError('HA_TOKEN_REQUIRED', 'Paste a long-lived a
 export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
   const { store, homeAssistant } = ctx;
   const { settings, webSocket } = homeAssistant;
+  const limiter = homeAssistant.limiter ?? new ConnectionLimiter();
 
   /**
    * The token to use with `url`: the one sent, else the saved one, but only for the saved address,
@@ -116,12 +119,13 @@ export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
       tags: ['Integrations'],
       summary: 'Test a connection to Home Assistant',
       description:
-        'Connects with the address and token sent, or the saved ones, and answers with Home Assistant’s version and how many devices it has. Nothing is saved. A failure is a 502 with `HA_UNREACHABLE`, `HA_AUTH_FAILED`, `HA_TIMEOUT` or `HA_ERROR`, and a message saying what to check.',
+        'Connects with the address and token sent, or the saved ones, and answers with Home Assistant’s version and how many devices it has. Nothing is saved. A failure is a 502 with a message saying what to check: `HA_UNREACHABLE` for any address that doesn’t answer as Home Assistant (refused, silent or something else), and once it has, `HA_AUTH_FAILED`, `HA_TIMEOUT` or `HA_ERROR`. Connections to Home Assistant are limited to 2 at once and 20 a minute; past that, 429 `HA_BUSY`.',
       request: { body: jsonBody(HomeAssistantTestRequestSchema) },
       responses: {
         200: jsonResponse('Connected', HomeAssistantTestResultSchema),
         400: errorResponse('No address or token, sent or saved'),
         403: errorResponse('Called with a phone key'),
+        429: errorResponse('Too many connections to Home Assistant at once, or this minute (HA_BUSY)'),
         502: errorResponse('Home Assistant couldn’t be reached, refused the token, or didn’t answer in time'),
       },
     }),
@@ -132,12 +136,16 @@ export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
       if (!url) return c.json(notSetUp(), 400);
       const token = tokenFor(url, body.token);
       if (!token) return c.json(tokenRequired(), 400);
+      const release = limiter.acquire();
+      if (!release) return c.json(busy(), 429);
       try {
         const { version, devices } = await readHomeAssistantDevices({ url, token }, { webSocket });
         return c.json({ version, deviceCount: devices.length }, 200);
       } catch (err) {
         if (err instanceof HomeAssistantError) return c.json(jsonError(err.code, err.message), 502);
         throw err;
+      } finally {
+        release();
       }
     }
   );
@@ -154,6 +162,7 @@ export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
         200: jsonResponse('Home Assistant’s devices', HomeAssistantDevicesResponseSchema),
         403: errorResponse('Called with a phone key'),
         409: errorResponse('No connection to Home Assistant is set up'),
+        429: errorResponse('Too many connections to Home Assistant at once, or this minute (HA_BUSY)'),
         502: errorResponse('Home Assistant couldn’t be reached, refused the token, or didn’t answer in time'),
       },
     }),
@@ -161,12 +170,16 @@ export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
       if (fromPhoneKey(c)) return c.json(phoneForbidden(), 403);
       const connection = settings.connection();
       if (!connection) return c.json(notSetUp(), 409);
+      const release = limiter.acquire();
+      if (!release) return c.json(busy(), 429);
       try {
         const { version, devices } = await readHomeAssistantDevices(connection, { webSocket });
         return c.json({ url: connection.url, version, devices }, 200);
       } catch (err) {
         if (err instanceof HomeAssistantError) return c.json(jsonError(err.code, err.message), 502);
         throw err;
+      } finally {
+        release();
       }
     }
   );

@@ -9,6 +9,7 @@ import { createVaultActions } from '../src/lib/vaultActions';
 import { MAIN_KEY, SERVER_URL, makePhone, makeServer, serverApi } from './harness';
 
 const CHIP_QR = 'MT:Y.K9042C00KA0648G00';
+const OTHER_CODE = '1003-040-6858';
 const HOMEKIT = '482-91-357';
 const AWAY_URL = 'http://tower.tail1234.ts.net:8484';
 
@@ -198,12 +199,24 @@ describe('syncing', () => {
     expect(phone.store.getDevice(device.id)).toMatchObject({ notes: 'Edited on the web', external: [link] });
     expect(server.store.getDevice(device.id)!.external).toEqual([]);
 
-    // The server is updated: the next sync sends what the phone kept.
+    // Another device linked on the phone too, which someone then links on the web once the
+    // server is updated.
+    const plug = await app.actions.saveNewDevice({ name: 'Plug', codes: [{ payload: OTHER_CODE }] });
+    await app.actions.updateDevice(plug.id, { external: [{ source: 'homeassistant', id: 'b'.repeat(32) }] });
+    await app.actions.sync();
+
+    // The server is updated: the next sync sends what the phone kept, where the server has none.
     server.setOld(false);
+    const onWeb = { source: 'homeassistant', id: 'c'.repeat(32) };
+    server.store.updateDevice(plug.id, { external: [onWeb] });
     await app.actions.sync();
     expect(app.sync.status.serverFeatures).toContain('externalIds');
     expect(server.store.getDevice(device.id)!.external).toEqual([link]);
     expect(phone.store.getDevice(device.id)!.external).toEqual([link]);
+    // The web's link stays, and the phone takes it.
+    expect(server.store.getDevice(plug.id)!.external).toEqual([onWeb]);
+    expect(phone.store.getDevice(plug.id)!.external).toEqual([onWeb]);
+    expect(phone.sync.pendingCount()).toBe(0);
   });
 
   it('offline: says so, keeps the changes, and catches up when the server is back', async () => {

@@ -96,7 +96,13 @@ export function DeviceListImport({ banner }: { banner: Banner }) {
   const runImport = (picked: number[]) =>
     runAction('The import failed', async () => {
       if (!file) return;
-      const res = await importDevices.mutateAsync({ devices: picked.map((i) => file.devices[i]!), strategy, source });
+      // Saved devices with an id go too, though nothing about them changes: the import links
+      // the id to them, as when a script sends the same file, so later runs find them by it.
+      const linkOnly = (preview?.entries ?? [])
+        .filter((e) => (e.outcome === 'saved' || e.outcome === 'inTrash') && e.id)
+        .map((e) => e.index);
+      const indexes = [...new Set([...picked, ...linkOnly])].sort((a, b) => a - b);
+      const res = await importDevices.mutateAsync({ devices: indexes.map((i) => file.devices[i]!), strategy, source });
       const done = [
         res.counts.new ? `${plural(res.counts.new, 'device')} added` : null,
         res.counts.updated ? `${res.counts.updated} updated` : null,
@@ -105,7 +111,8 @@ export function DeviceListImport({ banner }: { banner: Banner }) {
         res.categoriesCreated ? plural(res.categoriesCreated, 'new category', 'new categories') : null,
       ].filter(Boolean);
       setMessage(`Imported${done.length ? `: ${done.join(', ')}` : ''}.`);
-      cancel();
+      // Only this file's preview closes: not one chosen since.
+      setFile((current) => (current?.id === file.id ? null : current));
     });
 
   return (

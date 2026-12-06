@@ -100,7 +100,10 @@ export const HomeAssistantLinksRequestSchema = z.object({
   links: z
     .array(z.object({ deviceId: z.string().min(1), haDeviceId: HomeAssistantDeviceIdSchema }))
     .min(1)
-    .max(2000),
+    .max(2000)
+    // A device can have one Home Assistant link, so twice in one request is a mistake: only the
+    // last would stay, though both would be reported linked.
+    .refine((links) => new Set(links.map((l) => l.deviceId)).size === links.length, 'Each device at most once'),
 });
 export type HomeAssistantLinksRequest = z.infer<typeof HomeAssistantLinksRequestSchema>;
 

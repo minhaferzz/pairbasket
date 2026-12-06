@@ -185,7 +185,7 @@ export function registerDeviceRoutes(app: App, ctx: RouteContext): void {
       tags: ['Devices'],
       summary: 'Update device metadata, area, category, tags, or notes',
       description:
-        'Only the fields sent change. `external` sets the device’s id in one other system, `{ "source": "hubitat", "id": "42" }`, replacing the id it had from that source, or forgets it with `{ "source": "hubitat", "id": null }`. Its ids from other systems stay. An id another device has from that source is refused with `409 EXTERNAL_ID_TAKEN`.',
+        'Only the fields sent change. `external` sets the device’s id in one other system, `{ "source": "hubitat", "id": "42" }`, replacing the id it had from that source, or forgets it with `{ "source": "hubitat", "id": null }`. Its ids from other systems stay. An id another device has from that source is refused with `409 EXTERNAL_ID_TAKEN`, and more than 20 systems on one device with `422 TOO_MANY_EXTERNAL_IDS`.',
       request: {
         params: IdParams,
         body: jsonBody(UpdateDeviceSchema),
@@ -196,7 +196,7 @@ export function registerDeviceRoutes(app: App, ctx: RouteContext): void {
         409: errorResponse(
           'Another device already has this pairing code (DUPLICATE_PAYLOAD), or already has that id from that source (EXTERNAL_ID_TAKEN)'
         ),
-        422: errorResponse('Invalid payload'),
+        422: errorResponse('Invalid payload, or linked to more systems than a device can be (TOO_MANY_EXTERNAL_IDS)'),
       },
     }),
     (c) => {
