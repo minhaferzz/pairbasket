@@ -68,8 +68,11 @@ export function MatchHeader({ selection }: { selection?: MatchSelection }) {
 /**
  * A device here and its Home Assistant device side by side (stacked when narrow), with an arrow
  * between: `here` describes the device, `there` is a MatchTarget. `check` goes before both,
- * `end` after them (a button; on the first line when stacked), and `actions` under them. A row that's `dimmed` (not selected)
- * is faded until it's pointed at.
+ * `end` after them (a button; on the first line when stacked), and `actions` under them.
+ *
+ * A row that's `skipped` (it has a match, but isn't selected to link) is faded until it's
+ * pointed at. One with no match yet isn't: it's waiting for a choice, so its picker and any
+ * warning stay clear, and its unticked, disabled checkbox says it can't be linked yet.
  */
 export function MatchRow({
   check,
@@ -77,14 +80,14 @@ export function MatchRow({
   there,
   end,
   actions,
-  dimmed = false,
+  skipped = false,
 }: {
   check?: ReactNode;
   here: ReactNode;
   there: ReactNode;
   end?: ReactNode;
   actions?: ReactNode;
-  dimmed?: boolean;
+  skipped?: boolean;
 }) {
   return (
     <li className={cx(rowClass(Boolean(check)), 'relative py-3')}>
@@ -92,7 +95,7 @@ export function MatchRow({
       <div
         className={cx(
           'min-w-0 space-y-1.5 transition-opacity',
-          dimmed && 'opacity-55 hover:opacity-100 focus-within:opacity-100'
+          skipped && 'opacity-55 hover:opacity-100 focus-within:opacity-100'
         )}>
         <div className={sidesClass}>
           <div className="min-w-0">
@@ -108,7 +111,7 @@ export function MatchRow({
         <div
           // Stacked, it sits on the first line, across from the checkbox and the In PairBasket label;
           // side by side, in the last column. It stays last for screen readers either way.
-          className={cx('absolute right-4 top-3 flex @lg:static @lg:justify-start', dimmed && 'opacity-55')}>
+          className={cx('absolute right-4 top-3 flex @lg:static @lg:justify-start', skipped && 'opacity-55')}>
           {end}
         </div>
       )}

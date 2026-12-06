@@ -1080,6 +1080,10 @@ describe('Settings · Mobile app', () => {
     await user.click(within(tabs).getByRole('tab', { name: /Pick by hand/ }));
     const byHand = screen.getByRole('tabpanel', { name: 'Pick by hand' });
     expect(within(byHand).getByText('Its Home Assistant device is gone')).toBeTruthy();
+    // A row waiting for a choice isn't faded like a skipped one; only its Link is off.
+    const waiting = within(byHand).getByText('Its Home Assistant device is gone').closest('li')!;
+    expect(waiting.querySelector('.opacity-55')).toBeNull();
+    expect(within(waiting).getByRole('button', { name: /^Link .* now$/ })).toHaveProperty('disabled', true);
 
     await user.click(within(tabs).getByRole('tab', { name: /Not in PairBasket/ }));
     await user.click(screen.getByRole('button', { name: 'More for Kettle plug' }));

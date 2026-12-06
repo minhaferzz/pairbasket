@@ -410,7 +410,7 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
     return (
       <MatchRow
         key={device.id}
-        dimmed={!selected}
+        skipped={Boolean(chosen) && !selected}
         check={
           <Checkbox
             checked={selected}
