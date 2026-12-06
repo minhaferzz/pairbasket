@@ -43,9 +43,12 @@ export function Scanner({
   const [closeUp, setCloseUp] = useState(false);
   const [hasUltraWide, setHasUltraWide] = useState(false);
   const [found, setFound] = useState(false);
-  // The frame shrinks when the space above the overlay is short, and the hint goes first.
+  // The frame shrinks when the space above the overlay is short, and the hint goes first. A
+  // problem always shows, so the frame also leaves room for it (its height, plus the gap).
   const [room, setRoom] = useState(0);
-  const frameSize = room ? Math.max(120, Math.min(230, room - 40)) : 230;
+  const [problemHeight, setProblemHeight] = useState(0);
+  const reserve = problem ? Math.max(40, problemHeight + 16 + 16) : 40;
+  const frameSize = room ? Math.max(120, Math.min(230, room - reserve)) : 230;
   const showHint = !room || room - frameSize >= 64;
   // The camera's own width, not the window's: in an iPad form sheet the two differ.
   const [width, setWidth] = useState(0);
@@ -114,8 +117,11 @@ export function Scanner({
           ]}
         />
         {problem ? (
-          // Shown even when the hint wouldn't fit: the frame shrinks to make room.
-          <Text style={styles.problem} accessibilityLiveRegion="polite">
+          // Shown even when the hint wouldn't fit: the frame shrinks to make room for it.
+          <Text
+            style={styles.problem}
+            accessibilityLiveRegion="polite"
+            onLayout={(e) => setProblemHeight(e.nativeEvent.layout.height)}>
             {problem}
           </Text>
         ) : showHint ? (

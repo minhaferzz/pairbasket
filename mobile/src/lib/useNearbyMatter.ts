@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform } from 'react-native';
-import { BleErrorCode, BleManager, State } from 'react-native-ble-plx';
+import { BleErrorCode, BleManager, State, type Subscription } from 'react-native-ble-plx';
 
 import { addSighting, advertisementIn, pruneSightings, type Sighting } from '@/lib/nearby';
 
@@ -15,22 +15,26 @@ import { addSighting, advertisementIn, pruneSightings, type Sighting } from '@/l
 /** How long one listen lasts: a device stays in pairing mode only a few minutes after a reset. */
 export const LISTEN_MS = 60_000;
 
+/** `denied`: the permission was refused but can be asked for again; `unauthorized`: only Settings can allow it. */
 export type ListenState =
-  'starting' | 'listening' | 'stopped' | 'off' | 'unauthorized' | 'unsupported' | { error: string };
+  'starting' | 'listening' | 'stopped' | 'off' | 'denied' | 'unauthorized' | 'unsupported' | { error: string };
 
 /**
  * Asks for what Android needs to scan: from Android 12, Bluetooth scan and connect (ble-plx reads
  * each scanned device's name, which needs connect; both are the one "Nearby devices" prompt);
  * before it, location.
  */
-async function androidPermission(): Promise<boolean> {
-  if (Platform.OS !== 'android') return true;
+async function androidPermission(): Promise<'granted' | 'denied' | 'unauthorized'> {
+  if (Platform.OS !== 'android') return 'granted';
   const wanted =
     Number(Platform.Version) >= 31
       ? [PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN, PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT]
       : [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];
   const result = await PermissionsAndroid.requestMultiple(wanted);
-  return wanted.every((p) => result[p] === PermissionsAndroid.RESULTS.GRANTED);
+  const answers = wanted.map((p) => result[p]);
+  if (answers.every((a) => a === PermissionsAndroid.RESULTS.GRANTED)) return 'granted';
+  // Refused for good: Android won't show the prompt again, so only Settings can allow it.
+  return answers.includes(PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) ? 'unauthorized' : 'denied';
 }
 
 /**
@@ -47,32 +51,69 @@ export function useNearbyMatter() {
   const [state, setState] = useState<ListenState>('starting');
   const [sightings, setSightings] = useState<readonly Sighting[]>([]);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Which listen is current: stopping or listening again bumps it, so a start still awaiting
+  // permission or Bluetooth gives up instead of scanning after it.
+  const run = useRef(0);
+  // Ends a wait for Bluetooth's state, so its listener doesn't outlive the listen.
+  const endWait = useRef<(() => void) | null>(null);
+  // The listen whose scan was started last.
+  const scanOwner = useRef(0);
 
-  const stop = useCallback((next: ListenState = 'stopped') => {
+  const clear = useCallback(() => {
+    run.current += 1;
+    endWait.current?.();
     if (stopTimer.current) clearTimeout(stopTimer.current);
     stopTimer.current = null;
-    void shared?.stopDeviceScan().catch(() => undefined);
-    setState((s) => (s === 'listening' || s === 'starting' ? next : s));
   }, []);
+
+  const stop = useCallback(
+    (next: ListenState = 'stopped') => {
+      clear();
+      void shared?.stopDeviceScan().catch(() => undefined);
+      setState((s) => (s === 'listening' || s === 'starting' ? next : s));
+    },
+    [clear]
+  );
+
+  /** Waits until Bluetooth knows its state; null when the wait was ended first. */
+  const settledState = useCallback(
+    (ble: BleManager) =>
+      new Promise<State | null>((resolve) => {
+        let done = false;
+        let sub: Subscription | undefined;
+        const finish = (s: State | null) => {
+          if (done) return;
+          done = true;
+          sub?.remove();
+          endWait.current = null;
+          resolve(s);
+        };
+        endWait.current = () => finish(null);
+        sub = ble.onStateChange((s) => {
+          if (s !== State.Unknown && s !== State.Resetting) finish(s);
+        }, true);
+        if (done) sub.remove();
+      }),
+    []
+  );
 
   /** Asks for permission, waits for Bluetooth, then scans. Throws what Bluetooth refuses. */
   const start = useCallback(async () => {
-    if (!(await androidPermission())) {
-      setState('unauthorized');
+    const token = run.current;
+    const stale = () => token !== run.current || !open.current;
+    const permission = await androidPermission();
+    if (stale()) return;
+    if (permission !== 'granted') {
+      setState(permission);
       return;
     }
     const ble = bleManager();
     const bluetooth = await ble.state();
+    if (stale()) return;
     if (bluetooth === State.Unknown || bluetooth === State.Resetting) {
       // iOS reports Unknown until it has asked; wait for the answer.
-      const answered = await new Promise<State>((resolve) => {
-        const sub = ble.onStateChange((s) => {
-          if (s !== State.Unknown && s !== State.Resetting) {
-            sub.remove();
-            resolve(s);
-          }
-        }, true);
-      });
+      const answered = await settledState(ble);
+      if (answered === null || stale()) return;
       if (answered !== State.PoweredOn) {
         setState(stateFor(answered));
         return;
@@ -81,8 +122,8 @@ export function useNearbyMatter() {
       setState(stateFor(bluetooth));
       return;
     }
-    if (!open.current) return;
     setSightings([]);
+    scanOwner.current = token;
     await ble.startDeviceScan(null, { allowDuplicates: true }, async (error, device) => {
       if (error) {
         console.warn('Find this device: scan failed', error);
@@ -100,23 +141,30 @@ export function useNearbyMatter() {
       };
       setSightings((list) => addSighting(list, sighting));
     });
+    if (stale()) {
+      // Stopped while the scan was starting: stop it now, unless a newer listen has started its own.
+      if (scanOwner.current === token) void ble.stopDeviceScan().catch(() => undefined);
+      return;
+    }
     setState('listening');
     stopTimer.current = setTimeout(() => stop(), LISTEN_MS);
-  }, [stop]);
+  }, [settledState, stop]);
 
   const listen = useCallback(async () => {
-    if (stopTimer.current) clearTimeout(stopTimer.current);
-    stopTimer.current = null;
+    // Ends any listen before it, including one still starting (a double tap starts only one).
+    clear();
+    const token = run.current;
     await shared?.stopDeviceScan().catch(() => undefined);
+    if (token !== run.current) return;
     setState('starting');
     try {
       await start();
     } catch (err) {
       // ble-plx's message for an unmapped error only says to read `reason`, which has the detail.
       console.warn('Find this device: couldn’t listen', err);
-      setState({ error: reasonOf(err) });
+      if (token === run.current) setState({ error: reasonOf(err) });
     }
-  }, [start]);
+  }, [clear, start]);
 
   // Listen on open; stop on close.
   useEffect(() => {
@@ -125,15 +173,16 @@ export function useNearbyMatter() {
     void listen();
     return () => {
       open.current = false;
-      if (stopTimer.current) clearTimeout(stopTimer.current);
+      clear();
       void shared?.stopDeviceScan().catch(() => undefined);
     };
-  }, [listen]);
+  }, [clear, listen]);
 
-  // Stop in the background: iOS stops an unfiltered scan there anyway.
+  // Stop in the background: iOS stops an unfiltered scan there anyway. Not when only inactive,
+  // as under iOS's own Bluetooth prompt or Control Center.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
-      if (s !== 'active') stop();
+      if (s === 'background') stop();
     });
     return () => sub.remove();
   }, [stop]);

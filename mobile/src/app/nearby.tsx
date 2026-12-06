@@ -6,7 +6,7 @@ import { ActivityIndicator, FlatList, Linking, Pressable, StyleSheet, Text, View
 import { readable } from '@/components/Layout';
 import { Button, Chip } from '@/components/ui';
 import { here } from '@/lib/hardware';
-import { nearbyRows, nearness, type NearbyRow } from '@/lib/nearby';
+import { nearbyRows, nearbyVerdict, nearness, type NearbyRow } from '@/lib/nearby';
 import { useNearbyMatter, type ListenState } from '@/lib/useNearbyMatter';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
 import { useVault } from '@/vault';
@@ -66,25 +66,32 @@ export default function NearbyScreen() {
   );
 
   const card = ({ item }: { item: NearbyRow }) => {
-    const { sighting, matches } = item;
-    const exact = matches[0]?.kind === 'exact' ? matches[0] : null;
+    const { sighting } = item;
+    const verdict = nearbyVerdict(item.matches);
     const where = NEARNESS[nearness(sighting.rssi)];
     return (
       <View style={styles.card}>
         <View style={styles.cardTop}>
           <Text style={styles.kicker}>
-            {exact ? 'Found' : matches.length ? `One of these ${matches.length}` : 'Not in PairBasket'}
+            {verdict.kind === 'found'
+              ? 'Found'
+              : verdict.kind === 'none'
+                ? 'Not in PairBasket'
+                : `One of these ${verdict.matches.length}`}
           </Text>
           <Text style={styles.where}>{where}</Text>
         </View>
-        {exact ? (
-          <View style={styles.matches}>{match(exact, true)}</View>
-        ) : matches.length ? (
+        {verdict.kind === 'found' ? (
+          <View style={styles.matches}>{match(verdict.match, true)}</View>
+        ) : verdict.kind !== 'none' ? (
           <>
-            <View style={styles.matches}>{matches.map((m, i) => match(m, i === matches.length - 1))}</View>
+            <View style={styles.matches}>
+              {verdict.matches.map((m, i) => match(m, i === verdict.matches.length - 1))}
+            </View>
             <Text style={styles.note}>
-              These were saved by typing the 11-digit code, which only narrows it down. Scan a sticker to save the full
-              code.
+              {verdict.kind === 'same'
+                ? 'These devices all say the same thing over Bluetooth, so only trying a code tells which. To be sure, put one device in pairing mode at a time.'
+                : 'These were saved by typing the 11-digit code, which only narrows it down. Scan a sticker to save the full code.'}
             </Text>
           </>
         ) : (
@@ -150,11 +157,13 @@ function StatusLine({ state, heard, onListen }: { state: ListenState; heard: num
       ? [heard ? 'Stopped listening.' : 'Nothing heard. Reset the device, then listen again.', 'Listen again']
       : state === 'off'
         ? ['Bluetooth is off. Turn it on, then try again.', 'Try again']
-        : state === 'unauthorized'
-          ? ['PairBasket isn’t allowed to use Bluetooth. Allow it in Settings.', 'Open Settings']
-          : state === 'unsupported'
-            ? [`This ${here()} can’t listen for Bluetooth devices.`, null]
-            : [`Couldn’t listen: ${state.error}`, 'Try again'];
+        : state === 'denied'
+          ? ['PairBasket needs permission to listen for devices nearby.', 'Try again']
+          : state === 'unauthorized'
+            ? ['PairBasket isn’t allowed to use Bluetooth. Allow it in Settings.', 'Open Settings']
+            : state === 'unsupported'
+              ? [`This ${here()} can’t listen for Bluetooth devices.`, null]
+              : [`Couldn’t listen: ${state.error}`, 'Try again'];
   return (
     <View style={{ gap: 10 }}>
       <View style={styles.status} accessibilityLiveRegion="polite">

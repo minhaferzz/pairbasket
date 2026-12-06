@@ -68,6 +68,26 @@ export interface NearbyRow {
 }
 
 /**
+ * What a row can say about the device heard:
+ * - `found`: exactly one saved code fits it fully.
+ * - `same`: several saved codes fit it fully, as with devices that all advertise the same
+ *   discriminator; only trying them tells which.
+ * - `typed`: codes saved by typing the 11-digit code fit, which only narrows it down.
+ * - `none`: no saved code fits.
+ */
+export type NearbyVerdict =
+  | { kind: 'found'; match: MatterNearbyMatch }
+  | { kind: 'same' | 'typed'; matches: MatterNearbyMatch[] }
+  | { kind: 'none' };
+
+export function nearbyVerdict(matches: readonly MatterNearbyMatch[]): NearbyVerdict {
+  const exact = matches.filter((m) => m.kind === 'exact');
+  if (exact.length === 1) return { kind: 'found', match: exact[0]! };
+  if (exact.length > 1) return { kind: 'same', matches: [...matches] };
+  return matches.length ? { kind: 'typed', matches: [...matches] } : { kind: 'none' };
+}
+
+/**
  * The devices heard, matched: an exact match first, then likely ones, then devices with no
  * saved code; nearest first within each.
  */

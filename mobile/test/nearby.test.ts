@@ -6,6 +6,7 @@ import {
   addSighting,
   advertisementIn,
   nearbyRows,
+  nearbyVerdict,
   nearness,
   pruneSightings,
   type Sighting,
@@ -100,6 +101,19 @@ describe('nearbyRows', () => {
       ['a', 'Plug 7'],
       ['b', null],
     ]);
+  });
+});
+
+describe('nearbyVerdict', () => {
+  it('says Found only when one saved code fits fully', () => {
+    const [one, two] = [plugDevice('Plug 1', PLUG_QR), plugDevice('Plug 2', PLUG_QR)];
+    const heard = [sighting('a', -50, 0)];
+    expect(nearbyVerdict(nearbyRows(heard, [one])[0]!.matches)).toMatchObject({ kind: 'found' });
+    // Two devices that advertise the same discriminator, vendor and product: both are listed.
+    const same = nearbyVerdict(nearbyRows(heard, [one, two])[0]!.matches);
+    expect(same.kind).toBe('same');
+    expect(same.kind === 'same' && same.matches.map((m) => m.device.id)).toEqual(['Plug 1', 'Plug 2']);
+    expect(nearbyVerdict([])).toEqual({ kind: 'none' });
   });
 });
 

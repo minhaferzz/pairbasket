@@ -1,9 +1,9 @@
 import { NOT_A_PAIRING_CODE, PROTOCOL_LABELS, PairingCodeError, type Protocol } from '@pairbasket/shared';
 import { scanFromURLAsync } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
-import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { Bluetooth, ChevronRight, ImageIcon, Keyboard } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -49,6 +49,8 @@ export default function ScanScreen() {
   const [sheetHeight, setSheetHeight] = useState(0);
   // An area deleted elsewhere since it was chosen counts as none.
   const area = snapshot.areas.find((a) => a.id === areaId) ?? null;
+  // A problem is about the code just tried: leaving Scan forgets it, so the frame isn't amber on return.
+  useFocusEffect(useCallback(() => () => setProblem(null), []));
   // Find this device helps only with saved Matter codes.
   const hasMatter = snapshot.devices.some((d) => d.codes.some((c) => c.protocol === 'matter'));
 
