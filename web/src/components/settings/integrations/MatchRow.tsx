@@ -9,13 +9,13 @@ export const MATCH_SIDES = { here: 'In PairBasket', there: 'In Home Assistant' }
 const sideLabelClass = 'text-[11px] font-semibold uppercase tracking-wide text-muted';
 /** The two sides with an arrow between: side by side when the list (a `@container`) is wide enough. */
 const sidesClass = 'grid gap-2 @lg:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)] @lg:items-center @lg:gap-4';
-/** A row: its checkbox, the two sides, and its button, which goes under the sides when narrow. */
+/** A row: its checkbox, the two sides, and its button, which goes on the first line when narrow. */
 const rowClass = (check: boolean) =>
   cx(
     'grid items-start @lg:items-center gap-x-3 gap-y-2 px-4',
     check
-      ? 'grid-cols-[auto_minmax(0,1fr)] @lg:grid-cols-[auto_minmax(0,1fr)_4.5rem]'
-      : 'grid-cols-[minmax(0,1fr)] @lg:grid-cols-[minmax(0,1fr)_4.5rem]'
+      ? 'grid-cols-[auto_minmax(0,1fr)] @lg:grid-cols-[auto_minmax(0,1fr)_3rem]'
+      : 'grid-cols-[minmax(0,1fr)] @lg:grid-cols-[minmax(0,1fr)_3rem]'
   );
 
 /** A side's name on each side while they're stacked; above the list once side by side. */
@@ -35,7 +35,7 @@ export interface MatchSelection {
  * The names of the two sides at the top of a list of MatchRows, and with `selection`, a checkbox
  * to select all its rows and how many are.
  */
-export function MatchHeader({ selection, end = false }: { selection?: MatchSelection; end?: boolean }) {
+export function MatchHeader({ selection }: { selection?: MatchSelection }) {
   return (
     <li className={cx(rowClass(Boolean(selection)), 'sticky top-0 z-10 py-2 bg-subtle', sideLabelClass)}>
       {selection && (
@@ -54,12 +54,12 @@ export function MatchHeader({ selection, end = false }: { selection?: MatchSelec
           )}
         </span>
         <span className="hidden @lg:block" />
-        <span className="hidden @lg:flex items-center justify-between gap-3">
-          <span>{MATCH_SIDES.there}</span>
-          <span className="font-normal normal-case tracking-normal">Click a match to change it</span>
-        </span>
+        <span className="hidden @lg:block">{MATCH_SIDES.there}</span>
       </div>
-      {end && <span className="hidden @lg:block" />}
+      {/* In the rows' last column, right-aligned, running left over the space above the cards. */}
+      <span className="hidden @lg:flex justify-end whitespace-nowrap font-normal normal-case tracking-normal">
+        Click a match to change it
+      </span>
     </li>
   );
 }
@@ -67,7 +67,7 @@ export function MatchHeader({ selection, end = false }: { selection?: MatchSelec
 /**
  * A device here and its Home Assistant device side by side (stacked when narrow), with an arrow
  * between: `here` describes the device, `there` is a MatchTarget. `check` goes before both,
- * `end` after them (a button), and `actions` under them. A row that's `dimmed` (not selected)
+ * `end` after them (a button; on the first line when stacked), and `actions` under them. A row that's `dimmed` (not selected)
  * is faded until it's pointed at.
  */
 export function MatchRow({
@@ -86,7 +86,7 @@ export function MatchRow({
   dimmed?: boolean;
 }) {
   return (
-    <li className={cx(rowClass(Boolean(check)), 'py-3')}>
+    <li className={cx(rowClass(Boolean(check)), 'relative py-3')}>
       {check}
       <div
         className={cx(
@@ -105,11 +105,9 @@ export function MatchRow({
       </div>
       {end && (
         <div
-          className={cx(
-            'flex justify-end',
-            Boolean(check) && 'col-start-2 @lg:col-start-auto',
-            dimmed && 'opacity-55'
-          )}>
+          // Stacked, it sits on the first line, across from the checkbox and the In PairBasket label;
+          // side by side, in the last column. It stays last for screen readers either way.
+          className={cx('absolute right-4 top-3 flex @lg:static @lg:justify-start', dimmed && 'opacity-55')}>
           {end}
         </div>
       )}

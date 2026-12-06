@@ -217,6 +217,18 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, refreshing, onRef
 
   const [tab, setTab] = useState<Tab>(() => (suggested.length ? 'suggested' : byHand.length ? 'pick' : 'linked'));
   const picked = toLink.filter((d) => ticked.has(d.id) && choices.get(d.id));
+  // The selected rows on tabs other than this one, which Link links too: "3 on Pick by hand".
+  const elsewhere = (
+    [
+      ['suggested', 'Suggested', suggested],
+      ['pick', 'Pick by hand', byHand],
+    ] as const
+  )
+    .filter(([value]) => value !== tab)
+    .map(([, name, rows]) => [name, rows.filter((d) => picked.includes(d)).length] as const)
+    .filter(([, count]) => count > 0)
+    .map(([name, count]) => `${count === picked.length ? 'all' : count} on ${name}`)
+    .join(', ');
 
   const choose = (deviceId: string, haDeviceId: string) => {
     setChoices((prev) => new Map(prev).set(deviceId, haDeviceId));
@@ -335,7 +347,6 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, refreshing, onRef
     const count = rows.filter(isSelected).length;
     return (
       <MatchHeader
-        end
         selection={{
           checked: count === 0 ? false : count === selectable.length ? true : 'mixed',
           count,
@@ -496,8 +507,8 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, refreshing, onRef
           <span className="ml-auto text-muted" aria-live="polite">
             {picked.length > 0 ? (
               <>
-                <span className="font-semibold text-control">{picked.length}</span> selected across Suggested and Pick
-                by hand · <TextButton onClick={() => setTicked(new Set())}>Clear</TextButton>
+                <span className="font-semibold text-control">{picked.length}</span> selected
+                {elsewhere && ` (${elsewhere})`} · <TextButton onClick={() => setTicked(new Set())}>Clear</TextButton>
               </>
             ) : (
               'Select matches to link them together, or link one with its Link.'

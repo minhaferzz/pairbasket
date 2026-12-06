@@ -845,6 +845,8 @@ describe('Settings · Mobile app', () => {
     expect(within(lampMatch).getByText('Office · Signify LLC020 · hue')).toBeTruthy();
     expect(within(lampMatch).getByText('In Home Assistant')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: 'Select Reading lamp' })).toHaveProperty('checked', true);
+    // The footer names the other tab when some selected rows are on it.
+    expect(screen.getByText(/selected \(1 on Suggested\)/)).toBeTruthy();
 
     // Home Assistant's devices with no device here: only ones that can have codes, unless All.
     await user.click(within(tabs).getByRole('tab', { name: /Not in PairBasket/ }));
