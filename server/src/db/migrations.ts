@@ -311,6 +311,22 @@ export const MIGRATIONS: Migration[] = [
     up: (sqlite) =>
       sqlite.exec(DEVICE_EXTERNAL_IDS_SQL + DEVICE_EXTERNAL_IDS_UNIQUE_SQL + DEVICE_EXTERNAL_IDS_SYNC_SQL),
   },
+  {
+    // Generic per-integration server cache (device registries, SmartStart lists, etc.) so web
+    // tabs and mobile clients read a fast local snapshot instead of hammering hubs live. Excluded
+    // from backups and exports.
+    version: 9,
+    name: 'integration_cache',
+    up: (sqlite) => {
+      sqlite.exec(`
+        CREATE TABLE IF NOT EXISTS integration_cache (
+          integration TEXT PRIMARY KEY,
+          payload_json TEXT NOT NULL,
+          fetched_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;

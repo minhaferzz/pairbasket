@@ -2,7 +2,9 @@ import {
   NO_CRITERIA,
   PROTOCOL_LABELS,
   UNASSIGNED,
+  UNLINKED,
   activeFilterCount,
+  externalSourceLabel,
   filterDevices,
   filterOptions,
   hasActiveFilters,
@@ -33,11 +35,13 @@ export function useDeviceFilters({
   areas,
   categories,
   tags,
+  connectedSources,
 }: {
   devices: Device[];
   areas: Area[];
   categories: Category[];
   tags: Tag[];
+  connectedSources?: readonly string[];
 }) {
   const [criteria, setCriteria] = useState<Criteria>(NO_CRITERIA);
   const [sortBy, setSortBy] = useState<SortBy>('updated');
@@ -50,8 +54,8 @@ export function useDeviceFilters({
   );
 
   const choices = useMemo(
-    () => filterOptions(devices, { areas, categories, tags }),
-    [devices, areas, categories, tags]
+    () => filterOptions(devices, { areas, categories, tags, connectedSources }),
+    [devices, areas, categories, tags, connectedSources]
   );
   const filtered = useMemo(
     () => sortDevices(filterDevices(devices, criteria, names), sortBy, names),
@@ -92,6 +96,7 @@ export function useDeviceFilters({
       ...criteria.categoryIds.map((id) => catMap.get(id)?.name ?? id),
       ...criteria.tagNames,
       ...criteria.protocols.map((p) => PROTOCOL_LABELS[p] ?? p),
+      ...criteria.sources.map((s) => (s === UNLINKED ? 'Unlinked' : externalSourceLabel(s))),
       ...(criteria.incompleteOnly ? ['Incomplete'] : []),
       ...(criteria.search.trim() ? [`“${criteria.search.trim()}”`] : []),
     ];

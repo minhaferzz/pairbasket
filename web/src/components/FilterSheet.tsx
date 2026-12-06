@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Modal, ModalHeader } from './Modal.js';
 import { Button, TextButton } from './Button.js';
 
-type Multi = 'areaIds' | 'categoryIds' | 'tagNames' | 'protocols';
+type Multi = 'areaIds' | 'categoryIds' | 'tagNames' | 'protocols' | 'sources';
 
 interface FilterSheetProps {
   criteria: Criteria;
@@ -98,6 +98,7 @@ export function FilterSheet({ criteria, choices, countFor, onApply, onClose }: F
         {choices.tags.length > 0 && group('Tags', 'tagNames', choices.tags)}
         {(choices.protocols.length > 1 || draft.protocols.length > 0) &&
           group('Protocols', 'protocols', choices.protocols)}
+        {(choices.sources.length > 0 || draft.sources.length > 0) && group('Linked', 'sources', choices.sources)}
       </div>
 
       <div className="flex gap-2 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-line">

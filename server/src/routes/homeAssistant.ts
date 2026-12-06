@@ -1,4 +1,4 @@
-import { createRoute } from '@hono/zod-openapi';
+import { createRoute, z } from '@hono/zod-openapi';
 import {
   HOME_ASSISTANT_SOURCE,
   HomeAssistantConnectionSchema,
@@ -7,10 +7,13 @@ import {
   HomeAssistantLinksRequestSchema,
   HomeAssistantLinksResultSchema,
   HomeAssistantStatusSchema,
+  HomeAssistantSummaryResponseSchema,
   HomeAssistantTestRequestSchema,
   HomeAssistantTestResultSchema,
   VaultError,
+  homeAssistantSummary,
   normalizeHomeAssistantUrl,
+  type HomeAssistantDevice,
   type HomeAssistantLinksResult,
 } from '@pairbasket/shared';
 import { errorResponse, jsonBody, jsonError, jsonResponse } from '../http/openapi.js';
@@ -24,6 +27,8 @@ const notSetUp = () =>
 const tokenRequired = () => jsonError('HA_TOKEN_REQUIRED', 'Paste a long-lived access token from Home Assistant.');
 const busy = () =>
   jsonError('HA_BUSY', 'PairBasket is already talking to Home Assistant a lot. Wait a minute, then try again.');
+
+class BusyError extends Error {}
 
 /**
  * The connection to Home Assistant (Settings › Integrations › Home Assistant), its device list,
@@ -44,6 +49,25 @@ export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
     const saved = settings.read();
     return saved.url === url ? saved.token : null;
   };
+
+  /**
+   * Home Assistant's devices from the server's saved copy, read again when it's old (or when
+   * `refresh`), one connection at a time however many ask.
+   */
+  const cachedDevices = (connection: NonNullable<ReturnType<typeof settings.connection>>, refresh: boolean) =>
+    ctx.integrationCache.getOrFetch(
+      'home-assistant',
+      async () => {
+        const release = limiter.acquire();
+        if (!release) throw new BusyError();
+        try {
+          return await readHomeAssistantDevices(connection, { webSocket });
+        } finally {
+          release();
+        }
+      },
+      { refresh }
+    );
 
   app.openapi(
     createRoute({
@@ -67,6 +91,7 @@ export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
       const token = tokenFor(url, body.token);
       if (!token) return c.json(tokenRequired(), 400);
       settings.save(url, token);
+      ctx.integrationCache.clear('home-assistant');
       return c.json(settings.status(), 200);
     }
   );
@@ -86,6 +111,7 @@ export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
     (c) => {
       if (fromPhoneKey(c)) return c.json(phoneForbidden(), 403);
       settings.clear();
+      ctx.integrationCache.clear('home-assistant');
       return c.json(settings.status(), 200);
     }
   );
@@ -161,7 +187,10 @@ export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
       tags: ['Integrations'],
       summary: 'List Home Assistant’s devices',
       description:
-        'Home Assistant’s device registry, read when called: each device’s id, name (the one given in Home Assistant first), area, manufacturer, model, serial number and integration. Service entries (such as add-ons and cloud services) and disabled devices are left out. A Z-Wave device on Z-Wave JS’s SmartStart list also has its DSK (`zwaveDsk`), read with the same token: Home Assistant lets only an administrator read that list. `smartStart` says whether it was read, and how many codes it had.',
+        'Home Assistant’s device registry, read from the server cache or live when refreshed (`?refresh=1`): each device’s id, name (the one given in Home Assistant first), area, manufacturer, model, serial number and integration. Service entries (such as add-ons and cloud services) and disabled devices are left out. A Z-Wave device on Z-Wave JS’s SmartStart list also has its DSK (`zwaveDsk`), read with the same token: Home Assistant lets only an administrator read that list. `smartStart` says whether it was read, and how many codes it had.',
+      request: {
+        query: z.object({ refresh: z.enum(['1', 'true']).optional() }),
+      },
       responses: {
         200: jsonResponse('Home Assistant’s devices', HomeAssistantDevicesResponseSchema),
         403: errorResponse('Called with a phone key'),
@@ -174,17 +203,56 @@ export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
       if (fromPhoneKey(c)) return c.json(phoneForbidden(), 403);
       const connection = settings.connection();
       if (!connection) return c.json(notSetUp(), 409);
-      const release = limiter.acquire();
-      if (!release) return c.json(busy(), 429);
+      const { refresh } = c.req.valid('query');
       try {
-        const { version, devices, smartStart } = await readHomeAssistantDevices(connection, { webSocket });
-        return c.json({ url: connection.url, version, devices, smartStart }, 200);
+        const { payload, fetchedAt } = await cachedDevices(connection, Boolean(refresh));
+        return c.json(
+          {
+            url: connection.url,
+            version: payload.version,
+            devices: payload.devices,
+            smartStart: payload.smartStart,
+            fetchedAt,
+          },
+          200
+        );
       } catch (err) {
+        if (err instanceof BusyError) return c.json(busy(), 429);
         if (err instanceof HomeAssistantError) return c.json(jsonError(err.code, err.message), 502);
         throw err;
-      } finally {
-        release();
       }
+    }
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: `${BASE}/summary`,
+      tags: ['Integrations'],
+      summary: 'How linking to Home Assistant stands, in numbers',
+      description:
+        'For the dashboard strip, on the web and on a phone (phone keys may read it: it holds no codes or names). How many devices there are and how many are linked, and from the server’s saved copy of Home Assistant’s devices, how many unlinked ones have a clear match (`suggested`), how many Z-Wave SmartStart codes no device is linked to (`zwaveCodes`), and how many links point at a device Home Assistant no longer has (`needsRepair`). Those three are null when Home Assistant’s devices couldn’t be read. Not connected: `connected` is false.',
+      responses: {
+        200: jsonResponse('Linking to Home Assistant, in numbers', HomeAssistantSummaryResponseSchema),
+      },
+    }),
+    async (c) => {
+      const devices = store.listDevices({});
+      const connection = settings.connection();
+      let haDevices: HomeAssistantDevice[] | null = null;
+      let fetchedAt: string | null = null;
+      if (connection) {
+        try {
+          const cached = await cachedDevices(connection, false);
+          haDevices = cached.payload.devices;
+          fetchedAt = cached.fetchedAt;
+        } catch (err) {
+          // Unreachable, busy or refusing: the local counts still stand.
+          if (!(err instanceof BusyError || err instanceof HomeAssistantError)) throw err;
+        }
+      }
+      const summary = homeAssistantSummary(devices, haDevices, store.listAreas(), new Set(settings.status().ignored));
+      return c.json({ connected: connection !== null, ...summary, fetchedAt }, 200);
     }
   );
 

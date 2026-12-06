@@ -6,13 +6,15 @@ import { NO_CRITERIA, type Criteria, type Option } from '@/lib/filters';
 import { type Colors, useStyles, useTheme } from '@/theme';
 import { Sheet } from './Sheet';
 
-type Multi = 'areaIds' | 'categoryIds' | 'tagNames' | 'protocols';
+type Multi = 'areaIds' | 'categoryIds' | 'tagNames' | 'protocols' | 'sources';
 
 export interface FilterChoices {
   areas: Option[];
   categories: Option[];
   tags: Option[];
   protocols: Option[];
+  /** The systems devices are linked to, and Unlinked: none when no device is linked. */
+  sources: Option[];
   incomplete: number;
   retired: number;
 }
@@ -127,6 +129,7 @@ export function FilterSheet({
         {choices.protocols.length > 1 || draft.protocols.length
           ? group('Protocols', 'protocols', choices.protocols)
           : null}
+        {choices.sources.length || draft.sources.length ? group('Linked', 'sources', choices.sources) : null}
       </ScrollView>
       <View style={styles.footer}>
         <Pressable

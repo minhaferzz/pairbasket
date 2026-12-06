@@ -1,4 +1,11 @@
-import { ApiClientError, NO_CRITERIA, deviceTitle, plural, type Device } from '@pairbasket/shared';
+import {
+  ApiClientError,
+  HOME_ASSISTANT_SOURCE,
+  NO_CRITERIA,
+  deviceTitle,
+  plural,
+  type Device,
+} from '@pairbasket/shared';
 import { AlertCircle } from 'lucide-react';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -12,6 +19,7 @@ import { EditDeviceModal } from './components/EditDeviceModal.js';
 import { FilterBar } from './components/FilterBar.js';
 import { FilterSheet } from './components/FilterSheet.js';
 import { FlipThrough } from './components/FlipThrough.js';
+import { IntegrationsStrip } from './components/IntegrationsStrip.js';
 import { MergeModal } from './components/MergeModal.js';
 import { Notice } from './components/Notice.js';
 import { PrintSheet } from './components/PrintSheet.js';
@@ -26,7 +34,16 @@ import { useSelection } from './hooks/useSelection.js';
 import { useTheme } from './hooks/useTheme.js';
 import { setUnauthorizedHandler } from './lib/api.js';
 import { useBulkDeleteDevices, useDeleteDevice, useRestoreDevices } from './lib/mutations.js';
-import { NONE, createQueryClient, useAreas, useCategories, useDevices, useMeta, useTags } from './lib/queries.js';
+import {
+  NONE,
+  createQueryClient,
+  useAreas,
+  useCategories,
+  useDevices,
+  useMeta,
+  useServerSettings,
+  useTags,
+} from './lib/queries.js';
 import {
   canSwitchToHttps,
   clearScanParam,
@@ -71,6 +88,9 @@ function AppContent() {
   const areasQuery = useAreas(live);
   const categoriesQuery = useCategories(live);
   const tagsQuery = useTags(live);
+  const settings = useServerSettings({
+    enabled: !signedOut && !(metaQuery.error instanceof ApiClientError && metaQuery.error.status === 401),
+  }).data;
   const meta = metaQuery.data ?? null;
   const devices = devicesQuery.data ?? NONE;
   const areas = areasQuery.data ?? NONE;
@@ -161,7 +181,9 @@ function AppContent() {
     setShowAddModal(true);
   };
 
-  const filters = useDeviceFilters({ devices, areas, categories, tags });
+  const haConnected = Boolean(settings?.homeAssistant?.url && settings?.homeAssistant?.hasToken);
+  const connectedSources = useMemo(() => (haConnected ? [HOME_ASSISTANT_SOURCE] : NONE), [haConnected]);
+  const filters = useDeviceFilters({ devices, areas, categories, tags, connectedSources });
   const { criteria, filtered: filteredDevices, areaMap, catMap } = filters;
 
   // Cards in the order they're on screen, for Shift-click ranges: grouped by area when
@@ -407,6 +429,14 @@ function AppContent() {
               placeholder="Search devices, areas, codes..."
             />
           </div>
+
+          {!filters.active && !criteria.search.trim() && !selection.selecting && (
+            <IntegrationsStrip
+              devices={devices}
+              areas={areas}
+              onOpen={(key, subpage) => navigateSettings({ section: 'integrations', page: key, subpage })}
+            />
+          )}
 
           <DeviceGrid
             loading={loading}

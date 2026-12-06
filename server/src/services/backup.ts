@@ -45,6 +45,10 @@ export function withoutSecretsForBackup(dbFile: string): void {
     // A vault from before settings existed (a pre-migration snapshot of a very old one) has none.
     const hasSettings = copy.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'settings'").get();
     if (hasSettings) copy.prepare("DELETE FROM settings WHERE key = 'ha_token'").run();
+    const hasIntegrationCache = copy
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'integration_cache'")
+      .get();
+    if (hasIntegrationCache) copy.exec('DELETE FROM integration_cache');
     copy.exec('VACUUM');
   } finally {
     copy.close();

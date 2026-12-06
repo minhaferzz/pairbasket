@@ -302,8 +302,11 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(connection),
     }),
-  listHomeAssistantDevices: (signal?: AbortSignal) =>
-    request<HomeAssistantDevicesResponse>('/api/v1/integrations/home-assistant/devices', { signal }),
+  listHomeAssistantDevices: (signal?: AbortSignal, opts?: { refresh?: boolean }) =>
+    request<HomeAssistantDevicesResponse>(
+      `/api/v1/integrations/home-assistant/devices${opts?.refresh ? '?refresh=1' : ''}`,
+      { signal }
+    ),
   /** Sets Home Assistant devices aside on the matching screen, or takes them back. */
   ignoreHomeAssistantDevices: (change: HomeAssistantIgnoredRequest) =>
     request<HomeAssistantStatus>('/api/v1/integrations/home-assistant/ignored', {

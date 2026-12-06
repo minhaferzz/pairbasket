@@ -38,6 +38,7 @@ import {
   useHomeAssistantDevices,
   useHomeAssistantIgnored,
   useMeta,
+  useRefreshHomeAssistantDevices,
 } from '../../../lib/queries.js';
 import { api } from '../../../lib/api.js';
 import { cx } from '../../../lib/cx.js';
@@ -264,15 +265,32 @@ export function HomeAssistantMatch({ banner, onDone }: { banner: Banner; onDone:
   const devices = useDeviceList();
   const areas = useAreaList();
   const query = useHomeAssistantDevices();
+  const refreshHa = useRefreshHomeAssistantDevices();
+  const autoRefreshed = useRef(false);
 
+  // Pull live data once when opening Match & sync if the server's cached snapshot is > 1 min old.
+  useEffect(() => {
+    if (autoRefreshed.current || !query.data?.fetchedAt) return;
+    autoRefreshed.current = true;
+    const ageMs = Date.now() - Date.parse(query.data.fetchedAt);
+    if (Number.isFinite(ageMs) && ageMs > 60_000) {
+      void refreshHa.mutateAsync().catch(() => undefined);
+    }
+  }, [query.data?.fetchedAt, refreshHa]);
+
+  const busy = query.isFetching || refreshHa.isPending;
   const refresh = (
     <TextButton
       tone="muted"
       title="Read Home Assistant’s devices again"
-      disabled={query.isFetching}
-      onClick={() => void query.refetch()}>
-      <RefreshCw aria-hidden="true" className={cx('size-3.5', query.isFetching && 'animate-spin')} />
-      {query.isFetching ? 'Refreshing…' : 'Refresh'}
+      disabled={busy}
+      onClick={() =>
+        void banner.runAction('Home Assistant’s devices couldn’t be read', async () => {
+          await refreshHa.mutateAsync();
+        })
+      }>
+      <RefreshCw aria-hidden="true" className={cx('size-3.5', busy && 'animate-spin')} />
+      {busy ? 'Refreshing…' : 'Refresh'}
     </TextButton>
   );
 

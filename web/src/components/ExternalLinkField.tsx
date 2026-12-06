@@ -94,7 +94,10 @@ function HomeAssistantLinkRow({
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pasteMode, setPasteMode] = useState(false);
-  const query = useHomeAssistantDevices({ enabled: connected && pickerOpen });
+  const parsed = draft.kind === 'link' && draft.text.trim() ? parseHomeAssistantDeviceId(draft.text.trim()) : null;
+  const activeHaId = draft.kind === 'link' ? parsed : draft.kind === 'keep' ? haId : null;
+  const query = useHomeAssistantDevices({ enabled: connected && (pickerOpen || Boolean(activeHaId)) });
+  const haDevice = activeHaId ? (cachedHa ?? query.data)?.devices.find((d) => d.id === activeHaId) : undefined;
 
   const areaName = (device.areaId && areas.find((a) => a.id === device.areaId)?.name) || null;
   const taken = useMemo(
@@ -123,10 +126,6 @@ function HomeAssistantLinkRow({
       onChange({ kind: 'link', text: '' });
     }
   };
-
-  const parsed = draft.kind === 'link' && draft.text.trim() ? parseHomeAssistantDeviceId(draft.text.trim()) : null;
-  const activeHaId = draft.kind === 'link' ? parsed : draft.kind === 'keep' ? haId : null;
-  const haDevice = activeHaId ? (cachedHa ?? query.data)?.devices.find((d) => d.id === activeHaId) : undefined;
 
   const pickerDialog = connected && pickerOpen && (
     <FindPicker

@@ -9,6 +9,10 @@ import {
   VaultStore,
   betterSqliteDb,
   externalLinkChange,
+  externalSourceShortLabel,
+  homeAssistantDashboardCard,
+  homeAssistantDevicePage,
+  shortExternalId,
   parseHomeAssistantDeviceId,
   uuidv7,
 } from '../src/index.js';
@@ -25,6 +29,34 @@ function makeStore() {
     now: () => new Date((clock += 1000)).toISOString(),
   });
 }
+
+describe('externalSourceShortLabel', () => {
+  it('uses a common short name where there is one, else the whole name', () => {
+    expect(externalSourceShortLabel(HOME_ASSISTANT_SOURCE)).toBe('HA');
+    expect(externalSourceShortLabel('hubitat')).toBe('hubitat');
+    expect(externalSourceShortLabel('')).toBe('an import');
+  });
+});
+
+describe('Home Assistant links for web and phone', () => {
+  it('opens a device’s page there', () => {
+    expect(homeAssistantDevicePage('http://ha.local:8123', HA_ID)).toBe(
+      `http://ha.local:8123/config/devices/device/${HA_ID}`
+    );
+  });
+
+  it('makes a dashboard card titled with the device, brackets taken out', () => {
+    expect(homeAssistantDashboardCard('http://pb.local', HA_ID, 'Lamp [desk]')).toBe(
+      `type: markdown\ncontent: >-\n  [Lamp desk](http://pb.local/#device/homeassistant/${HA_ID})`
+    );
+    expect(homeAssistantDashboardCard('http://pb.local', HA_ID)).toContain('[Pairing codes]');
+  });
+
+  it('cuts a long id in the middle, keeping a short one whole', () => {
+    expect(shortExternalId(HA_ID)).toBe(`${HA_ID.slice(0, 8)}…${HA_ID.slice(-8)}`);
+    expect(shortExternalId('desk-lamp')).toBe('desk-lamp');
+  });
+});
 
 describe('parseHomeAssistantDeviceId', () => {
   it('reads an id, or the address of the device’s page', () => {
