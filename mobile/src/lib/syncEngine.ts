@@ -75,6 +75,9 @@ export function deviceFields(d: Device, keys: readonly (keyof DeviceFields)[]): 
       out.codes = d.codes.map((c) => ({ protocol: c.protocol, qrPayload: c.qrPayload, manualCode: c.manualCode }));
     } else if (key === 'tagIds') {
       out.tagIds = d.tags.map((t) => t.id);
+    } else if (key === 'external') {
+      // Every id it has, to set on the server; an edit sends its own changes instead.
+      out.external = d.external.map((e) => ({ source: e.source, id: e.id }));
     } else {
       Object.assign(out, { [key]: d[key] });
     }
@@ -96,6 +99,7 @@ export const ALL_DEVICE_FIELDS = [
   'isFavorite',
   'notes',
   'purchaseDate',
+  'external',
 ] as const satisfies readonly (keyof DeviceFields)[];
 
 export class SyncEngine {
@@ -148,6 +152,16 @@ export class SyncEngine {
     this.setState('vault_id', id || null);
   }
 
+  /** What the server can do (its meta's `features`), as of the last sync; null until known. */
+  get serverFeatures(): string[] | null {
+    const value = this.getState('server_features');
+    return value === null ? null : (JSON.parse(value) as string[]);
+  }
+
+  set serverFeatures(features: readonly string[] | null) {
+    this.setState('server_features', features ? JSON.stringify(features) : null);
+  }
+
   /** Starts recording changes (a server was connected). */
   start(): void {
     this.setState('recording', '1');
@@ -160,6 +174,7 @@ export class SyncEngine {
       this.setState('cursor', null);
       this.setState('recording', null);
       this.setState('vault_id', null);
+      this.setState('server_features', null);
     });
   }
 
@@ -480,8 +495,8 @@ export class SyncEngine {
       `INSERT INTO devices (
          id, name, vendor_id, product_id, category_id, area_id, location_detail, manufacturer, model,
          serial_number, status, is_favorite, notes, sticker_image_path, device_image_path, purchase_date,
-         created_at, updated_at, deleted_at, external_source, external_id
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         created_at, updated_at, deleted_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          name = excluded.name, vendor_id = excluded.vendor_id, product_id = excluded.product_id,
          category_id = excluded.category_id, area_id = excluded.area_id, location_detail = excluded.location_detail,
@@ -489,8 +504,7 @@ export class SyncEngine {
          status = excluded.status, is_favorite = excluded.is_favorite, notes = excluded.notes,
          sticker_image_path = excluded.sticker_image_path, device_image_path = excluded.device_image_path,
          purchase_date = excluded.purchase_date, created_at = excluded.created_at, updated_at = excluded.updated_at,
-         deleted_at = excluded.deleted_at, external_source = excluded.external_source,
-         external_id = excluded.external_id`,
+         deleted_at = excluded.deleted_at`,
       d.id,
       d.name,
       d.vendorId,
@@ -509,10 +523,21 @@ export class SyncEngine {
       d.purchaseDate,
       d.createdAt,
       d.updatedAt,
-      d.deletedAt,
-      d.externalSource,
-      d.externalId
+      d.deletedAt
     );
+    // Its ids in other systems: the server's list, as it is. A server from before external ids
+    // sends none and doesn't keep the phone's: those stay.
+    if (d.external) {
+      this.db.run('DELETE FROM device_external_ids WHERE device_id = ?', d.id);
+      for (const e of d.external) {
+        this.db.run(
+          'INSERT OR REPLACE INTO device_external_ids (device_id, source, external_id) VALUES (?, ?, ?)',
+          d.id,
+          e.source,
+          e.id
+        );
+      }
+    }
     // Codes the phone already has keep their rows (and ids): a screen open on this device,
     // such as Edit, still names them. Others are added, and ones the server dropped go.
     const key = (c: { protocol: string; qrPayload: string | null; manualCode: string }) =>

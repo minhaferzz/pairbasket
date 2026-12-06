@@ -864,8 +864,8 @@ describe('Settings · Mobile app', () => {
     expect(within(missing).queryByText('Hue go')).toBeNull();
 
     vi.mocked(api.listDevices).mockResolvedValue([
-      { ...lock, externalSource: 'homeassistant', externalId: ids.lock },
-      { ...lamp, externalSource: 'homeassistant', externalId: ids.lamp },
+      { ...lock, external: [{ source: 'homeassistant', id: ids.lock }] },
+      { ...lamp, external: [{ source: 'homeassistant', id: ids.lamp }] },
     ]);
     await user.click(screen.getByRole('button', { name: 'Link 2 devices' }));
     expect(api.linkHomeAssistantDevices).toHaveBeenCalledWith([
@@ -921,7 +921,7 @@ describe('Settings · Mobile app', () => {
     expect(selectAll()).toHaveProperty('indeterminate', true);
     expect(screen.getByText('(1 selected)')).toBeTruthy();
     vi.mocked(api.listDevices).mockResolvedValue([
-      { ...kettle, externalSource: 'homeassistant', externalId: plugId },
+      { ...kettle, external: [{ source: 'homeassistant', id: plugId }] },
       lamp,
     ]);
     await user.click(screen.getByRole('button', { name: 'Link Kettle plug now' }));
@@ -1064,8 +1064,7 @@ describe('Settings · Mobile app', () => {
     const old = makeDevice({
       id: 'old',
       name: 'Old lamp',
-      externalSource: 'homeassistant',
-      externalId: 'f'.repeat(32),
+      external: [{ source: 'homeassistant', id: 'f'.repeat(32) }],
     });
     const kettle = makeDevice({ id: 'kettle', name: 'Kettle', codes: [matterCode('3497-011-2332')] });
     const { user } = renderSettings([old, kettle]);

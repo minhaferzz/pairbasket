@@ -143,7 +143,11 @@ export class LocalVault {
   updateDevice(id: string, input: UpdateDeviceInput) {
     return this.change(() => {
       const device = this.store.updateDevice(id, input);
-      return { value: device, ops: [this.deviceOp(device, touched(input))] };
+      const fields = deviceFields(device, touched(input));
+      // External ids go as the changes made, so an id the server has that the phone hasn't
+      // heard of yet isn't forgotten.
+      if (input.external) fields.external = input.external;
+      return { value: device, ops: [{ kind: 'device', op: 'upsert', id: device.id, fields }] };
     });
   }
 
@@ -152,6 +156,23 @@ export class LocalVault {
       const device = this.store.addCode(id, input);
       return { value: device, ops: [this.deviceOp(device, ['codes'])] };
     });
+  }
+
+  /**
+   * Records every device's ids in other systems to send again: for a server just updated to
+   * keep them, which ignored the ones sent before. Returns how many devices.
+   */
+  resendExternalIds(): number {
+    const devices = [...this.store.listDevices(), ...this.store.listTrash()].filter((d) => d.external.length);
+    this.sync.record(
+      devices.map((d) => ({
+        kind: 'device',
+        op: 'upsert',
+        id: d.id,
+        fields: { external: d.external.map((e) => ({ source: e.source, id: e.id })) },
+      }))
+    );
+    return devices.length;
   }
 
   deleteDevices(ids: string[]) {

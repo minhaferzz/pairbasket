@@ -1,3 +1,5 @@
+import type { ExternalChange } from './schemas.js';
+
 /**
  * Linking a device to its Home Assistant device. The link is the device's external id: this
  * source, and Home Assistant's device id, which stays the same when the device or its entities
@@ -29,16 +31,27 @@ export type ExternalLinkDraft =
 export const KEEP_LINK: ExternalLinkDraft = { kind: 'keep' };
 
 /**
- * The change to send for a draft: `{}` to keep the link, `{ external: null }` to forget it, or the
- * Home Assistant link. Throws when what's typed isn't a Home Assistant device; an empty field
- * keeps the link.
+ * The changes to send when the form is saved: the Home Assistant link's draft, and the other
+ * systems whose ids are to be forgotten. `{}` when nothing changes. Ids from systems not named
+ * stay. Throws when what's typed isn't a Home Assistant device; an empty field keeps the link.
  */
-export function externalLinkChange(draft: ExternalLinkDraft): {
-  external?: { source: string; id: string } | null;
-} {
-  if (draft.kind === 'forget') return { external: null };
-  if (draft.kind === 'keep' || !draft.text.trim()) return {};
-  const id = parseHomeAssistantDeviceId(draft.text);
-  if (!id) throw new Error('That isn’t a Home Assistant device’s address or id.');
-  return { external: { source: HOME_ASSISTANT_SOURCE, id } };
+export function externalLinkChange(
+  draft: ExternalLinkDraft,
+  forgetSources: readonly string[] = []
+): { external?: ExternalChange[] } {
+  const changes: ExternalChange[] = forgetSources
+    .filter((source) => source !== HOME_ASSISTANT_SOURCE)
+    .map((source) => ({ source, id: null }));
+  if (draft.kind === 'forget') changes.push({ source: HOME_ASSISTANT_SOURCE, id: null });
+  if (draft.kind === 'link' && draft.text.trim()) {
+    const id = parseHomeAssistantDeviceId(draft.text);
+    if (!id) throw new Error('That isn’t a Home Assistant device’s address or id.');
+    changes.push({ source: HOME_ASSISTANT_SOURCE, id });
+  }
+  return changes.length ? { external: changes } : {};
+}
+
+/** A system's name as people read it: Home Assistant, the source as given, or "an import" for none. */
+export function externalSourceLabel(source: string): string {
+  return source === HOME_ASSISTANT_SOURCE ? 'Home Assistant' : source || 'an import';
 }

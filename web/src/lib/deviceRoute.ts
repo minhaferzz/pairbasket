@@ -1,4 +1,4 @@
-import { HOME_ASSISTANT_SOURCE, type Device } from '@pairbasket/shared';
+import { HOME_ASSISTANT_SOURCE, externalIdFor, type Device } from '@pairbasket/shared';
 import { useEffect, useState } from 'react';
 
 /**
@@ -33,7 +33,7 @@ export function deviceHash(link: DeviceLink): string {
 export function findLinkedDevice(devices: readonly Device[], link: DeviceLink): Device | undefined {
   return 'id' in link
     ? devices.find((d) => d.id === link.id)
-    : devices.find((d) => d.externalSource === link.source && d.externalId === link.externalId);
+    : devices.find((d) => externalIdFor(d, link.source) === link.externalId);
 }
 
 /** Said when a link's device isn't in PairBasket, or is in Trash. */

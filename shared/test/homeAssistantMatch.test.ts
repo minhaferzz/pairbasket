@@ -32,8 +32,7 @@ function pb(id: string, fields: Partial<MatchableDevice> = {}): MatchableDevice 
     model: null,
     serialNumber: null,
     areaId: null,
-    externalSource: null,
-    externalId: null,
+    external: [],
     ...fields,
   };
 }
@@ -145,18 +144,18 @@ describe('suggestHomeAssistantLinks', () => {
     expect(tie.size).toBe(0);
   });
 
-  it('skips devices already linked, Home Assistant devices taken, and ids from another source', () => {
+  it('skips devices already linked and Home Assistant devices taken, but not ids from another source', () => {
     const devices = [
-      pb('linked', { name: 'Lamp', areaId: 'kitchen', externalSource: 'homeassistant', externalId: hex(1) }),
+      pb('linked', { name: 'Lamp', areaId: 'kitchen', external: [{ source: 'homeassistant', id: hex(1) }] }),
       pb('wants-taken', { name: 'Lamp', areaId: 'kitchen' }),
-      pb('scripted', { name: 'Fan', areaId: 'hall', externalSource: 'my-script', externalId: 'fan-1' }),
+      pb('scripted', { name: 'Fan', areaId: 'hall', external: [{ source: 'my-script', id: 'fan-1' }] }),
     ];
     const suggestions = suggestHomeAssistantLinks(
       devices,
       [ha(1, { name: 'Lamp', area: 'Kitchen' }), ha(2, { name: 'Fan', area: 'Hall' })],
       areas
     );
-    expect(suggestions.size).toBe(0);
+    expect([...suggestions.keys()]).toEqual(['scripted']);
   });
 });
 

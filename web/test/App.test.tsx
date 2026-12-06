@@ -572,8 +572,7 @@ describe('App · a link to one device', () => {
   const linked = makeDevice({
     id: 'linked',
     name: 'Pantry Light',
-    externalSource: 'homeassistant',
-    externalId: HA_ID,
+    external: [{ source: 'homeassistant', id: HA_ID }],
   });
 
   beforeEach(() => {

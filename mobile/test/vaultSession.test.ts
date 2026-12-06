@@ -184,6 +184,28 @@ describe('syncing', () => {
     return { phone, app };
   }
 
+  it('keeps links on the phone while the server is too old, and sends them once it’s updated', async () => {
+    server.setOld(true);
+    const { phone, app } = await connected();
+    expect(app.sync.status.serverFeatures).toEqual([]);
+    const device = await app.actions.saveNewDevice({ name: 'Lamp', codes: [{ payload: CHIP_QR }] });
+    const link = { source: 'homeassistant', id: 'a'.repeat(32) };
+    await app.actions.updateDevice(device.id, { external: [link] });
+    await app.actions.sync();
+    // The server ignored it, and its answers don't take it off the phone.
+    server.store.updateDevice(device.id, { notes: 'Edited on the web' });
+    await app.actions.sync();
+    expect(phone.store.getDevice(device.id)).toMatchObject({ notes: 'Edited on the web', external: [link] });
+    expect(server.store.getDevice(device.id)!.external).toEqual([]);
+
+    // The server is updated: the next sync sends what the phone kept.
+    server.setOld(false);
+    await app.actions.sync();
+    expect(app.sync.status.serverFeatures).toContain('externalIds');
+    expect(server.store.getDevice(device.id)!.external).toEqual([link]);
+    expect(phone.store.getDevice(device.id)!.external).toEqual([link]);
+  });
+
   it('offline: says so, keeps the changes, and catches up when the server is back', async () => {
     const { phone, app } = await connected();
     server.setDown(true);

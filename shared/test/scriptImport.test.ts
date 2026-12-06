@@ -87,7 +87,7 @@ describe('Importing from a script', () => {
       run([{ id: 'pantry-light', codes: [code(MATTER_A)] }], { source: 'my-sheet' });
       const [device] = store.listDevices();
       expect(device!.id).not.toBe('pantry-light');
-      expect(device).toMatchObject({ externalSource: 'my-sheet', externalId: 'pantry-light' });
+      expect(device!.external).toEqual([{ source: 'my-sheet', id: 'pantry-light' }]);
     });
 
     it('never match one of your own devices, even when the id is the same', () => {
@@ -124,7 +124,7 @@ describe('Importing from a script', () => {
       expect(
         store
           .listDevices()
-          .map((d) => d.externalSource)
+          .map((d) => d.external[0]!.source)
           .sort()
       ).toEqual(['homeassistant', 'my-sheet']);
 
@@ -140,13 +140,13 @@ describe('Importing from a script', () => {
         strategy: 'overwrite',
       });
       expect(again).toMatchObject({ source: 'homeassistant', entries: [{ outcome: 'updated' }] });
-      expect(store.listDevices()[0]).toMatchObject({ externalSource: 'homeassistant', externalId: 'kitchen-1' });
+      expect(store.listDevices()[0]!.external).toEqual([{ source: 'homeassistant', id: 'kitchen-1' }]);
     });
 
     it('find the device after its code changes, and claim a device first matched by code', () => {
       const saved = store.createDevice({ name: 'Plug', codes: [{ payload: MATTER_A }] });
       expect(outcomes(run([{ id: 'plug', codes: [code(MATTER_A)] }]))).toEqual(['saved']);
-      expect(store.getDevice(saved.id)!.externalId).toBe('plug');
+      expect(store.getDevice(saved.id)!.external).toEqual([{ source: '', id: 'plug' }]);
 
       // The sticker was misread: the script now sends the right code alongside.
       const fixed = run([{ id: 'plug', codes: [code(MATTER_A), code(MATTER_B)] }], { strategy: 'overwrite' });
@@ -166,6 +166,35 @@ describe('Importing from a script', () => {
       run([{ id: 'one', codes: [code(MATTER_A)] }]);
       const result = run([{ id: 'two', codes: [code(MATTER_A)] }]);
       expect(result.entries[0]).toMatchObject({ outcome: 'check', reason: expect.stringContaining('one') });
+    });
+
+    it('from a second system join the device’s id from the first, and find it from then on', () => {
+      run([{ id: 'light.pantry', codes: [code(MATTER_A)] }], { source: 'homeassistant' });
+      const [device] = store.listDevices();
+      // Matched by code: the device has no id from hubitat yet, so it takes this one.
+      expect(outcomes(run([{ id: '42', codes: [code(MATTER_A)] }], { source: 'hubitat' }))).toEqual(['saved']);
+      expect(store.getDevice(device!.id)!.external).toEqual([
+        { source: 'homeassistant', id: 'light.pantry' },
+        { source: 'hubitat', id: '42' },
+      ]);
+      // Each system's id finds it, even after its code changes.
+      const fixed = run([{ id: '42', codes: [code(MATTER_A), code(MATTER_B)] }], {
+        source: 'hubitat',
+        strategy: 'overwrite',
+      });
+      expect(fixed.entries[0]).toMatchObject({ outcome: 'updated', deviceId: device!.id });
+      expect(outcomes(run([{ id: 'light.pantry', codes: [code(MATTER_B)] }], { source: 'homeassistant' }))).toEqual([
+        'saved',
+      ]);
+      expect(store.listDevices()).toHaveLength(1);
+    });
+
+    it('join a device in Trash too, which keeps its ids', () => {
+      run([{ id: 'light.pantry', codes: [code(MATTER_A)] }], { source: 'homeassistant' });
+      const [device] = store.listDevices();
+      store.softDelete([device!.id]);
+      expect(outcomes(run([{ id: '42', codes: [code(MATTER_A)] }], { source: 'hubitat' }))).toEqual(['inTrash']);
+      expect(store.getDevice(device!.id, { includeDeleted: true })!.external).toHaveLength(2);
     });
   });
 
@@ -238,7 +267,7 @@ describe('Importing from a script', () => {
 
     expect(outcomes(run([item], { source: 'my-sheet' }))).toEqual(['inTrash']);
     const trashed = store.getDevice(saved.id, { includeDeleted: true })!;
-    expect(trashed).toMatchObject({ name: 'Old', externalId: 'lamp' });
+    expect(trashed).toMatchObject({ name: 'Old', external: [{ source: 'my-sheet', id: 'lamp' }] });
     expect(trashed.deletedAt).not.toBeNull();
 
     // Brought back on overwrite, with the new code added.
@@ -267,29 +296,53 @@ describe('External ids elsewhere', () => {
     const replaced = [{ id: 'hall-light', codes: [code(MATTER_B)] }];
     expect(outcomes(run(replaced, { source: 'my-sheet' }))).toEqual(['check']);
 
-    store.updateDevice(old.id, { external: null });
-    expect(store.getDevice(old.id)).toMatchObject({ externalSource: null, externalId: null });
+    store.updateDevice(old.id, { external: [{ source: 'my-sheet', id: null }] });
+    expect(store.getDevice(old.id)!.external).toEqual([]);
     expect(outcomes(run(replaced, { source: 'my-sheet' }))).toEqual(['new']);
   });
 
-  it('travel in a backup and come back on restore', () => {
+  it('travel in a backup, every system’s, and come back on restore', () => {
     run([{ id: 'pantry-light', codes: [code(MATTER_A)] }], { source: 'my-sheet' });
+    run([{ id: '42', codes: [code(MATTER_A)] }], { source: 'hubitat' });
+    const both = [
+      { source: 'hubitat', id: '42' },
+      { source: 'my-sheet', id: 'pantry-light' },
+    ];
     const bundle = store.exportBundle('test');
-    expect(bundle.devices[0]).toMatchObject({ externalSource: 'my-sheet', externalId: 'pantry-light' });
+    expect(bundle.devices[0]!.external).toEqual(both);
 
+    // Through JSON, as a backup file.
     const restored = makeStore();
-    restored.importBundle(bundle, { dryRun: false, strategy: 'skip' });
-    expect(restored.listDevices()[0]).toMatchObject({ externalSource: 'my-sheet', externalId: 'pantry-light' });
+    restored.importBundle(JSON.parse(JSON.stringify(bundle)), { dryRun: false, strategy: 'skip' });
+    expect(restored.listDevices()[0]!.external).toEqual(both);
+
+    // Restoring onto a device that has an id from one of them keeps its own, and adds the other.
+    const other = makeStore();
+    const mine = other.createDevice({ codes: [{ payload: MATTER_A }] });
+    other.updateDevice(mine.id, { external: [{ source: 'hubitat', id: '7' }] });
+    other.importBundle(bundle, { dryRun: false, strategy: 'overwrite' });
+    expect(other.getDevice(mine.id)!.external).toEqual([
+      { source: 'hubitat', id: '7' },
+      { source: 'my-sheet', id: 'pantry-light' },
+    ]);
   });
 
-  it('move to the kept device when devices are merged', () => {
+  it('all move to the kept device when devices are merged, the kept device’s own winning', () => {
     run([{ id: 'plug', codes: [code(MATTER_A)] }]);
+    run([{ id: 'plug-ha', codes: [code(MATTER_A)] }], { source: 'homeassistant' });
     const scripted = store.listDevices()[0]!;
     const kept = store.createDevice({ name: 'Kept', codes: [{ payload: MATTER_B }] });
+    store.updateDevice(kept.id, { external: [{ source: 'homeassistant', id: 'kept-ha' }] });
     store.mergeDevices(kept.id, [scripted.id]);
-    expect(store.getDevice(kept.id)!.externalId).toBe('plug');
-    expect(store.getDevice(scripted.id, { includeDeleted: true })!.externalId).toBeNull();
-    expect(outcomes(run([{ id: 'plug', codes: [code(MATTER_A)] }]))).toEqual(['saved']);
+    expect(store.getDevice(kept.id)!.external).toEqual([
+      { source: '', id: 'plug' },
+      { source: 'homeassistant', id: 'kept-ha' },
+    ]);
+    expect(store.getDevice(scripted.id, { includeDeleted: true })!.external).toEqual([]);
+    expect(run([{ id: 'plug', codes: [code(MATTER_A)] }]).entries[0]).toMatchObject({
+      outcome: 'saved',
+      deviceId: kept.id,
+    });
   });
 
   it('a backup whose device id matches one of yours, with none of its codes, no longer replaces it', () => {

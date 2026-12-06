@@ -1,4 +1,4 @@
-import { HOME_ASSISTANT_SOURCE, plural } from '@pairbasket/shared';
+import { HOME_ASSISTANT_SOURCE, externalIdFor, plural } from '@pairbasket/shared';
 import { useState } from 'react';
 import { CodeBlock } from '../../CodeBlock.js';
 import { useDeviceList, useServerSettings } from '../../../lib/queries.js';
@@ -21,7 +21,7 @@ content: >-
 export function HomeAssistantPage({ banner }: { banner: Banner }) {
   const { data: settings = null } = useServerSettings();
   const sites = settings?.frameAncestors ?? [];
-  const linked = useDeviceList().filter((d) => d.externalSource === HOME_ASSISTANT_SOURCE).length;
+  const linked = useDeviceList().filter((d) => externalIdFor(d, HOME_ASSISTANT_SOURCE) !== null).length;
   const connection = settings?.homeAssistant ?? { url: null, hasToken: false, ignored: [] };
   const [matching, setMatching] = useState(false);
 

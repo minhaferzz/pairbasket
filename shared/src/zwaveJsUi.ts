@@ -147,8 +147,7 @@ export function zwaveJsUiBundle(
       tags: [],
       createdAt: options.now,
       updatedAt: options.now,
-      externalSource: null,
-      externalId: null,
+      external: [],
     })),
   };
 }

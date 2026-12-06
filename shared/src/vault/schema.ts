@@ -88,26 +88,55 @@ export const VAULT_SCHEMA_SQL = `
 `;
 
 /**
- * A device's id in another system: the \`id\` a script sends to \`POST /api/v1/import/devices\`,
- * kept apart from PairBasket's own id, and the system it came from (\`source\`, '' for none).
- * Added to an existing vault: version 8 on the server, 4 on the phone. The server also makes
- * the pair unique (\`EXTERNAL_IDS_UNIQUE_SQL\`); the phone doesn't, since sync may briefly
- * pass an id from one device to another, and the store checks before it sets one.
+ * A device's ids in other systems, at most one per system: a device can be in Home Assistant
+ * and Hubitat at once. Each is the \`id\` a script sent to \`POST /api/v1/import/devices\` (or a
+ * link to Home Assistant), kept apart from PairBasket's own ids. \`source\` names the system
+ * ('' for none), \`external_id\` is the device's id there. A device in Trash keeps its ids;
+ * deleting it for good drops them. Added to an existing vault: version 8 on the server, 4 on
+ * the phone.
+ *
+ * The server also makes each system's id belong to one device
+ * (\`DEVICE_EXTERNAL_IDS_UNIQUE_SQL\`); the phone doesn't, since sync may briefly pass an id
+ * from one device to another, and the store checks before it sets one.
  */
-export const EXTERNAL_IDS_SQL = `
-  ALTER TABLE devices ADD COLUMN external_source TEXT;
-  ALTER TABLE devices ADD COLUMN external_id TEXT;
-  CREATE INDEX IF NOT EXISTS idx_devices_external ON devices(external_source, external_id);
+export const DEVICE_EXTERNAL_IDS_SQL = `
+  CREATE TABLE IF NOT EXISTS device_external_ids (
+    device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    source TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    PRIMARY KEY (device_id, source)
+  );
+  CREATE INDEX IF NOT EXISTS idx_device_external_ids_lookup ON device_external_ids(source, external_id);
 `;
 
-export const EXTERNAL_IDS_UNIQUE_SQL = `
-  CREATE UNIQUE INDEX IF NOT EXISTS idx_devices_external_unique
-    ON devices(external_source, external_id)
-    WHERE external_id IS NOT NULL;
+export const DEVICE_EXTERNAL_IDS_UNIQUE_SQL = `
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_device_external_ids_unique ON device_external_ids(source, external_id);
 `;
 
-/** A whole new vault as it is now, for tests: the tables, then every change since. */
-export const CURRENT_VAULT_SCHEMA_SQL = VAULT_SCHEMA_SQL + EXTERNAL_IDS_SQL + EXTERNAL_IDS_UNIQUE_SQL;
+/**
+ * On a vault that syncs (the server), a change to a device's external ids gives the device a new
+ * seq, like its codes and tags (see syncSchema.ts), since the ids travel with it.
+ */
+export const DEVICE_EXTERNAL_IDS_SYNC_SQL = `
+  CREATE TRIGGER IF NOT EXISTS trg_device_external_ids_bump_insert AFTER INSERT ON device_external_ids
+  BEGIN
+    UPDATE sync_counter SET value = value + 1 WHERE id = 1;
+    UPDATE devices SET seq = (SELECT value FROM sync_counter WHERE id = 1) WHERE id = NEW.device_id;
+  END;
+  CREATE TRIGGER IF NOT EXISTS trg_device_external_ids_bump_update AFTER UPDATE ON device_external_ids
+  BEGIN
+    UPDATE sync_counter SET value = value + 1 WHERE id = 1;
+    UPDATE devices SET seq = (SELECT value FROM sync_counter WHERE id = 1) WHERE id = NEW.device_id;
+  END;
+  CREATE TRIGGER IF NOT EXISTS trg_device_external_ids_bump_delete AFTER DELETE ON device_external_ids
+  BEGIN
+    UPDATE sync_counter SET value = value + 1 WHERE id = 1;
+    UPDATE devices SET seq = (SELECT value FROM sync_counter WHERE id = 1) WHERE id = OLD.device_id;
+  END;
+`;
+
+/** A whole new vault as it is now, for tests: the tables, then every change since (sync aside). */
+export const CURRENT_VAULT_SCHEMA_SQL = VAULT_SCHEMA_SQL + DEVICE_EXTERNAL_IDS_SQL + DEVICE_EXTERNAL_IDS_UNIQUE_SQL;
 
 /** The categories a new vault starts with, on the server and the phone alike. */
 export const DEFAULT_CATEGORIES = [

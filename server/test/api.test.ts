@@ -159,6 +159,8 @@ describe('PairBasket Server API', () => {
     const meta = (await (await ctx.app.request('/api/v1/meta')).json()) as any;
     expect(meta.deviceCount).toBe(1);
     expect(meta.unsortedCount).toBe(1);
+    // What this server can do, for apps to check rather than its version.
+    expect(meta.features).toEqual(['externalIds']);
   });
 
   it('exports/imports JSON bundles and creates WAL-safe .backup() snapshots', async () => {

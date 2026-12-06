@@ -128,7 +128,7 @@ describe('Import from a script', () => {
     expect(result.body.counts).toMatchObject({ new: 2, invalid: 1 });
     const devices = (await call(ctx, 'GET', '/api/v1/devices')).body as any[];
     const pantry = devices.find((d) => d.name === 'Pantry light');
-    expect(pantry).toMatchObject({ externalSource: 'homeassistant', externalId: 'light.pantry' });
+    expect(pantry.external).toEqual([{ source: 'homeassistant', id: 'light.pantry' }]);
     expect(pantry.id).toBe(result.body.entries[0].deviceId);
 
     // Overwrite writes only what's sent.
@@ -149,15 +149,49 @@ describe('Import from a script', () => {
     expect((await call(ctx, 'POST', '/api/v1/import/devices?source=no%20spaces', [])).status).toBe(400);
   });
 
-  it('keeps one device per id and source in the database itself', () => {
+  it('keeps one device per id and source, and one id per source on a device, in the database itself', () => {
     const ctx = server();
     const { sqlite } = ctx.dbHandle;
-    const insert = sqlite.prepare(
-      `INSERT INTO devices (id, name, created_at, updated_at, external_source, external_id)
-       VALUES (?, NULL, '2026-12-01', '2026-12-01', 'homeassistant', 'light.pantry')`
+    const device = sqlite.prepare(
+      `INSERT INTO devices (id, name, created_at, updated_at) VALUES (?, NULL, '2026-12-01', '2026-12-01')`
     );
-    insert.run('a');
-    expect(() => insert.run('b')).toThrow(/UNIQUE/);
+    device.run('a');
+    device.run('b');
+    const link = sqlite.prepare('INSERT INTO device_external_ids (device_id, source, external_id) VALUES (?, ?, ?)');
+    link.run('a', 'homeassistant', 'light.pantry');
+    // Another device with that id from that source.
+    expect(() => link.run('b', 'homeassistant', 'light.pantry')).toThrow(/UNIQUE/);
+    // A second id from that source on the same device.
+    expect(() => link.run('a', 'homeassistant', 'light.kitchen')).toThrow(/UNIQUE/);
+    // The same id from another source, and another source's id on the same device, are fine.
+    link.run('b', 'hubitat', 'light.pantry');
+    link.run('a', 'hubitat', '42');
+    // Deleting a device for good drops its ids.
+    sqlite.prepare('DELETE FROM devices WHERE id = ?').run('a');
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM device_external_ids WHERE device_id = 'a'").get()).toEqual({
+      n: 0,
+    });
+  });
+
+  it('adds a second system’s id to a device that has one from another system', async () => {
+    const ctx = server();
+    await call(ctx, 'POST', '/api/v1/import/devices?source=homeassistant', [
+      { id: 'light.pantry', codes: [{ payload: LAMP }] },
+    ]);
+    const result = await call(ctx, 'POST', '/api/v1/import/devices?source=hubitat', [
+      { id: '42', codes: [{ payload: LAMP }] },
+    ]);
+    expect(result.body.entries[0]).toMatchObject({ outcome: 'saved' });
+    const [device] = (await call(ctx, 'GET', '/api/v1/devices')).body as any[];
+    expect(device.external).toEqual([
+      { source: 'homeassistant', id: 'light.pantry' },
+      { source: 'hubitat', id: '42' },
+    ]);
+    // The second system's id finds it again.
+    const again = await call(ctx, 'POST', '/api/v1/import/devices?source=hubitat', [
+      { id: '42', codes: [{ payload: LAMP }] },
+    ]);
+    expect(again.body.entries[0]).toMatchObject({ outcome: 'saved', deviceId: device.id });
   });
 });
 
@@ -170,15 +204,30 @@ describe('Linking a device to Home Assistant', () => {
     const second = await make(OTHER_DSK);
     const external = { source: 'homeassistant', id: '3f2a9c0d8b7e4f6a9c1d2e3f4a5b6c7d' };
 
-    const linked = await call(ctx, 'PATCH', `/api/v1/devices/${first.id}`, { external });
+    const linked = await call(ctx, 'PATCH', `/api/v1/devices/${first.id}`, { external: [external] });
     expect(linked.status).toBe(200);
-    expect(linked.body).toMatchObject({ externalSource: 'homeassistant', externalId: external.id });
+    expect(linked.body.external).toEqual([external]);
 
-    const taken = await call(ctx, 'PATCH', `/api/v1/devices/${second.id}`, { external });
+    const taken = await call(ctx, 'PATCH', `/api/v1/devices/${second.id}`, { external: [external] });
     expect(taken.status).toBe(409);
     expect(taken.body.error).toMatchObject({ code: 'EXTERNAL_ID_TAKEN' });
 
-    const forgotten = await call(ctx, 'PATCH', `/api/v1/devices/${first.id}`, { external: null });
-    expect(forgotten.body).toMatchObject({ externalSource: null, externalId: null });
+    // Another system's id joins it; forgetting one leaves the other.
+    const both = await call(ctx, 'PATCH', `/api/v1/devices/${first.id}`, {
+      external: [{ source: 'hubitat', id: '42' }],
+    });
+    expect(both.body.external).toEqual([external, { source: 'hubitat', id: '42' }]);
+    const forgotten = await call(ctx, 'PATCH', `/api/v1/devices/${first.id}`, {
+      external: [{ source: 'homeassistant', id: null }],
+    });
+    expect(forgotten.body.external).toEqual([{ source: 'hubitat', id: '42' }]);
+    // Two changes for one source are refused.
+    const twice = await call(ctx, 'PATCH', `/api/v1/devices/${first.id}`, {
+      external: [
+        { source: 'hubitat', id: '1' },
+        { source: 'hubitat', id: null },
+      ],
+    });
+    expect(twice.status).toBe(400);
   });
 });

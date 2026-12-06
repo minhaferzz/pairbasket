@@ -378,3 +378,88 @@ describe('push', () => {
     expect(outcome.purged).toEqual([{ id: trashed.id, sticker: 'sticker.jpg', device: null }]);
   });
 });
+
+describe('external ids in sync', () => {
+  it('travel with a device’s record, and a change to them is pulled again', () => {
+    const device = store.createDevice({ codes: [{ payload: M1! }] });
+    store.updateDevice(device.id, { external: [{ source: 'homeassistant', id: 'a'.repeat(32) }] });
+    const before = sync.currentSeq();
+    store.updateDevice(device.id, { external: [{ source: 'hubitat', id: '42' }] });
+    const { records } = sync.pull(before);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      id: device.id,
+      external: [
+        { source: 'homeassistant', id: 'a'.repeat(32) },
+        { source: 'hubitat', id: '42' },
+      ],
+    });
+  });
+
+  it('are set and forgotten by a push, leaving out one another device has', () => {
+    const taken = store.createDevice({ codes: [{ payload: M1! }] });
+    store.updateDevice(taken.id, { external: [{ source: 'hubitat', id: '42' }] });
+    const device = store.createDevice({ name: 'Lamp', codes: [{ payload: M2! }] });
+    store.updateDevice(device.id, { external: [{ source: 'my-sheet', id: 'lamp' }] });
+
+    const [result] = push([
+      op({
+        kind: 'device',
+        op: 'upsert',
+        id: device.id,
+        fields: {
+          name: 'Desk lamp',
+          external: [
+            { source: 'my-sheet', id: null },
+            { source: 'homeassistant', id: 'b'.repeat(32) },
+            { source: 'hubitat', id: '42' },
+          ],
+        },
+      }),
+    ]);
+    expect(result).toMatchObject({ status: 'applied' });
+    // The rest of the edit still goes in.
+    expect(store.getDevice(device.id)).toMatchObject({
+      name: 'Desk lamp',
+      external: [{ source: 'homeassistant', id: 'b'.repeat(32) }],
+    });
+    expect(store.getDevice(taken.id)!.external).toEqual([{ source: 'hubitat', id: '42' }]);
+  });
+
+  it('come with a new device pushed, and join the saved device it’s folded into', () => {
+    const id = newId();
+    push([
+      op({
+        kind: 'device',
+        op: 'upsert',
+        id,
+        fields: { codes: [code(M1!)], external: [{ source: 'hubitat', id: '42' }] },
+      }),
+    ]);
+    expect(store.getDevice(id)!.external).toEqual([{ source: 'hubitat', id: '42' }]);
+
+    // Another phone saved the same sticker, with its own ids.
+    const [folded] = push(
+      [
+        op({
+          kind: 'device',
+          op: 'upsert',
+          id: newId(),
+          fields: {
+            codes: [code(M1!)],
+            external: [
+              { source: 'hubitat', id: '7' },
+              { source: 'homeassistant', id: 'c'.repeat(32) },
+            ],
+          },
+        }),
+      ],
+      'phone-b'
+    );
+    expect(folded).toMatchObject({ status: 'merged', id });
+    expect(store.getDevice(id)!.external).toEqual([
+      { source: 'homeassistant', id: 'c'.repeat(32) },
+      { source: 'hubitat', id: '42' },
+    ]);
+  });
+});

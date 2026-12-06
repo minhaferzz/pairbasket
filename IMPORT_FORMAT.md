@@ -138,11 +138,13 @@ The answer to the command above, when the desk lamp is already saved. The pantry
 
 An `id` is kept with the device as its id in your system. It isn't PairBasket's own id, so it can never match a device you added in the app. Ids are optional: without one, a device is found again by its codes, which don't change. An `id` helps when a code does change (a sticker that was misread), and to tell apart devices that share a HomeKit code.
 
-A device matched by its codes, which has no id yet, takes the one sent. After that, the id finds it.
+A device matched by its codes, which has no id from your `source` yet, takes the one sent. After that, the id finds it.
 
-A device holds one id. If two systems send the same device, the first id stays, and the second system's device is found by its codes each time. Merging two devices in PairBasket keeps one of their ids.
+A device holds one id per source, so it can be in several systems at once: Home Assistant and Hubitat each send the same device under their own id, and both ids stay with it. Within one source, a device's id stays: a different id from the same source with the same code [needs checking](#when-it-asks-you-to-check). Merging two devices in PairBasket keeps every source's id; where both have one from the same source, the kept device's stays. A device in Trash keeps its ids.
 
-To forget a device's id, open it in PairBasket, choose **Edit**, and **Forget** it under **Linked to**. Do that when a device is replaced but your system keeps its id: the next import adds the new one, rather than asking you to check.
+To forget a device's id, open it in PairBasket, choose **Edit**, and **Forget** it under **Linked to**. Do that when a device is replaced but your system keeps its id: the next import adds the new one, rather than asking you to check. A script can do the same with `PATCH /api/v1/devices/{id}` and `{ "external": [{ "source": "my-sheet", "id": null }] }`.
+
+Devices carry their ids as `external`, a list of `{ "source", "id" }`, in `GET /api/v1/devices` and in backups.
 
 ### Good to know
 

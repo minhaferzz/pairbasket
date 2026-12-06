@@ -107,7 +107,7 @@ const NOT_OPEN = Object.fromEntries(
 ) as unknown as VaultActions;
 
 const NO_SESSION: SessionState = { connection: null, route: null, online: null, revoked: false };
-const NO_SYNC: SyncStatus = { syncing: false, lastSyncError: null, lastSyncedAt: null };
+const NO_SYNC: SyncStatus = { syncing: false, lastSyncError: null, lastSyncedAt: null, serverFeatures: null };
 
 export function VaultProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');

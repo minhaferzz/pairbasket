@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createRoute, z } from '@hono/zod-openapi';
-import { MetaResponseSchema, SettingsResponseSchema } from '@pairbasket/shared';
+import { MetaResponseSchema, SERVER_FEATURES, SettingsResponseSchema } from '@pairbasket/shared';
 import { getActiveApiKey } from '../middleware/auth.js';
 import { jsonError, errorResponse, jsonResponse } from '../http/openapi.js';
 import { fromPhoneKey, type App, type RouteContext } from './context.js';
@@ -43,6 +43,7 @@ export function registerSettingsRoutes(app: App, ctx: RouteContext): void {
           trashRetentionDays: trash.retentionDays,
           syncSeq: sync.currentSeq(),
           vaultId,
+          features: [...SERVER_FEATURES],
         },
         200
       );
