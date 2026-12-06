@@ -1,8 +1,8 @@
-import { PROTOCOL_LABELS, PairingCodeError, type Protocol } from '@pairbasket/shared';
+import { NOT_A_PAIRING_CODE, PROTOCOL_LABELS, PairingCodeError, type Protocol } from '@pairbasket/shared';
 import { scanFromURLAsync } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronRight, ImageIcon, Keyboard } from 'lucide-react-native';
+import { Bluetooth, ChevronRight, ImageIcon, Keyboard } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -49,6 +49,8 @@ export default function ScanScreen() {
   const [sheetHeight, setSheetHeight] = useState(0);
   // An area deleted elsewhere since it was chosen counts as none.
   const area = snapshot.areas.find((a) => a.id === areaId) ?? null;
+  // Find this device helps only with saved Matter codes.
+  const hasMatter = snapshot.devices.some((d) => d.codes.some((c) => c.protocol === 'matter'));
 
   /** Saves a code straight away (Scan several). A code already saved is skipped. */
   const quickSave = async (code: CheckedCode) => {
@@ -243,8 +245,6 @@ export default function ScanScreen() {
             {problem ?? status ?? 'Each sticker is saved as soon as it’s read. Name them later under Incomplete.'}
           </Text>
         </>
-      ) : problem ? (
-        <Text style={styles.problem}>{problem}</Text>
       ) : null}
       <View style={styles.row}>
         <Button
@@ -267,6 +267,17 @@ export default function ScanScreen() {
           onPress={() => void choosePhoto()}
         />
       </View>
+      {hasMatter && !several ? (
+        // Quieter than the buttons above: a way in for the rare device whose sticker is gone.
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="Tells which saved code belongs to a Matter device nearby"
+          onPress={() => router.push('/nearby')}
+          style={({ pressed }) => [styles.findLink, pressed && { opacity: 0.6 }]}>
+          <Bluetooth size={17} color={colors.accentText} />
+          <Text style={styles.findText}>Find a device in pairing mode</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 
@@ -278,6 +289,8 @@ export default function ScanScreen() {
         <Scanner
           hint="Point at the QR on the sticker or box"
           paused={!!found || picking || !!photoCodes || areaPicker}
+          // Scanning several shows it in the panel's status line instead.
+          problem={several || found ? null : scannerProblem(problem)}
           onCode={(d) => check(d).catch(() => undefined)}
           overlay={sheet}
           overlayHeight={sheetHeight}
@@ -320,6 +333,12 @@ export default function ScanScreen() {
     </SafeAreaView>
   );
 }
+
+/** The generic "not a code" message is long for the camera's pill, so it gets a short form there. */
+const scannerProblem = (problem: string | null) =>
+  problem === NOT_A_PAIRING_CODE
+    ? 'Not a pairing code PairBasket knows · Matter (11/21), HomeKit (8), or Z-Wave DSK (40)'
+    : problem;
 
 /** The panel's gap above the bottom of the camera. */
 const SHEET_BOTTOM = 12;
@@ -365,4 +384,16 @@ const makeStyles = (colors: Colors) =>
     },
     areaLabel: { color: colors.textMuted, fontSize: 14 },
     areaName: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '600' },
+    findLink: {
+      minHeight: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      marginTop: 2,
+      paddingTop: 10,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.borderStrong,
+    },
+    findText: { color: colors.textSoft, fontSize: 15 },
   });

@@ -86,6 +86,7 @@ function RootStack() {
       <Stack.Screen name="merge" options={{ presentation: 'modal', headerShown: true }} />
       <Stack.Screen name="add-code/[id]" options={{ presentation: 'modal', headerShown: true }} />
       <Stack.Screen name="trash" options={{ headerShown: true, title: 'Trash' }} />
+      <Stack.Screen name="nearby" options={{ headerShown: true, title: 'Find this device', headerBackTitle: 'Scan' }} />
       <Stack.Screen name="lists/[kind]" options={{ headerShown: true, title: '', headerBackTitle: 'Settings' }} />
       <Stack.Screen name="backups" options={{ headerShown: true, title: 'Backups', headerBackTitle: 'Settings' }} />
       <Stack.Screen

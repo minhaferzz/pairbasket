@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
 
 ### Added
 
+- **Find this device** (phone app): on **Scan**, **Find a device in pairing mode** listens over Bluetooth for Matter
+  devices in pairing mode nearby and shows which saved code each one needs, nearest first. A code saved from its QR
+  matches exactly (vendor, product and the 12-bit discriminator the device advertises); one saved by typing the
+  11-digit code narrows it to the devices it could be. For a device whose sticker is gone, among several alike. Listens
+  for a minute at a time, only while the screen is open. Needs Bluetooth permission (on Android 12 and later, not
+  location).
 - **Settings › Integrations** in the web app: a list of integrations, each with a page of its own.
   - **Z-Wave JS UI:** drop in the SmartStart list it exports (`provisioningEntries.json`) and tick the entries you
     want. Each DSK becomes a device with its name, and its location becomes an area. DSKs already saved are left

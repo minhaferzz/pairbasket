@@ -116,7 +116,14 @@
         }
       ],
       "./plugins/withPrivateRecents",
-      "./plugins/withReleaseSigning"
+      "./plugins/withReleaseSigning",
+      [
+        "react-native-ble-plx",
+        {
+          "neverForLocation": true,
+          "bluetoothAlwaysPermission": "PairBasket uses Bluetooth to tell which of your saved devices is the one in pairing mode nearby."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
