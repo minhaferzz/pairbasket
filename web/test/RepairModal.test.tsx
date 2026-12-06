@@ -66,6 +66,19 @@ describe('RepairModal download menu', () => {
     await user.click(screen.getByText('Desk Lamp'));
     expect(screen.queryByRole('menu')).toBeNull();
   });
+
+  it('includes a cache-busting query param on the saved sticker photo URL', () => {
+    render(
+      <RepairModal
+        device={{ ...device, stickerImagePath: 'sticker-abc.jpg' }}
+        onClose={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+      />
+    );
+    const img = screen.getByAltText('Device sticker') as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe('/api/v1/devices/d1/images/sticker?v=sticker-abc.jpg');
+  });
 });
 
 describe('RepairModal links to other systems', () => {

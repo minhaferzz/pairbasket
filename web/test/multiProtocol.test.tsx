@@ -506,6 +506,64 @@ describe('Edit: pairing codes', () => {
     expect(screen.getByLabelText('Linked to')).toBeTruthy();
   });
 
+  it('resets HomeAssistantFillAction state when switching to another Home Assistant device', async () => {
+    const HA_A = 'a'.repeat(32);
+    const HA_B = 'b'.repeat(32);
+    render(
+      <EditDeviceModal
+        device={makeDevice({
+          id: 'eve',
+          codes: [matterCode(MATTER)],
+          external: [{ source: 'homeassistant', id: HA_A }],
+        })}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+      {
+        lists: {
+          ...LISTS,
+          settings: {
+            ...(await api.getSettings()),
+            homeAssistant: { url: 'http://ha.local:8123', hasToken: true, ignored: [] },
+          },
+          homeAssistantDevices: {
+            url: 'http://ha.local:8123',
+            version: '2026.12.1',
+            devices: [
+              {
+                id: HA_A,
+                name: 'Device A',
+                manufacturer: 'Eve',
+                model: null,
+                serialNumber: null,
+                area: null,
+                integration: 'matter',
+              },
+              {
+                id: HA_B,
+                name: 'Device B',
+                manufacturer: 'Aqara',
+                model: 'P2',
+                serialNumber: 'SN-B',
+                area: null,
+                integration: 'matter',
+              },
+            ],
+          },
+        },
+      }
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Fill 1 blank' }));
+    expect(screen.getByText(/Filled 1 field: saved when you press Save/)).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Change' }));
+    const picker = await screen.findByRole('dialog', { name: 'Choose its Home Assistant device' });
+    await user.click(within(picker).getByRole('option', { name: /Device B/ }));
+    expect(screen.queryByText(/Filled 1 field/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Fill 2 blanks' })).toBeTruthy();
+  });
+
   it('names the device already linked to that Home Assistant device', async () => {
     vi.mocked(api.updateDevice).mockRejectedValue(
       new ApiClientError(409, 'EXTERNAL_ID_TAKEN', 'Another device is already linked to that.', {
@@ -749,6 +807,29 @@ describe("A new device's second code over plain HTTP", () => {
       expect.objectContaining({ name: 'Eve Energy', codes: [{ payload: MATTER, protocol: 'matter' }] })
     );
     expect(navigateTo).toHaveBeenCalledWith('https://localhost:8443/?scan=camera&device=new-eve&from=edit');
+  });
+
+  it('saveAndSwitchToHttps awaits onCreated before navigating away', async () => {
+    vi.mocked(navigateTo).mockClear();
+    vi.mocked(api.createDevice).mockResolvedValue(makeDevice({ id: 'new-eve' }));
+    let resolveLink!: () => void;
+    const onCreated = vi.fn(() => new Promise<void>((r) => (resolveLink = r)));
+
+    Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true });
+    render(<AddScanModal httpsPort={8443} onClose={vi.fn()} onCreated={onCreated} />, { lists: LISTS });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await typeCode(user, '34970112332');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Add another code' }));
+    await user.click(screen.getByRole('button', { name: 'Save and use live camera' }));
+
+    expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: 'new-eve' }));
+    expect(navigateTo).not.toHaveBeenCalled();
+    resolveLink();
+    await vi.waitFor(() =>
+      expect(navigateTo).toHaveBeenCalledWith('https://localhost:8443/?scan=camera&device=new-eve&from=edit')
+    );
   });
 
   it('a failed save stays put, says why, and does not switch', async () => {

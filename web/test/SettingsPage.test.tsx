@@ -689,6 +689,22 @@ describe('Settings · Mobile app', () => {
     expect(api.endPairing).toHaveBeenCalledTimes(2);
   });
 
+  it('does not auto-dismiss the QR as connected when the initial phone list read fails', async () => {
+    vi.mocked(api.createPairing).mockResolvedValue({
+      code: CODE,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    });
+    vi.mocked(api.listPhoneKeys).mockRejectedValueOnce(new Error('Network error')).mockResolvedValue([pixel]);
+    const { user } = renderSettings();
+    await user.click(nav().getByRole('button', { name: /^Mobile app/ }));
+    await user.click(screen.getByRole('button', { name: /Connect the app/ }));
+    expect(await screen.findByText('Waiting for the app…')).toBeTruthy();
+
+    await new Promise((r) => setTimeout(r, 2300));
+    expect(screen.queryByText('Pixel 9 is connected.')).toBeNull();
+    expect(screen.getByText('Waiting for the app…')).toBeTruthy();
+  });
+
   async function openZWaveJsUi(user: ReturnType<typeof userEvent.setup>) {
     await user.click(nav().getByRole('button', { name: /Integrations/ }));
     await user.click(screen.getByRole('button', { name: /Z-Wave JS UI/ }));
@@ -1668,6 +1684,212 @@ describe('Settings · Mobile app', () => {
     await user.upload(screen.getByLabelText('Choose a Z-Wave JS UI SmartStart export'), file);
     expect(await screen.findByText(/vault.json isn’t a Z-Wave JS UI SmartStart export/)).toBeTruthy();
     expect(api.importZWaveJsUi).not.toHaveBeenCalled();
+  });
+
+  it('HomeAssistantConnectionGroup reports Saved, but couldn’t connect if the post-save test fails', async () => {
+    const HA = 'http://ha.local:8123';
+    vi.mocked(api.saveHomeAssistant).mockResolvedValue({ url: HA, hasToken: true, ignored: [] });
+    vi.mocked(api.testHomeAssistant).mockRejectedValue(new Error('Refused'));
+    const { user } = renderSettings([]);
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+    await user.click(screen.getByRole('button', { name: /Home Assistant/ }));
+
+    await user.type(await screen.findByLabelText('Address'), HA);
+    await user.type(screen.getByLabelText('Long-lived access token'), 'token');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Saved, but couldn’t connect to Home Assistant: Refused')).toBeTruthy();
+  });
+
+  it('DeviceListImport keeps Import disabled when Default source is invalid or unapplied', async () => {
+    vi.mocked(api.importDevices).mockResolvedValue({
+      dryRun: true,
+      strategy: 'skip',
+      source: '',
+      totalInFile: 1,
+      counts: { new: 1, saved: 0, updated: 0, inTrash: 0, restored: 0, invalid: 0, repeat: 0, check: 0 },
+      areasCreated: 0,
+      categoriesCreated: 0,
+      entries: [
+        {
+          index: 0,
+          id: 'dev-1',
+          source: '',
+          name: 'Lamp',
+          outcome: 'new',
+          reason: null,
+          deviceId: null,
+        },
+      ],
+    });
+    const { user } = renderSettings([]);
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+    await user.click(screen.getByRole('button', { name: /Your own scripts/ }));
+
+    const file = new File(
+      [JSON.stringify([{ id: 'dev-1', name: 'Lamp', codes: [{ payload: '3497-011-2332' }] }])],
+      'devices.json',
+      { type: 'application/json' }
+    );
+    await user.upload(screen.getByLabelText('Choose a list of devices'), file);
+    const importBtn = await screen.findByRole('button', { name: 'Import 1 device' });
+    expect(importBtn).toHaveProperty('disabled', false);
+
+    await user.type(screen.getByLabelText('Default source (optional)'), 'bad source');
+    expect(importBtn).toHaveProperty('disabled', true);
+  });
+
+  it('HomeAssistantMatch disables Import during dry-run and clears choices on Forget, and FindPicker applies defaultArea after async load', async () => {
+    const HA = 'http://ha.local:8123';
+    const dsk = '58159-12345-23456-34567-45678-56789-01234-12345';
+    const haId = 'a'.repeat(32);
+    const haSmartId = 'b'.repeat(32);
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...(await (await import('./apiMock.js')).reads().getSettings()),
+      homeAssistant: { url: HA, hasToken: true, ignored: [] },
+    });
+    vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
+      url: HA,
+      version: '2026.12.1',
+      devices: [
+        {
+          id: haId,
+          name: 'Lamp',
+          manufacturer: 'Eve',
+          model: 'Light',
+          serialNumber: null,
+          area: 'Kitchen',
+          integration: 'matter',
+        },
+        {
+          id: haSmartId,
+          name: 'SmartStart Plug',
+          manufacturer: 'Zooz',
+          model: 'ZEN',
+          serialNumber: null,
+          area: 'Office',
+          integration: 'zwave_js',
+          zwaveDsk: dsk,
+        },
+      ],
+      smartStart: { status: 'read', codes: 1 },
+    });
+    let resolveDryRun!: (res: ScriptImportResult) => void;
+    vi.mocked(api.importDevices).mockImplementation(
+      () => new Promise<ScriptImportResult>((resolve) => (resolveDryRun = resolve))
+    );
+
+    vi.mocked(api.linkHomeAssistantDevices).mockResolvedValue({
+      linked: 1,
+      results: [{ deviceId: 'lamp', haDeviceId: haId, outcome: 'linked', existingDeviceId: null }],
+    });
+    const lamp = makeDevice({
+      id: 'lamp',
+      name: 'Lamp',
+      areaId: 'area-kitchen',
+    });
+    const { user } = renderSettings([lamp]);
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+    await user.click(screen.getByRole('button', { name: /Home Assistant/ }));
+    await user.click(await screen.findByRole('button', { name: 'Match & sync devices' }));
+
+    // Lamp starts suggested and ticked. Link it first, which clears choices/ticked.
+    const tabs = await screen.findByRole('tablist', { name: 'Devices to match' });
+    expect(screen.getByRole('checkbox', { name: 'Select Lamp' })).toHaveProperty('checked', true);
+
+    // SmartStart Import disables the Import button while dry-run is in flight.
+    await user.click(within(tabs).getByRole('tab', { name: /Not in PairBasket/ }));
+    const importBtn = screen.getByRole('button', { name: 'Import 1 device' });
+    await user.click(importBtn);
+    expect(importBtn).toHaveProperty('disabled', true);
+    resolveDryRun({
+      dryRun: true,
+      strategy: 'skip',
+      source: 'homeassistant',
+      totalInFile: 1,
+      counts: { new: 1, saved: 0, updated: 0, inTrash: 0, restored: 0, invalid: 0, repeat: 0, check: 0 },
+      areasCreated: 0,
+      categoriesCreated: 0,
+      entries: [
+        {
+          index: 0,
+          id: haSmartId,
+          source: 'homeassistant',
+          name: 'SmartStart Plug',
+          outcome: 'new',
+          reason: null,
+          deviceId: null,
+        },
+      ],
+    });
+    const confirmDialog = await screen.findByRole('alertdialog');
+    await user.click(within(confirmDialog).getByRole('button', { name: 'Cancel' }));
+    expect(importBtn).toHaveProperty('disabled', false);
+
+    // Link Lamp, then Forget it: Lamp returns to Link unchecked and without stale choice.
+    await user.click(within(tabs).getByRole('tab', { name: /^Link\d*$/ }));
+    vi.mocked(api.listDevices).mockResolvedValue([{ ...lamp, external: [{ source: 'homeassistant', id: haId }] }]);
+    await user.click(screen.getByRole('button', { name: 'Link 1 device' }));
+    await waitFor(() => expect(within(tabs).getByRole('tab', { name: /^Linked\d*$/ }).textContent).toBe('Linked1'));
+
+    const linkedPanel = screen.getByRole('tabpanel', { name: 'Linked' });
+    vi.mocked(api.listDevices).mockResolvedValue([lamp]);
+    await user.click(within(linkedPanel).getByRole('button', { name: 'More for Lamp' }));
+    await user.click(within(linkedPanel).getByRole('menuitem', { name: /^Forget link/ }));
+    await waitFor(() => expect(within(tabs).getByRole('tab', { name: /^Link\d*$/ }).textContent).toBe('Link1'));
+    await user.click(within(tabs).getByRole('tab', { name: /^Link\d*$/ }));
+    expect(screen.getByRole('checkbox', { name: 'Select Lamp' })).toHaveProperty('checked', false);
+  });
+
+  it('FindPicker applies defaultArea once Home Assistant devices finish loading', async () => {
+    const HA = 'http://ha.local:8123';
+    const { FindPicker } = await import('../src/components/FindPicker.js');
+    const { rerender } = render(
+      <FindPicker
+        title="Choose its Home Assistant device"
+        subject={{ name: 'Lamp', details: '' }}
+        items={[]}
+        value={null}
+        defaultArea="Kitchen"
+        loading
+        onPick={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    rerender(
+      <FindPicker
+        title="Choose its Home Assistant device"
+        subject={{ name: 'Lamp', details: '' }}
+        items={[
+          {
+            id: '1'.repeat(32),
+            name: 'Kitchen Light',
+            details: 'Kitchen',
+            search: ['Kitchen'],
+            area: 'Kitchen',
+            score: 100,
+            canHaveCodes: true,
+          },
+          {
+            id: '2'.repeat(32),
+            name: 'Office Fan',
+            details: 'Office',
+            search: ['Office'],
+            area: 'Office',
+            score: 10,
+            canHaveCodes: true,
+          },
+        ]}
+        value={null}
+        defaultArea="Kitchen"
+        loading={false}
+        onPick={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByText('Kitchen Light')).toBeTruthy();
+    expect(screen.queryByText('Office Fan')).toBeNull();
+    void HA;
   });
 
   it('takes a Z-Wave JS UI export dropped on the drop area', async () => {

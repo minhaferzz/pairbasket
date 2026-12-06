@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from './Button.js';
 import { Modal } from './Modal.js';
 
@@ -32,19 +32,32 @@ export function useConfirm(): Confirm {
 /** Shows the confirmation dialogs useConfirm asks for, one at a time. */
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [request, setRequest] = useState<{ options: ConfirmOptions; resolve: (ok: boolean) => void } | null>(null);
+  const requestRef = useRef<{ options: ConfirmOptions; resolve: (ok: boolean) => void } | null>(null);
 
   const confirm = useCallback<Confirm>(
     (options) =>
       new Promise<boolean>((resolve) => {
-        setRequest({ options, resolve });
+        requestRef.current?.resolve(false);
+        const next = { options, resolve };
+        requestRef.current = next;
+        setRequest(next);
       }),
     []
   );
 
   const answer = (ok: boolean) => {
-    request?.resolve(ok);
+    const current = requestRef.current;
+    requestRef.current = null;
+    current?.resolve(ok);
     setRequest(null);
   };
+
+  useEffect(() => {
+    return () => {
+      requestRef.current?.resolve(false);
+      requestRef.current = null;
+    };
+  }, []);
 
   const o = request?.options;
   return (

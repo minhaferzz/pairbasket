@@ -13,7 +13,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { ThemePreference } from '../../hooks/useTheme.js';
 import {
   useAreaList,
@@ -138,6 +138,12 @@ export function SettingsPage({
   // None for a server from before phone keys (its list fails).
   const phones = usePhoneKeys().data;
   const { clear } = banner;
+  const routeKey = `${section ?? ''}/${page ?? ''}/${subpage ?? ''}`;
+  const [prevRouteKey, setPrevRouteKey] = useState(routeKey);
+  if (routeKey !== prevRouteKey) {
+    setPrevRouteKey(routeKey);
+    clear();
+  }
 
   /** A banner belongs to the section it came from. */
   const go = (next: SettingsSection | null, nextPage?: string, nextSubpage?: string) => {
@@ -157,7 +163,8 @@ export function SettingsPage({
   const current = SECTIONS.find((s) => s.key === shown)!;
   // A page within the section, when the address names one that exists: it takes the heading.
   const integration = shown === 'integrations' ? findIntegration(page) : undefined;
-  const inHomeAssistantSync = integration?.key === 'home-assistant' && subpage === 'sync';
+  const haConnected = Boolean(settingsQuery.data?.homeAssistant?.url && settingsQuery.data.homeAssistant.hasToken);
+  const inHomeAssistantSync = integration?.key === 'home-assistant' && subpage === 'sync' && haConnected;
   const heading = integration ?? current;
   const headingTitle = inHomeAssistantSync ? 'Match & sync with Home Assistant' : heading.label;
   const headingIntro = inHomeAssistantSync ? undefined : heading.intro;

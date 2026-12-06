@@ -106,28 +106,18 @@ function AppContent() {
   const [deviceLink, deviceLinkDone] = useDeviceLink();
   // Settings is a page with its own address (#settings, #settings/trash), not a dialog.
   const [settingsView, navigateSettings] = useSettingsRoute();
-  const [activeDevice, setActiveDevice] = useState<Device | null>(null);
+  const [activeDeviceId, setActiveDeviceId] = useState<string | null>(null);
+  const activeDevice = activeDeviceId ? (devices.find((d) => d.id === activeDeviceId) ?? null) : null;
   /** The device in the Edit dialog, and whether it opens adding a code (from the scan switch). */
   const [editing, setEditing] = useState<{ device: Device; addingCode?: boolean } | null>(null);
   const [showBulkEditModal, setShowBulkEditModal] = useState(false);
   const [showMergeModal, setShowMergeModal] = useState(false);
   const [notice, setNotice] = useState<ToastMessage | null>(null);
-  const dismissNotice = useCallback(() => setNotice(null), []);
+  const dismissNotice = useCallback(() => setNotice(null), [setNotice]);
 
   const restoreDevices = useRestoreDevices();
   const bulkDeleteDevices = useBulkDeleteDevices();
   const deleteDevice = useDeleteDevice();
-
-  // Signed out mid-session (the key was rotated, the session expired): back to the unlock
-  // screen, rather than an error on whatever was being done.
-  // The vault read so far is dropped too, rather than kept in the page behind the unlock screen.
-  useEffect(() => {
-    setUnauthorizedHandler(() => {
-      setSignedOut(true);
-      queryClient.clear();
-    });
-    return () => setUnauthorizedHandler(null);
-  }, [queryClient]);
 
   // Live camera on a phone needs HTTPS. When this page is plain HTTP and the phone already
   // trusts the built-in HTTPS port, Add goes straight to the HTTPS scanner; otherwise the
@@ -159,7 +149,7 @@ function AppContent() {
     // Settings, if it was open, closed when the address changed to the link.
     if (device) {
       setEditing(null);
-      setActiveDevice(device);
+      setActiveDeviceId(device.id);
     } else setNotice({ kind: 'error', message: missingDeviceMessage(deviceLink) });
   }
 
@@ -190,13 +180,37 @@ function AppContent() {
     showMergeModal ||
     showFilterSheet ||
     flippingThrough;
+  const openDevice = useCallback((d: Device) => setActiveDeviceId(d.id), []);
   const selection = useSelection({
     visible: filteredDevices,
     order: visibleOrder,
     escapeLeaves: !overlayOpen,
-    onOpen: setActiveDevice,
+    onOpen: openDevice,
   });
   const selectedDevices = selection.selected;
+  if (showMergeModal && selectedDevices.length < 2) setShowMergeModal(false);
+  const { exit: exitSelection } = selection;
+
+  // Signed out mid-session (the key was rotated, the session expired): back to the unlock
+  // screen, rather than an error on whatever was being done.
+  // The vault read so far is dropped too, rather than kept in the page behind the unlock screen.
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setSignedOut(true);
+      setActiveDeviceId(null);
+      setEditing(null);
+      setShowAddModal(false);
+      setShowBulkEditModal(false);
+      setShowMergeModal(false);
+      setShowFilterSheet(false);
+      setFlippingThrough(false);
+      setPrintMode(false);
+      setNotice(null);
+      exitSelection();
+      queryClient.clear();
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [queryClient, exitSelection]);
 
   // Flip through walks through the selection when there is one, otherwise what's on screen.
   const flipSelection = selection.selecting && selectedDevices.length > 0;
@@ -284,7 +298,7 @@ function AppContent() {
     if (!confirmed) return;
     try {
       await deleteDevice.mutateAsync(device.id);
-      setActiveDevice(null);
+      setActiveDeviceId(null);
       setNotice({ kind: 'info', message: `Moved ${deviceTitle(device)} to Trash.`, undoIds: [device.id] });
     } catch (err) {
       setNotice({
@@ -466,9 +480,9 @@ function AppContent() {
           device={activeDevice}
           area={activeDevice.areaId ? areaMap.get(activeDevice.areaId) : undefined}
           category={activeDevice.categoryId ? catMap.get(activeDevice.categoryId) : undefined}
-          onClose={() => setActiveDevice(null)}
+          onClose={() => setActiveDeviceId(null)}
           onEdit={(dev) => {
-            setActiveDevice(null);
+            setActiveDeviceId(null);
             setEditing({ device: dev });
           }}
           onDelete={(dev) => void handleDeleteDevice(dev)}

@@ -45,11 +45,23 @@ export function HomeAssistantConnectionGroup({ banner, status }: { banner: Banne
 
   const submit = () =>
     banner.runAction('The connection couldn’t be saved', async () => {
+      if (save.isPending) return;
       await save.mutateAsync({ url, token: token.trim() || undefined });
       setToken('');
       setEditing(false);
       banner.setMessage('Saved. Testing the connection…');
-      await test({});
+      setTesting(true);
+      try {
+        const result = await api.testHomeAssistant({});
+        banner.setMessage(connectedTo(result.version, result.deviceCount));
+      } catch (err) {
+        banner.setMessage(null);
+        banner.setError(
+          `Saved, but couldn’t connect to Home Assistant: ${err instanceof Error && err.message ? err.message : 'check the address and token.'}`
+        );
+      } finally {
+        setTesting(false);
+      }
     });
 
   const disconnect = () =>
@@ -109,7 +121,7 @@ export function HomeAssistantConnectionGroup({ banner, status }: { banner: Banne
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (canSend) void submit();
+          if (canSend && !save.isPending) void submit();
         }}>
         <Field htmlFor={`${id}-url`} label="Address">
           <TextInput
@@ -145,7 +157,9 @@ export function HomeAssistantConnectionGroup({ banner, status }: { banner: Banne
           <Button type="submit" variant="primary" disabled={!canSend || save.isPending}>
             {save.isPending ? 'Saving…' : 'Save'}
           </Button>
-          <Button disabled={!canSend || testing} onClick={() => void test({ url, token: token.trim() || undefined })}>
+          <Button
+            disabled={!canSend || testing || save.isPending}
+            onClick={() => void test({ url, token: token.trim() || undefined })}>
             {testing ? 'Testing…' : 'Test'}
           </Button>
           {connected && <Button onClick={cancel}>Cancel</Button>}

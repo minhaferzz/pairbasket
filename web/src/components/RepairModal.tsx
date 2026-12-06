@@ -305,7 +305,7 @@ export function RepairModal({ device, area, category, onClose, onEdit, onDelete 
         <div className="space-y-1.5">
           <div className="text-xs font-semibold">Saved sticker photo</div>
           <img
-            src={`/api/v1/devices/${device.id}/images/sticker`}
+            src={`/api/v1/devices/${device.id}/images/sticker?v=${encodeURIComponent(device.stickerImagePath)}`}
             alt="Device sticker"
             className="w-full max-h-48 object-contain rounded-xl border border-line bg-subtle"
           />

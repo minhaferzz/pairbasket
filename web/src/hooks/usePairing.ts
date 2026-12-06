@@ -1,4 +1,3 @@
-import type { PhoneKey } from '@pairbasket/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
@@ -14,15 +13,15 @@ import { useLatest } from './useLatest.js';
  */
 export function usePairing({ onConnected }: { onConnected: (name: string) => void }) {
   const queryClient = useQueryClient();
-  // `known`: the phones connected when the QR was made, by id.
-  const [pairing, setPairing] = useState<{ code: string; expiresAt: string; known: string[] } | null>(null);
+  // `known`: the phones connected when the QR was made, by id; null if the list couldn't be read.
+  const [pairing, setPairing] = useState<{ code: string; expiresAt: string; known: string[] | null } | null>(null);
   const [expired, setExpired] = useState(false);
   const phones = usePhoneKeys({ pollEvery: pairing ? 2000 : false }).data ?? null;
 
   // A phone that wasn't connected before used the code: the QR's done. (Its code is spent, so
   // not ended.) By id, not by count: the list still loading, or a phone disconnected meanwhile,
   // can't pass for one connecting.
-  const joined = pairing && phones?.find((p) => !pairing.known.includes(p.id));
+  const joined = pairing && pairing.known !== null && phones?.find((p) => !pairing.known!.includes(p.id));
   const [connected, setConnected] = useState<{ name: string } | null>(null);
   if (joined) {
     setPairing(null);
@@ -58,10 +57,13 @@ export function usePairing({ onConnected }: { onConnected: (name: string) => voi
   // A second click while the code is being made doesn't make (and strand) another one.
   const { mutateAsync: createPairing, isPending: starting } = useMutation({
     mutationFn: async () => {
-      // The phones connected now: from the cache if it's recent, read again otherwise (or if it
-      // hasn't loaded yet).
-      const before = await queryClient.fetchQuery(lists.phoneKeys).catch((): PhoneKey[] => []);
-      return { ...(await api.createPairing()), known: before.map((p) => p.id) };
+      // Read fresh phone keys so a recently connected phone isn't mistaken for the one using
+      // this new code; if the read fails, skip auto-dismiss rather than guessing against [].
+      const before = await queryClient
+        .fetchQuery({ ...lists.phoneKeys, staleTime: 0 })
+        .then((list) => list.map((p) => p.id))
+        .catch(() => null);
+      return { ...(await api.createPairing()), known: before };
     },
   });
   const start = useCallback(async () => {

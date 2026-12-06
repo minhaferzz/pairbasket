@@ -68,9 +68,11 @@ export function DeviceListImport({ banner }: { banner: Banner }) {
   // and checked against what's saved once the field is left or Enter is pressed.
   const [source, setSource] = useState('');
   const [sourceDraft, setSourceDraft] = useState('');
-  const sourceValid = ExternalSourceSchema.safeParse(sourceDraft).success;
+  const trimmedSource = sourceDraft.trim();
+  const sourceValid = ExternalSourceSchema.safeParse(trimmedSource).success;
+  const sourceDirty = !sourceValid || trimmedSource.toLowerCase() !== source;
   const applySource = () => {
-    if (sourceValid) setSource(sourceDraft.trim().toLowerCase());
+    if (sourceValid) setSource(trimmedSource.toLowerCase());
   };
   const previewQuery = useDeviceListPreview(file, strategy, source);
   const preview = previewQuery.data ?? null;
@@ -137,7 +139,7 @@ export function DeviceListImport({ banner }: { banner: Banner }) {
           fileName={file.name}
           count={plural(file.devices.length, 'device')}
           pending={previewQuery.isPending}
-          stale={previewQuery.isPlaceholderData}
+          stale={previewQuery.isPlaceholderData || sourceDirty}
           error={previewQuery.error}
           rows={preview?.entries.map((e) => toRow(e, file.devices[e.index])) ?? null}
           sections={SECTIONS}

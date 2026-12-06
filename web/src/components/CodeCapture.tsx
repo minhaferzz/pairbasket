@@ -227,6 +227,7 @@ export function CodeCapture({
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
         }
+        if (cancelled) return;
         const track = stream.getVideoTracks()[0];
         const caps = track?.getCapabilities?.() as { torch?: boolean } | undefined;
         setHasTorch(Boolean(caps?.torch));
@@ -238,10 +239,11 @@ export function CodeCapture({
         // A frame is skipped while the one before it is still being read.
         scanTimer = window.setInterval(async () => {
           const video = videoRef.current;
-          if (busy || !video || video.readyState < 2) return;
+          if (cancelled || busy || !video || video.readyState < 2) return;
           busy = true;
           try {
             const hit = await reader.read(video);
+            if (cancelled) return;
             if (hit && hit !== rawInputRef.current) await handleDetectedRef.current(hit);
           } catch {
             // ignore transient frame errors
@@ -344,7 +346,9 @@ export function CodeCapture({
     }
   };
 
+  const validateSeq = useRef(0);
   const validate = (val: string, choice: Protocol | null, opts: { errorNow?: boolean } = {}) => {
+    const seq = ++validateSeq.current;
     onError(null);
     if (manualTimer.current !== null) {
       window.clearTimeout(manualTimer.current);
@@ -369,10 +373,10 @@ export function CodeCapture({
         void (async () => {
           try {
             const res = await api.parsePayload(val, protocol);
-            if (rawInputRef.current !== val) return;
+            if (seq !== validateSeq.current || rawInputRef.current !== val) return;
             setParsed(res);
           } catch (err) {
-            if (rawInputRef.current !== val) return;
+            if (seq !== validateSeq.current || rawInputRef.current !== val) return;
             setParseError(err instanceof Error ? err.message : 'Could not check this code with the server');
           }
         })();
@@ -395,8 +399,14 @@ export function CodeCapture({
 
   const [checking, setChecking] = useState(false);
   const handleContinue = async () => {
+    if (checking) return;
     if (parsed) {
-      await onCode(parsed, {});
+      setChecking(true);
+      try {
+        await onCode(parsed, {});
+      } finally {
+        setChecking(false);
+      }
       return;
     }
     if (!rawInput.trim() || parseError) return;

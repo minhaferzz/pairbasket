@@ -463,4 +463,15 @@ describe('AddScanModal · scan several devices', () => {
     expect(api.createDevice).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/already saved/i)).toBeNull();
   });
+
+  it('typed codes go to details even when Scan several devices was switched on first', async () => {
+    const { user } = renderModal();
+    await user.click(toggle());
+    await user.click(screen.getByRole('tab', { name: 'Type code' }));
+    await user.type(screen.getByLabelText('Pairing code'), '34970112332');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByText('Step 2 of 2 · Details')).toBeTruthy();
+    expect(api.createDevice).not.toHaveBeenCalled();
+  });
 });
