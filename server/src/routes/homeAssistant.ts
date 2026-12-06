@@ -157,7 +157,7 @@ export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
       tags: ['Integrations'],
       summary: 'List Home Assistant’s devices',
       description:
-        'Home Assistant’s device registry, read when called: each device’s id, name (the one given in Home Assistant first), area, manufacturer, model, serial number and integration. Service entries (such as add-ons and cloud services) and disabled devices are left out.',
+        'Home Assistant’s device registry, read when called: each device’s id, name (the one given in Home Assistant first), area, manufacturer, model, serial number and integration. Service entries (such as add-ons and cloud services) and disabled devices are left out. A Z-Wave device on Z-Wave JS’s SmartStart list also has its DSK (`zwaveDsk`), read with the same token: Home Assistant lets only an administrator read that list. `smartStart` says whether it was read, and how many codes it had.',
       responses: {
         200: jsonResponse('Home Assistant’s devices', HomeAssistantDevicesResponseSchema),
         403: errorResponse('Called with a phone key'),
@@ -173,8 +173,8 @@ export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
       const release = limiter.acquire();
       if (!release) return c.json(busy(), 429);
       try {
-        const { version, devices } = await readHomeAssistantDevices(connection, { webSocket });
-        return c.json({ url: connection.url, version, devices }, 200);
+        const { version, devices, smartStart } = await readHomeAssistantDevices(connection, { webSocket });
+        return c.json({ url: connection.url, version, devices, smartStart }, 200);
       } catch (err) {
         if (err instanceof HomeAssistantError) return c.json(jsonError(err.code, err.message), 502);
         throw err;

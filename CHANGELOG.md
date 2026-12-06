@@ -36,6 +36,14 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   already saved, or **Ignored**: set aside so it isn't suggested or counted, listed under **Show ignored**, and kept
   on the server and in backups. A device's Edit dialog uses the same search. Home Assistant is only asked when you
   match or pick: there's no connection kept open. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
+- **Match Z-Wave devices by code with Home Assistant:** **Match devices** also reads Z-Wave JS's SmartStart list
+  in Home Assistant, the one place Home Assistant keeps pairing codes: the DSKs of devices added by scanning their QR
+  code. A device here with the same DSK is suggested first (**Same Z-Wave code**), and **Add to PairBasket** on one
+  fills its code in. Under **Not in PairBasket**, devices with a code can be ticked (or all at once) and imported
+  together with their code, name, maker, model and area, no scanning needed; the footer's button links and imports in
+  one go ("Link 15 · Import 5"), after a preview of what happens to each. The screen says how many codes Home Assistant had, and why there are none when it can't read them:
+  only an administrator's token may read that list. Z-Wave devices added another way still match by name, model and
+  area.
 - **Fill blanks from Home Assistant:** a linked device's empty manufacturer, model, serial number and area can be
   filled in from its Home Assistant device, in the web app while connected. Only empty fields are filled: nothing
   with a value is changed. The area is matched to one in PairBasket by name; one PairBasket doesn't have is only

@@ -34,8 +34,17 @@ interface AddScanModalProps {
   /** Close the scanner and show the Incomplete filter, to finish devices saved while scanning several. */
   onReviewIncomplete?: () => void;
 
-  /** Details to start the form with, such as a Home Assistant device's name, maker and model. */
-  prefill?: { name?: string | null; manufacturer?: string | null; model?: string | null; areaId?: string | null };
+  /**
+   * Details to start the form with, such as a Home Assistant device's name, maker and model. With
+   * a code, such as the Z-Wave code Home Assistant has for it, the dialog opens on the details.
+   */
+  prefill?: {
+    code?: ParseResponse | null;
+    name?: string | null;
+    manufacturer?: string | null;
+    model?: string | null;
+    areaId?: string | null;
+  };
   /** A line under the title saying what else happens on Save: "Linked to Home Assistant's Garage sensor". */
   note?: string;
   /**
@@ -93,7 +102,7 @@ export function AddScanModal({
   const areas = useAreaList();
   const categories = useCategoryList();
   const tagSuggestions = useTagSuggestions();
-  const [step, setStep] = useState<Step>('code');
+  const [step, setStep] = useState<Step>(prefill?.code ? 'details' : 'code');
   const [tab, setTab] = useState<TabMode>('camera');
   // "Scan several devices": each code is saved as soon as it is read (into the chosen area,
   // if any) and scanning carries on; names and categories are added later under Incomplete.
@@ -103,7 +112,7 @@ export function AddScanModal({
 
   // The device's codes, primary first. A device with stickers for two ecosystems (say
   // Matter and HomeKit) gets both here, via "Add another code".
-  const [codes, setCodes] = useState<ParseResponse[]>([]);
+  const [codes, setCodes] = useState<ParseResponse[]>(prefill?.code ? [prefill.code] : []);
   // Each step starts at the top, so the camera is always where the eye expects it.
   const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {

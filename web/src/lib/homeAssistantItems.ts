@@ -11,6 +11,7 @@ import type { PickerItem } from '../components/FindPicker.js';
 
 /** Why a Home Assistant device is suggested, in words. */
 export const MATCH_REASONS: Record<HomeAssistantMatchReason, string> = {
+  code: 'Same Z-Wave code',
   serial: 'Same serial number',
   model: 'Same maker, model and name',
   modelArea: 'Same maker, model and area',

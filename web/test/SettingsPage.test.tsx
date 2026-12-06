@@ -42,6 +42,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       linkHomeAssistantDevices: vi.fn(),
       updateDevice: vi.fn(),
       ignoreHomeAssistantDevices: vi.fn(),
+      parsePayload: vi.fn(),
     },
   };
 });
@@ -853,7 +854,12 @@ describe('Settings · Mobile app', () => {
     expect(within(lampMatch).getByText('In Home Assistant')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: 'Select Reading lamp' })).toHaveProperty('checked', true);
     // The footer names the other tab when some selected rows are on it.
-    expect(screen.getByText(/selected \(1 on Suggested\)/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.getAttribute('aria-live') === 'polite' && /selected \(1 on Suggested\)/.test(el.textContent ?? '')
+      )
+    ).toBeTruthy();
 
     // Home Assistant's devices with no device here: only ones that can have codes, unless the others are included.
     await user.click(within(tabs).getByRole('tab', { name: /Not in PairBasket/ }));
@@ -1093,8 +1099,8 @@ describe('Settings · Mobile app', () => {
     expect(within(waiting).getByRole('button', { name: /^Link .* now$/ })).toHaveProperty('disabled', true);
 
     await user.click(within(tabs).getByRole('tab', { name: /Not in PairBasket/ }));
-    await user.click(screen.getByRole('button', { name: 'More for Kettle plug' }));
-    await user.click(screen.getByRole('menuitem', { name: /Link to a device here/ }));
+    // Link sits beside Add, so linking reads as a choice as plain as adding.
+    await user.click(screen.getByRole('button', { name: 'Link Kettle plug to a device here' }));
     const picker = screen.getByRole('dialog', { name: 'Choose the device here' });
     await user.click(within(within(picker).getByRole('listbox')).getByRole('option', { name: /^Kettle/ }));
     expect(api.linkHomeAssistantDevices).toHaveBeenCalledWith([{ deviceId: 'kettle', haDeviceId: plugId }]);
@@ -1105,6 +1111,237 @@ describe('Settings · Mobile app', () => {
       )
     ).toBeTruthy();
     expect(api.updateDevice).toHaveBeenCalledWith('kettle', { manufacturer: 'Eve', model: 'Energy' });
+  });
+
+  it('matches Z-Wave devices by the codes on Home Assistant’s SmartStart list, and adds one with its code', async () => {
+    const HA = 'http://ha.local:8123';
+    const SAVED = '58159-12345-23456-34567-45678-56789-01234-12345';
+    const NEW = '11111-22222-33333-44444-55555-66666-77777-88888';
+    const zwave = (id: string, name: string, zwaveDsk?: string) => ({
+      id,
+      name,
+      manufacturer: 'Zooz',
+      model: 'ZEN71',
+      serialNumber: null,
+      area: null,
+      integration: 'zwave_js',
+      ...(zwaveDsk ? { zwaveDsk } : {}),
+    });
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...(await (await import('./apiMock.js')).reads().getSettings()),
+      homeAssistant: { url: HA, hasToken: true, ignored: [] },
+    });
+    vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
+      url: HA,
+      version: '2026.12.1',
+      devices: [zwave('e'.repeat(32), 'Node 8', SAVED), zwave('f'.repeat(32), 'Living fan', NEW)],
+      smartStart: { status: 'read', codes: 2 },
+    });
+    vi.mocked(api.parsePayload).mockResolvedValue({
+      inputType: 'manual',
+      code: { protocol: 'zwave', qrPayload: null, manualCode: NEW, decoded: null },
+      allPayloads: [],
+      dcl: null,
+      duplicateDeviceId: null,
+      duplicateBlocking: false,
+    });
+    const hall = makeDevice({
+      id: 'hall',
+      name: 'Hall switch',
+      codes: [
+        {
+          id: 'z1',
+          protocol: 'zwave',
+          qrPayload: null,
+          manualCode: SAVED,
+          decoded: null,
+          createdAt: '2026-11-01T00:00:00.000Z',
+        },
+      ],
+    });
+    const { user } = renderSettings([hall]);
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+    await user.click(screen.getByRole('button', { name: /Home Assistant/ }));
+    await user.click(await screen.findByRole('button', { name: 'Match devices' }));
+
+    // What Home Assistant's codes are, and where they come from.
+    expect(await screen.findByText(/Home Assistant has the Z-Wave code \(DSK\) of 2 devices/)).toBeTruthy();
+    // The same code is the surest match, whatever the names.
+    const suggested = screen.getByRole('tabpanel', { name: 'Suggested' });
+    expect(within(suggested).getByText('Same Z-Wave code')).toBeTruthy();
+    expect(within(suggested).getByText('Node 8')).toBeTruthy();
+
+    const tabs = screen.getByRole('tablist', { name: 'Devices to match' });
+    await user.click(within(tabs).getByRole('tab', { name: /Not in PairBasket/ }));
+    const missing = screen.getByRole('tabpanel', { name: 'Not in PairBasket' });
+    expect(within(missing).getByText('Z-Wave code')).toBeTruthy();
+    await user.click(within(missing).getByRole('button', { name: 'Add Living fan to PairBasket' }));
+    expect(api.parsePayload).toHaveBeenCalledWith(NEW, 'zwave');
+    // Opens on the details, with the code in place and the name filled in.
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(NEW)).toBeTruthy();
+    expect(within(dialog).getByDisplayValue('Living fan')).toBeTruthy();
+  });
+
+  it('links and imports Z-Wave devices in one go, after a preview of what happens to each', async () => {
+    const HA = 'http://ha.local:8123';
+    const dsk = (n: number) => `${String(10000 + n)}-12345-23456-34567-45678-56789-01234-12345`;
+    const ha = (n: number, name: string, fields: Record<string, unknown> = {}) => ({
+      id: n.toString(16).padStart(32, '0'),
+      name,
+      manufacturer: 'Zooz',
+      model: 'ZEN71',
+      serialNumber: null,
+      area: 'Office',
+      integration: 'zwave_js',
+      zwaveDsk: dsk(n),
+      ...fields,
+    });
+    const zwaveSaved = (manualCode: string) => ({
+      id: `z-${manualCode}`,
+      protocol: 'zwave' as const,
+      qrPayload: null,
+      manualCode,
+      decoded: null,
+      createdAt: '2026-11-01T00:00:00.000Z',
+    });
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...(await (await import('./apiMock.js')).reads().getSettings()),
+      homeAssistant: { url: HA, hasToken: true, ignored: [] },
+    });
+    vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
+      url: HA,
+      version: '2026.12.1',
+      devices: [
+        ha(1, 'Node 8'),
+        ha(2, 'Desk light'),
+        ha(3, 'Living fan', { area: 'Living room' }),
+        ha(4, 'Porch light'),
+        ha(5, 'Hue lamp', { integration: 'hue', zwaveDsk: undefined, manufacturer: 'Signify' }),
+      ],
+      smartStart: { status: 'read', codes: 4 },
+    });
+    vi.mocked(api.linkHomeAssistantDevices).mockImplementation(async (links) => ({
+      linked: links.length,
+      results: links.map((l) => ({ ...l, outcome: 'linked' as const, existingDeviceId: null })),
+    }));
+    const importAnswer = (dryRun: boolean) => ({
+      dryRun,
+      strategy: 'skip' as const,
+      source: 'homeassistant',
+      totalInFile: 2,
+      counts: { new: 1, saved: 0, updated: 0, inTrash: 0, restored: 0, invalid: 0, repeat: 0, check: 1 },
+      areasCreated: 1,
+      categoriesCreated: 0,
+      entries: [
+        {
+          index: 0,
+          id: ha(3, '').id,
+          source: 'homeassistant',
+          name: 'Living fan',
+          outcome: 'new' as const,
+          reason: null,
+          deviceId: dryRun ? null : 'new-fan',
+        },
+        {
+          index: 1,
+          id: ha(4, '').id,
+          source: 'homeassistant',
+          name: 'Porch light',
+          outcome: 'check' as const,
+          reason: 'A saved device has this code under another id: x.',
+          deviceId: 'shed',
+        },
+      ],
+    });
+    vi.mocked(api.importDevices).mockImplementation(async (_devices, opts) => importAnswer(opts.dryRun));
+    // Matched by its code; and one matched by name and area, with no Z-Wave code yet.
+    const hall = makeDevice({ id: 'hall', name: 'Hall switch', codes: [zwaveSaved(dsk(1))] });
+    const desk = makeDevice({
+      id: 'desk',
+      name: 'Desk light',
+      areaId: 'area-office',
+      codes: [matterCode('3497-011-2332')],
+    });
+    const { user } = renderSettings([hall, desk]);
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+    await user.click(screen.getByRole('button', { name: /Home Assistant/ }));
+    await user.click(await screen.findByRole('button', { name: 'Match devices' }));
+
+    const tabs = await screen.findByRole('tablist', { name: 'Devices to match' });
+    await user.click(within(tabs).getByRole('tab', { name: /Not in PairBasket/ }));
+    const missing = screen.getByRole('tabpanel', { name: 'Not in PairBasket' });
+    // Only those with a code can be ticked.
+    expect(within(missing).queryByRole('checkbox', { name: 'Import Hue lamp' })).toBeNull();
+    await user.click(within(missing).getByRole('checkbox', { name: 'Select all with a Z-Wave code (2)' }));
+    expect(within(missing).getByRole('checkbox', { name: 'Import Living fan' })).toHaveProperty('checked', true);
+    // Ticked is decided: no Add, and its menu only opens it in Home Assistant, until it's unticked.
+    const fanRow = within(missing).getByText('Living fan').closest('li')!;
+    expect(within(fanRow).getByText('Will be imported')).toBeTruthy();
+    expect(within(fanRow).queryByRole('button', { name: 'Add Living fan to PairBasket' })).toBeNull();
+    await user.click(within(fanRow).getByRole('button', { name: 'More for Living fan' }));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Open in Home Assistant']);
+    await user.keyboard('{Escape}');
+    await user.click(within(fanRow).getByRole('checkbox', { name: 'Import Living fan' }));
+    expect(within(fanRow).getByRole('button', { name: 'Add Living fan to PairBasket' })).toBeTruthy();
+    await user.click(within(fanRow).getByRole('checkbox', { name: 'Import Living fan' }));
+
+    await user.click(screen.getByRole('button', { name: 'Link 2 · Import 2' }));
+    // A dry run first, then what will happen, asked about.
+    expect(api.importDevices).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          id: ha(3, '').id,
+          name: 'Living fan',
+          area: 'Living room',
+          codes: [{ payload: dsk(3), protocol: 'zwave' }],
+        }),
+        expect.objectContaining({ id: ha(4, '').id, name: 'Porch light' }),
+      ],
+      { dryRun: true, strategy: 'skip', source: 'homeassistant' }
+    );
+    const ask = await screen.findByRole('alertdialog', { name: 'Link 2 · Import 2?' });
+    expect(within(ask).getByText('Link 2 devices to their Home Assistant device.')).toBeTruthy();
+    expect(within(ask).getByText(/Add 1 new device, with its Z-Wave code/)).toBeTruthy();
+    expect(within(ask).getByText(/Create 1 area/)).toBeTruthy();
+    expect(within(ask).getByText(/Skip Porch light \(A saved device has this code under another id: x\)/)).toBeTruthy();
+    expect(api.linkHomeAssistantDevices).not.toHaveBeenCalled();
+    await user.click(within(ask).getByRole('button', { name: 'Link and import' }));
+
+    expect(await screen.findByText(/Imported 1 device with its Z-Wave code\. Added 1 area\./)).toBeTruthy();
+    expect(api.linkHomeAssistantDevices).toHaveBeenCalledWith([
+      { deviceId: 'hall', haDeviceId: ha(1, '').id },
+      { deviceId: 'desk', haDeviceId: ha(2, '').id },
+    ]);
+    // Linking leaves a device's codes as they are, even one without a Z-Wave code.
+    expect(api.updateDevice).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ codes: expect.anything() })
+    );
+    expect(api.importDevices).toHaveBeenLastCalledWith(expect.any(Array), {
+      dryRun: false,
+      strategy: 'skip',
+      source: 'homeassistant',
+    });
+  });
+
+  it('says why Z-Wave codes weren’t read with a token that isn’t an administrator’s', async () => {
+    const HA = 'http://ha.local:8123';
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...(await (await import('./apiMock.js')).reads().getSettings()),
+      homeAssistant: { url: HA, hasToken: true, ignored: [] },
+    });
+    vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
+      url: HA,
+      version: '2026.12.1',
+      devices: [],
+      smartStart: { status: 'notAdmin', codes: 0 },
+    });
+    const { user } = renderSettings([makeDevice()]);
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+    await user.click(screen.getByRole('button', { name: /Home Assistant/ }));
+    await user.click(await screen.findByRole('button', { name: 'Match devices' }));
+    expect(await screen.findByText(/its token isn’t an administrator’s/)).toBeTruthy();
   });
 
   it('shows how to send codes from a script, for this server, with examples that import as written', async () => {

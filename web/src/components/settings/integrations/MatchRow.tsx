@@ -1,5 +1,5 @@
 import { ArrowRight, ChevronsUpDown } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cx } from '../../../lib/cx.js';
 import { eyebrowClass, panelClass } from '../../Card.js';
 import { Checkbox } from '../../Checkbox.js';
@@ -7,31 +7,84 @@ import { Checkbox } from '../../Checkbox.js';
 /** A row with no sides: a checkbox or button, then its text. */
 export const listRowClass = 'flex items-center gap-3 px-4 py-2.5';
 
-/** The bar of buttons under a list, which stays in view at the bottom while the page scrolls. */
-export const stickyFooterClass =
-  'sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line bg-surface/95 px-1 py-3 backdrop-blur';
+/**
+ * The top row of a list in a tab, which stays in view as it scrolls: under the app's bar on a
+ * phone, where the page scrolls the list, and at the top of the list's own box from `sm` up.
+ */
+export const listHeadClass = 'sticky top-16 z-10 sm:top-0';
 
-/** A list in a tab, or what's said when it's empty. */
+/**
+ * The bar of buttons under a list. On a phone it's pinned across the bottom of the screen, with
+ * room kept under the list so it never covers the last row, and is a grid of two columns: the
+ * wide one at the left, a narrow one at the right. From `sm` up it's a row at the bottom of the
+ * card, and stays in view there while the page scrolls.
+ */
+export function StickyFooter({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <>
+      <div aria-hidden="true" className="sm:hidden" style={{ height }} />
+      <div
+        ref={ref}
+        className={cx(
+          // On a phone, a grid of two columns, where a footer can place its pieces in two rows;
+          // without placing them, a primary button takes the width and the next sits beside it.
+          'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 border-t border-line bg-surface/95 backdrop-blur',
+          'sm:flex sm:flex-wrap sm:gap-x-4 sm:gap-y-2',
+          'fixed inset-x-0 bottom-0 z-20 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]',
+          'sm:sticky sm:inset-x-auto sm:z-10 sm:-mx-1 sm:px-1 sm:py-3'
+        )}>
+        {children}
+      </div>
+    </>
+  );
+}
+
+/**
+ * A list in a tab, or what's said when it's empty. From `sm` up it scrolls in a box of its own; on
+ * a phone it's as long as it is and the page scrolls, so there aren't two scroll bars.
+ */
 export function TabList({ empty, header, children }: { empty: string; header?: ReactNode; children: ReactNode[] }) {
   if (children.length === 0) return <p className="px-1 py-3 text-muted">{empty}</p>;
   return (
-    <ul className={cx(panelClass, '@container max-h-128 overflow-y-auto divide-y divide-line')}>
+    <ul className={cx(panelClass, '@container divide-y divide-line sm:max-h-128 sm:overflow-y-auto')}>
       {header}
       {children}
     </ul>
   );
 }
 
-/** A row's name, a word on it, and the line under it. */
-export function RowText({ name, chips, details }: { name: string; chips?: ReactNode; details: string }) {
+/**
+ * A row's name, a word on it, and the line under it. With `wrap`, the line under it wraps while
+ * its list (a `@container`) is narrow, so all of it shows on a phone, and is cut short once wide.
+ */
+export function RowText({
+  name,
+  chips,
+  details,
+  wrap = false,
+}: {
+  name: string;
+  chips?: ReactNode;
+  details: string;
+  wrap?: boolean;
+}) {
   return (
     <span className="block min-w-0">
-      <span className="flex flex-wrap items-center gap-2">
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-sm font-medium">{name || 'Unnamed device'}</span>
         {chips}
       </span>
       {details && (
-        <span className="block truncate text-muted" title={details}>
+        <span className={cx('block text-muted', wrap ? '@lg:truncate' : 'truncate')} title={details}>
           {details}
         </span>
       )}
@@ -73,7 +126,7 @@ export interface MatchSelection {
  */
 export function MatchHeader({ selection }: { selection?: MatchSelection }) {
   return (
-    <li className={cx(rowClass(Boolean(selection)), 'sticky top-0 z-10 py-2 bg-subtle', sideLabelClass)}>
+    <li className={cx(rowClass(Boolean(selection)), listHeadClass, 'py-2 bg-subtle', sideLabelClass)}>
       {selection && (
         <Checkbox
           aria-label="Select all"
@@ -95,6 +148,29 @@ export function MatchHeader({ selection }: { selection?: MatchSelection }) {
       {/* In the rows' last column, right-aligned, running left over the space above the cards. */}
       <span className="hidden @lg:flex justify-end whitespace-nowrap font-normal normal-case tracking-normal">
         Click a match to change it
+      </span>
+    </li>
+  );
+}
+
+/**
+ * The top of a list of rows with no sides, such as Home Assistant's devices to import: a
+ * checkbox to select every row that can be, what it selects, and how many are.
+ */
+export function ListSelectHeader({ label, selection }: { label: string; selection: MatchSelection }) {
+  return (
+    <li className={cx(listRowClass, listHeadClass, 'bg-subtle', sideLabelClass)}>
+      <Checkbox
+        aria-label={label}
+        checked={selection.checked}
+        disabled={selection.disabled}
+        onChange={() => selection.onChange(selection.checked !== true)}
+      />
+      <span>
+        {label}
+        {selection.count > 0 && (
+          <span className="ml-1.5 text-brand-600 dark:text-brand-400">({selection.count} selected)</span>
+        )}
       </span>
     </li>
   );

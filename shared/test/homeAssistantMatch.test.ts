@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  hasDsk,
   homeAssistantProtocol,
   matchesWords,
   namesClose,
@@ -200,5 +201,32 @@ describe('homeAssistantProtocol and matchesWords', () => {
       null
     );
     expect(ranked.map((d) => d.integration)).toEqual(['zwave_js', 'matter']);
+  });
+});
+
+describe('matching by Z-Wave code', () => {
+  const DSK = '58159-12345-23456-34567-45678-56789-01234-12345';
+  const zwaveCode = (manualCode: string) => ({ protocol: 'zwave', manualCode }) as never;
+
+  it('compares a saved Z-Wave code’s digits with the DSK Home Assistant has', () => {
+    expect(hasDsk({ codes: [zwaveCode(DSK)] }, DSK)).toBe(true);
+    expect(hasDsk({ codes: [zwaveCode(DSK.replace(/-/g, ' '))] }, DSK)).toBe(true);
+    expect(hasDsk({ codes: [zwaveCode(DSK)] }, DSK.replace(/^58159/, '58158'))).toBe(false);
+    expect(hasDsk({ codes: [{ protocol: 'matter', manualCode: DSK } as never] }, DSK)).toBe(false);
+    expect(hasDsk({ codes: [zwaveCode(DSK)] }, undefined)).toBe(false);
+    expect(hasDsk({}, DSK)).toBe(false);
+  });
+
+  it('suggests the device with the same code first, over a serial number or a name', () => {
+    const device = pb('a', { name: 'Hall switch', serialNumber: 'SN-12345', codes: [zwaveCode(DSK)] });
+    const suggestions = suggestHomeAssistantLinks(
+      [device],
+      [
+        ha(1, { name: 'Hall switch', serialNumber: 'SN-12345', integration: 'zwave_js' }),
+        ha(2, { name: 'Something else', integration: 'zwave_js', zwaveDsk: DSK }),
+      ],
+      areas
+    );
+    expect(suggestions.get('a')).toEqual({ haDeviceId: hex(2), reason: 'code' });
   });
 });

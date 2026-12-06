@@ -85,14 +85,31 @@ export const HomeAssistantDeviceSchema = z.object({
   area: z.string().nullable(),
   /** The integration it comes from, such as `zwave_js`, `matter` or `hue`. */
   integration: z.string().nullable(),
+  /**
+   * A Z-Wave device's DSK, from Z-Wave JS's SmartStart list: only devices added by scanning their
+   * QR code are on it. Home Assistant keeps no other pairing codes.
+   */
+  zwaveDsk: z.string().optional(),
 });
 export type HomeAssistantDevice = z.infer<typeof HomeAssistantDeviceSchema>;
+
+/**
+ * Whether Z-Wave JS's SmartStart list was read for the DSKs: `read`, with how many it had;
+ * `noZWave`, no Z-Wave devices to read it for; `notAdmin`, the token isn't an administrator's,
+ * and only theirs may read it; `failed`, Home Assistant wouldn't give it.
+ */
+export const HomeAssistantSmartStartSchema = z.object({
+  status: z.enum(['read', 'noZWave', 'notAdmin', 'failed']),
+  codes: z.number().int(),
+});
+export type HomeAssistantSmartStart = z.infer<typeof HomeAssistantSmartStartSchema>;
 
 export const HomeAssistantDevicesResponseSchema = z.object({
   /** The address connected to; a device's page is `<url>/config/devices/device/<id>`. */
   url: z.string(),
   version: z.string(),
   devices: z.array(HomeAssistantDeviceSchema),
+  smartStart: HomeAssistantSmartStartSchema.optional(),
 });
 export type HomeAssistantDevicesResponse = z.infer<typeof HomeAssistantDevicesResponseSchema>;
 

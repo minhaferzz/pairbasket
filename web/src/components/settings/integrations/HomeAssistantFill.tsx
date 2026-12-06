@@ -21,7 +21,7 @@ import { Button, TextButton } from '../../Button.js';
 import { Checkbox, CheckboxLabel } from '../../Checkbox.js';
 import { Notice } from '../../Notice.js';
 import { SettingsGroup } from '../SettingsGroup.js';
-import { RowText, TabList, listRowClass, sideLabelClass, stickyFooterClass } from './MatchRow.js';
+import { RowText, StickyFooter, TabList, listHeadClass, listRowClass, sideLabelClass } from './MatchRow.js';
 import type { Banner } from '../useBanner.js';
 
 /**
@@ -163,7 +163,7 @@ function FillList({
         empty="Nothing to fill: every linked device has these fields, or Home Assistant doesn’t have them either."
         header={
           rows.length > 0 && (
-            <li className={cx(listRowClass, 'sticky top-0 z-10 bg-subtle', sideLabelClass)}>
+            <li className={cx(listRowClass, listHeadClass, 'bg-subtle', sideLabelClass)}>
               <Checkbox
                 aria-label="Select all"
                 checked={selected.length === 0 ? false : selected.length === fillable.length ? true : 'mixed'}
@@ -204,7 +204,7 @@ function FillList({
         })}
       </TabList>
 
-      <div className={stickyFooterClass}>
+      <StickyFooter>
         {fillable.length > 0 && (
           <Button variant="primary" disabled={selected.length === 0 || busy} onClick={() => void run()}>
             <Download aria-hidden="true" className="size-3.5" />
@@ -212,7 +212,7 @@ function FillList({
           </Button>
         )}
         <Button onClick={onDone}>Done</Button>
-      </div>
+      </StickyFooter>
     </div>
   );
 }
