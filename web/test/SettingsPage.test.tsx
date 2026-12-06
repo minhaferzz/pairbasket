@@ -815,6 +815,12 @@ describe('Settings · Mobile app', () => {
         .getAllByRole('tab')
         .map((t) => t.textContent)
     ).toEqual(['Suggested1', 'Pick by hand1', 'Linked0', 'Not in PairBasket0']);
+    // The summary: how far linking has got here, and what Home Assistant has.
+    const progress = screen.getByRole('progressbar', { name: 'Devices linked to Home Assistant' });
+    expect(progress.getAttribute('aria-valuenow')).toBe('0');
+    expect(progress.getAttribute('aria-valuemax')).toBe('2');
+    expect(screen.getByText('2 devices left to link.')).toBeTruthy();
+    expect(screen.getByText(/can have codes \(Matter, Z-Wave, HomeKit\)/).textContent).toMatch(/^1 can have codes/);
     const suggested = screen.getByRole('tabpanel', { name: 'Suggested' });
     expect(within(suggested).getByText('Front door')).toBeTruthy();
     expect(within(suggested).getByText('Same serial number')).toBeTruthy();
@@ -870,6 +876,9 @@ describe('Settings · Mobile app', () => {
     // With nothing left to link, it opens on Linked and offers only Done.
     expect(await screen.findByRole('tabpanel', { name: 'Linked' })).toBeTruthy();
     expect(screen.getByText(/Every device here is linked/)).toBeTruthy();
+    expect(
+      screen.getByRole('progressbar', { name: 'Devices linked to Home Assistant' }).getAttribute('aria-valuenow')
+    ).toBe('2');
     expect(screen.queryByRole('button', { name: /^Link/ })).toBeNull();
   });
 

@@ -9,7 +9,7 @@ import {
   type Device,
   type HomeAssistantDevice,
 } from '@pairbasket/shared';
-import { Link2 } from 'lucide-react';
+import { Check, Link2, RefreshCw } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
   MATCH_REASONS,
@@ -33,6 +33,7 @@ import { Notice } from '../../Notice.js';
 import { Segmented } from '../../Segmented.js';
 import { SettingsGroup } from '../SettingsGroup.js';
 import { MatchHeader, MatchRow, MatchTarget } from './MatchRow.js';
+import { MatchSummary } from './MatchSummary.js';
 import type { Banner } from '../useBanner.js';
 
 type Tab = 'suggested' | 'pick' | 'linked' | 'missing';
@@ -89,8 +90,20 @@ function RowText({ name, chips, details }: { name: string; chips?: ReactNode; de
 }
 
 /** A Home Assistant device on the right of a MatchRow, with why it's suggested. */
+/**
+ * A Home Assistant device on the right of a MatchRow: its name and details, then why it's
+ * suggested, last and quiet, so the name and details read together.
+ */
 const HaText = ({ ha, reason }: { ha: HomeAssistantDevice; reason?: string | null }) => (
-  <RowText name={ha.name} details={haDetails(ha)} chips={reason && <Chip tone="brand">{reason}</Chip>} />
+  <span className="block min-w-0">
+    <RowText name={ha.name} details={haDetails(ha)} />
+    {reason && (
+      <span className="mt-1 flex items-center gap-1 text-[11px] font-medium text-brand-600 dark:text-brand-400">
+        <Check aria-hidden="true" className="size-3 shrink-0" />
+        {reason}
+      </span>
+    )}
+  </span>
 );
 
 const OpenInHomeAssistant = ({ url, id }: { url: string; id: string }) => (
@@ -112,7 +125,21 @@ export function HomeAssistantMatch({ banner, onDone }: { banner: Banner; onDone:
   const query = useHomeAssistantDevices();
 
   return (
-    <SettingsGroup title="Match devices with Home Assistant">
+    <SettingsGroup
+      title="Match devices with Home Assistant"
+      action={
+        query.data && (
+          // Reads Home Assistant's devices again: after renaming or adding one there.
+          <TextButton
+            tone="muted"
+            title="Read Home Assistant’s devices again"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}>
+            <RefreshCw aria-hidden="true" className={cx('size-3.5', query.isFetching && 'animate-spin')} />
+            {query.isFetching ? 'Refreshing…' : 'Refresh'}
+          </TextButton>
+        )
+      }>
       {query.isPending ? (
         <p className="text-muted">Reading Home Assistant’s devices…</p>
       ) : query.error ? (
@@ -132,8 +159,6 @@ export function HomeAssistantMatch({ banner, onDone }: { banner: Banner; onDone:
           areas={areas}
           haUrl={query.data.url}
           haDevices={query.data.devices}
-          refreshing={query.isFetching}
-          onRefresh={() => void query.refetch()}
           onDone={onDone}
         />
       )}
@@ -147,8 +172,6 @@ interface MatchListProps {
   areas: Area[];
   haUrl: string;
   haDevices: HomeAssistantDevice[];
-  refreshing: boolean;
-  onRefresh: () => void;
   onDone: () => void;
 }
 
@@ -156,7 +179,7 @@ interface MatchListProps {
 type Picking =
   { for: 'device'; device: Device; change: boolean } | { for: 'homeAssistant'; ha: HomeAssistantDevice } | null;
 
-function MatchList({ banner, devices, areas, haUrl, haDevices, refreshing, onRefresh, onDone }: MatchListProps) {
+function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchListProps) {
   const link = useLinkHomeAssistant();
   const update = useUpdateDevice();
   const meta = useMeta().data;
@@ -371,17 +394,12 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, refreshing, onRef
 
   return (
     <div className="space-y-3">
-      <p className="text-soft leading-relaxed">
-        Home Assistant has {plural(haDevices.length, 'device')}.{' '}
-        {toLink.length === 0
-          ? 'Every device here is linked to one of them.'
-          : suggested.length
-            ? `${plural(suggested.length, 'device here looks', 'devices here look')} like one of them. Check each, then link it, or tick several and link them together.`
-            : 'None of the devices here clearly matches one of them: pick each by hand.'}{' '}
-        <TextButton disabled={refreshing} onClick={onRefresh}>
-          {refreshing ? 'Reading…' : 'Read again'}
-        </TextButton>
-      </p>
+      <MatchSummary
+        devices={devices.length}
+        linked={linked.length}
+        haDevices={haDevices.length}
+        haWithCodes={haDevices.filter((ha) => homeAssistantProtocol(ha.integration) !== null).length}
+      />
       {gone.length > 0 && (
         <Notice tone="warning">
           {plural(gone.length, 'device is', 'devices are')} linked to a Home Assistant device that isn’t there anymore.

@@ -6,7 +6,7 @@ import { Checkbox } from '../../Checkbox.js';
 /** What each side of a match is: a device here, and the Home Assistant device it's linked to. */
 export const MATCH_SIDES = { here: 'In PairBasket', there: 'In Home Assistant' } as const;
 
-const sideLabelClass = 'text-[11px] font-semibold uppercase tracking-wide text-muted';
+export const sideLabelClass = 'text-[11px] font-semibold uppercase tracking-wide text-muted';
 /** The two sides with an arrow between: side by side when the list (a `@container`) is wide enough. */
 const sidesClass = 'grid gap-2 @lg:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)] @lg:items-center @lg:gap-4';
 /** A row: its checkbox, the two sides, and its button, which goes on the first line when narrow. */
