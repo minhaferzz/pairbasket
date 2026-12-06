@@ -17,9 +17,10 @@ interface SegmentedProps<T extends string> {
    */
   kind: 'tabs' | 'radio';
   /**
-   * `track`: options on a quiet track, the picked one raised (the default). `underline`: a row
-   * of words, the picked one underlined, for tabs above a list, where a track would look like
-   * the filters inside it.
+   * `track`: options on a quiet track, the picked one raised (the default). `underline`: words,
+   * the picked one underlined, for tabs above a list, where a track would look like the filters
+   * inside it: two to a row on a phone, so none is pushed out of sight, with lines between them
+   * so the grid reads as separate tabs; one row, without the lines, from `sm`.
    */
   look?: 'track' | 'underline';
   options: readonly SegmentedOption<T>[];
@@ -82,7 +83,7 @@ export function Segmented<T extends string>({
       className={cx(
         look === 'track'
           ? 'grid gap-1 rounded-xl border border-line bg-subtle p-1 text-xs font-medium'
-          : 'flex gap-5 overflow-x-auto border-b border-line text-sm font-medium',
+          : 'grid grid-cols-2 border-b border-line text-sm font-medium sm:flex sm:gap-5',
         className
       )}>
       {options.map((option, index) => {
@@ -110,9 +111,15 @@ export function Segmented<T extends string>({
                       : 'text-muted hover:text-control'
                   )
                 : cx(
-                    'shrink-0 whitespace-nowrap border-b-2 px-1 pb-2.5 pt-1',
+                    'min-w-0 whitespace-nowrap border-b-2 px-1 pb-2.5 pt-1 sm:shrink-0',
+                    // On a phone: a line after the left one in a row, and above the second row. The
+                    // first row's own space above it lets that line run up to whatever is above.
+                    index % 2 === 0 && index < options.length - 1 && 'border-r border-r-line sm:border-r-0',
+                    index < 2 && 'pt-3 sm:pt-1',
+                    index >= 2 && 'border-t border-t-line pt-2.5 sm:border-t-0 sm:pt-1',
+                    // The picked one: tinted on a phone, where its cell is big enough to fill.
                     picked
-                      ? 'border-brand-500 font-semibold text-slate-900 dark:text-white'
+                      ? 'border-brand-500 bg-brand-500/10 font-semibold text-brand-700 dark:text-brand-300 sm:bg-transparent sm:text-slate-900 sm:dark:text-white'
                       : 'border-transparent text-muted hover:text-control'
                   ),
               optionClassName

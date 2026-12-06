@@ -1,4 +1,4 @@
-import type { HomeAssistantDevice } from '@pairbasket/shared';
+import type { HomeAssistantDevice, HomeAssistantSmartStart } from '@pairbasket/shared';
 import type Database from 'better-sqlite3';
 
 /** What the client needs of a WebSocket: Node's built-in one, or a fake in tests. */
@@ -51,6 +51,16 @@ interface HomeAssistantMessage {
   error?: { message?: string };
 }
 
+/** An entry of Z-Wave JS's SmartStart list, as Home Assistant sends it (the fields used). */
+interface ProvisioningEntry {
+  dsk?: unknown;
+  /** Home Assistant's device, once the device has joined the network. */
+  device_id?: unknown;
+}
+
+/** A Z-Wave DSK: 8 groups of 5 digits. */
+const DSK = /^\d{5}(-\d{5}){7}$/;
+
 interface RegistryArea {
   area_id: string;
   name: string;
@@ -79,7 +89,10 @@ export const webSocketUrl = (url: string) => `${url.replace(/^http/, 'ws')}/api/
  */
 export function withHomeAssistant<T>(
   connection: HomeAssistantConnectionSettings,
-  work: (session: { version: string; call: <R>(type: string) => Promise<R> }) => Promise<T>,
+  work: (session: {
+    version: string;
+    call: <R>(type: string, params?: Record<string, unknown>) => Promise<R>;
+  }) => Promise<T>,
   options: { webSocket?: WebSocketFactory; timeoutMs?: number } = {}
 ): Promise<T> {
   const open: WebSocketFactory = options.webSocket ?? ((url) => new WebSocket(url) as unknown as WebSocketLike);
@@ -127,12 +140,12 @@ export function withHomeAssistant<T>(
     }
 
     const send = (message: Record<string, unknown>) => socket.send(JSON.stringify(message));
-    const call = <R>(type: string) =>
+    const call = <R>(type: string, params: Record<string, unknown> = {}) =>
       new Promise<R>((res, rej) => {
         if (settled) return rej(new HomeAssistantError('HA_ERROR', 'Closed.'));
         const id = nextId++;
         pending.set(id, { resolve: res as (value: unknown) => void, reject: rej });
-        send({ id, type });
+        send({ ...params, id, type });
       });
 
     const handle = (message: HomeAssistantMessage) => {
@@ -194,11 +207,43 @@ export function withHomeAssistant<T>(
   });
 }
 
-/** Home Assistant's version and its devices, with their area names. Service entries and disabled devices left out. */
+type Call = <R>(type: string, params?: Record<string, unknown>) => Promise<R>;
+
+/**
+ * The DSKs on Z-Wave JS's SmartStart lists, by the Home Assistant device each belongs to. Home
+ * Assistant's device registry has no pairing codes; this list is the one place it keeps any, for
+ * the devices added by scanning their QR code. Only an administrator's token may read it. Entries
+ * for devices that haven't joined yet have no device, and are left out.
+ */
+async function readSmartStart(call: Call): Promise<{ smartStart: HomeAssistantSmartStart; dsks: Map<string, string> }> {
+  const dsks = new Map<string, string>();
+  try {
+    const user = await call<{ is_admin?: boolean }>('auth/current_user');
+    if (!user?.is_admin) return { smartStart: { status: 'notAdmin', codes: 0 }, dsks };
+    const entries = await call<{ entry_id: string; state?: string }[]>('config_entries/get', { domain: 'zwave_js' });
+    for (const entry of (entries ?? []).filter((e) => e.state === 'loaded')) {
+      const list = await call<ProvisioningEntry[]>('zwave_js/get_provisioning_entries', { entry_id: entry.entry_id });
+      for (const p of list ?? []) {
+        if (typeof p.device_id === 'string' && typeof p.dsk === 'string' && DSK.test(p.dsk))
+          dsks.set(p.device_id, p.dsk);
+      }
+    }
+    return { smartStart: { status: 'read', codes: dsks.size }, dsks };
+  } catch {
+    return { smartStart: { status: 'failed', codes: 0 }, dsks: new Map() };
+  }
+}
+
+/**
+ * Home Assistant's version and its devices, with their area names, and the DSK Z-Wave JS's
+ * SmartStart list has for each Z-Wave device on it. Service entries and disabled devices left
+ * out. When the SmartStart list can't be read, the devices come without codes, and `smartStart`
+ * says why.
+ */
 export async function readHomeAssistantDevices(
   connection: HomeAssistantConnectionSettings,
   options: { webSocket?: WebSocketFactory; timeoutMs?: number } = {}
-): Promise<{ version: string; devices: HomeAssistantDevice[] }> {
+): Promise<{ version: string; devices: HomeAssistantDevice[]; smartStart: HomeAssistantSmartStart }> {
   return withHomeAssistant(
     connection,
     async ({ version, call }) => {
@@ -207,20 +252,26 @@ export async function readHomeAssistantDevices(
         call<RegistryArea[]>('config/area_registry/list'),
       ]);
       const areaNames = new Map((areas ?? []).map((a) => [a.area_id, a.name]));
+      const shown = (devices ?? [])
+        .filter((d) => d.entry_type !== 'service' && !d.disabled_by)
+        .map((d) => ({
+          id: d.id,
+          name: d.name_by_user || d.name || '',
+          manufacturer: d.manufacturer || null,
+          model: d.model || null,
+          serialNumber: d.serial_number || null,
+          area: (d.area_id && areaNames.get(d.area_id)) || null,
+          // `homekit_controller:accessory-id` is HomeKit's: the integration is before the colon.
+          integration: d.identifiers?.[0]?.[0]?.split(':')[0] || null,
+        }));
+      if (!shown.some((d) => d.integration === 'zwave_js')) {
+        return { version, devices: shown, smartStart: { status: 'noZWave', codes: 0 } };
+      }
+      const { smartStart, dsks } = await readSmartStart(call);
       return {
         version,
-        devices: (devices ?? [])
-          .filter((d) => d.entry_type !== 'service' && !d.disabled_by)
-          .map((d) => ({
-            id: d.id,
-            name: d.name_by_user || d.name || '',
-            manufacturer: d.manufacturer || null,
-            model: d.model || null,
-            serialNumber: d.serial_number || null,
-            area: (d.area_id && areaNames.get(d.area_id)) || null,
-            // `homekit_controller:accessory-id` is HomeKit's: the integration is before the colon.
-            integration: d.identifiers?.[0]?.[0]?.split(':')[0] || null,
-          })),
+        devices: shown.map((d) => (dsks.has(d.id) ? { ...d, zwaveDsk: dsks.get(d.id)! } : d)),
+        smartStart,
       };
     },
     options

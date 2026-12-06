@@ -54,8 +54,16 @@ const REGISTRY = {
   'config/area_registry/list': [{ area_id: 'office', name: 'Office' }],
 };
 
-/** A stand-in for Home Assistant's WebSocket API. `behaviour` makes it fail in the ways it can. */
-function fakeHomeAssistant(behaviour: 'ok' | 'refuse' | 'silent' | 'unreachable' | 'stalls' | 'other' = 'ok') {
+type Commands = Record<string, unknown | ((message: Record<string, unknown>) => unknown)>;
+
+/**
+ * A stand-in for Home Assistant's WebSocket API. `behaviour` makes it fail in the ways it can;
+ * `commands` answers more of them, or differently: a function is given the message sent.
+ */
+function fakeHomeAssistant(
+  behaviour: 'ok' | 'refuse' | 'silent' | 'unreachable' | 'stalls' | 'other' = 'ok',
+  commands: Commands = REGISTRY
+) {
   const opened: string[] = [];
   const factory: WebSocketFactory = (url) => {
     opened.push(url);
@@ -78,7 +86,8 @@ function fakeHomeAssistant(behaviour: 'ok' | 'refuse' | 'silent' | 'unreachable'
           );
           return;
         }
-        const result = REGISTRY[message.type as keyof typeof REGISTRY];
+        const answer = commands[message.type];
+        const result = typeof answer === 'function' ? answer(message) : answer;
         reply(
           result
             ? { id: message.id, type: 'result', success: true, result }
@@ -262,6 +271,99 @@ describe('Connecting to Home Assistant', () => {
           integration: 'homekit_controller',
         },
       ],
+      smartStart: { status: 'noZWave', codes: 0 },
+    });
+  });
+
+  describe('Z-Wave codes from the SmartStart list', () => {
+    const SWITCH = 'e'.repeat(32);
+    const FAN = 'f'.repeat(32);
+    const DSK = '58159-12345-23456-34567-45678-56789-01234-12345';
+    const ENTRY = '01KEQM5H0521KHHA2H88RKPYTT';
+    const zwave = (id: string, name: string) => ({
+      id,
+      name,
+      name_by_user: null,
+      manufacturer: 'Zooz',
+      model: 'ZEN71',
+      area_id: null,
+      entry_type: null,
+      disabled_by: null,
+      identifiers: [['zwave_js', `3612158797-${id === SWITCH ? 8 : 9}`]],
+    });
+    const sent: Record<string, unknown>[] = [];
+    const withZWave = (admin: boolean, provisioning: unknown = undefined): Commands => ({
+      ...REGISTRY,
+      'config/device_registry/list': [
+        ...REGISTRY['config/device_registry/list'],
+        zwave(SWITCH, 'Hall switch'),
+        zwave(FAN, 'Living fan'),
+      ],
+      'auth/current_user': { id: 'u1', is_admin: admin },
+      'config_entries/get': (m: Record<string, unknown>) =>
+        m.domain === 'zwave_js'
+          ? [
+              { entry_id: ENTRY, domain: 'zwave_js', state: 'loaded' },
+              { entry_id: 'not-loaded', domain: 'zwave_js', state: 'setup_retry' },
+            ]
+          : [],
+      ...(provisioning === undefined
+        ? {}
+        : {
+            'zwave_js/get_provisioning_entries': (m: Record<string, unknown>) => {
+              sent.push(m);
+              return provisioning;
+            },
+          }),
+    });
+
+    it('gives a device on the list its DSK, by Home Assistant’s device id', async () => {
+      sent.length = 0;
+      const provisioning = [
+        { dsk: DSK, securityClasses: [0, 1], status: 0, nodeId: 8, device_id: SWITCH },
+        // Not joined yet: no device to give it to.
+        { dsk: '11111-22222-33333-44444-55555-66666-77777-88888', securityClasses: [0], status: 0 },
+        // Not a DSK.
+        { dsk: 'nonsense', device_id: FAN },
+      ];
+      const ctx = server(fakeHomeAssistant('ok', withZWave(true, provisioning)).factory);
+      await call(ctx, 'PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
+      const list = await call(ctx, 'GET', `${BASE}/devices`);
+      expect(list.status).toBe(200);
+      expect(list.body.smartStart).toEqual({ status: 'read', codes: 1 });
+      const byId = new Map(list.body.devices.map((d: any) => [d.id, d]));
+      expect((byId.get(SWITCH) as any).zwaveDsk).toBe(DSK);
+      expect(byId.get(FAN)).not.toHaveProperty('zwaveDsk');
+      expect(byId.get(LAMP)).not.toHaveProperty('zwaveDsk');
+      // Only the loaded Z-Wave JS entry is asked.
+      expect(sent.map((m) => m.entry_id)).toEqual([ENTRY]);
+    });
+
+    it('says so when the list has no devices on it', async () => {
+      const ctx = server(fakeHomeAssistant('ok', withZWave(true, [])).factory);
+      await call(ctx, 'PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
+      expect((await call(ctx, 'GET', `${BASE}/devices`)).body.smartStart).toEqual({ status: 'read', codes: 0 });
+    });
+
+    it('doesn’t ask for the list with a token that isn’t an administrator’s', async () => {
+      sent.length = 0;
+      const ctx = server(fakeHomeAssistant('ok', withZWave(false, [{ dsk: DSK, device_id: SWITCH }])).factory);
+      await call(ctx, 'PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
+      const list = await call(ctx, 'GET', `${BASE}/devices`);
+      expect(list.status).toBe(200);
+      expect(list.body.smartStart).toEqual({ status: 'notAdmin', codes: 0 });
+      expect(list.body.devices.some((d: any) => d.zwaveDsk)).toBe(false);
+      expect(sent).toEqual([]);
+    });
+
+    it('still lists the devices when the list can’t be read', async () => {
+      // No answer for get_provisioning_entries: Home Assistant says it failed.
+      const ctx = server(fakeHomeAssistant('ok', withZWave(true)).factory);
+      await call(ctx, 'PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
+      const list = await call(ctx, 'GET', `${BASE}/devices`);
+      expect(list.status).toBe(200);
+      expect(list.body.devices).toHaveLength(4);
+      expect(list.body.smartStart).toEqual({ status: 'failed', codes: 0 });
     });
   });
 

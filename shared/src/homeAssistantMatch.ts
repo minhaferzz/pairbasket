@@ -4,16 +4,17 @@ import { externalIdFor, type Device, type Protocol } from './schemas.js';
 
 /**
  * Suggesting which Home Assistant device each PairBasket device is, for the matching screen and
- * the picker in a device's Edit dialog. Home Assistant has no pairing codes, so this goes by what
- * both know: serial number, maker and model, name and area. A person confirms every link.
+ * the picker in a device's Edit dialog. Home Assistant keeps pairing codes only for Z-Wave devices
+ * on Z-Wave JS's SmartStart list; for the rest this goes by what both know: serial number, maker
+ * and model, name and area. A person confirms every link.
  */
 
 /**
- * Why a Home Assistant device is suggested, from surest to least sure: the same serial number;
- * the same maker and model with a close name; the same maker and model in the same area; a close
- * name in the same area.
+ * Why a Home Assistant device is suggested, from surest to least sure: the same Z-Wave DSK; the
+ * same serial number; the same maker and model with a close name; the same maker and model in the
+ * same area; a close name in the same area.
  */
-export type HomeAssistantMatchReason = 'serial' | 'model' | 'modelArea' | 'area';
+export type HomeAssistantMatchReason = 'code' | 'serial' | 'model' | 'modelArea' | 'area';
 
 export interface HomeAssistantSuggestion {
   haDeviceId: string;
@@ -50,7 +51,19 @@ export function matchesWords(query: string, ...fields: (string | null | undefine
   return words.every((w) => text.includes(w));
 }
 
-const TIER: Record<HomeAssistantMatchReason, number> = { serial: 4, model: 3, modelArea: 2, area: 1 };
+const TIER: Record<HomeAssistantMatchReason, number> = { code: 5, serial: 4, model: 3, modelArea: 2, area: 1 };
+
+/** A DSK's digits, so `12345-67890-…` and the same digits spaced differently compare equal. */
+const dskDigits = (dsk: string) => dsk.replace(/\D/g, '');
+
+/** Whether one of the device's Z-Wave codes is the DSK Home Assistant has for its device. */
+export function hasDsk(device: Partial<Pick<Device, 'codes'>>, dsk: string | null | undefined): boolean {
+  const digits = dsk ? dskDigits(dsk) : '';
+  return (
+    digits.length === 40 &&
+    (device.codes ?? []).some((c) => c.protocol === 'zwave' && dskDigits(c.manualCode) === digits)
+  );
+}
 
 /** Lowercased, accents dropped, and anything but letters and digits made a single space. */
 export function normalizeForMatch(text: string | null | undefined): string {
@@ -126,6 +139,7 @@ export function matchReason(
   ha: HomeAssistantDevice,
   areaName: string | null
 ): HomeAssistantMatchReason | null {
+  if (hasDsk(device, ha.zwaveDsk)) return 'code';
   if (sameSerial(device.serialNumber, ha.serialNumber)) return 'serial';
   const close = namesClose(device.name, ha.name, [areaName, ha.area]);
   const sameKind = same(device.manufacturer, ha.manufacturer) && sameModel(device.model, ha.model);
