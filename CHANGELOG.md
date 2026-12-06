@@ -42,6 +42,8 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   added when you say so. In a device's Edit dialog, **Fill blanks from Home Assistant** shows what each field would
   get, and **Fill** puts it in the form, saved with **Save**. **Settings › Integrations › Home Assistant › Fill
   blanks** lists every linked device with blanks to fill and what it would get, to tick and fill together.
+  **Match devices** fills them as it links, with **Fill blanks from Home Assistant** (on unless you untick it); an
+  area PairBasket doesn't have is left for **Fill blanks**, which asks.
 - **API:** `external` in `PATCH /api/v1/devices/{id}` is a list of changes to a device's ids in other systems, one per
   system: `{ source, id }` sets its id from that system, `{ source, id: null }` forgets it, and ids from systems not
   listed stay. An id another device has from that system is refused with `409 EXTERNAL_ID_TAKEN`.

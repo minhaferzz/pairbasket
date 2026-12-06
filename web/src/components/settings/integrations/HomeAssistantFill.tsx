@@ -14,7 +14,7 @@ import {
 } from '@pairbasket/shared';
 import { Download, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
-import { useCreateArea, useUpdateDevice } from '../../../lib/mutations.js';
+import { useCreateArea, useFillFromHomeAssistant } from '../../../lib/mutations.js';
 import { useAreaList, useDeviceList, useHomeAssistantDevices } from '../../../lib/queries.js';
 import { cx } from '../../../lib/cx.js';
 import { Button, TextButton } from '../../Button.js';
@@ -89,7 +89,7 @@ function FillList({
   haDevices: HomeAssistantDevice[];
   onDone: () => void;
 }) {
-  const update = useUpdateDevice();
+  const fillNow = useFillFromHomeAssistant();
   const createArea = useCreateArea();
   const [addAreas, setAddAreas] = useState(false);
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
@@ -123,7 +123,6 @@ function FillList({
   const run = () =>
     banner.runAction('The devices couldn’t be filled in', async () => {
       setBusy(true);
-      let done = 0;
       try {
         // The areas to add first, once each, whatever their case.
         const made = new Map<string, string>();
@@ -134,18 +133,16 @@ function FillList({
             made.set(key, (await createArea.mutateAsync(fill.newArea)).id);
           }
         }
-        for (const { device, fill } of selected) {
-          const areaId = fill.newArea ? made.get(fill.newArea.toLowerCase()) : undefined;
-          await update.mutateAsync({ id: device.id, changes: { ...fill.changes, ...(areaId ? { areaId } : {}) } });
-          done++;
-        }
+        const done = await fillNow.mutateAsync(
+          selected.map(({ device, fill }) => {
+            const areaId = fill.newArea ? made.get(fill.newArea.toLowerCase()) : undefined;
+            return { id: device.id, changes: { ...fill.changes, ...(areaId ? { areaId } : {}) } };
+          })
+        );
         banner.setMessage(
           `Filled in ${plural(done, 'device')} from Home Assistant` +
             (made.size ? `, and added ${plural(made.size, 'area')}.` : '.')
         );
-      } catch (err) {
-        if (done) banner.setMessage(`Filled in ${plural(done, 'device')} before it stopped.`);
-        throw err;
       } finally {
         setBusy(false);
       }
