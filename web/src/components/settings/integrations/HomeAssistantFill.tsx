@@ -45,6 +45,7 @@ interface BatchPanelProps {
   busyLabel: string;
   applyLabel: (count: number) => string;
   errorPrefix: string;
+  partialVerb: string;
   successLabel: (done: number) => string;
 }
 
@@ -67,9 +68,10 @@ function HomeAssistantBatchPanel({
   busyLabel,
   applyLabel,
   errorPrefix,
+  partialVerb,
   successLabel,
 }: BatchPanelProps) {
-  const fillNow = useFillFromHomeAssistant();
+  const fillNow = useFillFromHomeAssistant(partialVerb);
   const createArea = useCreateArea();
   const [open, setOpen] = useState(false);
   const [addAreas, setAddAreas] = useState(false);
@@ -249,6 +251,7 @@ export function HomeAssistantFillPanel({ banner, devices, areas, haDevices }: Li
       busyLabel="Filling…"
       applyLabel={(n) => `Fill ${plural(n, 'device')}`}
       errorPrefix="The devices couldn’t be filled in"
+      partialVerb="Filled in"
       successLabel={(n) => `Filled in ${plural(n, 'device')}`}
     />
   );
@@ -299,6 +302,7 @@ export function HomeAssistantDriftPanel({ banner, devices, areas, haDevices }: L
       busyLabel="Updating…"
       applyLabel={(n) => `Update ${plural(n, 'device')}`}
       errorPrefix="The devices couldn’t be updated"
+      partialVerb="Updated"
       successLabel={(n) => `Updated ${plural(n, 'device')}`}
     />
   );

@@ -30,7 +30,10 @@ export function IntegrationsStrip() {
   // Read again each time the list comes back into view: a link made in the web app shows here.
   useFocusEffect(
     useCallback(() => {
-      if (mode !== 'server') return;
+      if (mode !== 'server') {
+        setSummary(null);
+        return;
+      }
       let live = true;
       getHomeAssistantSummary()
         .then((s) => live && setSummary(s))

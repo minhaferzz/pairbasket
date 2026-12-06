@@ -121,4 +121,15 @@ describe('homeAssistantDiff', () => {
     expect(diff.newArea).toBe('Attic');
     expect(diff.fromArea).toBe('Kitchen');
   });
+
+  it('allows device names up to 150 chars without false drift', () => {
+    const longName = 'n'.repeat(140);
+    expect(homeAssistantDiff({ name: longName, areaId: null }, { name: longName, area: null }, AREAS).items).toEqual(
+      []
+    );
+    const overMax = 'n'.repeat(180);
+    expect(homeAssistantDiff({ name: 'Short', areaId: null }, { name: overMax, area: null }, AREAS).changes.name).toBe(
+      'n'.repeat(150)
+    );
+  });
 });

@@ -15,11 +15,16 @@ export interface CachedIntegration<T> {
  */
 export class IntegrationCache {
   private readonly inFlight = new Map<string, Promise<CachedIntegration<unknown>>>();
+  private readonly generations = new Map<string, number>();
 
   constructor(
     private readonly sqlite: Database.Database,
     private readonly now: () => number = Date.now
   ) {}
+
+  private generationOf(integration: string): number {
+    return this.generations.get(integration) ?? 0;
+  }
 
   read<T>(integration: string): (CachedIntegration<T> & { ageMs: number }) | null {
     const row = this.sqlite
@@ -45,6 +50,8 @@ export class IntegrationCache {
   }
 
   clear(integration: string): void {
+    this.generations.set(integration, this.generationOf(integration) + 1);
+    this.inFlight.delete(integration);
     this.sqlite.prepare('DELETE FROM integration_cache WHERE integration = ?').run(integration);
   }
 
@@ -58,11 +65,17 @@ export class IntegrationCache {
     const runLive = (): Promise<CachedIntegration<T>> => {
       const existing = this.inFlight.get(integration);
       if (existing) return existing as Promise<CachedIntegration<T>>;
-      const pending = (async () => {
+      const generation = this.generationOf(integration);
+      const pending: Promise<CachedIntegration<T>> = (async () => {
         const payload = await fetcher();
+        if (this.generationOf(integration) !== generation) {
+          return { payload, fetchedAt: new Date(this.now()).toISOString() };
+        }
         return this.write(integration, payload);
       })().finally(() => {
-        this.inFlight.delete(integration);
+        if (this.inFlight.get(integration) === pending) {
+          this.inFlight.delete(integration);
+        }
       });
       this.inFlight.set(integration, pending);
       return pending;

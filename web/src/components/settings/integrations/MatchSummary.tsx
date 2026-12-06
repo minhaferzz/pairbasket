@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { formatRelativeAge, plural } from '@pairbasket/shared';
 
 /**
@@ -28,8 +28,15 @@ export function MatchSummary({
   fetchedAt?: string;
   action?: ReactNode;
 }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!fetchedAt) return;
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, [fetchedAt]);
+
   const left = devices - linked;
-  const age = fetchedAt ? formatRelativeAge(fetchedAt) : '';
+  const age = fetchedAt ? formatRelativeAge(fetchedAt, now) : '';
   const parts = [
     left === 0 ? 'Every device here is linked' : `${left} left to link`,
     `${haDevices} in HA (${haWithCodes} eligible)`,

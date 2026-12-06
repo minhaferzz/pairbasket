@@ -39,11 +39,13 @@ export interface HomeAssistantFill {
 
 /** The longest manufacturer, model or serial number a device takes. */
 const MAX_TEXT = 120;
+/** The longest device name `CreateDeviceSchema` / `UpdateDeviceSchema` takes. */
+const MAX_NAME = 150;
 /** The longest area name `CreateAreaSchema` takes. */
 const MAX_AREA = 100;
 
 const blank = (value: string | null | undefined) => !value?.trim();
-const text = (value: string | null | undefined) => value?.trim().slice(0, MAX_TEXT) || null;
+const text = (value: string | null | undefined, max = MAX_TEXT) => value?.trim().slice(0, max) || null;
 const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
 /**
@@ -120,7 +122,7 @@ export function homeAssistantDiff(
 ): HomeAssistantDiff {
   const diff: HomeAssistantDiff = { items: [], changes: {}, newArea: null, fromArea: null };
   const currentName = device.name?.trim();
-  const haName = text(ha.name);
+  const haName = text(ha.name, MAX_NAME);
   if (currentName && haName && currentName !== haName) {
     diff.items.push({ field: 'name', from: currentName, to: haName });
     diff.changes.name = haName;

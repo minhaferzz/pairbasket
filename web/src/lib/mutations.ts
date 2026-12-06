@@ -58,7 +58,7 @@ export const useUpdateDevice = () =>
  * changes, one after another, and the device list read once at the end. Answers with how many
  * were saved; when one fails, the ones before it stay saved and the error says how many.
  */
-export const useFillFromHomeAssistant = () =>
+export const useFillFromHomeAssistant = (partialVerb = 'Filled in') =>
   useSave('devices', async (fills: { id: string; changes: DeviceChanges }[]) => {
     let saved = 0;
     for (const { id, changes } of fills) {
@@ -67,7 +67,7 @@ export const useFillFromHomeAssistant = () =>
       } catch (err) {
         if (!saved) throw err;
         const reason = err instanceof Error && err.message ? ` ${err.message}` : '';
-        throw new Error(`Filled in ${saved} of ${fills.length} devices, then one couldn’t be saved.${reason}`);
+        throw new Error(`${partialVerb} ${saved} of ${fills.length} devices, then one couldn’t be saved.${reason}`);
       }
       saved++;
     }

@@ -10,7 +10,7 @@ import { Check, Ellipsis } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { copyText } from '../lib/clipboard.js';
 import { haPage } from '../lib/homeAssistantItems.js';
-import { useCachedHomeAssistantDevices, useHomeAssistantDevices, useServerSettings } from '../lib/queries.js';
+import { useHomeAssistantDevices, useServerSettings } from '../lib/queries.js';
 import { cx } from '../lib/cx.js';
 import { ActionMenu } from './ActionMenu.js';
 import { iconButtonClass } from './Button.js';
@@ -30,8 +30,7 @@ export function DeviceLinks({ links, deviceName }: { links: readonly ExternalRef
   const haUrl = settings?.homeAssistant?.url ?? null;
   const haConnected = Boolean(haUrl && settings?.homeAssistant?.hasToken);
   const hasHaLink = links.some((l) => l.source === HOME_ASSISTANT_SOURCE);
-  const cachedHa = useCachedHomeAssistantDevices();
-  const haDevices = useHomeAssistantDevices({ enabled: haConnected && hasHaLink }).data ?? cachedHa;
+  const haDevices = useHomeAssistantDevices({ enabled: haConnected && hasHaLink }).data;
   const [copiedCard, setCopiedCard] = useState(false);
 
   useEffect(() => {

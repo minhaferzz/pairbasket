@@ -267,6 +267,7 @@ export function HomeAssistantMatch({ banner, onDone }: { banner: Banner; onDone:
   const query = useHomeAssistantDevices();
   const refreshHa = useRefreshHomeAssistantDevices();
   const autoRefreshed = useRef(false);
+  const [refreshEpoch, setRefreshEpoch] = useState(0);
 
   // Pull live data once when opening Match & sync if the server's cached snapshot is > 1 min old.
   useEffect(() => {
@@ -287,6 +288,7 @@ export function HomeAssistantMatch({ banner, onDone }: { banner: Banner; onDone:
       onClick={() =>
         void banner.runAction('Home Assistant’s devices couldn’t be read', async () => {
           await refreshHa.mutateAsync();
+          setRefreshEpoch((n) => n + 1);
         })
       }>
       <RefreshCw aria-hidden="true" className={cx('size-3.5', busy && 'animate-spin')} />
@@ -314,8 +316,8 @@ export function HomeAssistantMatch({ banner, onDone }: { banner: Banner; onDone:
   }
   return (
     <MatchList
-      // Worked out again when Home Assistant's devices are read again, not after each link.
-      key={query.dataUpdatedAt}
+      // Worked out again on explicit Refresh, not on background auto-refresh or after each link.
+      key={refreshEpoch}
       refresh={refresh}
       banner={banner}
       devices={devices}
