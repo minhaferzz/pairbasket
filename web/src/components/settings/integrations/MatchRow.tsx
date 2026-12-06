@@ -1,8 +1,43 @@
 import { ArrowRight, ChevronsUpDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cx } from '../../../lib/cx.js';
-import { eyebrowClass } from '../../Card.js';
+import { eyebrowClass, panelClass } from '../../Card.js';
 import { Checkbox } from '../../Checkbox.js';
+
+/** A row with no sides: a checkbox or button, then its text. */
+export const listRowClass = 'flex items-center gap-3 px-4 py-2.5';
+
+/** The bar of buttons under a list, which stays in view at the bottom while the page scrolls. */
+export const stickyFooterClass =
+  'sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line bg-surface/95 px-1 py-3 backdrop-blur';
+
+/** A list in a tab, or what's said when it's empty. */
+export function TabList({ empty, header, children }: { empty: string; header?: ReactNode; children: ReactNode[] }) {
+  if (children.length === 0) return <p className="px-1 py-3 text-muted">{empty}</p>;
+  return (
+    <ul className={cx(panelClass, '@container max-h-128 overflow-y-auto divide-y divide-line')}>
+      {header}
+      {children}
+    </ul>
+  );
+}
+
+/** A row's name, a word on it, and the line under it. */
+export function RowText({ name, chips, details }: { name: string; chips?: ReactNode; details: string }) {
+  return (
+    <span className="block min-w-0">
+      <span className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium">{name || 'Unnamed device'}</span>
+        {chips}
+      </span>
+      {details && (
+        <span className="block truncate text-muted" title={details}>
+          {details}
+        </span>
+      )}
+    </span>
+  );
+}
 
 /** What each side of a match is: a device here, and the Home Assistant device it's linked to. */
 export const MATCH_SIDES = { here: 'In PairBasket', there: 'In Home Assistant' } as const;

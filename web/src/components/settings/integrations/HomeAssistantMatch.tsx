@@ -10,7 +10,7 @@ import {
   type HomeAssistantDevice,
 } from '@pairbasket/shared';
 import { Check, Ellipsis, Link2, Plus, RefreshCw, Undo2 } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   MATCH_REASONS,
   deviceDetails,
@@ -31,7 +31,6 @@ import { cx } from '../../../lib/cx.js';
 import { ActionMenu, type ActionMenuItem } from '../../ActionMenu.js';
 import { AddScanModal } from '../../AddScanModal.js';
 import { Button, iconButtonClass, TextButton, textButtonClass } from '../../Button.js';
-import { panelClass } from '../../Card.js';
 import { Checkbox, CheckboxLabel } from '../../Checkbox.js';
 import { Chip } from '../../Chip.js';
 import { TextInput } from '../../Field.js';
@@ -39,7 +38,7 @@ import { FindPicker } from '../../FindPicker.js';
 import { Notice } from '../../Notice.js';
 import { Segmented } from '../../Segmented.js';
 import { SettingsGroup } from '../SettingsGroup.js';
-import { MatchHeader, MatchRow, MatchTarget } from './MatchRow.js';
+import { MatchHeader, MatchRow, MatchTarget, RowText, TabList, listRowClass, stickyFooterClass } from './MatchRow.js';
 import { MatchSummary } from './MatchSummary.js';
 import type { Banner } from '../useBanner.js';
 
@@ -57,35 +56,6 @@ const readOldHidden = (): string[] => {
     return [];
   }
 };
-
-/** A tab's label: its name and how many it holds. */
-/** A list in a tab, or what's said when it's empty. */
-function TabList({ empty, header, children }: { empty: string; header?: ReactNode; children: ReactNode[] }) {
-  if (children.length === 0) return <p className="px-1 py-3 text-muted">{empty}</p>;
-  return (
-    <ul className={cx(panelClass, '@container max-h-128 overflow-y-auto divide-y divide-line')}>
-      {header}
-      {children}
-    </ul>
-  );
-}
-
-/** A row's name, a word on it, and the line under it. */
-function RowText({ name, chips, details }: { name: string; chips?: ReactNode; details: string }) {
-  return (
-    <span className="block min-w-0">
-      <span className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium">{name || 'Unnamed device'}</span>
-        {chips}
-      </span>
-      {details && (
-        <span className="block truncate text-muted" title={details}>
-          {details}
-        </span>
-      )}
-    </span>
-  );
-}
 
 /** A Home Assistant device on the right of a MatchRow, with why it's suggested. */
 /**
@@ -153,7 +123,7 @@ function MissingRow({
         ]),
   ];
   return (
-    <li className="flex items-center gap-3 px-4 py-2.5">
+    <li className={listRowClass}>
       <span className="min-w-0 flex-1">
         <RowText name={ha.name} details={haDetails(ha)} />
       </span>
@@ -615,7 +585,7 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
       </div>
 
       {/* Stays in view at the bottom while the page scrolls. */}
-      <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line bg-surface/95 px-1 py-3 backdrop-blur">
+      <div className={stickyFooterClass}>
         {toLink.length > 0 && (
           <Button variant="primary" disabled={picked.length === 0 || link.isPending} onClick={() => void runLink()}>
             <Link2 aria-hidden="true" className="size-3.5" />

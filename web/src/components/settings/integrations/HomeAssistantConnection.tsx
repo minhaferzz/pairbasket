@@ -20,10 +20,13 @@ export function HomeAssistantConnectionGroup({
   banner,
   status,
   onMatch,
+  onFill,
 }: {
   banner: Banner;
   status: HomeAssistantStatus;
   onMatch: () => void;
+  /** Fill blanks: given once a device is linked. */
+  onFill?: () => void;
 }) {
   const id = useId();
   const { save, remove } = useHomeAssistantConnection();
@@ -83,6 +86,11 @@ export function HomeAssistantConnectionGroup({
           <Button variant="primary" onClick={onMatch}>
             Match devices
           </Button>
+          {onFill && (
+            <Button onClick={onFill} title="Fill linked devices’ empty manufacturer, model, serial number and area">
+              Fill blanks
+            </Button>
+          )}
           <TextButton disabled={testing} onClick={() => void test({})}>
             {testing ? 'Testing…' : 'Test connection'}
           </TextButton>

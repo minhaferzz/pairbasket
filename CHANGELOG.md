@@ -36,6 +36,12 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   already saved, or **Ignored**: set aside so it isn't suggested or counted, listed under **Show ignored**, and kept
   on the server and in backups. A device's Edit dialog uses the same search. Home Assistant is only asked when you
   match or pick: there's no connection kept open. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
+- **Fill blanks from Home Assistant:** a linked device's empty manufacturer, model, serial number and area can be
+  filled in from its Home Assistant device, in the web app while connected. Only empty fields are filled: nothing
+  with a value is changed. The area is matched to one in PairBasket by name; one PairBasket doesn't have is only
+  added when you say so. In a device's Edit dialog, **Fill blanks from Home Assistant** shows what each field would
+  get, and **Fill** puts it in the form, saved with **Save**. **Settings › Integrations › Home Assistant › Fill
+  blanks** lists every linked device with blanks to fill and what it would get, to tick and fill together.
 - **API:** `external` in `PATCH /api/v1/devices/{id}` sets a device's id in another system (`{ source, id }`) or
   forgets it (`null`); one another device has is refused with `409 EXTERNAL_ID_TAKEN`.
 - **API:** `/api/v1/integrations/home-assistant`: `PUT` and `DELETE` the connection, `POST …/test` it,

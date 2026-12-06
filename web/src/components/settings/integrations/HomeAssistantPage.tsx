@@ -5,6 +5,7 @@ import { useDeviceList, useServerSettings } from '../../../lib/queries.js';
 import { SettingsGroup } from '../SettingsGroup.js';
 import type { Banner } from '../useBanner.js';
 import { HomeAssistantConnectionGroup } from './HomeAssistantConnection.js';
+import { HomeAssistantFill } from './HomeAssistantFill.js';
 import { HomeAssistantMatch } from './HomeAssistantMatch.js';
 
 /** A Markdown card for a Home Assistant dashboard that opens one device's codes in PairBasket. */
@@ -23,16 +24,26 @@ export function HomeAssistantPage({ banner }: { banner: Banner }) {
   const sites = settings?.frameAncestors ?? [];
   const linked = useDeviceList().filter((d) => d.externalSource === HOME_ASSISTANT_SOURCE).length;
   const connection = settings?.homeAssistant ?? { url: null, hasToken: false, ignored: [] };
-  const [matching, setMatching] = useState(false);
+  // The matching screen, or Fill blanks, in place of the page.
+  const [screen, setScreen] = useState<'match' | 'fill' | null>(null);
+  const connected = Boolean(connection.url && connection.hasToken);
 
-  if (matching && connection.url && connection.hasToken) {
-    return <HomeAssistantMatch banner={banner} onDone={() => setMatching(false)} />;
+  if (screen === 'match' && connected) {
+    return <HomeAssistantMatch banner={banner} onDone={() => setScreen(null)} />;
+  }
+  if (screen === 'fill' && connected) {
+    return <HomeAssistantFill banner={banner} onDone={() => setScreen(null)} />;
   }
 
   return (
     <div className="space-y-4">
       {settings && (
-        <HomeAssistantConnectionGroup banner={banner} status={connection} onMatch={() => setMatching(true)} />
+        <HomeAssistantConnectionGroup
+          banner={banner}
+          status={connection}
+          onMatch={() => setScreen('match')}
+          onFill={linked > 0 ? () => setScreen('fill') : undefined}
+        />
       )}
 
       <SettingsGroup title="Open a device’s codes from Home Assistant">
