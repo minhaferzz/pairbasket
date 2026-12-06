@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HomeAssistantDeviceIdSchema } from './homeAssistantApi.js';
 
 export const DeviceStatusSchema = z.enum(['active', 'storage', 'retired']);
 export type DeviceStatus = z.infer<typeof DeviceStatusSchema>;
@@ -242,8 +243,11 @@ export const UpdateDeviceSchema = z.object({
   notes: z.string().max(4000).nullable().optional(),
   purchaseDate: z.string().max(32).nullable().optional(),
   tagNames: z.array(z.string().trim().min(1).max(60)).optional(),
-  /** null forgets the device's id in another system, so a script's import no longer finds it by that id. */
-  externalId: z.null().optional(),
+  /**
+   * The device's id in another system, such as its Home Assistant device: `{ source, id }` links
+   * it (replacing any id it had), and null forgets it. Refused if another device has that id.
+   */
+  external: z.object({ source: ExternalSourceSchema, id: ExternalIdSchema }).nullable().optional(),
 });
 
 export const ParseRequestSchema = z.object({
@@ -355,6 +359,11 @@ export const ExportBundleSchema = z.object({
   categories: z.array(CategorySchema),
   tags: z.array(TagSchema),
   devices: z.array(ExportDeviceSchema),
+  /**
+   * Home Assistant devices set aside on the matching screen (Ignore). Only the server's exports
+   * carry it; an import adds them to the list.
+   */
+  homeAssistantIgnored: z.array(HomeAssistantDeviceIdSchema).max(5000).optional(),
 });
 export type ExportBundle = z.infer<typeof ExportBundleSchema>;
 

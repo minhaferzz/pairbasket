@@ -160,3 +160,25 @@ describe('Import from a script', () => {
     expect(() => insert.run('b')).toThrow(/UNIQUE/);
   });
 });
+
+describe('Linking a device to Home Assistant', () => {
+  it('sets a link, refuses one another device has with 409, and forgets it', async () => {
+    const ctx = server();
+    const make = async (payload: string) =>
+      (await call(ctx, 'POST', '/api/v1/devices', { codes: [{ payload }] })).body as { id: string };
+    const first = await make(DSK);
+    const second = await make(OTHER_DSK);
+    const external = { source: 'homeassistant', id: '3f2a9c0d8b7e4f6a9c1d2e3f4a5b6c7d' };
+
+    const linked = await call(ctx, 'PATCH', `/api/v1/devices/${first.id}`, { external });
+    expect(linked.status).toBe(200);
+    expect(linked.body).toMatchObject({ externalSource: 'homeassistant', externalId: external.id });
+
+    const taken = await call(ctx, 'PATCH', `/api/v1/devices/${second.id}`, { external });
+    expect(taken.status).toBe(409);
+    expect(taken.body.error).toMatchObject({ code: 'EXTERNAL_ID_TAKEN' });
+
+    const forgotten = await call(ctx, 'PATCH', `/api/v1/devices/${first.id}`, { external: null });
+    expect(forgotten.body).toMatchObject({ externalSource: null, externalId: null });
+  });
+});

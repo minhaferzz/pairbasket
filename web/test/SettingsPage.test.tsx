@@ -35,6 +35,12 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       importDevices: vi.fn(),
       runBackupNow: vi.fn(),
       updateSettings: vi.fn(),
+      saveHomeAssistant: vi.fn(),
+      removeHomeAssistant: vi.fn(),
+      testHomeAssistant: vi.fn(),
+      listHomeAssistantDevices: vi.fn(),
+      linkHomeAssistantDevices: vi.fn(),
+      ignoreHomeAssistantDevices: vi.fn(),
     },
   };
 });
@@ -45,7 +51,7 @@ import type { ThemePreference } from '../src/hooks/useTheme.js';
 import type { SettingsSection } from '../src/lib/settingsRoute.js';
 import { api } from '../src/lib/api.js';
 import { ConfirmProvider } from '../src/components/Confirm.js';
-import { refreshed, render } from './queries.js';
+import { refreshed, render, shownText } from './queries.js';
 
 const lamp = makeTrashed({ id: 'lamp', name: 'Desk Lamp', codes: [matterCode('3497-011-2332')] });
 const plug = makeTrashed({ id: 'plug', name: 'Kettle Plug' });
@@ -61,6 +67,7 @@ beforeEach(() => {
     autoBackupRetention: 7,
     frameAncestors: [],
     hasApiKey: false,
+    homeAssistant: { url: null, hasToken: false, ignored: [] },
   });
   vi.mocked(api.listBackups).mockResolvedValue([]);
   vi.mocked(api.listPhoneKeys).mockResolvedValue([]);
@@ -557,6 +564,7 @@ describe('Settings · API key', () => {
       autoBackupRetention: 7,
       frameAncestors: [],
       hasApiKey: true,
+      homeAssistant: { url: null, hasToken: false, ignored: [] },
       apiKey: 'pb.new-secret-key',
     });
     const { user, client } = renderSettings();
@@ -690,6 +698,7 @@ describe('Settings · Mobile app', () => {
       autoBackupRetention: 7,
       frameAncestors: [],
       hasApiKey: false,
+      homeAssistant: { url: null, hasToken: false, ignored: [] },
     });
     const { user } = renderSettings();
     await user.click(nav().getByRole('button', { name: /Integrations/ }));
@@ -711,6 +720,9 @@ describe('Settings · Mobile app', () => {
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Home Assistant');
     expect(screen.getByText(/set FRAME_ANCESTORS on the container/)).toBeTruthy();
     expect(screen.queryByText('Z-Wave JS UI')).toBeNull();
+    // How to open a device's codes from a dashboard, with a card that links to this server.
+    expect(screen.getByText(/No devices are linked to Home Assistant yet/)).toBeTruthy();
+    expect(screen.getByText(/\/#device\/homeassistant\/\{\{ device_id\('light\.pantry'\) \}\}/)).toBeTruthy();
 
     // The page's own way back, not the sidebar's.
     await user.click(
@@ -724,6 +736,364 @@ describe('Settings · Mobile app', () => {
     );
   });
 
+  it('connects to Home Assistant, then links devices it matched and ones picked by hand', async () => {
+    const HA = 'http://ha.local:8123';
+    const ids = { lock: 'a'.repeat(32), lamp: 'b'.repeat(32), hub: 'c'.repeat(32), phone: 'd'.repeat(32) };
+    const lock = makeDevice({
+      id: 'lock',
+      name: 'Front door',
+      serialNumber: 'SN-12345',
+      codes: [matterCode('3497-011-2332')],
+    });
+    const lamp = makeDevice({ id: 'lamp', name: 'Reading lamp', codes: [matterCode('1003-040-6858')] });
+    vi.mocked(api.saveHomeAssistant).mockResolvedValue({ url: HA, hasToken: true, ignored: [] });
+    vi.mocked(api.testHomeAssistant).mockResolvedValue({ version: '2026.12.1', deviceCount: 4 });
+    vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
+      url: HA,
+      version: '2026.12.1',
+      devices: [
+        {
+          id: ids.lock,
+          name: 'Lock',
+          manufacturer: 'Yale',
+          model: null,
+          serialNumber: 'sn12345',
+          area: null,
+          integration: 'zwave_js',
+        },
+        {
+          id: ids.lamp,
+          name: 'Hue go',
+          manufacturer: 'Signify',
+          model: 'LLC020',
+          serialNumber: null,
+          area: 'Office',
+          integration: 'hue',
+        },
+        {
+          id: ids.hub,
+          name: 'Bridge',
+          manufacturer: 'Signify',
+          model: 'BSB002',
+          serialNumber: null,
+          area: null,
+          integration: 'hue',
+        },
+        {
+          id: ids.phone,
+          name: 'Pixel',
+          manufacturer: 'Google',
+          model: 'Pixel 9',
+          serialNumber: null,
+          area: null,
+          integration: 'mobile_app',
+        },
+      ],
+    });
+    vi.mocked(api.linkHomeAssistantDevices).mockResolvedValue({
+      linked: 2,
+      results: [
+        { deviceId: 'lock', haDeviceId: ids.lock, outcome: 'linked', existingDeviceId: null },
+        { deviceId: 'lamp', haDeviceId: ids.lamp, outcome: 'linked', existingDeviceId: null },
+      ],
+    });
+    const { user } = renderSettings([lock, lamp]);
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+    await user.click(screen.getByRole('button', { name: /Home Assistant/ }));
+
+    await user.type(await screen.findByLabelText('Address'), `${HA}/lovelace/0`);
+    await user.type(screen.getByLabelText('Long-lived access token'), 'token');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(api.saveHomeAssistant).toHaveBeenCalledWith({ url: `${HA}/lovelace/0`, token: 'token' });
+    expect(await screen.findByText('Connected to Home Assistant 2026.12.1, with 4 devices.')).toBeTruthy();
+    expect(api.testHomeAssistant).toHaveBeenCalledWith({});
+
+    await user.click(screen.getByRole('button', { name: 'Match devices' }));
+    // Tabs say what's in each, and it opens on the suggestions.
+    const tabs = await screen.findByRole('tablist', { name: 'Devices to match' });
+    expect(
+      within(tabs)
+        .getAllByRole('tab')
+        .map((t) => t.textContent)
+    ).toEqual(['Suggested1', 'Pick by hand1', 'Linked', 'Not in PairBasket']);
+    // The summary: how far linking has got here, and what Home Assistant has.
+    const progress = screen.getByRole('progressbar', { name: 'Devices linked to Home Assistant' });
+    expect(progress.getAttribute('aria-valuenow')).toBe('0');
+    expect(progress.getAttribute('aria-valuemax')).toBe('2');
+    expect(screen.getByText('2 devices left to link.')).toBeTruthy();
+    expect(screen.getByText(/can have codes \(Matter, Z-Wave, HomeKit\)/).textContent).toMatch(/^1 can have codes/);
+    const suggested = screen.getByRole('tabpanel', { name: 'Suggested' });
+    expect(within(suggested).getByText('Front door')).toBeTruthy();
+    expect(within(suggested).getByText('Same serial number')).toBeTruthy();
+    expect(within(suggested).getByRole('checkbox', { name: 'Select Front door' })).toHaveProperty('checked', true);
+
+    // No suggestion for the lamp: it's found in the picker, by search, once Any protocol is ticked.
+    await user.click(within(tabs).getByRole('tab', { name: /Pick by hand/ }));
+    await user.click(screen.getByRole('button', { name: 'Home Assistant device for Reading lamp' }));
+    const picker = screen.getByRole('dialog', { name: 'Choose its Home Assistant device' });
+    // The lock is chosen for the front door, so it's left out while Hide linked is on.
+    expect(within(within(picker).getByRole('listbox')).queryByRole('option', { name: /Lock/ })).toBeNull();
+    await user.keyboard('hue');
+    expect(within(picker).getByText(/Nothing matches\. Tick Any protocol for devices without codes/)).toBeTruthy();
+    await user.click(within(picker).getByRole('checkbox', { name: 'Any protocol' }));
+    const list = within(picker).getByRole('listbox');
+    expect(within(list).getAllByRole('option').map(shownText)).toEqual([
+      'BridgeSignify BSB002 · hue',
+      'Hue goOffice · Signify LLC020 · hue',
+    ]);
+    // The arrow keys move through the list from the search box, and Enter picks.
+    await user.click(within(picker).getByRole('combobox', { name: 'Search' }));
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(screen.queryByRole('dialog', { name: 'Choose its Home Assistant device' })).toBeNull();
+    // Side by side: the device here on the left, its Home Assistant device on the right.
+    const lampMatch = screen.getByRole('button', { name: 'Home Assistant device for Reading lamp' });
+    expect(within(lampMatch).getByText('Hue go')).toBeTruthy();
+    expect(within(lampMatch).getByText('Office · Signify LLC020 · hue')).toBeTruthy();
+    expect(within(lampMatch).getByText('In Home Assistant')).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Select Reading lamp' })).toHaveProperty('checked', true);
+    // The footer names the other tab when some selected rows are on it.
+    expect(screen.getByText(/selected \(1 on Suggested\)/)).toBeTruthy();
+
+    // Home Assistant's devices with no device here: only ones that can have codes, unless the others are included.
+    await user.click(within(tabs).getByRole('tab', { name: /Not in PairBasket/ }));
+    const missing = screen.getByRole('tabpanel', { name: 'Not in PairBasket' });
+    expect(within(missing).queryByText('Bridge')).toBeNull();
+    await user.click(within(missing).getByRole('checkbox', { name: 'Any protocol' }));
+    expect(within(missing).getByText('Bridge')).toBeTruthy();
+    expect(within(missing).getByText('Pixel')).toBeTruthy();
+    expect(within(missing).queryByText('Hue go')).toBeNull();
+
+    vi.mocked(api.listDevices).mockResolvedValue([
+      { ...lock, externalSource: 'homeassistant', externalId: ids.lock },
+      { ...lamp, externalSource: 'homeassistant', externalId: ids.lamp },
+    ]);
+    await user.click(screen.getByRole('button', { name: 'Link 2 devices' }));
+    expect(api.linkHomeAssistantDevices).toHaveBeenCalledWith([
+      { deviceId: 'lock', haDeviceId: ids.lock },
+      { deviceId: 'lamp', haDeviceId: ids.lamp },
+    ]);
+    expect(await screen.findByText('Linked 2 devices to Home Assistant.')).toBeTruthy();
+    // With nothing left to link, it opens on Linked and offers only Done.
+    expect(await screen.findByRole('tabpanel', { name: 'Linked' })).toBeTruthy();
+    expect(screen.getByText(/Every device here is linked/)).toBeTruthy();
+    expect(
+      screen.getByRole('progressbar', { name: 'Devices linked to Home Assistant' }).getAttribute('aria-valuenow')
+    ).toBe('2');
+    expect(screen.queryByRole('button', { name: /^Link/ })).toBeNull();
+  });
+
+  it('links one device at a time, keeping the choices made for the others', async () => {
+    const HA = 'http://ha.local:8123';
+    const [plugId, lampId] = ['a'.repeat(32), 'b'.repeat(32)];
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...(await (await import('./apiMock.js')).reads().getSettings()),
+      homeAssistant: { url: HA, hasToken: true, ignored: [] },
+    });
+    const haDevice = (id: string, name: string, model: string) => ({
+      id,
+      name,
+      manufacturer: 'Eve',
+      model,
+      serialNumber: null,
+      area: null,
+      integration: 'matter',
+    });
+    vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
+      url: HA,
+      version: '2026.12.1',
+      devices: [haDevice(plugId, 'Kettle plug', 'Energy'), haDevice(lampId, 'Desk lamp', 'Light')],
+    });
+    vi.mocked(api.linkHomeAssistantDevices).mockResolvedValue({
+      linked: 1,
+      results: [{ deviceId: 'kettle', haDeviceId: plugId, outcome: 'linked', existingDeviceId: null }],
+    });
+    const kettle = makeDevice({ id: 'kettle', name: 'Kettle plug', manufacturer: 'Eve', model: 'Energy' });
+    const lamp = makeDevice({ id: 'lamp', name: 'Desk lamp', manufacturer: 'Eve', model: 'Light' });
+    const { user } = renderSettings([kettle, lamp]);
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+    await user.click(screen.getByRole('button', { name: /Home Assistant/ }));
+    await user.click(await screen.findByRole('button', { name: 'Match devices' }));
+    const tabs = await screen.findByRole('tablist', { name: 'Devices to match' });
+
+    // Unticking the lamp is a choice kept after the kettle is linked on its own.
+    await user.click(screen.getByRole('checkbox', { name: 'Select Desk lamp' }));
+    const selectAll = () => screen.getByRole('checkbox', { name: 'Select all' });
+    expect(selectAll()).toHaveProperty('indeterminate', true);
+    expect(screen.getByText('(1 selected)')).toBeTruthy();
+    vi.mocked(api.listDevices).mockResolvedValue([
+      { ...kettle, externalSource: 'homeassistant', externalId: plugId },
+      lamp,
+    ]);
+    await user.click(screen.getByRole('button', { name: 'Link Kettle plug now' }));
+    expect(api.linkHomeAssistantDevices).toHaveBeenCalledWith([{ deviceId: 'kettle', haDeviceId: plugId }]);
+    expect(await screen.findByText('Kettle plug is linked to Home Assistant’s Kettle plug.')).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        within(tabs)
+          .getAllByRole('tab')
+          .map((t) => t.textContent)
+      ).toEqual(['Suggested1', 'Pick by hand', 'Linked1', 'Not in PairBasket'])
+    );
+    expect(screen.queryByText('Link Kettle plug now')).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Select Desk lamp' })).toHaveProperty('checked', false);
+    expect(screen.getByText(/Select matches to link them together/)).toBeTruthy();
+
+    // Select all selects the rows on this tab; Clear unselects them everywhere.
+    await user.click(selectAll());
+    expect(screen.getByRole('checkbox', { name: 'Select Desk lamp' })).toHaveProperty('checked', true);
+    expect(screen.getByRole('button', { name: 'Link 1 device' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(selectAll()).toHaveProperty('checked', false);
+    // Clear match in the picker takes the lamp's choice back.
+    await user.click(screen.getByRole('button', { name: 'Home Assistant device for Desk lamp' }));
+    const lampPicker = screen.getByRole('dialog', { name: 'Choose its Home Assistant device' });
+    // Its choice now is marked in the list, which comes in groups, likeliest first.
+    expect(
+      within(lampPicker).getByRole('option', { selected: true }).querySelector('[aria-label="Chosen now"]')
+    ).toBeTruthy();
+    expect(
+      within(lampPicker)
+        .getAllByRole('group')
+        .map((g) => g.getAttribute('aria-label'))[0]
+    ).toBe('Best matches');
+    await user.click(within(lampPicker).getByRole('button', { name: 'Clear match' }));
+    expect(screen.getByRole('button', { name: 'Home Assistant device for Desk lamp' }).textContent).toContain(
+      'Choose its Home Assistant device…'
+    );
+    expect(screen.getByRole('checkbox', { name: 'Select Desk lamp' })).toHaveProperty('disabled', true);
+  });
+
+  it('ignores Home Assistant devices on the server, and moves ones hidden in this browser there', async () => {
+    const HA = 'http://ha.local:8123';
+    const [plugId, fanId] = ['a'.repeat(32), 'b'.repeat(32)];
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...(await (await import('./apiMock.js')).reads().getSettings()),
+      homeAssistant: { url: HA, hasToken: true, ignored: [] },
+    });
+    const haDevice = (id: string, name: string) => ({
+      id,
+      name,
+      manufacturer: 'Eve',
+      model: null,
+      serialNumber: null,
+      area: null,
+      integration: 'matter',
+    });
+    vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
+      url: HA,
+      version: '2026.12.1',
+      devices: [haDevice(plugId, 'Kettle plug'), haDevice(fanId, 'Desk fan')],
+    });
+    // The server's list, changed as asked.
+    let onServer: string[] = [];
+    vi.mocked(api.ignoreHomeAssistantDevices).mockImplementation(async ({ add = [], remove = [] }) => {
+      onServer = [...new Set([...onServer, ...add])].filter((id) => !remove.includes(id)).sort();
+      return { url: HA, hasToken: true, ignored: onServer };
+    });
+    // Hidden in this browser before the list moved to the server.
+    localStorage.setItem('pb.homeAssistant.hidden', JSON.stringify([fanId]));
+    const { user } = renderSettings([]);
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+    await user.click(screen.getByRole('button', { name: /Home Assistant/ }));
+    await user.click(await screen.findByRole('button', { name: 'Match devices' }));
+
+    await waitFor(() => expect(api.ignoreHomeAssistantDevices).toHaveBeenCalledWith({ add: [fanId] }));
+    await waitFor(() => expect(localStorage.getItem('pb.homeAssistant.hidden')).toBeNull());
+    const tabs = screen.getByRole('tablist', { name: 'Devices to match' });
+    await user.click(within(tabs).getByRole('tab', { name: /Not in PairBasket/ }));
+    const missing = screen.getByRole('tabpanel', { name: 'Not in PairBasket' });
+    expect(within(tabs).getByRole('tab', { name: /Not in PairBasket/ }).textContent).toBe('Not in PairBasket1');
+    expect(within(missing).queryByText('Desk fan')).toBeNull();
+    expect(screen.getByText(/1 can have codes \(Matter, Z-Wave, HomeKit\), besides 1 ignored/)).toBeTruthy();
+
+    // Ignore takes it out of the list and the counts; Show ignored lists them, to take back.
+    // Each row has one button, Add, and the rest in its ⋯ menu.
+    expect(within(missing).getByRole('button', { name: 'Add Kettle plug to PairBasket' })).toBeTruthy();
+    await user.click(within(missing).getByRole('button', { name: 'More for Kettle plug' }));
+    const menu = within(missing).getByRole('menu');
+    expect(
+      within(menu)
+        .getByRole('menuitem', { name: /Open in Home Assistant/ })
+        .getAttribute('target')
+    ).toBe('_blank');
+    await user.click(within(menu).getByRole('menuitem', { name: /^Ignore/ }));
+    expect(api.ignoreHomeAssistantDevices).toHaveBeenLastCalledWith({ add: [plugId] });
+    await waitFor(() =>
+      expect(within(tabs).getByRole('tab', { name: /Not in PairBasket/ }).textContent).toBe('Not in PairBasket')
+    );
+    await user.click(within(missing).getByRole('button', { name: 'Show ignored (2)' }));
+    expect(within(missing).getByText('Desk fan')).toBeTruthy();
+    expect(within(missing).getByText('Kettle plug')).toBeTruthy();
+    await user.click(
+      within(within(missing).getByText('Desk fan').closest('li')!).getByRole('button', {
+        name: 'Stop ignoring Desk fan',
+      })
+    );
+    expect(api.ignoreHomeAssistantDevices).toHaveBeenLastCalledWith({ remove: [fanId] });
+    await waitFor(() => expect(within(missing).queryByText('Desk fan')).toBeNull());
+    await user.click(within(missing).getByRole('button', { name: 'Back to the list' }));
+    expect(within(missing).getByText('Desk fan')).toBeTruthy();
+  });
+
+  it('flags links to Home Assistant devices that are gone, and links from Home Assistant’s side', async () => {
+    const HA = 'http://ha.local:8123';
+    const plugId = 'e'.repeat(32);
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...(await (await import('./apiMock.js')).reads().getSettings()),
+      homeAssistant: { url: HA, hasToken: true, ignored: [] },
+    });
+    vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
+      url: HA,
+      version: '2026.12.1',
+      devices: [
+        {
+          id: plugId,
+          name: 'Kettle plug',
+          manufacturer: 'Eve',
+          model: 'Energy',
+          serialNumber: null,
+          area: null,
+          integration: 'matter',
+        },
+      ],
+    });
+    vi.mocked(api.linkHomeAssistantDevices).mockResolvedValue({
+      linked: 1,
+      results: [{ deviceId: 'kettle', haDeviceId: plugId, outcome: 'linked', existingDeviceId: null }],
+    });
+    const old = makeDevice({
+      id: 'old',
+      name: 'Old lamp',
+      externalSource: 'homeassistant',
+      externalId: 'f'.repeat(32),
+    });
+    const kettle = makeDevice({ id: 'kettle', name: 'Kettle', codes: [matterCode('3497-011-2332')] });
+    const { user } = renderSettings([old, kettle]);
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+    await user.click(screen.getByRole('button', { name: /Home Assistant/ }));
+    await user.click(await screen.findByRole('button', { name: 'Match devices' }));
+
+    expect(
+      await screen.findByText(/1 device is linked to a Home Assistant device that isn’t there anymore/)
+    ).toBeTruthy();
+    const tabs = screen.getByRole('tablist', { name: 'Devices to match' });
+    await user.click(within(tabs).getByRole('tab', { name: /Pick by hand/ }));
+    const byHand = screen.getByRole('tabpanel', { name: 'Pick by hand' });
+    expect(within(byHand).getByText('Its Home Assistant device is gone')).toBeTruthy();
+    // A row waiting for a choice isn't faded like a skipped one; only its Link is off.
+    const waiting = within(byHand).getByText('Its Home Assistant device is gone').closest('li')!;
+    expect(waiting.querySelector('.opacity-55')).toBeNull();
+    expect(within(waiting).getByRole('button', { name: /^Link .* now$/ })).toHaveProperty('disabled', true);
+
+    await user.click(within(tabs).getByRole('tab', { name: /Not in PairBasket/ }));
+    await user.click(screen.getByRole('button', { name: 'More for Kettle plug' }));
+    await user.click(screen.getByRole('menuitem', { name: /Link to a device here/ }));
+    const picker = screen.getByRole('dialog', { name: 'Choose the device here' });
+    await user.click(within(within(picker).getByRole('listbox')).getByRole('option', { name: /^Kettle/ }));
+    expect(api.linkHomeAssistantDevices).toHaveBeenCalledWith([{ deviceId: 'kettle', haDeviceId: plugId }]);
+    expect(await screen.findByText('Kettle is linked to Home Assistant’s Kettle plug.')).toBeTruthy();
+  });
+
   it('shows how to send codes from a script, for this server, with examples that import as written', async () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       authMode: 'apikey',
@@ -735,6 +1105,7 @@ describe('Settings · Mobile app', () => {
       autoBackupRetention: 7,
       frameAncestors: [],
       hasApiKey: true,
+      homeAssistant: { url: null, hasToken: false, ignored: [] },
     });
     const { user } = renderSettings();
     const writeText = vi.fn(async (_text: string) => undefined);

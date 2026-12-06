@@ -21,7 +21,27 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   guessing. `overwrite` only changes the fields sent. A device deleted in PairBasket stays in Trash unless the import
   overwrites, so a script that sends its whole list doesn't undo deletes. `source` is matched in any case, and can also
   be given on each device, so one list can combine systems. A list can be up to 32 MB.
-- A device's id from an import shows when editing it, on the web and the phone, and can be forgotten there.
+- **Link devices with Home Assistant:** link a device to its Home Assistant device when editing it, on the web and the
+  phone, by pasting the address of its page in Home Assistant. A link such as
+  `#device/homeassistant/<Home Assistant device id>` opens the device's codes, so a dashboard card can open them to
+  pair it again; **Settings › Integrations › Home Assistant** has one to copy. An id from an import shows in the same
+  place and can be forgotten there. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
+- **Connect to Home Assistant and match devices:** **Settings › Integrations › Home Assistant** saves Home Assistant's
+  address and a long-lived access token on the server (never sent back, and not in backups). **Match devices** reads
+  its device list and sorts your devices into tabs: **Suggested** (matched by serial number, maker and model with a
+  close name or the same area, or name and area, ticked to link), **Pick by hand**, **Linked** and **Not in PairBasket**. A Home Assistant device is found
+  in a search with filters for its area and for devices that can have codes (Matter, Z-Wave, HomeKit), likeliest
+  first. A device linked to a Home Assistant device that's gone is flagged to pick again. From Home Assistant's side,
+  a device can be added to PairBasket (its name, maker, model and area filled in, and linked on Save) or linked to one
+  already saved, or **Ignored**: set aside so it isn't suggested or counted, listed under **Show ignored**, and kept
+  on the server and in backups. A device's Edit dialog uses the same search. Home Assistant is only asked when you
+  match or pick: there's no connection kept open. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
+- **API:** `external` in `PATCH /api/v1/devices/{id}` sets a device's id in another system (`{ source, id }`) or
+  forgets it (`null`); one another device has is refused with `409 EXTERNAL_ID_TAKEN`.
+- **API:** `/api/v1/integrations/home-assistant`: `PUT` and `DELETE` the connection, `POST …/test` it,
+  `GET …/devices` for Home Assistant's devices, `POST …/links` to link many devices at once, and `POST …/ignored` to
+  ignore Home Assistant devices or stop. The settings answer has `homeAssistant: { url, hasToken, ignored }`, and
+  exports and JSON backups have `homeAssistantIgnored`, which an import adds to the list.
 - The same list can be imported from a file in **Settings › Integrations › Your own scripts**, with the same
   per-device preview as the Z-Wave JS UI import, and a **Default source** for ids whose device doesn't give one.
 - Devices carry `externalSource` and `externalId` in the API, backups and sync.

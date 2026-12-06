@@ -1,0 +1,216 @@
+import { createRoute } from '@hono/zod-openapi';
+import {
+  HOME_ASSISTANT_SOURCE,
+  HomeAssistantConnectionSchema,
+  HomeAssistantDevicesResponseSchema,
+  HomeAssistantIgnoredRequestSchema,
+  HomeAssistantLinksRequestSchema,
+  HomeAssistantLinksResultSchema,
+  HomeAssistantStatusSchema,
+  HomeAssistantTestRequestSchema,
+  HomeAssistantTestResultSchema,
+  VaultError,
+  normalizeHomeAssistantUrl,
+  type HomeAssistantLinksResult,
+} from '@pairbasket/shared';
+import { errorResponse, jsonBody, jsonError, jsonResponse } from '../http/openapi.js';
+import { HomeAssistantError, readHomeAssistantDevices } from '../services/homeAssistant.js';
+import { fromPhoneKey, type App, type RouteContext } from './context.js';
+
+const BASE = '/api/v1/integrations/home-assistant';
+const phoneForbidden = () => jsonError('FORBIDDEN', 'Home Assistant is set up in the web app.');
+const notSetUp = () =>
+  jsonError('HA_NOT_SET_UP', 'Connect to Home Assistant first, in Settings › Integrations › Home Assistant.');
+const tokenRequired = () => jsonError('HA_TOKEN_REQUIRED', 'Paste a long-lived access token from Home Assistant.');
+
+/**
+ * The connection to Home Assistant (Settings › Integrations › Home Assistant), its device list,
+ * and linking devices to it in bulk (the matching screen). Home Assistant is only asked when one
+ * of these is called: there's no connection kept open.
+ */
+export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
+  const { store, homeAssistant } = ctx;
+  const { settings, webSocket } = homeAssistant;
+
+  /**
+   * The token to use with `url`: the one sent, else the saved one, but only for the saved address,
+   * so changing the address can't send the saved token somewhere new.
+   */
+  const tokenFor = (url: string, sent: string | undefined) => {
+    if (sent) return sent;
+    const saved = settings.read();
+    return saved.url === url ? saved.token : null;
+  };
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: BASE,
+      tags: ['Integrations'],
+      summary: 'Save the connection to Home Assistant',
+      description:
+        'The address of Home Assistant and a long-lived access token (made in Home Assistant under your profile › Security). The address is kept as its origin, so a page address works. A blank token keeps the saved one when the address is the same. The token is never sent back.',
+      request: { body: jsonBody(HomeAssistantConnectionSchema) },
+      responses: {
+        200: jsonResponse('The saved connection', HomeAssistantStatusSchema),
+        400: errorResponse('No token, and none saved for that address'),
+        403: errorResponse('Called with a phone key'),
+      },
+    }),
+    (c) => {
+      if (fromPhoneKey(c)) return c.json(phoneForbidden(), 403);
+      const body = c.req.valid('json');
+      const url = normalizeHomeAssistantUrl(body.url)!;
+      const token = tokenFor(url, body.token);
+      if (!token) return c.json(tokenRequired(), 400);
+      settings.save(url, token);
+      return c.json(settings.status(), 200);
+    }
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: BASE,
+      tags: ['Integrations'],
+      summary: 'Remove the connection to Home Assistant',
+      description: 'Forgets the address and token. Devices stay linked to their Home Assistant devices.',
+      responses: {
+        200: jsonResponse('The connection, now empty', HomeAssistantStatusSchema),
+        403: errorResponse('Called with a phone key'),
+      },
+    }),
+    (c) => {
+      if (fromPhoneKey(c)) return c.json(phoneForbidden(), 403);
+      settings.clear();
+      return c.json(settings.status(), 200);
+    }
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: `${BASE}/ignored`,
+      tags: ['Integrations'],
+      summary: 'Ignore Home Assistant devices, or stop ignoring them',
+      description:
+        'Sets Home Assistant devices aside on the matching screen (`add`), or takes them back (`remove`), by their Home Assistant device ids. Ignored devices aren’t suggested, aren’t counted, and are listed apart. The list is kept on the server, outlasts Disconnect, and is in backups and exports (`homeAssistantIgnored`). Answers with the connection, the list included.',
+      request: { body: jsonBody(HomeAssistantIgnoredRequestSchema) },
+      responses: {
+        200: jsonResponse('The connection, with the ignore list as it now is', HomeAssistantStatusSchema),
+        403: errorResponse('Called with a phone key'),
+      },
+    }),
+    (c) => {
+      if (fromPhoneKey(c)) return c.json(phoneForbidden(), 403);
+      const { add, remove } = c.req.valid('json');
+      settings.updateIgnored(add, remove);
+      return c.json(settings.status(), 200);
+    }
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: `${BASE}/test`,
+      tags: ['Integrations'],
+      summary: 'Test a connection to Home Assistant',
+      description:
+        'Connects with the address and token sent, or the saved ones, and answers with Home Assistant’s version and how many devices it has. Nothing is saved. A failure is a 502 with `HA_UNREACHABLE`, `HA_AUTH_FAILED`, `HA_TIMEOUT` or `HA_ERROR`, and a message saying what to check.',
+      request: { body: jsonBody(HomeAssistantTestRequestSchema) },
+      responses: {
+        200: jsonResponse('Connected', HomeAssistantTestResultSchema),
+        400: errorResponse('No address or token, sent or saved'),
+        403: errorResponse('Called with a phone key'),
+        502: errorResponse('Home Assistant couldn’t be reached, refused the token, or didn’t answer in time'),
+      },
+    }),
+    async (c) => {
+      if (fromPhoneKey(c)) return c.json(phoneForbidden(), 403);
+      const body = c.req.valid('json');
+      const url = body.url ? normalizeHomeAssistantUrl(body.url)! : settings.read().url;
+      if (!url) return c.json(notSetUp(), 400);
+      const token = tokenFor(url, body.token);
+      if (!token) return c.json(tokenRequired(), 400);
+      try {
+        const { version, devices } = await readHomeAssistantDevices({ url, token }, { webSocket });
+        return c.json({ version, deviceCount: devices.length }, 200);
+      } catch (err) {
+        if (err instanceof HomeAssistantError) return c.json(jsonError(err.code, err.message), 502);
+        throw err;
+      }
+    }
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: `${BASE}/devices`,
+      tags: ['Integrations'],
+      summary: 'List Home Assistant’s devices',
+      description:
+        'Home Assistant’s device registry, read when called: each device’s id, name (the one given in Home Assistant first), area, manufacturer, model, serial number and integration. Service entries (such as add-ons and cloud services) and disabled devices are left out.',
+      responses: {
+        200: jsonResponse('Home Assistant’s devices', HomeAssistantDevicesResponseSchema),
+        403: errorResponse('Called with a phone key'),
+        409: errorResponse('No connection to Home Assistant is set up'),
+        502: errorResponse('Home Assistant couldn’t be reached, refused the token, or didn’t answer in time'),
+      },
+    }),
+    async (c) => {
+      if (fromPhoneKey(c)) return c.json(phoneForbidden(), 403);
+      const connection = settings.connection();
+      if (!connection) return c.json(notSetUp(), 409);
+      try {
+        const { version, devices } = await readHomeAssistantDevices(connection, { webSocket });
+        return c.json({ url: connection.url, version, devices }, 200);
+      } catch (err) {
+        if (err instanceof HomeAssistantError) return c.json(jsonError(err.code, err.message), 502);
+        throw err;
+      }
+    }
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: `${BASE}/links`,
+      tags: ['Integrations'],
+      summary: 'Link devices to their Home Assistant devices',
+      description:
+        'Links each device to a Home Assistant device id, replacing any id it had. A link another device has is reported as `taken`, with that device’s id; a device that isn’t there (or is in Trash) as `missing`. The rest are saved together. Home Assistant isn’t asked: the ids aren’t checked against it.',
+      request: { body: jsonBody(HomeAssistantLinksRequestSchema) },
+      responses: {
+        200: jsonResponse('What happened to each link', HomeAssistantLinksResultSchema),
+        403: errorResponse('Called with a phone key'),
+      },
+    }),
+    (c) => {
+      if (fromPhoneKey(c)) return c.json(phoneForbidden(), 403);
+      const { links } = c.req.valid('json');
+      const results: HomeAssistantLinksResult['results'] = [];
+      store.db.transaction(() => {
+        for (const { deviceId, haDeviceId } of links) {
+          const result = { deviceId, haDeviceId, existingDeviceId: null as string | null };
+          if (!store.getDevice(deviceId)) {
+            results.push({ ...result, outcome: 'missing' });
+            continue;
+          }
+          try {
+            store.updateDevice(deviceId, { external: { source: HOME_ASSISTANT_SOURCE, id: haDeviceId } });
+            results.push({ ...result, outcome: 'linked' });
+          } catch (err) {
+            if (!(err instanceof VaultError) || err.code !== 'EXTERNAL_ID_TAKEN') throw err;
+            const existing = err.details?.existingDeviceId;
+            results.push({
+              ...result,
+              outcome: 'taken',
+              existingDeviceId: typeof existing === 'string' ? existing : null,
+            });
+          }
+        }
+      });
+      return c.json({ linked: results.filter((r) => r.outcome === 'linked').length, results }, 200);
+    }
+  );
+}

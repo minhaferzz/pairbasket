@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Button, TextButton } from '../../Button.js';
 import { panelClass } from '../../Card.js';
 import { Chip, type ChipTone } from '../../Chip.js';
+import { DisclosureHeading } from '../../DisclosureHeading.js';
 import { Notice } from '../../Notice.js';
 import { cx } from '../../../lib/cx.js';
 
@@ -77,6 +78,39 @@ function EntryRow<O extends string>({
 }
 
 /**
+ * One section of a preview's box: its title and count, which stay at the top of the box while
+ * its rows (`<li>`s) scroll under it, and fold it away when pressed.
+ */
+export function PreviewSection({
+  title,
+  count,
+  defaultOpen = true,
+  action,
+  children,
+}: {
+  title: string;
+  count: number;
+  /** Open to start with; a long list that's seldom needed can start closed. */
+  defaultOpen?: boolean;
+  /** A button at the right of the title, such as Show hidden. */
+  action?: ReactNode;
+  children?: ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section aria-label={title} className="border-b border-line last:border-b-0">
+      <div className="sticky top-0 z-10 flex items-center gap-2 px-3 py-2 bg-subtle border-b border-line">
+        <DisclosureHeading level="h5" open={open} onToggle={() => setOpen((o) => !o)} count={count}>
+          {title}
+        </DisclosureHeading>
+        {action && <span className="ml-auto">{action}</span>}
+      </div>
+      {open && children && <ul className="divide-y divide-line">{children}</ul>}
+    </section>
+  );
+}
+
+/**
  * A file about to be imported, entry by entry: what would happen to each, in sections, with the
  * ones that would change something ticked. Import and Cancel stay under the list. Give it a
  * `key` per file chosen, so ticks don't carry over to another file.
@@ -137,23 +171,16 @@ export function ImportPreview<O extends string>({
               const shown = rows.filter((r) => outcomes.includes(r.outcome));
               if (!shown.length) return null;
               return (
-                <section key={title} aria-label={title} className="border-b border-line last:border-b-0">
-                  {/* Stays at the top of the box while its rows scroll under it. */}
-                  <h5 className="sticky top-0 flex items-center gap-2 px-3 py-1.5 bg-field border-b border-line font-semibold text-soft">
-                    <span>{title}</span>
-                    <span className="font-normal text-muted tabular-nums">{shown.length}</span>
-                  </h5>
-                  <ul className="divide-y divide-line">
-                    {shown.map((row) => (
-                      <EntryRow
-                        key={row.index}
-                        row={row}
-                        checked={row.pickable && !unticked.has(row.index)}
-                        onToggle={(checked) => toggle(row.index, checked)}
-                      />
-                    ))}
-                  </ul>
-                </section>
+                <PreviewSection key={title} title={title} count={shown.length}>
+                  {shown.map((row) => (
+                    <EntryRow
+                      key={row.index}
+                      row={row}
+                      checked={row.pickable && !unticked.has(row.index)}
+                      onToggle={(checked) => toggle(row.index, checked)}
+                    />
+                  ))}
+                </PreviewSection>
               );
             })}
           </div>

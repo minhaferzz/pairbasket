@@ -21,6 +21,13 @@ import {
   type ScriptImportResult,
   type ZWaveJsUiEntry,
   type ZWaveJsUiImportResult,
+  type HomeAssistantConnection,
+  type HomeAssistantDevicesResponse,
+  type HomeAssistantIgnoredRequest,
+  type HomeAssistantLinksRequest,
+  type HomeAssistantLinksResult,
+  type HomeAssistantStatus,
+  type HomeAssistantTestResult,
 } from '@pairbasket/shared';
 
 /**
@@ -278,5 +285,36 @@ export const api = {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
+    }),
+
+  /** Saves the address and token; a blank token keeps the saved one for the same address. */
+  saveHomeAssistant: (connection: HomeAssistantConnection) =>
+    request<HomeAssistantStatus>('/api/v1/integrations/home-assistant', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(connection),
+    }),
+  removeHomeAssistant: () => request<HomeAssistantStatus>('/api/v1/integrations/home-assistant', { method: 'DELETE' }),
+  /** Connects with what's sent, or what's saved, and saves nothing. */
+  testHomeAssistant: (connection: Partial<HomeAssistantConnection>) =>
+    request<HomeAssistantTestResult>('/api/v1/integrations/home-assistant/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(connection),
+    }),
+  listHomeAssistantDevices: (signal?: AbortSignal) =>
+    request<HomeAssistantDevicesResponse>('/api/v1/integrations/home-assistant/devices', { signal }),
+  /** Sets Home Assistant devices aside on the matching screen, or takes them back. */
+  ignoreHomeAssistantDevices: (change: HomeAssistantIgnoredRequest) =>
+    request<HomeAssistantStatus>('/api/v1/integrations/home-assistant/ignored', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(change),
+    }),
+  linkHomeAssistantDevices: (links: HomeAssistantLinksRequest['links']) =>
+    request<HomeAssistantLinksResult>('/api/v1/integrations/home-assistant/links', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ links }),
     }),
 };

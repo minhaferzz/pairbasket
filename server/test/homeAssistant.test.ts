@@ -1,0 +1,329 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createPairBasketServer, type ServerContext } from '../src/app.js';
+import { loadConfig } from '../src/config.js';
+import { withHomeAssistant, type WebSocketFactory, type WebSocketLike } from '../src/services/homeAssistant.js';
+
+const TOKEN = 'good-token';
+const LAMP = 'a'.repeat(32);
+const LOCK = 'b'.repeat(32);
+
+/** Home Assistant's registries, as its WebSocket API sends them. */
+const REGISTRY = {
+  'config/device_registry/list': [
+    {
+      id: LAMP,
+      name: 'Hue lamp',
+      name_by_user: 'Desk lamp',
+      manufacturer: 'Signify',
+      model: 'LCA001',
+      serial_number: null,
+      area_id: 'office',
+      entry_type: null,
+      disabled_by: null,
+      identifiers: [['hue', '00:17']],
+    },
+    {
+      id: LOCK,
+      name: 'Front door',
+      name_by_user: null,
+      manufacturer: 'Yale',
+      model: 'YRD256',
+      serial_number: 'SN-1',
+      area_id: null,
+      entry_type: null,
+      disabled_by: null,
+      identifiers: [['homekit_controller:accessory-id', '1-5']],
+    },
+    {
+      id: 'c'.repeat(32),
+      name: 'Supervisor',
+      manufacturer: 'Home Assistant',
+      entry_type: 'service',
+      disabled_by: null,
+    },
+    { id: 'd'.repeat(32), name: 'Old plug', manufacturer: 'Eve', entry_type: null, disabled_by: 'user' },
+  ],
+  'config/area_registry/list': [{ area_id: 'office', name: 'Office' }],
+};
+
+/** A stand-in for Home Assistant's WebSocket API. `behaviour` makes it fail in the ways it can. */
+function fakeHomeAssistant(behaviour: 'ok' | 'refuse' | 'silent' | 'unreachable' = 'ok') {
+  const opened: string[] = [];
+  const factory: WebSocketFactory = (url) => {
+    opened.push(url);
+    const listeners: Record<string, ((event?: any) => void)[]> = {};
+    const emit = (type: string, event?: unknown) => listeners[type]?.forEach((l) => l(event));
+    const reply = (message: unknown) => setTimeout(() => emit('message', { data: JSON.stringify(message) }), 0);
+    const socket: WebSocketLike = {
+      addEventListener: (type: string, listener: (event?: any) => void) => {
+        (listeners[type] ??= []).push(listener);
+      },
+      close: () => {},
+      send: (data) => {
+        const message = JSON.parse(data);
+        if (message.type === 'auth') {
+          reply(
+            message.access_token === TOKEN && behaviour !== 'refuse'
+              ? { type: 'auth_ok', ha_version: '2026.12.1' }
+              : { type: 'auth_invalid', message: 'Invalid access token' }
+          );
+          return;
+        }
+        const result = REGISTRY[message.type as keyof typeof REGISTRY];
+        reply(
+          result
+            ? { id: message.id, type: 'result', success: true, result }
+            : { id: message.id, type: 'result', success: false, error: { message: 'Unknown command.' } }
+        );
+      },
+    };
+    setTimeout(() => {
+      if (behaviour === 'unreachable') emit('error');
+      else if (behaviour !== 'silent') emit('message', { data: JSON.stringify({ type: 'auth_required' }) });
+    }, 0);
+    return socket;
+  };
+  return { factory, opened };
+}
+
+const tempDirs: string[] = [];
+const contexts: ServerContext[] = [];
+
+function server(webSocket: WebSocketFactory, overrides: Parameters<typeof loadConfig>[0] = {}): ServerContext {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pairbasket-ha-'));
+  tempDirs.push(dir);
+  const ctx = createPairBasketServer(
+    loadConfig({
+      dataDir: dir,
+      dclLookupEnabled: false,
+      autoJsonMirror: false,
+      webDistDir: path.join(dir, 'none'),
+      ...overrides,
+    }),
+    { homeAssistantWebSocket: webSocket }
+  );
+  contexts.push(ctx);
+  return ctx;
+}
+
+afterEach(() => {
+  while (contexts.length) contexts.pop()!.close();
+  while (tempDirs.length) fs.rmSync(tempDirs.pop()!, { recursive: true, force: true });
+});
+
+async function call(ctx: ServerContext, method: string, url: string, body?: unknown) {
+  const res = await ctx.app.request(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  return { status: res.status, body: (await res.json()) as any };
+}
+
+const BASE = '/api/v1/integrations/home-assistant';
+
+describe('Connecting to Home Assistant', () => {
+  it('saves the address as its origin, and never sends the token back', async () => {
+    const ctx = server(fakeHomeAssistant().factory);
+    expect((await call(ctx, 'GET', '/api/v1/settings')).body.homeAssistant).toEqual({
+      url: null,
+      hasToken: false,
+      ignored: [],
+    });
+
+    const saved = await call(ctx, 'PUT', BASE, {
+      url: 'http://homeassistant.local:8123/lovelace/0',
+      token: TOKEN,
+    });
+    expect(saved).toEqual({
+      status: 200,
+      body: { url: 'http://homeassistant.local:8123', hasToken: true, ignored: [] },
+    });
+    const settings = await call(ctx, 'GET', '/api/v1/settings');
+    expect(settings.body.homeAssistant).toEqual({
+      url: 'http://homeassistant.local:8123',
+      hasToken: true,
+      ignored: [],
+    });
+    expect(JSON.stringify(settings.body)).not.toContain(TOKEN);
+
+    // A blank token keeps the saved one for the same address, but not for a new one.
+    expect((await call(ctx, 'PUT', BASE, { url: 'http://homeassistant.local:8123' })).status).toBe(200);
+    const moved = await call(ctx, 'PUT', BASE, { url: 'http://elsewhere.example:8123' });
+    expect(moved).toMatchObject({ status: 400, body: { error: { code: 'HA_TOKEN_REQUIRED' } } });
+
+    expect((await call(ctx, 'PUT', BASE, { url: 'ftp://homeassistant.local', token: TOKEN })).status).toBe(400);
+
+    expect(await call(ctx, 'DELETE', BASE)).toEqual({ status: 200, body: { url: null, hasToken: false, ignored: [] } });
+  });
+
+  it('tests a connection, typed or saved, and says why one fails', async () => {
+    const ha = fakeHomeAssistant();
+    const ctx = server(ha.factory);
+    const typed = await call(ctx, 'POST', `${BASE}/test`, { url: 'https://ha.example.com/', token: TOKEN });
+    expect(typed).toEqual({ status: 200, body: { version: '2026.12.1', deviceCount: 2 } });
+    expect(ha.opened).toEqual(['wss://ha.example.com/api/websocket']);
+    // Nothing was saved.
+    expect((await call(ctx, 'POST', `${BASE}/test`, {})).body.error.code).toBe('HA_NOT_SET_UP');
+
+    await call(ctx, 'PUT', BASE, { url: 'http://ha.local:8123', token: 'wrong' });
+    const refused = await call(ctx, 'POST', `${BASE}/test`, {});
+    expect(refused).toMatchObject({ status: 502, body: { error: { code: 'HA_AUTH_FAILED' } } });
+  });
+
+  it('reports Home Assistant that can’t be reached, or doesn’t answer in time', async () => {
+    const unreachable = server(fakeHomeAssistant('unreachable').factory);
+    await call(unreachable, 'PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
+    expect((await call(unreachable, 'GET', `${BASE}/devices`)).body.error.code).toBe('HA_UNREACHABLE');
+
+    await expect(
+      withHomeAssistant({ url: 'http://ha.local:8123', token: TOKEN }, async () => 'never', {
+        webSocket: fakeHomeAssistant('silent').factory,
+        timeoutMs: 20,
+      })
+    ).rejects.toMatchObject({ code: 'HA_TIMEOUT' });
+  });
+
+  it('lists Home Assistant’s devices, without service entries or disabled ones', async () => {
+    const ctx = server(fakeHomeAssistant().factory);
+    expect((await call(ctx, 'GET', `${BASE}/devices`)).status).toBe(409);
+    await call(ctx, 'PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
+    const list = await call(ctx, 'GET', `${BASE}/devices`);
+    expect(list.status).toBe(200);
+    expect(list.body).toEqual({
+      url: 'http://ha.local:8123',
+      version: '2026.12.1',
+      devices: [
+        {
+          id: LAMP,
+          name: 'Desk lamp',
+          manufacturer: 'Signify',
+          model: 'LCA001',
+          serialNumber: null,
+          area: 'Office',
+          integration: 'hue',
+        },
+        {
+          id: LOCK,
+          name: 'Front door',
+          manufacturer: 'Yale',
+          model: 'YRD256',
+          serialNumber: 'SN-1',
+          area: null,
+          integration: 'homekit_controller',
+        },
+      ],
+    });
+  });
+
+  it('is set up in the web app only, not with a phone key', async () => {
+    const mainKey = 'main-key-0123456789abcdefghij';
+    const ctx = server(fakeHomeAssistant().factory, { authMode: 'apikey', apiKey: mainKey });
+    const made = await ctx.app.request('/api/v1/auth/devices', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${mainKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Phone' }),
+    });
+    const phoneKey = ((await made.json()) as any).token as string;
+    const res = await ctx.app.request(`${BASE}/devices`, { headers: { Authorization: `Bearer ${phoneKey}` } });
+    expect(res.status).toBe(403);
+    const ignore = await ctx.app.request(`${BASE}/ignored`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${phoneKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ add: [LAMP] }),
+    });
+    expect(ignore.status).toBe(403);
+  });
+});
+
+describe('Linking devices to Home Assistant in bulk', () => {
+  it('links each, reporting ones taken or missing', async () => {
+    const ctx = server(fakeHomeAssistant().factory);
+    const create = async (payload: string) =>
+      (await call(ctx, 'POST', '/api/v1/devices', { codes: [{ payload }] })).body.id as string;
+    const lamp = await create('3497-011-2332');
+    const lock = await create('1003-040-6858');
+    const plug = await create('48291357');
+    await call(ctx, 'PATCH', `/api/v1/devices/${plug}`, { external: { source: 'homeassistant', id: LOCK } });
+
+    const result = await call(ctx, 'POST', `${BASE}/links`, {
+      links: [
+        { deviceId: lamp, haDeviceId: LAMP.toUpperCase() },
+        { deviceId: lock, haDeviceId: LOCK },
+        { deviceId: 'nope', haDeviceId: 'e'.repeat(32) },
+      ],
+    });
+    expect(result).toEqual({
+      status: 200,
+      body: {
+        linked: 1,
+        results: [
+          { deviceId: lamp, haDeviceId: LAMP, outcome: 'linked', existingDeviceId: null },
+          { deviceId: lock, haDeviceId: LOCK, outcome: 'taken', existingDeviceId: plug },
+          { deviceId: 'nope', haDeviceId: 'e'.repeat(32), outcome: 'missing', existingDeviceId: null },
+        ],
+      },
+    });
+    expect((await call(ctx, 'GET', `/api/v1/devices/${lamp}`)).body).toMatchObject({
+      externalSource: 'homeassistant',
+      externalId: LAMP,
+    });
+    expect((await call(ctx, 'POST', `${BASE}/links`, { links: [{ deviceId: lamp, haDeviceId: 'x' }] })).status).toBe(
+      400
+    );
+  });
+});
+
+describe('Ignoring Home Assistant devices', () => {
+  it('keeps the list on the server, past Disconnect, and checks the ids', async () => {
+    const ctx = server(fakeHomeAssistant().factory);
+    await call(ctx, 'PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
+
+    const added = await call(ctx, 'POST', `${BASE}/ignored`, { add: [LOCK, LAMP.toUpperCase()] });
+    expect(added).toEqual({
+      status: 200,
+      body: { url: 'http://ha.local:8123', hasToken: true, ignored: [LAMP, LOCK] },
+    });
+    const removed = await call(ctx, 'POST', `${BASE}/ignored`, { remove: [LOCK] });
+    expect(removed.body.ignored).toEqual([LAMP]);
+    expect((await call(ctx, 'POST', `${BASE}/ignored`, { add: ['not-an-id'] })).status).toBe(400);
+
+    // Disconnecting forgets the address and token, not what's ignored.
+    expect((await call(ctx, 'DELETE', BASE)).body).toEqual({ url: null, hasToken: false, ignored: [LAMP] });
+    expect((await call(ctx, 'GET', '/api/v1/settings')).body.homeAssistant.ignored).toEqual([LAMP]);
+  });
+
+  it('puts the list in exports and backups, restores it on import, and keeps the token out', async () => {
+    const ctx = server(fakeHomeAssistant().factory);
+    await call(ctx, 'PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
+    await call(ctx, 'POST', `${BASE}/ignored`, { add: [LAMP] });
+
+    const exported = await call(ctx, 'GET', '/api/v1/export');
+    expect(exported.body.homeAssistantIgnored).toEqual([LAMP]);
+
+    // The backup: the JSON has the list; the database copy has the list but not the token.
+    const snapshot = await ctx.backup.runSnapshot();
+    expect(snapshot.status).toBe('success');
+    const dir = ctx.config.backupsDir;
+    const json = JSON.parse(fs.readFileSync(path.join(dir, snapshot.filePath!.replace(/\.db$/, '.json')), 'utf8'));
+    expect(json.homeAssistantIgnored).toEqual([LAMP]);
+    const dbBytes = fs.readFileSync(path.join(dir, snapshot.filePath!));
+    expect(dbBytes.includes(Buffer.from(TOKEN))).toBe(false);
+    expect(dbBytes.includes(Buffer.from(LAMP))).toBe(true);
+    expect(fs.existsSync(path.join(dir, `${snapshot.filePath}-wal`))).toBe(false);
+    // The server's own copy still has its token.
+    expect((await call(ctx, 'POST', `${BASE}/test`, {})).status).toBe(200);
+
+    // Importing the export somewhere else ignores the same devices, alongside its own.
+    const other = server(fakeHomeAssistant().factory);
+    await call(other, 'POST', `${BASE}/ignored`, { add: [LOCK] });
+    const dryRun = await call(other, 'POST', '/api/v1/import?dryRun=true', exported.body);
+    expect(dryRun.status).toBe(200);
+    expect((await call(other, 'GET', '/api/v1/settings')).body.homeAssistant.ignored).toEqual([LOCK]);
+    expect((await call(other, 'POST', '/api/v1/import', exported.body)).status).toBe(200);
+    expect((await call(other, 'GET', '/api/v1/settings')).body.homeAssistant.ignored).toEqual([LAMP, LOCK]);
+  });
+});

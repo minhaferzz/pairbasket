@@ -4,6 +4,8 @@ import { cx } from '../lib/cx.js';
 export interface SegmentedOption<T extends string> {
   value: T;
   label: ReactNode;
+  /** How many it holds, in a pill after the label: a tab's list. None is shown for 0, a list that's done. */
+  count?: number;
 }
 
 interface SegmentedProps<T extends string> {
@@ -14,6 +16,12 @@ interface SegmentedProps<T extends string> {
    * setting (Theme).
    */
   kind: 'tabs' | 'radio';
+  /**
+   * `track`: options on a quiet track, the picked one raised (the default). `underline`: a row
+   * of words, the picked one underlined, for tabs above a list, where a track would look like
+   * the filters inside it.
+   */
+  look?: 'track' | 'underline';
   options: readonly SegmentedOption<T>[];
   value: T;
   onChange: (value: T) => void;
@@ -26,13 +34,15 @@ interface SegmentedProps<T extends string> {
 }
 
 /**
- * A row of options with one picked, on a quiet track: the theme picker, the add-a-code tabs.
+ * A row of options with one picked, on a quiet track (the theme picker, the add-a-code tabs)
+ * or underlined (the Home Assistant matching tabs).
  * Only the picked option is in the Tab order; the arrow keys, Home and End move between the
  * options and pick as they go, as a tab list or radio group does.
  */
 export function Segmented<T extends string>({
   label,
   kind,
+  look = 'track',
   options,
   value,
   onChange,
@@ -69,7 +79,12 @@ export function Segmented<T extends string>({
       role={kind === 'tabs' ? 'tablist' : 'radiogroup'}
       aria-label={label}
       style={style}
-      className={cx('grid gap-1 rounded-xl border border-line bg-subtle p-1 text-xs font-medium', className)}>
+      className={cx(
+        look === 'track'
+          ? 'grid gap-1 rounded-xl border border-line bg-subtle p-1 text-xs font-medium'
+          : 'flex gap-5 overflow-x-auto border-b border-line text-sm font-medium',
+        className
+      )}>
       {options.map((option, index) => {
         const picked = option.value === value;
         return (
@@ -86,13 +101,32 @@ export function Segmented<T extends string>({
             onClick={() => onChange(option.value)}
             onKeyDown={(e) => onKeyDown(e, index)}
             className={cx(
-              'inline-flex items-center justify-center gap-1.5 rounded-lg cursor-pointer transition-colors',
-              picked
-                ? 'bg-surface font-semibold text-slate-900 shadow-xs dark:text-white'
-                : 'text-muted hover:text-control',
+              'inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors',
+              look === 'track'
+                ? cx(
+                    'rounded-lg',
+                    picked
+                      ? 'bg-surface font-semibold text-slate-900 shadow-xs dark:text-white'
+                      : 'text-muted hover:text-control'
+                  )
+                : cx(
+                    'shrink-0 whitespace-nowrap border-b-2 px-1 pb-2.5 pt-1',
+                    picked
+                      ? 'border-brand-500 font-semibold text-slate-900 dark:text-white'
+                      : 'border-transparent text-muted hover:text-control'
+                  ),
               optionClassName
             )}>
             {option.label}
+            {option.count !== undefined && option.count > 0 && (
+              <span
+                className={cx(
+                  'rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums leading-4',
+                  picked ? 'bg-brand-500/15 text-brand-700 dark:text-brand-300' : 'bg-line text-soft'
+                )}>
+                {option.count}
+              </span>
+            )}
           </button>
         );
       })}

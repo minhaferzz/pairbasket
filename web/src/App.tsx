@@ -18,6 +18,7 @@ import { PrintSheet } from './components/PrintSheet.js';
 import { RepairModal } from './components/RepairModal.js';
 import { SelectionBar } from './components/SelectionBar.js';
 import { SettingsPage } from './components/settings/SettingsPage.js';
+import { findLinkedDevice, missingDeviceMessage, useDeviceLink } from './lib/deviceRoute.js';
 import { Toast, type ToastMessage } from './components/Toast.js';
 import { UnlockScreen } from './components/UnlockScreen.js';
 import { useDeviceFilters } from './hooks/useDeviceFilters.js';
@@ -101,6 +102,8 @@ function AppContent() {
   }, [scanRequest]);
   const [showAddModal, setShowAddModal] = useState(() => scanRequest !== null && !scanRequest.target);
   const [scanTarget, setScanTarget] = useState<ScanTarget | null>(scanRequest?.target ?? null);
+  // Opened from a link to one device (#device/homeassistant/<id>): its codes, once loaded.
+  const [deviceLink, deviceLinkDone] = useDeviceLink();
   // Settings is a page with its own address (#settings, #settings/trash), not a dialog.
   const [settingsView, navigateSettings] = useSettingsRoute();
   const [activeDevice, setActiveDevice] = useState<Device | null>(null);
@@ -149,6 +152,15 @@ function AppContent() {
     const device = devices.find((d) => d.id === scanTarget.deviceId);
     if (device) setEditing({ device, addingCode: true });
     else setNotice({ kind: 'error', message: 'That device no longer exists.' });
+  }
+  if (deviceLink && vaultLoaded) {
+    deviceLinkDone();
+    const device = findLinkedDevice(devices, deviceLink);
+    // Settings, if it was open, closed when the address changed to the link.
+    if (device) {
+      setEditing(null);
+      setActiveDevice(device);
+    } else setNotice({ kind: 'error', message: missingDeviceMessage(deviceLink) });
   }
 
   const openAddModal = () => {

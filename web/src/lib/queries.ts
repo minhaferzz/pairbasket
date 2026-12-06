@@ -22,6 +22,7 @@ export const keys = {
   settings: ['settings'],
   backups: ['backups'],
   phoneKeys: ['phoneKeys'],
+  homeAssistantDevices: ['homeAssistantDevices'],
 } as const;
 
 export function createQueryClient(): Client {
@@ -83,6 +84,26 @@ export const useTags = ({ enabled = true }: Live = {}) => useQuery({ ...lists.ta
 export const useTrash = () => useQuery(lists.trash);
 export const useServerSettings = () => useQuery(lists.settings);
 export const useBackups = () => useQuery(lists.backups);
+/**
+ * The Home Assistant devices set aside on the matching screen (Ignore), kept on the server with
+ * the settings: left out of suggestions and counts, and last in the picker.
+ */
+export function useHomeAssistantIgnored(): ReadonlySet<string> {
+  const ids = useQuery({ ...lists.settings, select: (s) => s.homeAssistant.ignored }).data;
+  return useMemo(() => new Set(ids ?? NONE), [ids]);
+}
+/**
+ * Home Assistant's devices, read from it through the server when asked (`enabled`): the matching
+ * screen, or linking a device in its Edit dialog. Read again after a minute, or on Try again.
+ */
+export const useHomeAssistantDevices = ({ enabled = true }: Live = {}) =>
+  useQuery({
+    queryKey: keys.homeAssistantDevices,
+    queryFn: ({ signal }) => api.listHomeAssistantDevices(signal),
+    enabled,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
 /**
  * A server from before phone keys has no list: the query fails, and Phones shows none.
  * `pollEvery` reads it again on a timer (in ms), while waiting for a phone to connect.

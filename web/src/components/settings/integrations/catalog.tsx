@@ -21,8 +21,8 @@ export const INTEGRATIONS = [
     key: 'home-assistant',
     label: 'Home Assistant',
     icon: <House className="w-5 h-5" />,
-    summary: 'Show PairBasket on a dashboard.',
-    intro: 'Show PairBasket in a Webpage card on a Home Assistant dashboard.',
+    summary: 'Match devices, and open their codes from a dashboard.',
+    intro: 'Link your devices to Home Assistant’s, and open a device’s codes from a Home Assistant dashboard.',
   },
   {
     key: 'scripts',

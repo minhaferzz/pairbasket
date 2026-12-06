@@ -12,6 +12,7 @@ import {
 } from '@pairbasket/shared';
 import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 import { jsonError, errorResponse, jsonResponse, jsonBody, IdParams } from '../http/openapi.js';
+import { buildExportBundle } from '../services/exportImport.js';
 import { fromPhoneKey, type App, type RouteContext } from './context.js';
 
 /** One file of a streamed ZIP, read when its turn comes. */
@@ -72,7 +73,7 @@ export function zipStream(sources: ZipSource[]): ReadableStream<Uint8Array> {
 
 /** Export, restore and the backup snapshots. */
 export function registerBackupRoutes(app: App, ctx: RouteContext): void {
-  const { config, sqlite, store, backup, uploads } = ctx;
+  const { config, sqlite, store, backup, uploads, homeAssistant } = ctx;
 
   // Export (JSON or ZIP). A plain route for the same reason as the image routes: it streams a
   // file download. Documented here so it appears in the OpenAPI document.
@@ -102,7 +103,7 @@ export function registerBackupRoutes(app: App, ctx: RouteContext): void {
   app.get('/api/v1/export', async (c) => {
     const requested = c.req.query('format');
     const format = requested === 'zip' || requested === 'csv' ? requested : 'json';
-    const bundle = store.exportBundle(config.appVersion);
+    const bundle = buildExportBundle(sqlite, config.appVersion);
     const dateSlug = new Date().toISOString().slice(0, 10);
 
     if (format === 'csv') {
@@ -156,7 +157,7 @@ export function registerBackupRoutes(app: App, ctx: RouteContext): void {
       tags: ['Backup & Export'],
       summary: 'Import a PairBasket JSON export bundle',
       description:
-        'Accepts current exports (schemaVersion 2) and older ones (schemaVersion 1, one Matter code per device).',
+        'Accepts current exports (schemaVersion 2) and older ones (schemaVersion 1, one Matter code per device). Home Assistant devices ignored in the export (`homeAssistantIgnored`) are added to the ignore list.',
       request: {
         query: z.object({
           dryRun: z.enum(['true', 'false']).optional().default('false'),
@@ -175,6 +176,11 @@ export function registerBackupRoutes(app: App, ctx: RouteContext): void {
         dryRun: dryRun === 'true',
         strategy,
       });
+      // Home Assistant devices set aside in the backup are set aside here too, alongside any
+      // already ignored.
+      if (dryRun !== 'true' && bundle.schemaVersion === 2 && bundle.homeAssistantIgnored?.length) {
+        homeAssistant.settings.updateIgnored(bundle.homeAssistantIgnored, []);
+      }
       return c.json(summary, 200);
     }
   );

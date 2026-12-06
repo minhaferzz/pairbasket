@@ -9,6 +9,8 @@ export interface ActionMenuItem {
   description?: string;
   /** A link (downloads served by the API) or an action, not both. */
   href?: string;
+  /** Opens `href` in a new tab: a page elsewhere, such as Home Assistant's. */
+  external?: boolean;
   onSelect?: () => void;
   /** Draws a divider above this item. */
   separated?: boolean;
@@ -22,6 +24,11 @@ interface ActionMenuProps {
   direction?: 'up' | 'down';
   align?: 'left' | 'right';
   buttonClassName?: string;
+  /**
+   * Shows only `icon` on the button, with `label` as its name for screen readers: a row's
+   * "more" (⋯) menu, where a word on every row would crowd it.
+   */
+  iconOnly?: boolean;
 }
 
 /**
@@ -36,6 +43,7 @@ export function ActionMenu({
   direction = 'down',
   align = 'left',
   buttonClassName = 'px-3 py-1.5 rounded-lg text-xs font-medium border border-line bg-subtle hover:opacity-90',
+  iconOnly = false,
 }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -46,6 +54,10 @@ export function ActionMenu({
   // Closed, it goes back to the preferred side for next time (set while rendering, as React
   // recommends for state that follows another).
   if (!open && side !== align) setSide(align);
+  // The same for up and down: one opening down from a row near the bottom of a scrolling list
+  // opens up instead, so it isn't cut off.
+  const [vertical, setVertical] = useState(direction);
+  if (!open && vertical !== direction) setVertical(direction);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -53,7 +65,12 @@ export function ActionMenu({
     if (!rect || !rect.width) return;
     if (rect.left < 8 && side === 'right') setSide('left');
     else if (rect.right > window.innerWidth - 8 && side === 'left') setSide('right');
-  }, [open, side, align]);
+    if (vertical === 'down' && rect.bottom > clipBottom(ref.current)) {
+      const button = ref.current?.getBoundingClientRect();
+      // Only when there's room above.
+      if (button && button.top - rect.height - 8 > 0) setVertical('up');
+    }
+  }, [open, side, align, vertical]);
 
   useEffect(() => {
     if (!open) return;
@@ -94,17 +111,23 @@ export function ActionMenu({
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         className={`${buttonClassName} inline-flex items-center gap-1.5 cursor-pointer`}
+        aria-label={iconOnly ? label : undefined}
+        title={iconOnly ? label : undefined}
         aria-expanded={open}
         aria-haspopup="menu">
         {icon}
-        <span>{label}</span>
-        <ChevronDown className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+        {!iconOnly && (
+          <>
+            <span>{label}</span>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+          </>
+        )}
       </button>
       {open && (
         <div
           ref={menuRef}
           role="menu"
-          className={`absolute ${direction === 'up' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} ${
+          className={`absolute ${vertical === 'up' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} ${
             side === 'right' ? 'right-0' : 'left-0'
           } w-60 max-w-[calc(100vw-2rem)] ${popoverClass} py-1 z-20`}>
           {items.map((item) =>
@@ -113,6 +136,7 @@ export function ActionMenu({
                 key={item.key}
                 role="menuitem"
                 href={item.href}
+                {...(item.external && { target: '_blank', rel: 'noreferrer' })}
                 onClick={() => setOpen(false)}
                 className={itemClass(item.separated)}>
                 {body(item)}
@@ -135,4 +159,16 @@ export function ActionMenu({
       )}
     </div>
   );
+}
+
+/** The bottom of what can be seen of `el`: the window's, or a scrolling box's above it. */
+function clipBottom(el: HTMLElement | null): number {
+  let bottom = window.innerHeight;
+  for (let node = el?.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'hidden') {
+      bottom = Math.min(bottom, node.getBoundingClientRect().bottom);
+    }
+  }
+  return bottom - 8;
 }

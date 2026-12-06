@@ -267,7 +267,7 @@ describe('External ids elsewhere', () => {
     const replaced = [{ id: 'hall-light', codes: [code(MATTER_B)] }];
     expect(outcomes(run(replaced, { source: 'my-sheet' }))).toEqual(['check']);
 
-    store.updateDevice(old.id, { externalId: null });
+    store.updateDevice(old.id, { external: null });
     expect(store.getDevice(old.id)).toMatchObject({ externalSource: null, externalId: null });
     expect(outcomes(run(replaced, { source: 'my-sheet' }))).toEqual(['new']);
   });
