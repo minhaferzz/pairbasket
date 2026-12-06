@@ -419,20 +419,91 @@ describe('Edit: pairing codes', () => {
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Link to Home Assistant' }));
-    // The picker opens by itself, likeliest first; one another device has is greyed out.
+    // Connected: opens FindPicker directly (no competing paste box), likeliest first; taken ones greyed out.
     const picker = await screen.findByRole('dialog', { name: 'Choose its Home Assistant device' });
     await user.click(within(picker).getByRole('checkbox', { name: 'Hide linked' }));
     const options = within(within(picker).getByRole('listbox')).getAllByRole('option');
     expect(options.map(shownText)).toEqual(['Eve EnergyEve · Matter', 'BridgeLinked to HubSignify · Matter']);
     expect(options[1]!.getAttribute('aria-disabled')).toBe('true');
     await user.click(options[0]!);
-    expect(screen.getByRole('button', { name: 'Home Assistant device' }).textContent).toBe('Eve Energy · Eve');
+    expect(screen.getByText('Eve Energy')).toBeTruthy();
     expect(screen.getByText(`Linked to Home Assistant device ${HA_ID} when you press Save.`)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(api.updateDevice).toHaveBeenCalledWith(
       'eve',
       expect.objectContaining({ external: [{ source: 'homeassistant', id: HA_ID }] })
     );
+  });
+
+  it('switches from the picker to paste mode and co-locates Fill blanks inside Linked to', async () => {
+    vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
+      url: 'http://ha.local:8123',
+      version: '2026.12.1',
+      devices: [
+        {
+          id: HA_ID,
+          name: 'Pantry plug',
+          manufacturer: 'Eve',
+          model: 'Energy',
+          serialNumber: 'SN-99',
+          area: null,
+          integration: 'matter',
+        },
+      ],
+    });
+    render(
+      <EditDeviceModal
+        device={makeDevice({
+          id: 'eve',
+          name: 'Pantry plug',
+          manufacturer: null,
+          model: null,
+          serialNumber: null,
+          external: [{ source: 'homeassistant', id: HA_ID }],
+          codes: [matterCode(MATTER)],
+        })}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+      {
+        lists: {
+          ...LISTS,
+          settings: {
+            ...(await api.getSettings()),
+            homeAssistant: { url: 'http://ha.local:8123', hasToken: true, ignored: [] },
+          },
+          homeAssistantDevices: {
+            url: 'http://ha.local:8123',
+            version: '2026.12.1',
+            devices: [
+              {
+                id: HA_ID,
+                name: 'Pantry plug',
+                manufacturer: 'Eve',
+                model: 'Energy',
+                serialNumber: 'SN-99',
+                area: null,
+                integration: 'matter',
+              },
+            ],
+          },
+        },
+      }
+    );
+    const user = userEvent.setup();
+    // Shows HA device name and co-located Fill blanks strip inside Linked to.
+    expect(screen.getByText('Pantry plug')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Fill 3 blanks' }));
+    expect(screen.getByDisplayValue('Eve')).toBeTruthy();
+    expect(screen.getByDisplayValue('Energy')).toBeTruthy();
+    expect(screen.getByDisplayValue('SN-99')).toBeTruthy();
+
+    // Change opens FindPicker, and Paste device URL or ID instead switches cleanly to the text field.
+    await user.click(screen.getByRole('button', { name: 'Change' }));
+    const picker = await screen.findByRole('dialog', { name: 'Choose its Home Assistant device' });
+    await user.click(within(picker).getByRole('button', { name: 'Paste device URL or ID instead' }));
+    expect(screen.queryByRole('dialog', { name: 'Choose its Home Assistant device' })).toBeNull();
+    expect(screen.getByLabelText('Linked to')).toBeTruthy();
   });
 
   it('names the device already linked to that Home Assistant device', async () => {

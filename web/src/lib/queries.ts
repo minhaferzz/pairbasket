@@ -104,6 +104,13 @@ export const useHomeAssistantDevices = ({ enabled = true }: Live = {}) =>
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });
+/** Reads Home Assistant's devices from the query cache without starting a network request. */
+export const useCachedHomeAssistantDevices = () =>
+  useQuery({
+    queryKey: keys.homeAssistantDevices,
+    queryFn: ({ signal }) => api.listHomeAssistantDevices(signal),
+    enabled: false,
+  }).data;
 /**
  * A server from before phone keys has no list: the query fails, and Phones shows none.
  * `pollEvery` reads it again on a timer (in ms), while waiting for a phone to connect.

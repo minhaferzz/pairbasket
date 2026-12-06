@@ -8,10 +8,9 @@ import { Checkbox } from '../../Checkbox.js';
 export const listRowClass = 'flex items-center gap-3 px-4 py-2.5';
 
 /**
- * The top row of a list in a tab, which stays in view as it scrolls: under the app's bar on a
- * phone, where the page scrolls the list, and at the top of the list's own box from `sm` up.
+ * The top row of a list in a tab, which stays in view under the app's bar as the page scrolls.
  */
-export const listHeadClass = 'sticky top-16 z-10 sm:top-0';
+export const listHeadClass = 'sticky top-16 z-10 rounded-t-xl';
 
 /**
  * The bar of buttons under a list. On a phone it's pinned across the bottom of the screen, with
@@ -49,13 +48,13 @@ export function StickyFooter({ children }: { children: ReactNode }) {
 }
 
 /**
- * A list in a tab, or what's said when it's empty. From `sm` up it scrolls in a box of its own; on
- * a phone it's as long as it is and the page scrolls, so there aren't two scroll bars.
+ * A list in a tab, or what's said when it's empty. Expands with the page so there are no
+ * nested scroll boxes on desktop or mobile.
  */
 export function TabList({ empty, header, children }: { empty: string; header?: ReactNode; children: ReactNode[] }) {
   if (children.length === 0) return <p className="px-1 py-3 text-muted">{empty}</p>;
   return (
-    <ul className={cx(panelClass, '@container divide-y divide-line sm:max-h-128 sm:overflow-y-auto')}>
+    <ul className={cx(panelClass, '@container divide-y divide-line')}>
       {header}
       {children}
     </ul>
@@ -98,13 +97,17 @@ export const MATCH_SIDES = { here: 'In PairBasket', there: 'In Home Assistant' }
 export const sideLabelClass = cx(eyebrowClass, 'text-muted');
 /** The two sides with an arrow between: side by side when the list (a `@container`) is wide enough. */
 const sidesClass = 'grid gap-2 @lg:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)] @lg:items-center @lg:gap-4';
-/** A row: its checkbox, the two sides, and its button, which goes on the first line when narrow. */
-const rowClass = (check: boolean) =>
+/** A row: its checkbox, the two sides, and optionally a trailing button. */
+const rowClass = (check: boolean, hasEnd = false) =>
   cx(
     'grid items-start @lg:items-center gap-x-3 gap-y-2 px-4',
     check
-      ? 'grid-cols-[auto_minmax(0,1fr)] @lg:grid-cols-[auto_minmax(0,1fr)_3rem]'
-      : 'grid-cols-[minmax(0,1fr)] @lg:grid-cols-[minmax(0,1fr)_3rem]'
+      ? hasEnd
+        ? 'grid-cols-[auto_minmax(0,1fr)] @lg:grid-cols-[auto_minmax(0,1fr)_2rem]'
+        : 'grid-cols-[auto_minmax(0,1fr)]'
+      : hasEnd
+        ? 'grid-cols-[minmax(0,1fr)] @lg:grid-cols-[minmax(0,1fr)_2rem]'
+        : 'grid-cols-[minmax(0,1fr)]'
   );
 
 /** A side's name on each side while they're stacked; above the list once side by side. */
@@ -124,9 +127,9 @@ export interface MatchSelection {
  * The names of the two sides at the top of a list of MatchRows, and with `selection`, a checkbox
  * to select all its rows and how many are.
  */
-export function MatchHeader({ selection }: { selection?: MatchSelection }) {
+export function MatchHeader({ selection, hasEnd = false }: { selection?: MatchSelection; hasEnd?: boolean }) {
   return (
-    <li className={cx(rowClass(Boolean(selection)), listHeadClass, 'py-2 bg-subtle', sideLabelClass)}>
+    <li className={cx(rowClass(Boolean(selection), hasEnd), listHeadClass, 'py-2 bg-subtle', sideLabelClass)}>
       {selection && (
         <Checkbox
           aria-label="Select all"
@@ -143,12 +146,31 @@ export function MatchHeader({ selection }: { selection?: MatchSelection }) {
           )}
         </span>
         <span className="hidden @lg:block" />
-        <span className="hidden @lg:block">{MATCH_SIDES.there}</span>
+        <span className="hidden @lg:flex items-baseline justify-between gap-2">
+          <span>{MATCH_SIDES.there}</span>
+          <span className="font-normal normal-case tracking-normal">Click a match to change it</span>
+        </span>
       </div>
-      {/* In the rows' last column, right-aligned, running left over the space above the cards. */}
-      <span className="hidden @lg:flex justify-end whitespace-nowrap font-normal normal-case tracking-normal">
-        Click a match to change it
-      </span>
+      {hasEnd && <span className="hidden @lg:block" />}
+    </li>
+  );
+}
+
+/** Desktop-only column headings aligned with checked MatchRows inside a `@container` list. */
+export function MatchColumns() {
+  return (
+    <li
+      aria-hidden="true"
+      className={cx(
+        'hidden @lg:grid @lg:items-center grid-cols-[auto_minmax(0,1fr)] gap-x-3 bg-surface px-4 py-1.5',
+        sideLabelClass
+      )}>
+      <span className="size-4" />
+      <div className={sidesClass}>
+        <span>{MATCH_SIDES.here}</span>
+        <span />
+        <span>{MATCH_SIDES.there}</span>
+      </div>
     </li>
   );
 }
@@ -201,15 +223,15 @@ export function MatchRow({
   skipped?: boolean;
 }) {
   return (
-    <li className={cx(rowClass(Boolean(check)), 'relative py-3')}>
-      {check}
+    <li className={cx(rowClass(Boolean(check), Boolean(end)), 'relative py-3 transition-colors hover:bg-subtle/40')}>
+      {check && <span className="mt-0.5 flex @lg:mt-0">{check}</span>}
       <div
         className={cx(
           'min-w-0 space-y-1.5 transition-opacity',
           skipped && 'opacity-55 hover:opacity-100 focus-within:opacity-100'
         )}>
         <div className={sidesClass}>
-          <div className="min-w-0">
+          <div className={cx('min-w-0', Boolean(end) && 'pr-9 @lg:pr-0')}>
             <SideLabel>{MATCH_SIDES.here}</SideLabel>
             {here}
           </div>
@@ -222,7 +244,7 @@ export function MatchRow({
         <div
           // Stacked, it sits on the first line, across from the checkbox and the In PairBasket label;
           // side by side, in the last column. It stays last for screen readers either way.
-          className={cx('absolute right-4 top-3 flex @lg:static @lg:justify-start', skipped && 'opacity-55')}>
+          className={cx('absolute right-4 top-3 flex @lg:static @lg:justify-end', skipped && 'opacity-55')}>
           {end}
         </div>
       )}

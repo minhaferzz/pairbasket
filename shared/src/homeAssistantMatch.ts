@@ -89,6 +89,33 @@ const isInitials = (word: string, list: string[]) =>
   );
 
 /**
+ * Whether every word in `needle` is accounted for in `haystack`: either present as a word,
+ * standing for the initials of consecutive words in `haystack`, or part of consecutive words
+ * whose initials appear as a word in `haystack`.
+ */
+function wordsCovered(needle: string[], haystack: string[]): boolean {
+  const set = new Set(haystack);
+  const abbrs = haystack.filter((w) => w.length >= 2);
+  const seen = new Set<number>();
+  const cover = (i: number): boolean => {
+    if (i === needle.length) return true;
+    if (seen.has(i)) return false;
+    seen.add(i);
+    if ((set.has(needle[i]) || isInitials(needle[i], haystack)) && cover(i + 1)) return true;
+    return abbrs.some(
+      (abbr) =>
+        i + abbr.length <= needle.length &&
+        needle
+          .slice(i, i + abbr.length)
+          .map((w) => w[0])
+          .join('') === abbr &&
+        cover(i + abbr.length)
+    );
+  };
+  return cover(0);
+}
+
+/**
  * Two names are close when, once case, spacing and punctuation are ignored, every word of one is
  * in the other, or is the initials of words in it: Home Assistant names often add the area
  * ("Kitchen pantry light" for "Pantry light") or shorten ("Office AQS" for "Office Air Quality
@@ -105,9 +132,7 @@ export function namesClose(
   if (wordsA.join(' ') === wordsB.join(' ')) return true;
   const areaWords = new Set(areas.flatMap(words));
   if ([wordsA, wordsB].some((list) => list.every((w) => areaWords.has(w)))) return false;
-  const [shorter, longer] = wordsA.length <= wordsB.length ? [wordsA, wordsB] : [wordsB, wordsA];
-  const set = new Set(longer);
-  return shorter.every((w) => set.has(w) || isInitials(w, longer));
+  return wordsCovered(wordsA, wordsB) || wordsCovered(wordsB, wordsA);
 }
 
 const same = (a: string | null | undefined, b: string | null | undefined) => {
@@ -150,20 +175,60 @@ export function matchReason(
   return null;
 }
 
+/** Whether two names are identical once shared area words are stripped, with at least two words remaining. */
+const sameNameWithoutArea = (a: string | null | undefined, b: string | null | undefined, areaName: string | null) => {
+  const areaWords = new Set(words(areaName));
+  if (!areaWords.size) return false;
+  const strip = (text: string | null | undefined) => words(text).filter((w) => !areaWords.has(w));
+  const [x, y] = [strip(a), strip(b)];
+  return x.length >= 2 && x.join(' ') === y.join(' ');
+};
+
+/** Whether two area names share every word of the shorter one ("Living" and "Living Room"). */
+const areasClose = (a: string | null | undefined, b: string | null | undefined) => {
+  const [x, y] = [words(a), words(b)];
+  if (!x.length || !y.length) return false;
+  const [shorter, longer] = x.length <= y.length ? [x, y] : [y, x];
+  return shorter.every((w) => longer.includes(w));
+};
+
 /**
- * A score for ordering a picker's list, likeliest first: the match reasons, then a close name,
- * the same maker and model, or the same area alone.
+ * Ranks a matched pair: tier first (100 per tier, max 65 bonus so tiers never cross), breaking
+ * ties within the same tier by area agreement, name exactness, and protocol fit.
+ */
+function matchRank(
+  device: MatchableDevice,
+  ha: HomeAssistantDevice,
+  areaName: string | null,
+  reason: HomeAssistantMatchReason
+): number {
+  const pbArea = normalizeForMatch(areaName);
+  const haArea = normalizeForMatch(ha.area);
+  const areaBonus = pbArea && haArea ? (pbArea === haArea ? 30 : areasClose(areaName, ha.area) ? 20 : 0) : 10;
+  const nameBonus = same(device.name, ha.name)
+    ? 20
+    : pbArea && pbArea === haArea && sameNameWithoutArea(device.name, ha.name, areaName)
+      ? 15
+      : 0;
+  const protocol = homeAssistantProtocol(ha.integration);
+  const protocolBonus = protocol !== null && (device.codes ?? []).some((c) => c.protocol === protocol) ? 15 : 0;
+  return TIER[reason] * 100 + areaBonus + nameBonus + protocolBonus;
+}
+
+/**
+ * A score for ordering a picker's list, likeliest first: the match reasons (ranked with tie-breakers),
+ * then a close name, the same maker and model, or the same area alone.
  */
 export function homeAssistantScore(device: MatchableDevice, ha: HomeAssistantDevice, areaName: string | null): number {
+  const reason = matchReason(device, ha, areaName);
+  if (reason) return matchRank(device, ha, areaName, reason);
   // Its kind of code fits the integration Home Assistant has it from: a small lift, to break ties.
   const protocol = homeAssistantProtocol(ha.integration);
-  const fits = protocol !== null && (device.codes ?? []).some((c) => c.protocol === protocol) ? 15 : 0;
-  const reason = matchReason(device, ha, areaName);
-  if (reason) return 100 * TIER[reason] + fits;
-  let score = fits;
+  let score = protocol !== null && (device.codes ?? []).some((c) => c.protocol === protocol) ? 15 : 0;
   if (namesClose(device.name, ha.name, [areaName, ha.area])) score += 30;
   if (same(device.manufacturer, ha.manufacturer)) score += sameModel(device.model, ha.model) ? 20 : 5;
   if (same(areaName, ha.area)) score += 10;
+  else if (areasClose(areaName, ha.area)) score += 5;
   return score;
 }
 
@@ -198,36 +263,36 @@ export function suggestHomeAssistantLinks(
   );
   const free = haDevices.filter((ha) => !linked.has(ha.id));
 
-  // Each device's best fit, when there's exactly one at its best tier.
-  const wanted = new Map<string, { deviceId: string; reason: HomeAssistantMatchReason }[]>();
+  // Each device's best fit, when there's exactly one at its best rank.
+  const wanted = new Map<string, { deviceId: string; reason: HomeAssistantMatchReason; rank: number }[]>();
   for (const device of devices) {
     if (externalIdFor(device, HOME_ASSISTANT_SOURCE) !== null) continue;
     const areaName = device.areaId ? (areaNames.get(device.areaId) ?? null) : null;
     let best: HomeAssistantDevice[] = [];
-    let bestTier = 0;
+    let bestRank = 0;
     let bestReason: HomeAssistantMatchReason | null = null;
     for (const ha of free) {
       const reason = matchReason(device, ha, areaName);
       if (!reason) continue;
-      const tier = TIER[reason];
-      if (tier > bestTier) {
+      const rank = matchRank(device, ha, areaName, reason);
+      if (rank > bestRank) {
         best = [ha];
-        bestTier = tier;
+        bestRank = rank;
         bestReason = reason;
-      } else if (tier === bestTier) {
+      } else if (rank === bestRank) {
         best.push(ha);
       }
     }
     if (best.length !== 1 || !bestReason) continue;
     const list = wanted.get(best[0].id) ?? [];
-    list.push({ deviceId: device.id, reason: bestReason });
+    list.push({ deviceId: device.id, reason: bestReason, rank: bestRank });
     wanted.set(best[0].id, list);
   }
 
   const suggestions = new Map<string, HomeAssistantSuggestion>();
   for (const [haDeviceId, wanters] of wanted) {
-    const top = Math.max(...wanters.map((w) => TIER[w.reason]));
-    const winners = wanters.filter((w) => TIER[w.reason] === top);
+    const top = Math.max(...wanters.map((w) => w.rank));
+    const winners = wanters.filter((w) => w.rank === top);
     if (winners.length === 1) suggestions.set(winners[0].deviceId, { haDeviceId, reason: winners[0].reason });
   }
   return suggestions;

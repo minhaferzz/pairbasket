@@ -11,6 +11,7 @@ import {
   Smartphone,
   Tag as TagIcon,
   Trash2,
+  X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ThemePreference } from '../../hooks/useTheme.js';
@@ -48,8 +49,10 @@ interface SettingsPageProps {
   section: SettingsSection | null;
   /** A page within the section, such as one integration; null for the section itself. */
   page: string | null;
+  /** A subpage within a page, such as Home Assistant's sync screen; null for the page itself. */
+  subpage?: string | null;
   /** Moves to a section, or back to the list (null). */
-  onNavigate: (section: SettingsSection | null, page?: string) => void;
+  onNavigate: (section: SettingsSection | null, page?: string, subpage?: string) => void;
   /** Back to the devices. */
   onClose: () => void;
 }
@@ -110,7 +113,15 @@ const SECTIONS: { key: SettingsSection; label: string; icon: ReactNode; intro?: 
  * share (the server's settings, its backups, phones and Trash, for the counts beside each
  * section) and the message at the top.
  */
-export function SettingsPage({ theme, onThemeChange, section, page, onNavigate, onClose }: SettingsPageProps) {
+export function SettingsPage({
+  theme,
+  onThemeChange,
+  section,
+  page,
+  subpage = null,
+  onNavigate,
+  onClose,
+}: SettingsPageProps) {
   // Wider screens always show a section; a phone shows the list until one is chosen.
   const shown: SettingsSection = section ?? 'general';
   const banner = useBanner();
@@ -129,9 +140,9 @@ export function SettingsPage({ theme, onThemeChange, section, page, onNavigate, 
   const { clear } = banner;
 
   /** A banner belongs to the section it came from. */
-  const go = (next: SettingsSection | null, nextPage?: string) => {
+  const go = (next: SettingsSection | null, nextPage?: string, nextSubpage?: string) => {
     clear();
-    onNavigate(next, nextPage);
+    onNavigate(next, nextPage, nextSubpage);
   };
 
   const counts: Partial<Record<SettingsSection, number>> = {
@@ -146,7 +157,10 @@ export function SettingsPage({ theme, onThemeChange, section, page, onNavigate, 
   const current = SECTIONS.find((s) => s.key === shown)!;
   // A page within the section, when the address names one that exists: it takes the heading.
   const integration = shown === 'integrations' ? findIntegration(page) : undefined;
+  const inHomeAssistantSync = integration?.key === 'home-assistant' && subpage === 'sync';
   const heading = integration ?? current;
+  const headingTitle = inHomeAssistantSync ? 'Match & sync with Home Assistant' : heading.label;
+  const headingIntro = inHomeAssistantSync ? undefined : heading.intro;
 
   return (
     <main className="no-print flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5">
@@ -212,7 +226,12 @@ export function SettingsPage({ theme, onThemeChange, section, page, onNavigate, 
         <section
           aria-labelledby="settings-section-title"
           className={`${section ? 'block' : 'hidden md:block'} min-w-0 space-y-4 text-xs`}>
-          {integration ? (
+          {inHomeAssistantSync ? (
+            <TextButton onClick={() => go(shown, integration.key)} className="-ml-1 px-1 py-1 text-sm">
+              <ArrowLeft className="size-4" />
+              <span>{integration.label}</span>
+            </TextButton>
+          ) : integration ? (
             // Back to the section's own list, on every screen size.
             <TextButton onClick={() => go(shown)} className="-ml-1 px-1 py-1 text-sm">
               <ArrowLeft className="w-4 h-4" />
@@ -226,9 +245,9 @@ export function SettingsPage({ theme, onThemeChange, section, page, onNavigate, 
           )}
           <div className="space-y-1">
             <h3 id="settings-section-title" className="text-base font-semibold">
-              {heading.label}
+              {headingTitle}
             </h3>
-            {heading.intro && <p className="text-muted">{heading.intro}</p>}
+            {headingIntro && <p className="text-muted">{headingIntro}</p>}
           </div>
 
           {settingsQuery.error && (
@@ -237,8 +256,39 @@ export function SettingsPage({ theme, onThemeChange, section, page, onNavigate, 
               {settingsQuery.error.message ? `: ${settingsQuery.error.message}` : '.'}
             </Notice>
           )}
-          {banner.message && <Notice tone="success">{banner.message}</Notice>}
-          {banner.error && <Notice>{banner.error}</Notice>}
+          {(banner.message || banner.error) && (
+            <div className="sticky top-18 z-30 rounded-lg bg-surface shadow-sm">
+              {banner.message && (
+                <Notice tone="success" className="flex items-center justify-between gap-2">
+                  <span className="min-w-0">{banner.message}</span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    {banner.action && (
+                      <TextButton onClick={() => void banner.action!.onAction()}>{banner.action.label}</TextButton>
+                    )}
+                    <button
+                      type="button"
+                      onClick={banner.clear}
+                      aria-label="Dismiss"
+                      className="shrink-0 cursor-pointer rounded p-0.5 text-current/70 transition-colors hover:text-current">
+                      <X aria-hidden="true" className="size-3.5" />
+                    </button>
+                  </span>
+                </Notice>
+              )}
+              {banner.error && (
+                <Notice className="flex items-center justify-between gap-2">
+                  <span className="min-w-0">{banner.error}</span>
+                  <button
+                    type="button"
+                    onClick={banner.clear}
+                    aria-label="Dismiss"
+                    className="shrink-0 cursor-pointer rounded p-0.5 text-current/70 transition-colors hover:text-current">
+                    <X aria-hidden="true" className="size-3.5" />
+                  </button>
+                </Notice>
+              )}
+            </div>
+          )}
 
           {shown === 'general' && <GeneralSection theme={theme} onThemeChange={onThemeChange} />}
           {shown === 'areas' && (
@@ -277,7 +327,8 @@ export function SettingsPage({ theme, onThemeChange, section, page, onNavigate, 
             <IntegrationsSection
               banner={banner}
               page={integration?.key ?? null}
-              onOpen={(key) => go('integrations', key)}
+              subpage={subpage ?? null}
+              onOpen={(key, nextSubpage) => go('integrations', key, nextSubpage)}
             />
           )}
           {shown === 'trash' && <TrashSection retentionDays={trashRetentionDays} banner={banner} />}

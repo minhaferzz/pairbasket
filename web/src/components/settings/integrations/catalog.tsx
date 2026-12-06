@@ -21,8 +21,9 @@ export const INTEGRATIONS = [
     key: 'home-assistant',
     label: 'Home Assistant',
     icon: <House className="w-5 h-5" />,
-    summary: 'Match devices, and open their codes from a dashboard.',
-    intro: 'Link your devices to Home Assistant’s, and open a device’s codes from a Home Assistant dashboard.',
+    summary: 'Match devices, import Z-Wave codes, and open codes from a dashboard.',
+    intro:
+      'Connect to Home Assistant to match devices, import Z-Wave SmartStart codes, and open a device’s codes from a dashboard.',
   },
   {
     key: 'scripts',

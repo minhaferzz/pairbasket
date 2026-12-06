@@ -100,6 +100,31 @@ describe('RepairModal links to other systems', () => {
     );
   });
 
+  it('shows the Home Assistant device name when Home Assistant devices are cached', () => {
+    renderWithLists(<RepairModal device={linked} onClose={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />, {
+      lists: {
+        settings: { homeAssistant: { url: 'http://ha.local:8123', hasToken: true, ignored: [] } },
+        homeAssistantDevices: {
+          url: 'http://ha.local:8123',
+          version: '2026.12.1',
+          devices: [
+            {
+              id: 'a'.repeat(32),
+              name: 'Office Desk Lamp',
+              manufacturer: 'Acme',
+              model: 'L1',
+              serialNumber: null,
+              area: 'Office',
+              integration: 'matter',
+            },
+          ],
+        },
+      },
+    });
+    const box = screen.getByRole('region', { name: 'Linked to' });
+    expect(within(box).getByText('Office Desk Lamp')).toBeTruthy();
+  });
+
   it('has no link to Home Assistant without its address', () => {
     show(null);
     expect(within(screen.getByRole('region', { name: 'Linked to' })).queryByRole('link')).toBeNull();

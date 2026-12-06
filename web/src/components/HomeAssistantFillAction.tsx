@@ -1,5 +1,6 @@
 import {
   HOME_ASSISTANT_FILL_LABELS,
+  describeHomeAssistantFill,
   homeAssistantFill,
   plural,
   type FillableDevice,
@@ -7,16 +8,14 @@ import {
 } from '@pairbasket/shared';
 import { Download } from 'lucide-react';
 import { useState } from 'react';
-import { useAreaList, useHomeAssistantDevices } from '../lib/queries.js';
+import { useAreaList, useCachedHomeAssistantDevices, useHomeAssistantDevices } from '../lib/queries.js';
 import { Button, TextButton } from './Button.js';
-import { Panel } from './Card.js';
 import { Notice } from './Notice.js';
 
 /**
- * In a device's Edit dialog, for a device linked to Home Assistant while connected: **Fill blanks
- * from Home Assistant** shows what its Home Assistant device would put in the empty manufacturer,
- * model, serial number and area, and **Fill** puts it in the form. Nothing is saved until Save.
- * An area PairBasket doesn't have is only offered: **Add area** makes it.
+ * Inside the Linked to card of a device's Edit dialog: when Home Assistant's devices are already
+ * cached, shows an inline strip with what can fill empty manufacturer, model, serial number or
+ * area. When not cached yet, offers "Fill blanks from Home Assistant" to fetch on demand.
  */
 export function HomeAssistantFillAction({
   haDeviceId,
@@ -36,27 +35,11 @@ export function HomeAssistantFillAction({
   const [error, setError] = useState<string | null>(null);
   const [addingArea, setAddingArea] = useState(false);
   const areas = useAreaList();
-  const query = useHomeAssistantDevices({ enabled: open });
+  const cached = useCachedHomeAssistantDevices();
+  const query = useHomeAssistantDevices({ enabled: open && !cached });
 
-  if (!open) {
-    return (
-      <p className="text-muted">
-        <TextButton
-          onClick={() => {
-            setFilled(null);
-            setError(null);
-            setOpen(true);
-          }}>
-          <Download aria-hidden="true" className="size-3.5" />
-          Fill blanks from Home Assistant
-        </TextButton>
-        {filled && <span role="status"> {filled}</span>}
-      </p>
-    );
-  }
-
-  const close = () => setOpen(false);
-  const ha = query.data?.devices.find((d) => d.id === haDeviceId);
+  const sourceData = cached ?? query.data;
+  const ha = sourceData?.devices.find((d) => d.id === haDeviceId);
   const fill = ha ? homeAssistantFill(draft, ha, areas) : null;
 
   const addArea = async (name: string) => {
@@ -71,59 +54,112 @@ export function HomeAssistantFillAction({
     }
   };
 
+  // Cached (or fetched): render the compact inline strip inside the Linked to card.
+  if (sourceData) {
+    if (!fill) {
+      if (!open) return null;
+      return (
+        <div className="space-y-2 border-t border-line pt-2">
+          <p className="text-muted">Its Home Assistant device isn’t there anymore, so there’s nothing to fill.</p>
+          <Button size="sm" onClick={() => setOpen(false)}>
+            Close
+          </Button>
+        </div>
+      );
+    }
+
+    if (fill.items.length === 0 && !fill.newArea) {
+      if (filled) {
+        return (
+          <p role="status" className="border-t border-line pt-2 text-brand-600 dark:text-brand-400">
+            {filled}
+          </p>
+        );
+      }
+      if (!open) return null;
+      return (
+        <div className="space-y-2 border-t border-line pt-2">
+          <p className="text-muted">Nothing to fill: Home Assistant has nothing for the empty fields.</p>
+          <Button size="sm" onClick={() => setOpen(false)}>
+            Close
+          </Button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-2 border-t border-line pt-2">
+        {error && <Notice>{error}</Notice>}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            {fill.items.length > 0 && (
+              <p className="text-soft">
+                <span className="text-muted">Can fill: </span>
+                <span className="font-medium text-control">{describeHomeAssistantFill(fill.items)}</span>
+              </p>
+            )}
+            {fill.newArea && (
+              <p className="text-muted">
+                {HOME_ASSISTANT_FILL_LABELS.area}: {fill.newArea} isn’t an area in PairBasket yet.{' '}
+                <TextButton disabled={addingArea} onClick={() => void addArea(fill.newArea!)}>
+                  {addingArea ? 'Adding…' : `Add ${fill.newArea}`}
+                </TextButton>
+              </p>
+            )}
+          </div>
+          {fill.items.length > 0 && (
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                onFill(fill.changes);
+                setFilled(`Filled ${plural(fill.items.length, 'field')}: saved when you press Save.`);
+                setOpen(false);
+              }}>
+              Fill {plural(fill.items.length, 'blank')}
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Not cached yet: offer on-demand fetch inside the Linked to card.
+  if (!open) {
+    return (
+      <div className="border-t border-line pt-2">
+        <TextButton
+          onClick={() => {
+            setFilled(null);
+            setError(null);
+            setOpen(true);
+          }}>
+          <Download aria-hidden="true" className="size-3.5" />
+          Fill empty fields from HA
+        </TextButton>
+        {filled && (
+          <span role="status" className="text-muted">
+            {' '}
+            {filled}
+          </span>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <Panel className="p-3 space-y-2">
-      <p className="font-semibold">Fill blanks from Home Assistant</p>
+    <div className="space-y-2 border-t border-line pt-2">
       {error && <Notice>{error}</Notice>}
       {query.isPending ? (
         <p className="text-muted">Reading Home Assistant’s devices…</p>
       ) : query.error ? (
         <Notice>{query.error.message || 'Home Assistant’s devices couldn’t be read.'}</Notice>
-      ) : !fill ? (
-        <p className="text-muted">Its Home Assistant device isn’t there anymore, so there’s nothing to fill.</p>
-      ) : fill.items.length === 0 && !fill.newArea ? (
-        <p className="text-muted">Nothing to fill: Home Assistant has nothing for the empty fields.</p>
-      ) : (
-        <>
-          <p className="text-muted">Only empty fields are filled. Nothing is saved until you press Save.</p>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-            {fill.items.map((item) => (
-              <div key={item.field} className="contents">
-                <dt className="text-muted">{HOME_ASSISTANT_FILL_LABELS[item.field]}</dt>
-                <dd className="wrap-break-word">{item.value}</dd>
-              </div>
-            ))}
-            {fill.newArea && (
-              <div className="contents">
-                <dt className="text-muted">{HOME_ASSISTANT_FILL_LABELS.area}</dt>
-                <dd>
-                  {fill.newArea} isn’t an area in PairBasket yet.{' '}
-                  <TextButton disabled={addingArea} onClick={() => void addArea(fill.newArea!)}>
-                    {addingArea ? 'Adding…' : 'Add it'}
-                  </TextButton>
-                </dd>
-              </div>
-            )}
-          </dl>
-        </>
-      )}
-      <div className="flex flex-wrap gap-2">
-        {fill && fill.items.length > 0 && (
-          <Button
-            size="sm"
-            variant="primary"
-            onClick={() => {
-              onFill(fill.changes);
-              setFilled(`Filled ${plural(fill.items.length, 'field')}: saved when you press Save.`);
-              close();
-            }}>
-            Fill {plural(fill.items.length, 'field')}
-          </Button>
-        )}
-        <Button size="sm" onClick={close}>
-          {fill && fill.items.length > 0 ? 'Cancel' : 'Close'}
+      ) : null}
+      <div>
+        <Button size="sm" onClick={() => setOpen(false)}>
+          Cancel
         </Button>
       </div>
-    </Panel>
+    </div>
   );
 }

@@ -1,14 +1,12 @@
-import { plural, type HomeAssistantSmartStart } from '@pairbasket/shared';
+import type { HomeAssistantSmartStart } from '@pairbasket/shared';
 import { Notice } from '../../Notice.js';
 
 /**
- * On the matching screen, what Home Assistant's Z-Wave codes did for the matches. Home Assistant
- * keeps no pairing codes in its device list; it has a Z-Wave device's DSK only on Z-Wave JS's
- * SmartStart list, which holds the devices added by scanning their QR code, and lets only an
- * administrator read it. Nothing is shown when Home Assistant has no Z-Wave devices.
+ * Actionable warnings when Z-Wave SmartStart codes couldn't be read from Home Assistant.
+ * Happy-path pending SmartStart counts are shown quietly in `MatchSummary`.
  */
 export function SmartStartNote({ smartStart }: { smartStart: HomeAssistantSmartStart | undefined }) {
-  if (!smartStart || smartStart.status === 'noZWave') return null;
+  if (!smartStart) return null;
   if (smartStart.status === 'notAdmin') {
     return (
       <Notice tone="warning">
@@ -26,20 +24,5 @@ export function SmartStartNote({ smartStart }: { smartStart: HomeAssistantSmartS
       </Notice>
     );
   }
-  if (smartStart.codes === 0) {
-    return (
-      <p className="text-muted">
-        Home Assistant has no Z-Wave codes to match by. It keeps a device’s code (its DSK) only when the device was
-        added by scanning its SmartStart QR code, and none of yours were. Z-Wave devices are matched by name, model and
-        area instead.
-      </p>
-    );
-  }
-  return (
-    <p className="text-muted">
-      Home Assistant has the Z-Wave code (DSK) of {plural(smartStart.codes, 'device')}: those added by scanning their
-      SmartStart QR code. A device here with the same code is suggested first, and adding one to PairBasket fills its
-      code in. Z-Wave devices added another way have no code in Home Assistant: scan theirs from the label.
-    </p>
-  );
+  return null;
 }

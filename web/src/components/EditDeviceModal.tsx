@@ -257,22 +257,6 @@ export function EditDeviceModal({
               />
             </Field>
 
-            {haConnected && haDeviceId && (
-              <div className="sm:col-span-2">
-                <HomeAssistantFillAction
-                  haDeviceId={haDeviceId}
-                  draft={{ manufacturer, model, serialNumber, areaId }}
-                  onFill={(changes) => {
-                    if (changes.manufacturer) setManufacturer(changes.manufacturer);
-                    if (changes.model) setModel(changes.model);
-                    if (changes.serialNumber) setSerialNumber(changes.serialNumber);
-                    if (changes.areaId) setAreaId(changes.areaId);
-                  }}
-                  onCreateArea={async (name) => (await createArea.mutateAsync(name)).id}
-                />
-              </div>
-            )}
-
             <Field htmlFor={`${fieldId}-manufacturer`} label="Manufacturer">
               <TextInput
                 id={`${fieldId}-manufacturer`}
@@ -350,6 +334,21 @@ export function EditDeviceModal({
                 onChange={setLink}
                 forgotten={forgottenIds}
                 onForgottenChange={setForgottenIds}
+                fillAction={
+                  haConnected && haDeviceId ? (
+                    <HomeAssistantFillAction
+                      haDeviceId={haDeviceId}
+                      draft={{ manufacturer, model, serialNumber, areaId }}
+                      onFill={(changes) => {
+                        if (changes.manufacturer) setManufacturer(changes.manufacturer);
+                        if (changes.model) setModel(changes.model);
+                        if (changes.serialNumber) setSerialNumber(changes.serialNumber);
+                        if (changes.areaId) setAreaId(changes.areaId);
+                      }}
+                      onCreateArea={async (name) => (await createArea.mutateAsync(name)).id}
+                    />
+                  ) : undefined
+                }
               />
             </Field>
           </div>
