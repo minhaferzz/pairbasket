@@ -53,7 +53,7 @@ import { FindPicker } from '../../FindPicker.js';
 import { Notice } from '../../Notice.js';
 import { Segmented } from '../../Segmented.js';
 import { cardClass, panelClass } from '../../Card.js';
-import { HomeAssistantFillPanel } from './HomeAssistantFill.js';
+import { HomeAssistantDriftPanel, HomeAssistantFillPanel } from './HomeAssistantFill.js';
 import {
   MatchColumns,
   MatchHeader,
@@ -323,6 +323,7 @@ export function HomeAssistantMatch({ banner, onDone }: { banner: Banner; onDone:
       haUrl={query.data.url}
       haDevices={query.data.devices}
       smartStart={query.data.smartStart}
+      fetchedAt={query.data.fetchedAt}
     />
   );
 }
@@ -335,13 +336,14 @@ interface MatchListProps {
   haUrl: string;
   haDevices: HomeAssistantDevice[];
   smartStart: HomeAssistantSmartStart | undefined;
+  fetchedAt?: string;
 }
 
 /** What the picker is open for. */
 type Picking =
   { for: 'device'; device: Device; change: boolean } | { for: 'homeAssistant'; ha: HomeAssistantDevice } | null;
 
-function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartStart }: MatchListProps) {
+function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartStart, fetchedAt }: MatchListProps) {
   const link = useLinkHomeAssistant();
   const fillBlanksNow = useFillFromHomeAssistant();
   const importNow = useImportDevices();
@@ -769,6 +771,7 @@ function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartSta
           }
           ignored={haDevices.filter((ha) => ignored.has(ha.id)).length}
           pendingZwaveCodes={pendingSmartStart}
+          fetchedAt={fetchedAt}
           action={refresh}
         />
         <SmartStartNote smartStart={smartStart} />
@@ -966,6 +969,7 @@ function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartSta
           {tab === 'linked' && (
             <div className="space-y-3">
               <HomeAssistantFillPanel banner={banner} devices={devices} areas={areas} haDevices={haDevices} />
+              <HomeAssistantDriftPanel banner={banner} devices={devices} areas={areas} haDevices={haDevices} />
               {linked.length > 0 && (
                 <div className="w-full sm:w-64">
                   <TextInput

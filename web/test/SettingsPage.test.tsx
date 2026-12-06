@@ -1413,6 +1413,91 @@ describe('Settings · Mobile app', () => {
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Home Assistant');
   });
 
+  it('surfaces sync summary on Integrations & Hub, cache age, and opt-in drift updates on Linked', async () => {
+    const HA = 'http://ha.local:8123';
+    const [lampId, brokenId, extraHaId] = ['a'.repeat(32), 'b'.repeat(32), 'c'.repeat(32)];
+    const fetchedAt = new Date(Date.now() - 5 * 60_000).toISOString();
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...(await (await import('./apiMock.js')).reads().getSettings()),
+      homeAssistant: { url: HA, hasToken: true, ignored: [] },
+    });
+    vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
+      url: HA,
+      version: '2026.12.1',
+      fetchedAt,
+      devices: [
+        {
+          id: lampId,
+          name: 'Reading Lamp',
+          manufacturer: 'Eve',
+          model: 'Light',
+          serialNumber: 'SN-1',
+          area: 'Kitchen',
+          integration: 'matter',
+        },
+        {
+          id: extraHaId,
+          name: 'Kettle Plug',
+          manufacturer: 'Eve',
+          model: 'Plug',
+          serialNumber: null,
+          area: 'Kitchen',
+          integration: 'matter',
+        },
+      ],
+    });
+    vi.mocked(api.updateDevice).mockResolvedValue(makeDevice());
+
+    const lamp = makeDevice({
+      id: 'lamp',
+      name: 'Desk Lamp',
+      manufacturer: 'Eve',
+      model: 'Light',
+      serialNumber: 'SN-1',
+      areaId: 'area-office',
+      external: [{ source: 'homeassistant', id: lampId }],
+    });
+    const broken = makeDevice({
+      id: 'broken',
+      name: 'Gone plug',
+      external: [{ source: 'homeassistant', id: brokenId }],
+    });
+    const unlinked = makeDevice({
+      id: 'kettle',
+      name: 'Kettle Plug',
+      areaId: 'area-kitchen',
+    });
+
+    const { user } = renderSettings([lamp, broken, unlinked]);
+    await user.click(nav().getByRole('button', { name: /Integrations/ }));
+
+    // Integrations list row surfaces cached status & repair count before entering the hub.
+    const haRow = await screen.findByRole('button', { name: /Home Assistant/ });
+    expect(haRow.textContent).toContain('2 of 3 devices linked · 1 suggested');
+    expect(haRow.textContent).toContain('1 needs repair');
+
+    // Home Assistant hub surfaces the same summary under Devices.
+    await user.click(haRow);
+    expect(await screen.findByText(/1 suggested/)).toBeTruthy();
+    expect(screen.getByText('1 needs repair')).toBeTruthy();
+
+    // Match & sync shows the cache age, and opt-in drift updates on Linked.
+    await user.click(screen.getByRole('button', { name: 'Match & sync devices' }));
+    expect(await screen.findByText(/Updated \d+m ago|Updated just now/)).toBeTruthy();
+
+    const tabs = screen.getByRole('tablist', { name: 'Devices to match' });
+    await user.click(within(tabs).getByRole('tab', { name: /^Linked/ }));
+    const linkedPanel = screen.getByRole('tabpanel', { name: 'Linked' });
+    expect(within(linkedPanel).getByText('1 linked device changed in Home Assistant')).toBeTruthy();
+    await user.click(within(linkedPanel).getByRole('button', { name: 'Review changes' }));
+    expect(
+      within(linkedPanel).getByText('Name: Desk Lamp \u2192 Reading Lamp · Area: Office \u2192 Kitchen')
+    ).toBeTruthy();
+    await user.click(within(linkedPanel).getByRole('button', { name: 'Update 1 device' }));
+    expect(api.updateDevice).toHaveBeenCalledWith('lamp', { name: 'Reading Lamp', areaId: 'area-kitchen' });
+    expect(await screen.findByText('Updated 1 device from Home Assistant.')).toBeTruthy();
+  });
+
   it('says why Z-Wave codes weren’t read with a token that isn’t an administrator’s', async () => {
     const HA = 'http://ha.local:8123';
     vi.mocked(api.getSettings).mockResolvedValue({

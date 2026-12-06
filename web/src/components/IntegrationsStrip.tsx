@@ -1,13 +1,7 @@
-import {
-  homeAssistantSummary,
-  homeAssistantSummaryParts,
-  type Area,
-  type Device,
-  type HomeAssistantSummary,
-} from '@pairbasket/shared';
+import type { Area, Device } from '@pairbasket/shared';
 import { House, X } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { useHomeAssistantDevices, useHomeAssistantIgnored, useServerSettings } from '../lib/queries.js';
+import { useHomeAssistantStats } from '../lib/homeAssistantStats.js';
 import { cx } from '../lib/cx.js';
 import { Button } from './Button.js';
 import { cardClass } from './Card.js';
@@ -23,36 +17,26 @@ export interface IntegrationStripItem {
   subpage?: string;
 }
 
-/** The Home Assistant row from its summary: the same words as the phone's strip. */
-function homeAssistantStripItem(summary: HomeAssistantSummary): IntegrationStripItem {
-  const { text, attention, hasAction } = homeAssistantSummaryParts(summary);
-  return {
-    key: 'home-assistant',
-    label: 'Home Assistant',
-    icon: <House className="size-4 text-slate-400" />,
-    summary: text,
-    attention,
-    actionLabel: hasAction ? 'Match & sync' : 'Sync',
-    subpage: 'sync',
-  };
-}
-
 /**
  * Computes the Home Assistant status row for the Dashboard's Integrations home base.
  * Returns null when Home Assistant isn't connected; falls back gracefully to local linked
  * counts if HA's cache hasn't loaded or is temporarily unreachable.
  */
 function useHomeAssistantStripItem(devices: Device[], areas: Area[]): IntegrationStripItem | null {
-  const { data: settings } = useServerSettings();
-  const haUrl = settings?.homeAssistant?.url ?? null;
-  const connected = Boolean(haUrl && settings?.homeAssistant?.hasToken);
-  const ignored = useHomeAssistantIgnored();
-  const haQuery = useHomeAssistantDevices({ enabled: connected });
+  const { connected, parts } = useHomeAssistantStats(devices, areas);
 
   return useMemo(() => {
     if (!connected) return null;
-    return homeAssistantStripItem(homeAssistantSummary(devices, haQuery.data?.devices ?? null, areas, ignored));
-  }, [connected, devices, areas, haQuery.data, ignored]);
+    return {
+      key: 'home-assistant',
+      label: 'Home Assistant',
+      icon: <House className="size-4 text-slate-400" />,
+      summary: parts.text,
+      attention: parts.attention,
+      actionLabel: parts.hasAction ? 'Match & sync' : 'Sync',
+      subpage: 'sync',
+    };
+  }, [connected, parts]);
 }
 
 /**
