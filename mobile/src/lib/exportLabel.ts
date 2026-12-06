@@ -10,7 +10,16 @@ const ALBUM = 'PairBasket';
 /** A copy of the capture under a readable name, so the saved or shared file is called that. */
 function named(tmpUri: string, filename: string): File {
   const target = exportFile(filename);
-  new File(tmpUri).copy(target);
+  const tmp = new File(tmpUri);
+  try {
+    tmp.copy(target);
+  } finally {
+    try {
+      if (tmp.exists) tmp.delete();
+    } catch {
+      // Cache is cleared by the OS in time.
+    }
+  }
   return target;
 }
 

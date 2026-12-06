@@ -17,6 +17,11 @@ const MIGRATIONS: { version: number; up: (db: SQLiteDatabase) => void }[] = [
   { version: 3, up: (db) => db.execSync(PHOTOS_TABLE_SQL) },
   // A device's ids in other systems, one per system (see schema.ts).
   { version: 4, up: (db) => db.execSync(DEVICE_EXTERNAL_IDS_SQL) },
+  // Clean up external ids left behind when devices were removed with foreign keys off.
+  {
+    version: 5,
+    up: (db) => db.execSync('DELETE FROM device_external_ids WHERE device_id NOT IN (SELECT id FROM devices);'),
+  },
 ];
 
 /**

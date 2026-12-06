@@ -1,11 +1,11 @@
-import { ApiClientError } from '@pairbasket/shared';
+import { DEVICE_EXTERNAL_IDS_SQL, VAULT_SCHEMA_SQL, ApiClientError } from '@pairbasket/shared';
 import crypto from 'node:crypto';
 
 import Database from 'better-sqlite3';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { describe, expect, it } from 'vitest';
 
-import { migrate, prepareVaultDb, toSqlDb } from '../src/lib/localDb';
+import { PHOTOS_TABLE_SQL, SYNC_TABLES_SQL, migrate, prepareVaultDb, toSqlDb } from '../src/lib/localDb';
 import { LOCAL_TRASH_RETENTION_DAYS, LocalVault } from '../src/lib/localVault';
 import { memoryFiles } from './harness';
 
@@ -33,7 +33,7 @@ describe('localDb', () => {
   it('migrates once, records the version and seeds the default categories', () => {
     const db = fakeExpoDb();
     const sql = prepareVaultDb(db);
-    expect(db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version).toBe(4);
+    expect(db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version).toBe(5);
     // Version 4: a device's ids in other systems.
     const external = sql.all<{ name: string }>('PRAGMA table_info(device_external_ids)').map((c) => c.name);
     expect(external).toEqual(['device_id', 'source', 'external_id']);
@@ -42,6 +42,28 @@ describe('localDb', () => {
     migrate(db);
     prepareVaultDb(db);
     expect(sql.get<{ n: number }>('SELECT COUNT(*) AS n FROM categories')?.n).toBe(9);
+  });
+
+  it('v5 deletes orphaned device_external_ids rows left behind with foreign keys off', () => {
+    const db = fakeExpoDb();
+    db.execSync(VAULT_SCHEMA_SQL);
+    db.execSync(SYNC_TABLES_SQL);
+    db.execSync(PHOTOS_TABLE_SQL);
+    db.execSync(DEVICE_EXTERNAL_IDS_SQL);
+    db.execSync('PRAGMA user_version = 4');
+    db.execSync(`
+      PRAGMA foreign_keys = OFF;
+      INSERT INTO devices (id, name, created_at, updated_at) VALUES ('live', 'Lamp', '2026-01-01', '2026-01-01');
+      INSERT INTO device_external_ids (device_id, source, external_id) VALUES
+        ('live', 'homeassistant', 'light.live'),
+        ('gone', 'homeassistant', 'light.gone');
+      PRAGMA foreign_keys = ON;
+    `);
+    migrate(db);
+    expect(db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version).toBe(5);
+    expect(db.getAllSync<{ device_id: string }>('SELECT device_id FROM device_external_ids')).toEqual([
+      { device_id: 'live' },
+    ]);
   });
 
   it('recovers when a commit fails: the commit’s error is thrown, the work undone, and the next transaction is fine', () => {
@@ -178,5 +200,24 @@ describe('LocalVault', () => {
       .importBundle({ hello: 'world' }, { dryRun: true, strategy: 'skip' })
       .catch((e) => e);
     expect(err.message).toBe('That file isn’t a PairBasket backup. Choose a .json file made by Download a copy.');
+  });
+
+  it('omits undefined keys from synced fields in updateDevice and bulkUpdate', async () => {
+    const db = fakeExpoDb();
+    const sql = prepareVaultDb(db);
+    const vault = new LocalVault(sql, randomBytes, (s) => db.execSync(s), memoryFiles());
+    const d = await vault.createDevice({ name: 'Lamp', notes: 'keep me', codes: [{ payload: CHIP_QR }] });
+    vault.sync.begin(vault.store, false);
+
+    await vault.updateDevice(d.id, { name: 'Desk lamp', notes: undefined });
+    await vault.bulkUpdate([d.id], { areaId: undefined, status: 'storage' });
+
+    const ops = sql
+      .all<{ body: string }>('SELECT body FROM pending_ops ORDER BY seq')
+      .map((r) => JSON.parse(r.body) as { fields: Record<string, unknown> });
+    expect(ops).toHaveLength(2);
+    expect(Object.keys(ops[0]!.fields)).toEqual(['name']);
+    expect(Object.keys(ops[1]!.fields)).toEqual(['status']);
+    expect(vault.store.getDevice(d.id)?.notes).toBe('keep me');
   });
 });

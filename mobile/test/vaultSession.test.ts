@@ -399,4 +399,29 @@ describe('opening the vault', () => {
     });
     expect(phone.sync.recording).toBe(false);
   });
+
+  it('does not persist serverFeatures if catch-up sync fails before completing', async () => {
+    const phone = makePhone();
+    server.setOld(true);
+    const app = phoneApp(phone, net);
+    await app.actions.connect(await app.actions.prepareConnect(net.pairingCode()));
+    const d = await app.actions.saveNewDevice({ name: 'Lamp', codes: [{ payload: CHIP_QR }] });
+    await app.actions.updateDevice(d.id, { external: [{ source: 'homeassistant', id: 'light.lamp' }] });
+    await app.actions.sync();
+    expect(phone.sync.serverFeatures).toEqual([]);
+
+    // Server upgrades to support externalIds, but fails mid-pull before catch-up finishes.
+    server.setOld(false);
+    const failOnce = vi.spyOn(server.transport, 'pull').mockRejectedValueOnce(new Error('Network drop'));
+    await app.actions.sync();
+    failOnce.mockRestore();
+
+    expect(phone.sync.serverFeatures).toEqual([]);
+    expect(server.store.getDevice(d.id)!.external).toEqual([]);
+
+    // Next successful sync still runs catch-up and sends the missing external id.
+    await app.actions.sync();
+    expect(phone.sync.serverFeatures).toContain('externalIds');
+    expect(server.store.getDevice(d.id)!.external).toEqual([{ source: 'homeassistant', id: 'light.lamp' }]);
+  });
 });

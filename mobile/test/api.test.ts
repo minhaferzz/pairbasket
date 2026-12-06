@@ -82,6 +82,15 @@ describe('createApi', () => {
     });
     await expect(createApi(connection, fetchImpl as never).getMeta()).rejects.toBeInstanceOf(NetworkError);
   });
+
+  it('refuses plain http to a public address upfront and on redirects', async () => {
+    expect(() => createApi({ serverUrl: 'http://vault.example.com', apiKey: 'k' })).toThrow(/https/);
+    const redirected = { ok: true, status: 200, url: 'http://vault.example.com/api/v1/meta' } as Response;
+    const fetchImpl = vi.fn(async () => redirected);
+    await expect(
+      createApi({ serverUrl: 'https://vault.example.com', apiKey: 'k' }, fetchImpl as never).getMeta()
+    ).rejects.toThrow(/https/);
+  });
 });
 
 describe('requests the app sends', () => {

@@ -48,7 +48,8 @@ function asApiError(err: unknown): unknown {
 /** The device fields an edit touched, in sync's names. */
 function touched(input: UpdateDeviceInput | BulkUpdateInput): (keyof DeviceFields)[] {
   const keys: (keyof DeviceFields)[] = [];
-  for (const key of Object.keys(input)) {
+  for (const [key, value] of Object.entries(input)) {
+    if (value === undefined) continue;
     if (key === 'tagNames' || key === 'addTags') keys.push('tagIds');
     else if ((ALL_DEVICE_FIELDS as readonly string[]).includes(key)) keys.push(key as keyof DeviceFields);
   }

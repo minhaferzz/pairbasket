@@ -49,6 +49,10 @@ export function useNearbyMatter() {
   // False once the screen has closed, so a listen still starting doesn't scan after it.
   const open = useRef(true);
   const [state, setState] = useState<ListenState>('starting');
+  const stateRef = useRef<ListenState>(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
   const [sightings, setSightings] = useState<readonly Sighting[]>([]);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Which listen is current: stopping or listening again bumps it, so a start still awaiting
@@ -124,7 +128,8 @@ export function useNearbyMatter() {
     }
     setSightings([]);
     scanOwner.current = token;
-    await ble.startDeviceScan(null, { allowDuplicates: true }, async (error, device) => {
+    await ble.startDeviceScan(null, { allowDuplicates: true }, (error, device) => {
+      if (stale()) return;
       if (error) {
         console.warn('Find this device: scan failed', error);
         stop({ error: reasonOf(error) });
@@ -160,6 +165,7 @@ export function useNearbyMatter() {
     try {
       await start();
     } catch (err) {
+      if (scanOwner.current === token) void shared?.stopDeviceScan().catch(() => undefined);
       // ble-plx's message for an unmapped error only says to read `reason`, which has the detail.
       console.warn('Find this device: couldn’t listen', err);
       if (token === run.current) setState({ error: reasonOf(err) });
@@ -179,13 +185,17 @@ export function useNearbyMatter() {
   }, [clear, listen]);
 
   // Stop in the background: iOS stops an unfiltered scan there anyway. Not when only inactive,
-  // as under iOS's own Bluetooth prompt or Control Center.
+  // as under iOS's own Bluetooth prompt or Control Center. Re-check on return if Settings may
+  // have granted permission or turned Bluetooth back on.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'background') stop();
+      else if (s === 'active' && (stateRef.current === 'unauthorized' || stateRef.current === 'off')) {
+        void listen();
+      }
     });
     return () => sub.remove();
-  }, [stop]);
+  }, [stop, listen]);
 
   // Forget devices that went quiet, even when nothing else is heard.
   useEffect(() => {

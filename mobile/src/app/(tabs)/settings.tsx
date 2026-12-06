@@ -217,7 +217,10 @@ export default function SettingsScreen() {
                   {pendingChanges ? <Row label="Changes waiting to sync" value={String(pendingChanges)} /> : null}
                   <Row
                     label="Open web app"
-                    onPress={() => void WebBrowser.openBrowserAsync(route?.url ?? connection?.serverUrl ?? '')}
+                    onPress={() => {
+                      const url = route?.url ?? connection?.serverUrl;
+                      if (url) void WebBrowser.openBrowserAsync(url);
+                    }}
                   />
                   <Row label="Stop syncing" destructive onPress={confirmDisconnect} last />
                 </Section>

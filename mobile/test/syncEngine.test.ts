@@ -1,8 +1,11 @@
 import type { VaultStore } from '@pairbasket/shared';
+import Database from 'better-sqlite3';
+import type { SQLiteDatabase } from 'expo-sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { LocalVault } from '../src/lib/localVault';
-import { makePhone, makeServer } from './harness';
+import { prepareVaultDb, toSqlDb } from '../src/lib/localDb';
+import { LocalVault } from '../src/lib/localVault';
+import { makePhone, makeServer, memoryFiles, randomBytes } from './harness';
 
 const CHIP_QR = 'MT:Y.K9042C00KA0648G00';
 const HOMEKIT = '482-91-357';
@@ -367,5 +370,65 @@ describe('a pull of everything cut off partway', () => {
         .map((d) => d.name)
         .sort()
     ).toEqual(['One', 'Three', 'Two']);
+  });
+});
+
+describe('sync guards and external-id cleanup', () => {
+  it('deletes device_external_ids when removing a purged/tombstoned device', async () => {
+    const sqlite = new Database(':memory:');
+    const params = (p?: unknown) => (Array.isArray(p) ? p : p === undefined ? [] : [p]);
+    const expo = {
+      execSync: (source: string) => void sqlite.exec(source),
+      runSync: (source: string, p?: unknown) => ({ changes: sqlite.prepare(source).run(...params(p)).changes }),
+      getFirstSync: (source: string, p?: unknown) => sqlite.prepare(source).get(...params(p)) ?? null,
+      getAllSync: (source: string, p?: unknown) => sqlite.prepare(source).all(...params(p)),
+      withTransactionSync: (task: () => void) => sqlite.transaction(task)(),
+    } as unknown as SQLiteDatabase;
+    const phone = new LocalVault(prepareVaultDb(expo), randomBytes, (sql) => sqlite.exec(sql), memoryFiles());
+    phone.sync.begin(phone.store, false);
+
+    const d = server.store.importDevices([{ id: 'light.pantry', codes: [{ payload: CHIP_QR }], name: 'Pantry' }], {
+      source: 'homeassistant',
+    });
+    const deviceId = server.store.listDevices()[0]!.id;
+    expect(d.counts.new).toBe(1);
+    await phone.sync.run(server.transport);
+    const sql = toSqlDb(expo);
+    expect(sql.all('SELECT * FROM device_external_ids WHERE device_id = ?', deviceId)).toHaveLength(1);
+
+    server.store.softDelete([deviceId]);
+    server.store.purge({ ids: [deviceId] });
+    await phone.sync.run(server.transport);
+    expect(sql.all('SELECT * FROM device_external_ids WHERE device_id = ?', deviceId)).toHaveLength(0);
+  });
+
+  it('throws if push result count does not match ops or pull loops infinitely', async () => {
+    const phone = makePhone();
+    phone.sync.begin(phone.store, false);
+    await phone.createDevice({ codes: [{ payload: CHIP_QR }] });
+
+    await expect(
+      phone.sync.run({
+        push: async () => ({ results: [] }),
+        pull: server.transport.pull,
+      })
+    ).rejects.toThrow(/unexpected sync response/);
+    expect(phone.sync.pendingCount()).toBe(1);
+
+    phone.sync.stop();
+    phone.sync.begin(phone.store, false);
+    await expect(
+      phone.sync.run({
+        push: async () => ({ results: [] }),
+        pull: async () => ({ nextSeq: 0, hasMore: false, resetRequired: true, records: [], tombstones: [] }),
+      })
+    ).rejects.toThrow(/sync reset/);
+
+    await expect(
+      phone.sync.run({
+        push: async () => ({ results: [] }),
+        pull: async () => ({ nextSeq: 0, hasMore: true, resetRequired: false, records: [], tombstones: [] }),
+      })
+    ).rejects.toThrow(/non-advancing sync page/);
   });
 });

@@ -1,6 +1,7 @@
 import { parsePairingInput, type Protocol } from '@pairbasket/shared';
+import { File } from 'expo-file-system';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Image } from 'expo-image';
 import { ActivityIndicator, Alert, StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -24,8 +25,21 @@ export default function NewDeviceScreen() {
     manufacturer?: string;
     /** The photo the code was read from (Choose photo on the Scan tab). */
     photo?: string;
+    photoTemp?: string;
   }>();
   const { saveNewDevice, setStickerPhoto } = useVault();
+  useEffect(() => {
+    if (!params.photo || params.photoTemp !== '1') return;
+    const uri = params.photo;
+    return () => {
+      try {
+        const f = new File(uri);
+        if (f.exists) f.delete();
+      } catch {
+        // Cache is cleared by the OS in time.
+      }
+    };
+  }, [params.photo, params.photoTemp]);
   const [keepPhoto, setKeepPhoto] = useState(true);
   const [values, setValues] = useState<FormValues>({
     ...EMPTY_VALUES,

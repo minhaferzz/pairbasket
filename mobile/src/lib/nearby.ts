@@ -83,7 +83,7 @@ export type NearbyVerdict =
 export function nearbyVerdict(matches: readonly MatterNearbyMatch[]): NearbyVerdict {
   const exact = matches.filter((m) => m.kind === 'exact');
   if (exact.length === 1) return { kind: 'found', match: exact[0]! };
-  if (exact.length > 1) return { kind: 'same', matches: [...matches] };
+  if (exact.length > 1) return { kind: 'same', matches: exact };
   return matches.length ? { kind: 'typed', matches: [...matches] } : { kind: 'none' };
 }
 

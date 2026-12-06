@@ -1,9 +1,10 @@
 import { NOT_A_PAIRING_CODE, PROTOCOL_LABELS, PairingCodeError, type Protocol } from '@pairbasket/shared';
 import { scanFromURLAsync } from 'expo-camera';
+import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { Bluetooth, ChevronRight, ImageIcon, Keyboard } from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -16,6 +17,18 @@ import { pairingCodesIn, type PhotoCode } from '@/lib/photoCodes';
 import { quickSaveInput, requestIncompleteReview, savedLine } from '@/lib/scanSeveral';
 import { type Colors, fonts, useStyles, useTheme } from '@/theme';
 import { useVault, type CheckedCode } from '@/vault';
+
+type PickedPhoto = { uri: string; temp: boolean };
+
+function removeTempFile(uri: string | null | undefined): void {
+  if (!uri) return;
+  try {
+    const file = new File(uri);
+    if (file.exists) file.delete();
+  } catch {
+    // Cache is cleared by the OS in time.
+  }
+}
 
 export default function ScanScreen() {
   const styles = useStyles(makeStyles);
@@ -38,7 +51,18 @@ export default function ScanScreen() {
   const [picking, setPicking] = useState(false);
   const [photoCodes, setPhotoCodes] = useState<PhotoCode[] | null>(null);
   // The photo a code was read from (Choose photo), kept as the device's sticker photo.
-  const [pickedPhoto, setPickedPhoto] = useState<string | null>(null);
+  const pickedPhotoRef = useRef<PickedPhoto | null>(null);
+  const codeChosenRef = useRef(false);
+  const setPickedPhoto = useCallback((next: PickedPhoto | null, discardOld = true) => {
+    const prev = pickedPhotoRef.current;
+    if (discardOld && prev?.temp && prev.uri !== next?.uri) removeTempFile(prev.uri);
+    pickedPhotoRef.current = next;
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (pickedPhotoRef.current?.temp) removeTempFile(pickedPhotoRef.current.uri);
+    };
+  }, []);
   // Scan several devices: each sticker is saved as soon as it's read, into the chosen area.
   const [several, setSeveral] = useState(false);
   const [areaId, setAreaId] = useState<string | null>(null);
@@ -55,31 +79,36 @@ export default function ScanScreen() {
   const hasMatter = snapshot.devices.some((d) => d.codes.some((c) => c.protocol === 'matter'));
 
   /** Saves a code straight away (Scan several). A code already saved is skipped. */
-  const quickSave = async (code: CheckedCode) => {
-    if (code.duplicateDeviceId && code.duplicateBlocking) {
-      const owner = snapshot.devices.find((d) => d.id === code.duplicateDeviceId);
-      setStatus(`Already saved${owner?.name?.trim() ? ` as ${owner.name.trim()}` : ''} (skipped).`);
-      return;
+  const quickSave = async (code: CheckedCode, photo: PickedPhoto | null) => {
+    try {
+      if (code.duplicateDeviceId && code.duplicateBlocking) {
+        const owner = snapshot.devices.find((d) => d.id === code.duplicateDeviceId);
+        setStatus(`Already saved${owner?.name?.trim() ? ` as ${owner.name.trim()}` : ''} (skipped).`);
+        return;
+      }
+      const device = await saveNewDevice(quickSaveInput(code, area?.id ?? null));
+      if (photo) await setStickerPhoto(device.id, photo.uri).catch(() => undefined);
+      setSavedCount((n) => n + 1);
+      setStatus(savedLine(code, area?.name ?? null));
+    } finally {
+      setPickedPhoto(null);
     }
-    const device = await saveNewDevice(quickSaveInput(code, area?.id ?? null));
-    if (pickedPhoto) await setStickerPhoto(device.id, pickedPhoto).catch(() => undefined);
-    setSavedCount((n) => n + 1);
-    setStatus(savedLine(code, area?.name ?? null));
   };
 
   /** Checks a code. A typed code always opens the found sheet; scanned and photo codes are saved straight away when scanning several. */
-  const check = async (payload: string, protocol?: Protocol, typed = false, photo: string | null = null) => {
+  const check = async (payload: string, protocol?: Protocol, typed = false, photo: PickedPhoto | null = null) => {
     setPickedPhoto(photo);
     try {
       setProblem(null);
       const code = await checkCode(payload, protocol);
       if (several && !typed) {
         setStatus(null);
-        await quickSave(code);
+        await quickSave(code, photo);
       } else {
         setFound(code);
       }
     } catch (err) {
+      setPickedPhoto(null);
       if (payload.trim().startsWith('{') && payload.includes('apiKey')) {
         setProblem(
           mode === 'server'
@@ -112,10 +141,18 @@ export default function ScanScreen() {
       const results = await scanFromURLAsync(uri, ['qr']);
       const codes = pairingCodesIn(results.map((r) => r.data));
       // The code is read from the full photo; the one kept is shrunk like any sticker photo.
-      const kept = codes.length ? await shrinkPhoto(uri).catch(() => uri) : uri;
-      if (codes.length === 1) {
+      let kept: PickedPhoto | null = null;
+      if (codes.length) {
+        try {
+          kept = { uri: await shrinkPhoto(uri), temp: true };
+        } catch {
+          kept = { uri, temp: false };
+        }
+      }
+      if (codes.length === 1 && kept) {
         await check(codes[0]!.payload, undefined, false, kept).catch(() => undefined);
-      } else if (codes.length > 1) {
+      } else if (codes.length > 1 && kept) {
+        codeChosenRef.current = false;
         setPickedPhoto(kept);
         setPhotoCodes(codes);
       } else if (results.length) {
@@ -156,7 +193,14 @@ export default function ScanScreen() {
         </Text>
       </View>
       <View style={styles.row}>
-        <Button title="Scan another" style={{ flex: 1 }} onPress={() => setFound(null)} />
+        <Button
+          title="Scan another"
+          style={{ flex: 1 }}
+          onPress={() => {
+            setFound(null);
+            setPickedPhoto(null);
+          }}
+        />
         {blocked && existing ? (
           <Button
             title="Open it"
@@ -164,6 +208,7 @@ export default function ScanScreen() {
             style={{ flex: 1 }}
             onPress={() => {
               setFound(null);
+              setPickedPhoto(null);
               router.push({ pathname: '/devices/[id]', params: { id: existing.id } });
             }}
           />
@@ -174,7 +219,9 @@ export default function ScanScreen() {
             style={{ flex: 1 }}
             onPress={() => {
               const code = found;
+              const photo = pickedPhotoRef.current;
               setFound(null);
+              setPickedPhoto(null, false);
               router.push({
                 pathname: '/new',
                 params: {
@@ -182,7 +229,7 @@ export default function ScanScreen() {
                   protocol: code.protocol,
                   name: code.suggestedName ?? '',
                   manufacturer: code.manufacturer ?? '',
-                  ...(pickedPhoto ? { photo: pickedPhoto } : {}),
+                  ...(photo ? { photo: photo.uri, ...(photo.temp ? { photoTemp: '1' } : {}) } : {}),
                 },
               });
             }}
@@ -204,6 +251,7 @@ export default function ScanScreen() {
               setSeveral(on);
               setStatus(null);
               setProblem(null);
+              setPickedPhoto(null);
               if (!on) setSavedCount(0);
             }}
             style={[styles.mode, several === on && styles.modeOn]}>
@@ -309,10 +357,17 @@ export default function ScanScreen() {
           label: `${PROTOCOL_LABELS[c.protocol]} · ${c.manualCode}`,
         }))}
         onSelect={(payload) => {
+          codeChosenRef.current = true;
+          const photo = pickedPhotoRef.current;
           setPhotoCodes(null);
-          if (payload) void check(payload, undefined, false, pickedPhoto).catch(() => undefined);
+          if (payload) void check(payload, undefined, false, photo).catch(() => undefined);
+          else setPickedPhoto(null);
         }}
-        onClose={() => setPhotoCodes(null)}
+        onClose={() => {
+          setPhotoCodes(null);
+          if (!codeChosenRef.current) setPickedPhoto(null);
+          codeChosenRef.current = false;
+        }}
       />
       <PickerSheet
         visible={areaPicker}

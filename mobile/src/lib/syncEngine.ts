@@ -240,6 +240,9 @@ export class SyncEngine {
     for (const chunk of previewChunks(this.wholeVaultOps(store))) {
       const ops = chunk.map((op, i) => ({ ...op, opId: `preview-${i}` }) as SyncOp);
       const { results } = await transport.push({ clientId: this.clientId(), ops }, true);
+      if (results.length !== ops.length) {
+        throw new Error('The server returned an unexpected sync response.');
+      }
       results.forEach((r, i) => {
         const op = ops[i]!;
         if (op.kind !== 'device' || op.op !== 'upsert') return;
@@ -287,10 +290,15 @@ export class SyncEngine {
     let since = full || this.cursor() === null ? 0 : this.cursor()!;
     // A pull from 0 is everything the server has: what it didn't send is gone there.
     let everything = since === 0;
+    let resetDone = false;
     const seen = new Set<string>();
     for (;;) {
       const page = await transport.pull(since, PULL_PAGE);
       if (page.resetRequired) {
+        if (since === 0 || resetDone) {
+          throw new Error('The server repeatedly requested a sync reset.');
+        }
+        resetDone = true;
         since = 0;
         everything = true;
         seen.clear();
@@ -304,6 +312,9 @@ export class SyncEngine {
         if (!everything) this.setState('cursor', String(page.nextSeq));
       });
       summary.pulled += page.records.length + page.tombstones.length;
+      if (page.hasMore && page.nextSeq <= since) {
+        throw new Error('The server returned a non-advancing sync page.');
+      }
       since = page.nextSeq;
       if (!page.hasMore) break;
     }
@@ -331,10 +342,12 @@ export class SyncEngine {
   }
 
   private applyResults(ops: SyncOp[], results: SyncOpResult[], summary: SyncSummary, keep: Set<string>): void {
+    if (results.length !== ops.length) {
+      throw new Error('The server returned an unexpected sync response.');
+    }
     this.withoutForeignKeys(() => {
       ops.forEach((op, i) => {
-        const result = results[i];
-        if (!result) return;
+        const result = results[i]!;
         this.db.run('DELETE FROM pending_ops WHERE op_id = ?', op.opId);
         summary.pushed++;
         if (result.status === 'merged' && result.id !== op.id) this.rewriteId(op.kind, op.id, result.id);
@@ -401,6 +414,7 @@ export class SyncEngine {
   /** Removes a record from the phone, with what hangs off it (foreign keys are off). */
   private removeLocal(kind: Tombstone['kind'], id: string): void {
     if (kind === 'device') {
+      this.db.run('DELETE FROM device_external_ids WHERE device_id = ?', id);
       this.db.run('DELETE FROM pairing_codes WHERE device_id = ?', id);
       this.db.run('DELETE FROM device_tags WHERE device_id = ?', id);
       this.db.run('DELETE FROM devices WHERE id = ?', id);

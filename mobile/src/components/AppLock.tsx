@@ -1,6 +1,7 @@
 import * as LocalAuthentication from 'expo-local-authentication';
+import * as SplashScreen from 'expo-splash-screen';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Modal, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { loadPrefs, savePrefs, type Prefs } from '@/lib/storage';
 import { unlockName, type UnlockName } from '@/lib/unlock';
@@ -52,6 +53,7 @@ export function AppLock({ children }: { children: ReactNode }) {
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [unlockNames, setUnlockNames] = useState(() => unlockName(Platform.OS, []));
   const [locked, setLocked] = useState(false);
+  const [authenticating, setAuthenticating] = useState(false);
   // Not in front: switching apps (iOS snapshots the screen here) or in the background.
   const [away, setAway] = useState(AppState.currentState !== 'active');
   const backgroundedAt = useRef<number | null>(null);
@@ -60,6 +62,16 @@ export function AppLock({ children }: { children: ReactNode }) {
     const sub = AppState.addEventListener('change', (state) => setAway(state !== 'active'));
     return () => sub.remove();
   }, []);
+
+  useEffect(() => {
+    if (locked) void SplashScreen.hideAsync();
+  }, [locked]);
+
+  useEffect(() => {
+    if (!locked) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
+  }, [locked]);
 
   const unlock = useCallback(async () => {
     if (await authenticate('Unlock PairBasket')) setLocked(false);
@@ -102,7 +114,14 @@ export function AppLock({ children }: { children: ReactNode }) {
         (await LocalAuthentication.getEnrolledLevelAsync().catch(() => LocalAuthentication.SecurityLevel.NONE)) !==
         LocalAuthentication.SecurityLevel.NONE;
       if (!ready) return 'no-lock' as const;
-      if (!(await authenticate('Turn on the lock'))) return 'cancelled' as const;
+      setAuthenticating(true);
+      let ok = false;
+      try {
+        ok = await authenticate('Turn on the lock');
+      } finally {
+        setAuthenticating(false);
+      }
+      if (!ok) return 'cancelled' as const;
     }
     setPrefs(await savePrefs({ requireBiometrics: on }));
     return 'done' as const;
@@ -110,23 +129,25 @@ export function AppLock({ children }: { children: ReactNode }) {
 
   if (!prefs) return null;
 
+  const showPrivacy = away && !locked && !authenticating;
+
   return (
     <LockContext.Provider value={{ prefs, setRequireBiometrics, unlockNames }}>
-      {/* While locked, screen readers can't reach what's underneath (TalkBack ignores
-          accessibilityViewIsModal, so the content is hidden from both explicitly). */}
-      <View
-        style={{ flex: 1 }}
-        importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
-        accessibilityElementsHidden={locked}>
-        {children}
-      </View>
       {locked ? (
         <View style={styles.cover} accessibilityViewIsModal>
           <Text style={styles.title}>PairBasket is locked</Text>
           <Button title="Unlock" tone="primary" onPress={() => void unlock()} style={{ alignSelf: 'stretch' }} />
         </View>
-      ) : null}
-      {away && !locked ? (
+      ) : (
+        children
+      )}
+      <Modal
+        visible={showPrivacy}
+        transparent
+        animationType="none"
+        presentationStyle="overFullScreen"
+        statusBarTranslucent
+        onRequestClose={() => undefined}>
         <View
           style={styles.privacy}
           pointerEvents="none"
@@ -134,7 +155,7 @@ export function AppLock({ children }: { children: ReactNode }) {
           importantForAccessibility="no-hide-descendants">
           <BrandMark size={72} color="#ffffff" />
         </View>
-      ) : null}
+      </Modal>
     </LockContext.Provider>
   );
 }
@@ -142,7 +163,7 @@ export function AppLock({ children }: { children: ReactNode }) {
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
     cover: {
-      ...StyleSheet.absoluteFill,
+      flex: 1,
       backgroundColor: colors.backgroundDeep,
       alignItems: 'center',
       justifyContent: 'center',

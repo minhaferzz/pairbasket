@@ -116,13 +116,13 @@ export class SyncController {
         // phone sends those missing from them; it never replaces one the server has.
         const catchUp =
           !before?.includes('externalIds') && features.includes('externalIds') ? local.externalIdsSnapshot() : null;
-        local.sync.serverFeatures = features;
-        this.set({ serverFeatures: features });
         const asked = this.fullAsked;
         const full = asked > this.fullDone || catchUp !== null;
         const summary = await local.sync.run(transportFor(api), { full });
         if (asked > this.fullDone) this.fullDone = asked;
         if (catchUp && local.sendMissingExternalIds(catchUp) > 0) this.again = true;
+        local.sync.serverFeatures = features;
+        this.set({ serverFeatures: features });
         session.markReached();
         // Photos after the vault, so new devices are on the server before their photos.
         this.deps.onVaultChanged();
