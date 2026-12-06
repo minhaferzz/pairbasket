@@ -390,8 +390,8 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
           ? ` ${plural(notLinked, 'device wasn’t', 'devices weren’t')} linked: another device has its Home Assistant device, or it was deleted.`
           : '');
       banner.setMessage(linkedMessage);
-      banner.setMessage(linkedMessage + (await fillLinked(linkedPairs(result))));
       if (result.linked === toLink.length) setTab('linked');
+      banner.setMessage(linkedMessage + (await fillLinked(linkedPairs(result))));
     });
 
   /** Links one device straight away, which moves it to Linked: a row's Link, Change, and Link to a device here. */
@@ -401,9 +401,9 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
       if (!result.linked) throw new Error('Another device is already linked to that Home Assistant device.');
       const linkedMessage = `${deviceTitle(device)} is linked to Home Assistant’s ${ha.name || 'device'}.`;
       banner.setMessage(linkedMessage);
-      banner.setMessage(linkedMessage + (await fillLinked(linkedPairs(result))));
       // The last one to link: what's left to see is what's linked.
       if (tab !== 'missing' && toLink.length === 1 && toLink[0]!.id === device.id) setTab('linked');
+      banner.setMessage(linkedMessage + (await fillLinked(linkedPairs(result))));
     });
 
   const forget = (device: Device) =>
