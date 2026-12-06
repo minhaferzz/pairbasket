@@ -1,5 +1,5 @@
 import type { Device } from '@pairbasket/shared';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +12,7 @@ vi.mock('../src/lib/labelCard.js', () => ({
 }));
 
 import { RepairModal } from '../src/components/RepairModal.js';
+import { render as renderWithLists } from './queries.js';
 
 const device = {
   id: 'd1',
@@ -29,6 +30,7 @@ const device = {
     },
   ],
   tags: [],
+  external: [],
   isFavorite: false,
   status: 'active',
 } as unknown as Device;
@@ -63,5 +65,39 @@ describe('RepairModal download menu', () => {
 
     await user.click(screen.getByText('Desk Lamp'));
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+});
+
+describe('RepairModal links to other systems', () => {
+  const linked = {
+    ...device,
+    external: [
+      { source: 'my-sheet', id: 'desk-lamp' },
+      { source: 'homeassistant', id: 'a'.repeat(32) },
+    ],
+  } as Device;
+  const show = (homeAssistantUrl: string | null) =>
+    renderWithLists(<RepairModal device={linked} onClose={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />, {
+      lists: { settings: { homeAssistant: { url: homeAssistantUrl, hasToken: true, ignored: [] } } },
+    });
+
+  it('lists each system’s id, Home Assistant first, with its page there', () => {
+    show('http://ha.local:8123');
+    const box = screen.getByRole('region', { name: 'Linked to' });
+    expect([...box.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(['Home Assistant', 'my-sheet']);
+    expect(within(box).getByText('desk-lamp')).toBeTruthy();
+    expect(within(box).getByRole('link', { name: 'Open in Home Assistant' }).getAttribute('href')).toBe(
+      `http://ha.local:8123/config/devices/device/${'a'.repeat(32)}`
+    );
+  });
+
+  it('has no link to Home Assistant without its address', () => {
+    show(null);
+    expect(within(screen.getByRole('region', { name: 'Linked to' })).queryByRole('link')).toBeNull();
+  });
+
+  it('isn’t there for a device with no links', () => {
+    setup();
+    expect(screen.queryByRole('region', { name: 'Linked to' })).toBeNull();
   });
 });

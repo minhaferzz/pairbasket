@@ -1,6 +1,6 @@
 import { deviceTitle, type Area, type Category, type Device } from '@pairbasket/shared';
 import { Check, ChevronDown, Copy, Download, Pencil, QrCode, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { PROTOCOL_LABELS } from '../lib/codes.js';
 import { downloadLabelPng, downloadLabelSvg, downloadQrPng } from '../lib/labelCard.js';
 import { copyText } from '../lib/clipboard.js';
@@ -11,8 +11,22 @@ import { Modal } from './Modal.js';
 import { Segmented } from './Segmented.js';
 import { Notice } from './Notice.js';
 import { Chip } from './Chip.js';
+import { DeviceLinks } from './DeviceLinks.js';
 
 const hex4 = (n: number) => `0x${n.toString(16).toUpperCase().padStart(4, '0')}`;
+
+/** A titled box in the details, under the code: Location & Reset Notes, Linked to. */
+function DetailBox({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="bg-subtle rounded-xl p-3 border border-line text-xs space-y-1">
+      <h4 id={id} className="font-semibold">
+        {title}
+      </h4>
+      {children}
+    </section>
+  );
+}
 
 interface DetailRow {
   label: string;
@@ -277,11 +291,17 @@ export function RepairModal({ device, area, category, onClose, onEdit, onDelete 
 
       {/* Location & Notes */}
       {(device.locationDetail || device.notes) && (
-        <div className="bg-subtle rounded-xl p-3 border border-line text-xs space-y-1">
-          <div className="font-semibold">Location & Reset Notes</div>
+        <DetailBox title="Location & Reset Notes">
           {device.locationDetail && <div className="text-control">{device.locationDetail}</div>}
           {device.notes && <div className="text-muted whitespace-pre-wrap">{device.notes}</div>}
-        </div>
+        </DetailBox>
+      )}
+
+      {/* Its ids in other systems, such as its Home Assistant device. */}
+      {device.external.length > 0 && (
+        <DetailBox title="Linked to">
+          <DeviceLinks links={device.external} />
+        </DetailBox>
       )}
 
       {/* Attached Sticker Photo */}
