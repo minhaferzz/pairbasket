@@ -119,6 +119,34 @@ export const ExternalSourceSchema = z
 /** A device's id in another system: anything up to 200 characters. */
 export const ExternalIdSchema = z.string().trim().min(1).max(200);
 
+/** How many systems a device can have an id in. */
+export const MAX_EXTERNAL_IDS = 20;
+
+/** A device's id in one other system: the system's name (`source`, '' for none) and the id there. */
+export const ExternalRefSchema = z.object({ source: ExternalSourceSchema, id: ExternalIdSchema });
+export type ExternalRef = z.infer<typeof ExternalRefSchema>;
+
+/** A device's ids in other systems, at most one per system. */
+export const ExternalRefListSchema = z
+  .array(ExternalRefSchema)
+  .max(MAX_EXTERNAL_IDS)
+  .refine((list) => new Set(list.map((e) => e.source)).size === list.length, 'One id per source');
+
+/** A change to a device's id in one system: `id` sets it (replacing the one it had), null forgets it. */
+export const ExternalChangeSchema = z.object({ source: ExternalSourceSchema, id: ExternalIdSchema.nullable() });
+export type ExternalChange = z.infer<typeof ExternalChangeSchema>;
+
+/** Changes to a device's ids in other systems, at most one per system. */
+export const ExternalChangeListSchema = z
+  .array(ExternalChangeSchema)
+  .max(MAX_EXTERNAL_IDS)
+  .refine((list) => new Set(list.map((e) => e.source)).size === list.length, 'One change per source');
+
+/** The device's id from this system, or null. */
+export function externalIdFor(device: { external: readonly ExternalRef[] }, source: string): string | null {
+  return device.external.find((e) => e.source === source)?.id ?? null;
+}
+
 export const PairingCodeInputSchema = z.object({
   payload: z.string().trim().min(1).max(4096),
   protocol: ProtocolSchema.optional(),
@@ -204,11 +232,11 @@ export const DeviceSchema = z.object({
    */
   deletedAt: z.string().nullable().default(null),
   /**
-   * The device's id in another system, set by a script's import (\`POST /api/v1/import/devices\`),
-   * and that system's name ('' for none). Null for a device no script has sent.
+   * The device's ids in other systems, at most one per system: from a script's import
+   * (\`POST /api/v1/import/devices\`) or a link to Home Assistant. \`source\` names the system ('' for
+   * none). Sorted by source; empty for a device no other system knows.
    */
-  externalSource: z.string().nullable().default(null),
-  externalId: z.string().nullable().default(null),
+  external: z.array(z.object({ source: z.string(), id: z.string() })).default([]),
 });
 export type Device = z.infer<typeof DeviceSchema>;
 
@@ -244,10 +272,12 @@ export const UpdateDeviceSchema = z.object({
   purchaseDate: z.string().max(32).nullable().optional(),
   tagNames: z.array(z.string().trim().min(1).max(60)).optional(),
   /**
-   * The device's id in another system, such as its Home Assistant device: `{ source, id }` links
-   * it (replacing any id it had), and null forgets it. Refused if another device has that id.
+   * Changes to the device's ids in other systems, one per system, such as its Home Assistant
+   * device: `{ source, id }` sets its id from that source (replacing the one it had), and
+   * `{ source, id: null }` forgets it. Ids from sources not listed stay. Refused if another device
+   * has that id from that source.
    */
-  external: z.object({ source: ExternalSourceSchema, id: ExternalIdSchema }).nullable().optional(),
+  external: ExternalChangeListSchema.optional(),
 });
 
 export const ParseRequestSchema = z.object({
@@ -299,6 +329,15 @@ export const ApiErrorSchema = z.object({
 });
 export type ApiError = z.infer<typeof ApiErrorSchema>;
 
+/**
+ * What this server can do that older ones can't, named in `GET /api/v1/meta` so an app can tell
+ * without comparing version numbers (an `edge` build's version doesn't say what's in it).
+ *  - `externalIds`: devices keep one id per system (`external`), which sync and
+ *    `PATCH /devices/{id}` can set and forget.
+ */
+export const SERVER_FEATURES = ['externalIds'] as const;
+export type ServerFeature = (typeof SERVER_FEATURES)[number];
+
 export const MetaResponseSchema = z.object({
   lastModified: z.string(),
   deviceCount: z.number().int(),
@@ -318,6 +357,8 @@ export const MetaResponseSchema = z.object({
   syncSeq: z.number().int().default(0),
   /** This vault's id, made once by the server: a phone connecting again checks it's the same vault. */
   vaultId: z.string().default(''),
+  /** What this server can do (see SERVER_FEATURES). Missing from servers before the list. */
+  features: z.array(z.string()).default([]),
 });
 export type MetaResponse = z.infer<typeof MetaResponseSchema>;
 
@@ -346,9 +387,8 @@ export const ExportDeviceSchema = z.object({
   tags: z.array(z.string()),
   createdAt: z.string(),
   updatedAt: z.string(),
-  /** Its id in another system and that system's name (see Device). Missing in older files. */
-  externalSource: ExternalSourceSchema.nullable().default(null),
-  externalId: ExternalIdSchema.nullable().default(null),
+  /** Its ids in other systems, one per system (see Device). Missing in older files. */
+  external: ExternalRefListSchema.default([]),
 });
 
 export const ExportBundleSchema = z.object({

@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  EXTERNAL_IDS_SQL,
-  EXTERNAL_IDS_UNIQUE_SQL,
+  DEVICE_EXTERNAL_IDS_SQL,
+  DEVICE_EXTERNAL_IDS_SYNC_SQL,
+  DEVICE_EXTERNAL_IDS_UNIQUE_SQL,
   addSyncSchema,
   betterSqliteDb,
   parseMatterInput,
@@ -300,12 +301,14 @@ export const MIGRATIONS: Migration[] = [
     },
   },
   {
-    // A device's id in another system, sent by a script's import (POST /api/v1/import/devices),
-    // kept apart from our own ids so a script's id can never land on one of your devices.
-    // Unique per source here; defined in shared/src/vault/schema.ts.
+    // A device's ids in other systems, one per system (Home Assistant, Hubitat, a script's
+    // source), each system's id on one device: sent by a script's import
+    // (POST /api/v1/import/devices) or a link to Home Assistant, kept apart from our own ids so a
+    // script's id can never land on one of your devices. Defined in shared/src/vault/schema.ts.
     version: 8,
-    name: 'external_ids',
-    up: (sqlite) => sqlite.exec(EXTERNAL_IDS_SQL + EXTERNAL_IDS_UNIQUE_SQL),
+    name: 'device_external_ids',
+    up: (sqlite) =>
+      sqlite.exec(DEVICE_EXTERNAL_IDS_SQL + DEVICE_EXTERNAL_IDS_UNIQUE_SQL + DEVICE_EXTERNAL_IDS_SYNC_SQL),
   },
 ];
 

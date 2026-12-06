@@ -1,5 +1,5 @@
 import { type ParsedPairingCode } from '../codes.js';
-import { type Device } from '../schemas.js';
+import { externalIdFor, type Device } from '../schemas.js';
 import {
   ScriptImportQuerySchema,
   ScriptImportRequestSchema,
@@ -129,7 +129,7 @@ export abstract class ScriptImportStore extends TrashAndMergeStore {
           // script that sends its whole list every run would otherwise undo every delete.
           const inTrash = existing.deletedAt !== null;
           if (inTrash && strategy !== 'overwrite') {
-            if (!existing.externalId) this.claimExternalId(existing.id, source, item.id);
+            this.claimExternalId(existing.id, source, item.id);
             note('inTrash', { deviceId: existing.id });
             continue;
           }
@@ -137,7 +137,8 @@ export abstract class ScriptImportStore extends TrashAndMergeStore {
             note('check', { reason: 'It’s in Trash, and another device now has its code.', deviceId: existing.id });
             continue;
           }
-          if (!existing.externalId) this.claimExternalId(existing.id, source, item.id);
+          // Its id from this system joins the ids it has from others.
+          this.claimExternalId(existing.id, source, item.id);
           if (strategy === 'overwrite') {
             this.updateDevice(existing.id, this.scriptChanges(item, existing, newCodes, created));
             note(inTrash ? 'restored' : 'updated', { deviceId: existing.id });
@@ -182,13 +183,9 @@ export abstract class ScriptImportStore extends TrashAndMergeStore {
    */
   private findScriptMatch(source: string, externalId: string | null, codes: ParsedPairingCode[]): Match {
     if (externalId) {
-      const row = this.db.get<{ id: string }>(
-        'SELECT id FROM devices WHERE external_source = ? AND external_id = ?',
-        source,
-        externalId
-      );
-      if (row) {
-        const device = this.getDevice(row.id, { includeDeleted: true })!;
+      const holderId = this.externalIdHolder(source, externalId);
+      if (holderId) {
+        const device = this.getDevice(holderId, { includeDeleted: true })!;
         // The wrong id, say from a copied line: matching it would put this device's fields,
         // and its codes, on a device that isn't it.
         if (!codes.some((c) => device.codes.some((saved) => sameCode(saved, c)))) {
@@ -214,10 +211,11 @@ export abstract class ScriptImportStore extends TrashAndMergeStore {
     const [ownerId] = owners;
     if (ownerId) {
       const device = this.getDevice(ownerId, { includeDeleted: true })!;
-      if (externalId && device.externalId && device.externalSource === source && device.externalId !== externalId) {
+      const savedId = externalIdFor(device, source);
+      if (externalId && savedId && savedId !== externalId) {
         return {
           kind: 'check',
-          reason: `A saved device has this code under another id: ${device.externalId}.`,
+          reason: `A saved device has this code under another id: ${savedId}.`,
           deviceId: device.id,
         };
       }
@@ -230,8 +228,8 @@ export abstract class ScriptImportStore extends TrashAndMergeStore {
     for (const code of codes) {
       for (const id of this.ownersOf(code, false)) {
         const holder = this.getDevice(id, { includeDeleted: true })!;
-        const other =
-          externalId && holder.externalSource === source && holder.externalId && holder.externalId !== externalId;
+        const savedId = externalIdFor(holder, source);
+        const other = externalId && savedId && savedId !== externalId;
         if (!other) candidates.add(id);
       }
     }

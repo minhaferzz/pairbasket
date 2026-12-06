@@ -120,6 +120,23 @@ describe('Schema migrations', () => {
     sqlite.close();
   });
 
+  it('gives a vault its external-ids table, whose changes give a device a new sync seq', async () => {
+    const ctx = createTestServer();
+    const { sqlite } = ctx.dbHandle;
+    const external = (sqlite.prepare('PRAGMA table_info(device_external_ids)').all() as { name: string }[]).map(
+      (c) => c.name
+    );
+    expect(external).toEqual(['device_id', 'source', 'external_id']);
+    const device = await createDevice(ctx, { codes: [{ payload: CHIP_MANUAL }] });
+    const seq = () => (sqlite.prepare('SELECT seq FROM devices WHERE id = ?').get(device.id) as { seq: number }).seq;
+    const before = seq();
+    sqlite.prepare("INSERT INTO device_external_ids VALUES (?, 'hubitat', '7')").run(device.id);
+    expect(seq()).toBeGreaterThan(before);
+    const after = seq();
+    sqlite.prepare('DELETE FROM device_external_ids WHERE device_id = ?').run(device.id);
+    expect(seq()).toBeGreaterThan(after);
+  });
+
   it('refuses to open a database written by a newer build', () => {
     const sqlite = new Database(':memory:');
     sqlite.pragma(`user_version = ${LATEST_SCHEMA_VERSION + 5}`);

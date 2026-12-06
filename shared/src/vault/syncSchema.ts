@@ -1,3 +1,4 @@
+import { DEVICE_EXTERNAL_IDS_SYNC_SQL } from './schema.js';
 import type { SqlDb } from './sql.js';
 
 /**
@@ -136,4 +137,9 @@ export function addSyncSchema(db: SqlDb, exec: (sql: string) => void): void {
   }
   db.run('UPDATE sync_counter SET value = ? WHERE id = 1', seq);
   exec(SYNC_TRIGGERS_SQL);
+  // A vault made after external ids got their own table (tests); the server adds these in the
+  // migration that makes the table.
+  if (db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'device_external_ids'")) {
+    exec(DEVICE_EXTERNAL_IDS_SYNC_SQL);
+  }
 }

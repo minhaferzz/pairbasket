@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { parsePairingInput, type ParsedPairingCode } from '../codes.js';
-import { DeviceStatusSchema, MAX_CODES_PER_DEVICE, ProtocolSchema, RecordIdSchema, type Device } from '../schemas.js';
+import {
+  DeviceStatusSchema,
+  ExternalChangeListSchema,
+  MAX_CODES_PER_DEVICE,
+  ProtocolSchema,
+  RecordIdSchema,
+  type Device,
+} from '../schemas.js';
 import { sameCode, type CodeIdentity } from './codeRules.js';
 import { VaultError } from './errors.js';
 import { placeholders, type SqlDb } from './sql.js';
@@ -43,9 +50,11 @@ export const DeviceRecordSchema = z.object({
   updatedAt: z.string(),
   /** Set while the device is in Trash. */
   deletedAt: z.string().nullable(),
-  /** Its id in another system (see Device). Missing from older servers. */
-  externalSource: z.string().nullable().default(null),
-  externalId: z.string().nullable().default(null),
+  /**
+   * Its ids in other systems, one per system (see Device). Missing from older servers, which
+   * don't keep them: a phone then keeps the ids it has.
+   */
+  external: z.array(z.object({ source: z.string(), id: z.string() })).optional(),
 });
 export type DeviceRecord = z.infer<typeof DeviceRecordSchema>;
 
@@ -121,6 +130,12 @@ export const DeviceFieldsSchema = z
     isFavorite: z.boolean(),
     notes: nullableText(4000),
     purchaseDate: nullableText(32),
+    /**
+     * Changes to its ids in other systems, as in `PATCH /devices/{id}`: `{ source, id }` sets one,
+     * `{ source, id: null }` forgets it. One another device has from that source is left out.
+     * Servers from before ignore it.
+     */
+    external: ExternalChangeListSchema,
   })
   .partial();
 export type DeviceFields = z.infer<typeof DeviceFieldsSchema>;
@@ -574,6 +589,7 @@ export class SyncService {
       // Field by field, in arrival order: the fields sent are written, the rest kept. A device
       // in Trash takes the edit and stays in Trash.
       this.store.updateDevice(op.id, this.updateInput(existing, fields), { includeDeleted: true });
+      if (fields.external) this.store.applyExternalChanges(op.id, fields.external);
       return done('applied');
     }
 
@@ -593,6 +609,7 @@ export class SyncService {
       },
       { id: op.id }
     );
+    if (fields.external) this.store.applyExternalChanges(op.id, fields.external);
     return { ...done('applied'), created: true };
   }
 
@@ -634,6 +651,11 @@ export class SyncService {
       input.tagNames = [...new Set([...owner.tags.map((t) => t.name), ...this.tagNames(fields.tagIds)])];
     }
     if (Object.keys(input).length) this.store.updateDevice(ownerId, input);
+    // Its ids in systems the kept device has none from.
+    const newSources = (fields.external ?? []).filter(
+      (e) => e.id && !owner.external.some((o) => o.source === e.source)
+    );
+    if (newSources.length) this.store.applyExternalChanges(ownerId, newSources);
   }
 
   /** Tag names for tag ids; ids that don't exist (deleted meanwhile) are dropped. */
@@ -673,7 +695,7 @@ const codeInput = (c: CodeIdentity) => ({ payload: c.qrPayload ?? c.manualCode, 
 
 /** The plain fields of a device op (codes and tags are handled on their own). */
 function scalarFields(fields: DeviceFields) {
-  const { codes: _codes, tagIds: _tagIds, ...rest } = fields;
+  const { codes: _codes, tagIds: _tagIds, external: _external, ...rest } = fields;
   return rest;
 }
 
@@ -703,7 +725,6 @@ export function deviceRecord(d: Device, seq: number): DeviceRecord {
     createdAt: d.createdAt,
     updatedAt: d.updatedAt,
     deletedAt: d.deletedAt ?? null,
-    externalSource: d.externalSource,
-    externalId: d.externalId,
+    external: d.external,
   };
 }

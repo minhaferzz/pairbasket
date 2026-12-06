@@ -146,6 +146,19 @@ export abstract class DeviceReadStore extends ListStore {
       (r) => ({ id: r.id, name: r.name })
     );
 
+    const externalSelect = `SELECT device_id AS deviceId, source, external_id AS id FROM device_external_ids`;
+    const externalRows = small
+      ? this.db.all<{ deviceId: string; source: string; id: string }>(
+          `${externalSelect} WHERE device_id IN (${placeholders(ids.length)}) ORDER BY source`,
+          ...ids
+        )
+      : this.db.all<{ deviceId: string; source: string; id: string }>(`${externalSelect} ORDER BY source`);
+    const externalByDevice = groupBy(
+      externalRows,
+      (r) => r.deviceId,
+      (r) => ({ source: r.source, id: r.id })
+    );
+
     const codeSelect = `SELECT id, device_id AS deviceId, protocol, qr_payload AS qrPayload,
          manual_code AS manualCode, created_at AS createdAt FROM pairing_codes`;
     const codeOrder = 'ORDER BY device_id, sort_order, created_at, id';
@@ -179,8 +192,7 @@ export abstract class DeviceReadStore extends ListStore {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       deletedAt: row.deletedAt ?? null,
-      externalSource: row.externalId ? (row.externalSource ?? '') : null,
-      externalId: row.externalId ?? null,
+      external: externalByDevice.get(row.id) ?? [],
     }));
   }
 

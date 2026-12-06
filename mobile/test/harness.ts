@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import {
   ApiClientError,
   PushRequestSchema,
+  SERVER_FEATURES,
   SyncService,
   CURRENT_VAULT_SCHEMA_SQL,
   VaultStore,
@@ -37,17 +38,21 @@ export function makeServer() {
   const store = new VaultStore(db, { newId });
   const service = new SyncService(store, db);
   let down = false;
+  // A server from before external ids: it ignores the ones pushed and sends none.
+  let old = false;
   let pushesBeforeFailure = Infinity;
   const roundTrip = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+  const withoutExternal = <T>(value: T): T =>
+    JSON.parse(JSON.stringify(value), (key, v: unknown) => (old && key === 'external' ? undefined : v)) as T;
   const transport: SyncTransport = {
     async push(request, dryRun) {
       if (down || pushesBeforeFailure-- <= 0) throw new Error('Couldn’t reach PairBasket.');
       // Checked as the server checks it (too many changes in one push is a 400 there).
-      return roundTrip(service.push(PushRequestSchema.parse(roundTrip(request)), { dryRun }));
+      return roundTrip(service.push(PushRequestSchema.parse(withoutExternal(request)), { dryRun }));
     },
     async pull(since, limit) {
       if (down) throw new Error('Couldn’t reach PairBasket.');
-      return roundTrip(service.pull(since, limit));
+      return withoutExternal(service.pull(since, limit));
     },
   };
   // Photos on the server: the store's path column, a made-up file name per upload.
@@ -79,6 +84,8 @@ export function makeServer() {
     photos,
     downloaded,
     setDown: (value: boolean) => (down = value),
+    setOld: (value: boolean) => (old = value),
+    isOld: () => old,
     isDown: () => down,
     failAfterPushes: (n: number) => (pushesBeforeFailure = n),
   };
@@ -170,7 +177,11 @@ export function serverApi(
     const api = {
       async getMeta() {
         guard('getMeta');
-        return { vaultId, deviceCount: server.store.listDevices().length };
+        return {
+          vaultId,
+          deviceCount: server.store.listDevices().length,
+          ...(server.isOld() ? {} : { features: [...SERVER_FEATURES] }),
+        };
       },
       async syncPush(body: Parameters<SyncTransport['push']>[0], dryRun = false) {
         guard('syncPush');
