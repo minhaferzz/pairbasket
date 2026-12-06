@@ -267,6 +267,8 @@ describe('homeAssistantProtocol and matchesWords', () => {
     expect(homeAssistantProtocol('homekit_controller')).toBe('homekit');
     expect(homeAssistantProtocol('cast')).toBeNull();
     expect(homeAssistantProtocol(null)).toBeNull();
+    expect(homeAssistantProtocol('toString')).toBeNull();
+    expect(homeAssistantProtocol('constructor')).toBeNull();
   });
 
   it('finds every word typed, in any of the fields', () => {

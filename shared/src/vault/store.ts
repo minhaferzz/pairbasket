@@ -1,21 +1,22 @@
 import type { ImportSummary } from '../api.js';
-import { PairingCodeError, type ParsedPairingCode } from '../codes.js';
+import { PairingCodeError, parsePairingInput, type ParsedPairingCode } from '../codes.js';
 import { ImportBundleSchema, upgradeExportBundle, type ExportBundle } from '../schemas.js';
 import { assertDistinct, matterIdentity, reparse, sameCode, type CodeIdentity } from './codeRules.js';
 import { type SqlValue } from './sql.js';
 import { ScriptImportStore } from './scriptImport.js';
 import { type DeviceRow, DEVICE_COLUMNS, lower, groupBy } from './storeBase.js';
-import type { ImportOptions, ImportOutcome } from './storeTypes.js';
+import type { ImportOptions, ImportOutcome, UpdateDeviceInput } from './storeTypes.js';
 import {
   ZWaveJsUiImportRequestSchema,
   readZWaveJsUiEntries,
-  zwaveJsUiBundle,
-  type ZWaveJsUiDevice,
   type ZWaveJsUiImportResult,
   type ZWaveJsUiOutcome,
 } from '../zwaveJsUi.js';
 
 export * from './storeTypes.js';
+
+/** Thrown to roll back a dry-run import so previews run the exact same checks as real imports. */
+class ImportDryRunRollback extends Error {}
 
 /**
  * Every rule for reading and changing a vault: devices and their codes, Trash, merge,
@@ -122,16 +123,14 @@ export class VaultStore extends ScriptImportStore {
         this.db.all<{ id: string; name: string }>('SELECT id, name FROM areas'),
         (a) => {
           summary.areasCreated++;
-          if (!options.dryRun) {
-            this.db.run(
-              'INSERT OR IGNORE INTO areas (id, name, floor, icon, sort_order) VALUES (?, ?, ?, ?, ?)',
-              a.id,
-              a.name,
-              a.floor ?? null,
-              a.icon ?? null,
-              a.sortOrder ?? 0
-            );
-          }
+          this.db.run(
+            'INSERT OR IGNORE INTO areas (id, name, floor, icon, sort_order) VALUES (?, ?, ?, ?, ?)',
+            a.id,
+            a.name,
+            a.floor ?? null,
+            a.icon ?? null,
+            a.sortOrder ?? 0
+          );
         }
       );
       const categoryIds = this.matchLists(
@@ -139,15 +138,13 @@ export class VaultStore extends ScriptImportStore {
         this.db.all<{ id: string; name: string }>('SELECT id, name FROM categories'),
         (c) => {
           summary.categoriesCreated++;
-          if (!options.dryRun) {
-            this.db.run(
-              'INSERT OR IGNORE INTO categories (id, name, icon, color) VALUES (?, ?, ?, ?)',
-              c.id,
-              c.name,
-              c.icon ?? null,
-              c.color ?? null
-            );
-          }
+          this.db.run(
+            'INSERT OR IGNORE INTO categories (id, name, icon, color) VALUES (?, ?, ?, ?)',
+            c.id,
+            c.name,
+            c.icon ?? null,
+            c.color ?? null
+          );
         }
       );
 
@@ -219,7 +216,6 @@ export class VaultStore extends ScriptImportStore {
           }
           if (fromTrash) note('restored');
           else note('updated');
-          if (options.dryRun) continue;
           const now = this.now();
           // Old codes go first: reviving a device from Trash makes its codes live, and a
           // stale one could collide with another device and abort the whole import.
@@ -241,7 +237,6 @@ export class VaultStore extends ScriptImportStore {
           for (const e of item.external) this.claimExternalId(existing.id, e.source, e.id);
         } else {
           note('added');
-          if (options.dryRun) continue;
           const id = item.id || this.newId();
           const now = this.now();
           this.db.run(
@@ -264,8 +259,16 @@ export class VaultStore extends ScriptImportStore {
       }
     };
 
-    if (options.dryRun) run();
-    else {
+    if (options.dryRun) {
+      try {
+        this.db.transaction(() => {
+          run();
+          throw new ImportDryRunRollback();
+        });
+      } catch (err) {
+        if (!(err instanceof ImportDryRunRollback)) throw err;
+      }
+    } else {
       this.db.transaction(() => {
         run();
         this.touchLists();
@@ -277,8 +280,7 @@ export class VaultStore extends ScriptImportStore {
   /**
    * Imports Z-Wave JS UI's SmartStart list (its `provisioningEntries.json`): one device per
    * DSK, named and placed from the entry. A DSK already in the vault, scanned or typed, is left
-   * as it is; one in Trash comes back. The first pass only looks, so the second saves just the
-   * entries that change something: no area is made for devices that are all skipped.
+   * as it is; one in Trash comes back, keeping its existing codes, notes, tags and category.
    */
   importZWaveJsUi(rawEntries: unknown, options: { dryRun: boolean; appVersion: string }): ZWaveJsUiImportResult {
     const read = readZWaveJsUiEntries(ZWaveJsUiImportRequestSchema.parse(rawEntries));
@@ -294,26 +296,83 @@ export class VaultStore extends ScriptImportStore {
       seen.add(d.dsk);
       return true;
     });
-    const bundleOf = (devices: ZWaveJsUiDevice[]) =>
-      zwaveJsUiBundle(devices, { newId: this.newId, now: this.now(), appVersion: options.appVersion });
-    const toOutcome: Record<ImportOutcome, ZWaveJsUiOutcome> = {
-      added: 'new',
-      updated: 'saved',
-      skipped: 'saved',
-      restored: 'inTrash',
-      invalid: 'invalid',
+
+    let areasCreated = 0;
+    const run = () => {
+      const areaIds = new Map(this.listAreas().map((a) => [lower(a.name), a.id]));
+      const areaIdFor = (location: string | null): string | null => {
+        if (!location) return null;
+        const key = lower(location);
+        const existing = areaIds.get(key);
+        if (existing) return existing;
+        const created = this.createArea({ name: location });
+        areaIds.set(key, created.id);
+        areasCreated++;
+        return created.id;
+      };
+
+      for (const d of unique) {
+        if (d.dsk === null) {
+          outcomes.set(d.index, 'invalid');
+          continue;
+        }
+        let code: ParsedPairingCode;
+        try {
+          code = parsePairingInput(d.dsk, 'zwave');
+        } catch {
+          outcomes.set(d.index, 'invalid');
+          continue;
+        }
+
+        const match = this.findImportMatch('', [code]);
+        if (match && match.deletedAt === null) {
+          outcomes.set(d.index, 'saved');
+          continue;
+        }
+        if (match && match.deletedAt !== null) {
+          const restored = this.restore(match.id);
+          if (!restored.ok) {
+            outcomes.set(d.index, 'saved');
+            continue;
+          }
+          outcomes.set(d.index, 'inTrash');
+          const areaId = areaIdFor(d.location);
+          const patch: UpdateDeviceInput = {};
+          if (d.name) patch.name = d.name;
+          if (d.manufacturer) patch.manufacturer = d.manufacturer;
+          if (d.model) patch.model = d.model;
+          if (areaId) patch.areaId = areaId;
+          if (Object.keys(patch).length) this.updateDevice(match.id, patch);
+          continue;
+        }
+
+        outcomes.set(d.index, 'new');
+        const areaId = areaIdFor(d.location);
+        this.createDevice({
+          name: d.name,
+          codes: [{ payload: d.dsk, protocol: 'zwave' }],
+          areaId,
+          manufacturer: d.manufacturer,
+          model: d.model,
+        });
+      }
     };
 
-    this.importBundle(bundleOf(unique), {
-      dryRun: true,
-      strategy: 'skip',
-      onDevice: (i, outcome) => outcomes.set(unique[i]!.index, toOutcome[outcome]),
-    });
-    const changing = unique.filter((d) => {
-      const outcome = outcomes.get(d.index);
-      return outcome === 'new' || outcome === 'inTrash';
-    });
-    const summary = this.importBundle(bundleOf(changing), { dryRun: options.dryRun, strategy: 'skip' });
+    if (options.dryRun) {
+      try {
+        this.db.transaction(() => {
+          run();
+          throw new ImportDryRunRollback();
+        });
+      } catch (err) {
+        if (!(err instanceof ImportDryRunRollback)) throw err;
+      }
+    } else {
+      this.db.transaction(() => {
+        run();
+        this.touchLists();
+      });
+    }
 
     const entries = read.map((d) => ({
       index: d.index,
@@ -332,7 +391,7 @@ export class VaultStore extends ScriptImportStore {
       skipped: count('saved') + count('repeat'),
       restored: count('inTrash'),
       invalid: count('invalid'),
-      areasCreated: summary.areasCreated,
+      areasCreated,
       entries,
     };
   }

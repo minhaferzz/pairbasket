@@ -108,6 +108,7 @@ export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
       if (fromPhoneKey(c)) return c.json(phoneForbidden(), 403);
       const { add, remove } = c.req.valid('json');
       settings.updateIgnored(add, remove);
+      ctx.mirror.schedule();
       return c.json(settings.status(), 200);
     }
   );
@@ -139,7 +140,10 @@ export function registerHomeAssistantRoutes(app: App, ctx: RouteContext): void {
       const release = limiter.acquire();
       if (!release) return c.json(busy(), 429);
       try {
-        const { version, devices } = await readHomeAssistantDevices({ url, token }, { webSocket });
+        const { version, devices } = await readHomeAssistantDevices(
+          { url, token },
+          { webSocket, includeSmartStart: false }
+        );
         return c.json({ version, deviceCount: devices.length }, 200);
       } catch (err) {
         if (err instanceof HomeAssistantError) return c.json(jsonError(err.code, err.message), 502);

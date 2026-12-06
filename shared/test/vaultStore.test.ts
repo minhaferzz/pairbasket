@@ -380,4 +380,29 @@ describe('VaultStore export and import', () => {
     store.createDevice({ codes: [{ payload: M4! }] });
     expect(store.importBundle(bundle, { dryRun: false, strategy: 'overwrite' })).toMatchObject({ skipped: 1 });
   });
+
+  it('rejects adding a duplicate HomeKit manual code to a device even when another device holds it', () => {
+    store.createDevice({ name: 'Plug A', codes: [{ payload: '482-91-357', protocol: 'homekit' }] });
+    const plugB = store.createDevice({ name: 'Plug B', codes: [{ payload: '482-91-357', protocol: 'homekit' }] });
+    expect(() => store.addCode(plugB.id, { payload: '482-91-357', protocol: 'homekit' })).toThrow(VaultError);
+  });
+
+  it('importBundle dry-run matches real-run counts on intra-file duplicates and enforces field/code limits', () => {
+    const d1 = store.createDevice({ name: 'First', codes: [{ payload: M1! }] });
+    const bundle = store.exportBundle('test');
+    store.purge({ ids: store.softDelete([d1.id]) });
+
+    const duplicate = { ...bundle.devices[0]!, id: 'dup-id-2' };
+    const withDup = { ...bundle, devices: [bundle.devices[0]!, duplicate] };
+    const preview = store.importBundle(withDup, { dryRun: true, strategy: 'skip' });
+    const actual = store.importBundle(withDup, { dryRun: false, strategy: 'skip' });
+    expect(preview).toMatchObject({ added: actual.added, skipped: actual.skipped });
+    expect(actual).toMatchObject({ added: 1, skipped: 1 });
+
+    const oversized = {
+      ...bundle,
+      devices: [{ ...bundle.devices[0]!, name: 'x'.repeat(200) }],
+    };
+    expect(() => store.importBundle(oversized, { dryRun: false, strategy: 'skip' })).toThrow();
+  });
 });

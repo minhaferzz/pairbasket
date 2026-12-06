@@ -1,8 +1,15 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createRoute, z } from '@hono/zod-openapi';
+import { getCookie, setCookie } from 'hono/cookie';
 import { MetaResponseSchema, SERVER_FEATURES, SettingsResponseSchema } from '@pairbasket/shared';
-import { getActiveApiKey } from '../middleware/auth.js';
+import {
+  SESSION_COOKIE,
+  getActiveApiKey,
+  isHttpsRequest,
+  isValidSessionToken,
+  issueSessionToken,
+} from '../middleware/auth.js';
 import { jsonError, errorResponse, jsonResponse } from '../http/openapi.js';
 import { fromPhoneKey, type App, type RouteContext } from './context.js';
 
@@ -124,9 +131,20 @@ export function registerSettingsRoutes(app: App, ctx: RouteContext): void {
       }
 
       if (body.rotateApiKey) {
+        const previousKey = getActiveApiKey(sqlite, config.apiKey);
+        const hadSession = isValidSessionToken(getCookie(c, SESSION_COOKIE), previousKey);
         const generated = `pb_${crypto.randomBytes(24).toString('base64url')}`;
         sqlite.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('api_key', ?)").run(generated);
         revealedKey = generated;
+        if (hadSession) {
+          setCookie(c, SESSION_COOKIE, issueSessionToken(generated), {
+            httpOnly: true,
+            sameSite: 'Strict',
+            path: '/',
+            maxAge: 30 * 24 * 60 * 60,
+            secure: isHttpsRequest(c, config.trustedProxyIps),
+          });
+        }
       } else if (body.clearApiKey) {
         sqlite.prepare("DELETE FROM settings WHERE key = 'api_key'").run();
         revealedKey = null;

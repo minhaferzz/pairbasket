@@ -145,6 +145,31 @@ describe('Z-Wave JS UI SmartStart import', () => {
     expect(store.getDevice(trashed.id)).toMatchObject({ name: 'Sensor' });
   });
 
+  it('preserves QR payload, secondary codes, tags, category and notes when restoring from Trash', () => {
+    const cat = store.listCategories()[0]?.id ?? store.createCategory({ name: 'Sensors' }).id;
+    const qr = encodeZWaveQr({ dsk: DSK_C, manufacturerId: 0x0371, productType: 2, productId: 7 });
+    const trashed = store.createDevice({
+      name: 'Original',
+      categoryId: cat,
+      notes: 'Hold button 5s',
+      tagNames: ['Front', 'Security'],
+      codes: [{ payload: qr }, { payload: '482-91-357', protocol: 'homekit' }],
+    });
+    store.softDelete([trashed.id]);
+
+    const result = run([{ dsk: DSK_C, name: 'Updated name', location: 'Hallway' }]);
+    expect(result).toMatchObject({ restored: 1, areasCreated: 1 });
+
+    const restored = store.getDevice(trashed.id)!;
+    expect(restored.name).toBe('Updated name');
+    expect(restored.categoryId).toBe(cat);
+    expect(restored.notes).toBe('Hold button 5s');
+    expect(restored.tags.map((t) => t.name)).toEqual(['Front', 'Security']);
+    expect(restored.codes).toHaveLength(2);
+    expect(restored.codes[0]!.qrPayload).toBe(qr);
+    expect(restored.codes[1]!.manualCode).toBe('482-91-357');
+  });
+
   it('refuses a file that isn’t a list of entries', () => {
     expect(() => run({ schemaVersion: 2 })).toThrow();
     expect(() => run([{ name: 'No DSK' }])).toThrow();

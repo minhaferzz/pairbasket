@@ -101,6 +101,7 @@ export function withHomeAssistant<T>(
   return new Promise<T>((resolve, reject) => {
     let socket: WebSocketLike;
     let settled = false;
+    let authed = false;
     // Set once the far end asks for a token: from then on, failures can say more.
     let isHomeAssistant = false;
     let nextId = 1;
@@ -139,7 +140,13 @@ export function withHomeAssistant<T>(
       return;
     }
 
-    const send = (message: Record<string, unknown>) => socket.send(JSON.stringify(message));
+    const send = (message: Record<string, unknown>) => {
+      try {
+        socket.send(JSON.stringify(message));
+      } catch {
+        fail('HA_UNREACHABLE', 'The connection to Home Assistant failed.');
+      }
+    };
     const call = <R>(type: string, params: Record<string, unknown> = {}) =>
       new Promise<R>((res, rej) => {
         if (settled) return rej(new HomeAssistantError('HA_ERROR', 'Closed.'));
@@ -165,6 +172,8 @@ export function withHomeAssistant<T>(
           return;
         case 'auth_ok':
           if (!isHomeAssistant) return fail('HA_ERROR', '');
+          if (authed) return;
+          authed = true;
           work({ version: String(message.ha_version ?? ''), call }).then(
             (value) => finish(null, value),
             (err: unknown) =>
@@ -234,6 +243,12 @@ async function readSmartStart(call: Call): Promise<{ smartStart: HomeAssistantSm
   }
 }
 
+const KNOWN_INTEGRATIONS = new Set(['matter', 'zwave_js', 'homekit_controller']);
+
+function integrationNames(identifiers?: [string, string][]): string[] {
+  return (identifiers ?? []).map((pair) => pair?.[0]?.split(':')[0] || '').filter(Boolean);
+}
+
 /**
  * Home Assistant's version and its devices, with their area names, and the DSK Z-Wave JS's
  * SmartStart list has for each Z-Wave device on it. Service entries and disabled devices left
@@ -242,7 +257,7 @@ async function readSmartStart(call: Call): Promise<{ smartStart: HomeAssistantSm
  */
 export async function readHomeAssistantDevices(
   connection: HomeAssistantConnectionSettings,
-  options: { webSocket?: WebSocketFactory; timeoutMs?: number } = {}
+  options: { webSocket?: WebSocketFactory; timeoutMs?: number; includeSmartStart?: boolean } = {}
 ): Promise<{ version: string; devices: HomeAssistantDevice[]; smartStart: HomeAssistantSmartStart }> {
   return withHomeAssistant(
     connection,
@@ -252,9 +267,10 @@ export async function readHomeAssistantDevices(
         call<RegistryArea[]>('config/area_registry/list'),
       ]);
       const areaNames = new Map((areas ?? []).map((a) => [a.area_id, a.name]));
-      const shown = (devices ?? [])
-        .filter((d) => d.entry_type !== 'service' && !d.disabled_by)
-        .map((d) => ({
+      const liveDevices = (devices ?? []).filter((d) => d.entry_type !== 'service' && !d.disabled_by);
+      const shown = liveDevices.map((d) => {
+        const names = integrationNames(d.identifiers);
+        return {
           id: d.id,
           name: d.name_by_user || d.name || '',
           manufacturer: d.manufacturer || null,
@@ -262,9 +278,11 @@ export async function readHomeAssistantDevices(
           serialNumber: d.serial_number || null,
           area: (d.area_id && areaNames.get(d.area_id)) || null,
           // `homekit_controller:accessory-id` is HomeKit's: the integration is before the colon.
-          integration: d.identifiers?.[0]?.[0]?.split(':')[0] || null,
-        }));
-      if (!shown.some((d) => d.integration === 'zwave_js')) {
+          integration: names.find((n) => KNOWN_INTEGRATIONS.has(n)) ?? names[0] ?? null,
+        };
+      });
+      const hasZWave = liveDevices.some((d) => integrationNames(d.identifiers).includes('zwave_js'));
+      if (options.includeSmartStart === false || !hasZWave) {
         return { version, devices: shown, smartStart: { status: 'noZWave', codes: 0 } };
       }
       const { smartStart, dsks } = await readSmartStart(call);

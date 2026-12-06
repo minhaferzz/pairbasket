@@ -364,27 +364,27 @@ export type MetaResponse = z.infer<typeof MetaResponseSchema>;
 
 export const ExportCodeSchema = z.object({
   protocol: ProtocolSchema,
-  qrPayload: z.string().nullable(),
-  manualCode: z.string(),
+  qrPayload: z.string().max(4096).nullable(),
+  manualCode: z.string().max(4096),
 });
 
 export const ExportDeviceSchema = z.object({
   id: RecordIdSchema,
-  name: z.string().nullable(),
-  codes: z.array(ExportCodeSchema).min(1),
+  name: z.string().max(150).nullable(),
+  codes: z.array(ExportCodeSchema).min(1).max(MAX_CODES_PER_DEVICE),
   vendorId: z.number().int().nullable(),
   productId: z.number().int().nullable(),
   categoryId: z.string().nullable(),
   areaId: z.string().nullable(),
-  locationDetail: z.string().nullable(),
-  manufacturer: z.string().nullable(),
-  model: z.string().nullable(),
-  serialNumber: z.string().nullable(),
+  locationDetail: z.string().max(250).nullable(),
+  manufacturer: z.string().max(120).nullable(),
+  model: z.string().max(120).nullable(),
+  serialNumber: z.string().max(120).nullable(),
   status: DeviceStatusSchema,
   isFavorite: z.boolean(),
-  notes: z.string().nullable(),
-  purchaseDate: z.string().nullable(),
-  tags: z.array(z.string()),
+  notes: z.string().max(4000).nullable(),
+  purchaseDate: z.string().max(32).nullable(),
+  tags: z.array(z.string().max(60)),
   createdAt: z.string(),
   updatedAt: z.string(),
   /** Its ids in other systems, one per system (see Device). Missing in older files. */
@@ -450,6 +450,8 @@ export function upgradeExportBundle(bundle: ExportBundle | ExportBundleV1): Expo
 
 /** Accepts both export versions. */
 export const ImportBundleSchema = z.discriminatedUnion('schemaVersion', [
-  ExportBundleSchema.extend({ devices: z.array(ExportDeviceSchema.extend({ codes: z.array(ExportCodeSchema) })) }),
+  ExportBundleSchema.extend({
+    devices: z.array(ExportDeviceSchema.extend({ codes: z.array(ExportCodeSchema).max(MAX_CODES_PER_DEVICE) })),
+  }),
   ExportBundleV1Schema,
 ]);

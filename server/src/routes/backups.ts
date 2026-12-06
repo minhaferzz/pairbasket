@@ -73,7 +73,7 @@ export function zipStream(sources: ZipSource[]): ReadableStream<Uint8Array> {
 
 /** Export, restore and the backup snapshots. */
 export function registerBackupRoutes(app: App, ctx: RouteContext): void {
-  const { config, sqlite, store, backup, uploads, homeAssistant } = ctx;
+  const { config, sqlite, store, backup, uploads, homeAssistant, mirror } = ctx;
 
   // Export (JSON or ZIP). A plain route for the same reason as the image routes: it streams a
   // file download. Documented here so it appears in the OpenAPI document.
@@ -180,6 +180,7 @@ export function registerBackupRoutes(app: App, ctx: RouteContext): void {
       // already ignored.
       if (dryRun !== 'true' && bundle.schemaVersion === 2 && bundle.homeAssistantIgnored?.length) {
         homeAssistant.settings.updateIgnored(bundle.homeAssistantIgnored, []);
+        mirror.schedule();
       }
       return c.json(summary, 200);
     }

@@ -62,8 +62,9 @@ describe('homeAssistantFill', () => {
   });
 
   it('cuts text to what a device takes', () => {
-    const fill = homeAssistantFill(EMPTY, { ...HA, model: 'x'.repeat(200) }, AREAS);
+    const fill = homeAssistantFill(EMPTY, { ...HA, model: 'x'.repeat(200), area: 'a'.repeat(150) }, AREAS);
     expect(fill.changes.model).toHaveLength(120);
+    expect(fill.newArea).toHaveLength(100);
   });
 });
 

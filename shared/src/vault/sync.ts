@@ -407,25 +407,34 @@ export class SyncService {
     const results: SyncOpResult[] = [];
 
     const run = () => {
+      const mergedDevices = new Set<string>();
       for (const op of ops) {
         const earlier = options.dryRun ? undefined : this.recalled(clientId, op.opId);
         if (earlier) {
-          if (earlier.status === 'merged') idMap.set(op.id, earlier.id);
+          if (earlier.status === 'merged') {
+            idMap.set(mapKey(op.kind, op.id), earlier.id);
+            if (op.kind === 'device' && op.op === 'upsert') mergedDevices.add(op.id);
+          }
           results.push(earlier);
           continue;
         }
         let result: SyncOpResult;
-        // A device folded into another in this push has no record of its own any more:
-        // deleting, restoring or purging it must not reach the device it was folded into.
-        if (op.kind === 'device' && op.op !== 'upsert' && op.op !== 'merge' && idMap.has(op.id)) {
+        // A record folded into another in this push has no record of its own any more:
+        // deleting, restoring or purging it must not reach the record it was folded into.
+        if (
+          ((op.kind === 'device' && op.op !== 'upsert' && op.op !== 'merge') ||
+            (op.kind !== 'device' && op.op === 'delete')) &&
+          idMap.has(mapKey(op.kind, op.id))
+        ) {
           result = { opId: op.opId, status: 'gone', id: op.id };
           if (!options.dryRun) this.remember(clientId, op.opId, result);
           results.push(result);
           continue;
         }
         try {
+          const mergeOnly = op.kind === 'device' && op.op === 'upsert' && mergedDevices.has(op.id);
           result = this.db.transaction(() => {
-            const applied = this.apply(remap(op, idMap), options, purged);
+            const applied = this.apply(remap(op, idMap), options, purged, mergeOnly);
             if (!options.dryRun) this.remember(clientId, op.opId, applied);
             return applied;
           });
@@ -434,14 +443,17 @@ export class SyncService {
           result = {
             opId: op.opId,
             status: 'invalid',
-            id: idMap.get(op.id) ?? op.id,
+            id: resolveId(idMap, op.kind, op.id),
             code: err.code,
             message: err.message,
             ...(err.details && Object.keys(err.details).length ? { details: err.details } : {}),
           };
           if (!options.dryRun) this.remember(clientId, op.opId, result);
         }
-        if (result.status === 'merged') idMap.set(op.id, result.id);
+        if (result.status === 'merged') {
+          idMap.set(mapKey(op.kind, op.id), result.id);
+          if (op.kind === 'device' && op.op === 'upsert') mergedDevices.add(op.id);
+        }
         results.push(result);
       }
     };
@@ -490,14 +502,14 @@ export class SyncService {
     return Boolean(this.db.get('SELECT 1 FROM sync_tombstones WHERE kind = ? AND id = ?', kind, id));
   }
 
-  private apply(op: SyncOp, options: PushOptions, purged: PurgedDevice[]): SyncOpResult {
+  private apply(op: SyncOp, options: PushOptions, purged: PurgedDevice[], mergeOnly = false): SyncOpResult {
     const done = (status: SyncOpResult['status'], id = op.id): SyncOpResult => ({ opId: op.opId, status, id });
     if (this.tombstoned(op.kind, op.id)) return done('gone');
 
     if (op.kind === 'device') {
       switch (op.op) {
         case 'upsert':
-          return this.upsertDevice(op, done);
+          return this.upsertDevice(op, done, mergeOnly);
         case 'delete': {
           const device = this.store.getDevice(op.id, { includeDeleted: true });
           if (!device) return done('gone');
@@ -526,7 +538,7 @@ export class SyncService {
           return done('applied');
         }
         case 'merge':
-          this.store.mergeDevices(op.id, op.sourceIds, options.copyPhoto);
+          this.store.mergeDevices(op.id, op.sourceIds, options.dryRun ? undefined : options.copyPhoto);
           return done('applied');
       }
     }
@@ -581,11 +593,16 @@ export class SyncService {
 
   private upsertDevice(
     op: Extract<SyncOp, { kind: 'device'; op: 'upsert' }>,
-    done: (status: SyncOpResult['status'], id?: string) => SyncOpResult
+    done: (status: SyncOpResult['status'], id?: string) => SyncOpResult,
+    mergeOnly = false
   ): SyncOpResult {
     const { fields } = op;
     const existing = this.store.getDevice(op.id, { includeDeleted: true });
     if (existing) {
+      if (mergeOnly) {
+        this.mergeInto(op.id, fields, fields.codes ? parseSyncCodes(fields.codes) : []);
+        return done('merged', op.id);
+      }
       // Field by field, in arrival order: the fields sent are written, the rest kept. A device
       // in Trash takes the edit and stays in Trash.
       this.store.updateDevice(op.id, this.updateInput(existing, fields), { includeDeleted: true });
@@ -633,7 +650,8 @@ export class SyncService {
    * are added (those free, up to the limit), empty fields filled, notes and tags combined.
    */
   private mergeInto(ownerId: string, fields: DeviceFields, codes: ParsedPairingCode[]): void {
-    const owner = this.store.getDevice(ownerId)!;
+    const owner = this.store.getDevice(ownerId, { includeDeleted: true });
+    if (!owner) return;
     const extra = codes
       .filter((c) => !owner.codes.some((o) => sameCode(o, c)) && !this.store.findBlockingOwner([c], ownerId))
       .slice(0, Math.max(0, MAX_CODES_PER_DEVICE - owner.codes.length));
@@ -650,7 +668,7 @@ export class SyncService {
     if (fields.tagIds?.length) {
       input.tagNames = [...new Set([...owner.tags.map((t) => t.name), ...this.tagNames(fields.tagIds)])];
     }
-    if (Object.keys(input).length) this.store.updateDevice(ownerId, input);
+    if (Object.keys(input).length) this.store.updateDevice(ownerId, input, { includeDeleted: true });
     // Its ids in systems the kept device has none from.
     const newSources = (fields.external ?? []).filter(
       (e) => e.id && !owner.external.some((o) => o.source === e.source)
@@ -667,17 +685,32 @@ export class SyncService {
   }
 }
 
+const mapKey = (kind: SyncOp['kind'], id: string) => `${kind}:${id}`;
+
+function resolveId(idMap: Map<string, string>, kind: SyncOp['kind'], id: string): string {
+  let current = id;
+  const seen = new Set<string>([current]);
+  while (true) {
+    const next = idMap.get(mapKey(kind, current));
+    if (!next || seen.has(next)) return current;
+    seen.add(next);
+    current = next;
+  }
+}
+
 /** The op with ids merged earlier in the same push replaced by the ids they became. */
 function remap(op: SyncOp, idMap: Map<string, string>): SyncOp {
   if (idMap.size === 0) return op;
-  const to = (id: string) => idMap.get(id) ?? id;
-  const next = { ...op, id: to(op.id) } as SyncOp;
-  if (next.kind === 'device' && next.op === 'merge') next.sourceIds = next.sourceIds.map(to);
+  const to = (kind: SyncOp['kind'], id: string) => resolveId(idMap, kind, id);
+  const next = { ...op, id: to(op.kind, op.id) } as SyncOp;
+  if (next.kind === 'device' && next.op === 'merge') {
+    next.sourceIds = next.sourceIds.map((id) => to('device', id));
+  }
   if (next.kind === 'device' && next.op === 'upsert') {
     const f = { ...next.fields };
-    if (f.areaId) f.areaId = to(f.areaId);
-    if (f.categoryId) f.categoryId = to(f.categoryId);
-    if (f.tagIds) f.tagIds = [...new Set(f.tagIds.map(to))];
+    if (f.areaId) f.areaId = to('area', f.areaId);
+    if (f.categoryId) f.categoryId = to('category', f.categoryId);
+    if (f.tagIds) f.tagIds = [...new Set(f.tagIds.map((id) => to('tag', id)))];
     next.fields = f;
   }
   return next;
