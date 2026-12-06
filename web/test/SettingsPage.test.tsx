@@ -815,7 +815,7 @@ describe('Settings · Mobile app', () => {
       within(tabs)
         .getAllByRole('tab')
         .map((t) => t.textContent)
-    ).toEqual(['Suggested1', 'Pick by hand1', 'Linked0', 'Not in PairBasket0']);
+    ).toEqual(['Suggested1', 'Pick by hand1', 'Linked', 'Not in PairBasket']);
     // The summary: how far linking has got here, and what Home Assistant has.
     const progress = screen.getByRole('progressbar', { name: 'Devices linked to Home Assistant' });
     expect(progress.getAttribute('aria-valuenow')).toBe('0');
@@ -932,7 +932,7 @@ describe('Settings · Mobile app', () => {
         within(tabs)
           .getAllByRole('tab')
           .map((t) => t.textContent)
-      ).toEqual(['Suggested1', 'Pick by hand0', 'Linked1', 'Not in PairBasket0'])
+      ).toEqual(['Suggested1', 'Pick by hand', 'Linked1', 'Not in PairBasket'])
     );
     expect(screen.queryByText('Link Kettle plug now')).toBeNull();
     expect(screen.getByRole('checkbox', { name: 'Select Desk lamp' })).toHaveProperty('checked', false);
@@ -1019,7 +1019,7 @@ describe('Settings · Mobile app', () => {
     await user.click(within(menu).getByRole('menuitem', { name: /^Ignore/ }));
     expect(api.ignoreHomeAssistantDevices).toHaveBeenLastCalledWith({ add: [plugId] });
     await waitFor(() =>
-      expect(within(tabs).getByRole('tab', { name: /Not in PairBasket/ }).textContent).toBe('Not in PairBasket0')
+      expect(within(tabs).getByRole('tab', { name: /Not in PairBasket/ }).textContent).toBe('Not in PairBasket')
     );
     await user.click(within(missing).getByRole('button', { name: 'Show ignored (2)' }));
     expect(within(missing).getByText('Desk fan')).toBeTruthy();

@@ -59,13 +59,6 @@ const readOldHidden = (): string[] => {
 };
 
 /** A tab's label: its name and how many it holds. */
-const tabLabel = (name: string, count: number) => (
-  <>
-    <span>{name}</span>
-    <span className="tabular-nums text-muted">{count}</span>
-  </>
-);
-
 /** A list in a tab, or what's said when it's empty. */
 function TabList({ empty, header, children }: { empty: string; header?: ReactNode; children: ReactNode[] }) {
   if (children.length === 0) return <p className="px-1 py-3 text-muted">{empty}</p>;
@@ -483,10 +476,10 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
   };
 
   const tabs = [
-    { value: 'suggested', label: tabLabel('Suggested', suggested.length) },
-    { value: 'pick', label: tabLabel('Pick by hand', byHand.length) },
-    { value: 'linked', label: tabLabel('Linked', linked.length) },
-    { value: 'missing', label: tabLabel('Not in PairBasket', missingToDo.length) },
+    { value: 'suggested', label: 'Suggested', count: suggested.length },
+    { value: 'pick', label: 'Pick by hand', count: byHand.length },
+    { value: 'linked', label: 'Linked', count: linked.length },
+    { value: 'missing', label: 'Not in PairBasket', count: missingToDo.length },
   ] as const;
   const tabName = { suggested: 'Suggested', pick: 'Pick by hand', linked: 'Linked', missing: 'Not in PairBasket' }[tab];
 
@@ -510,7 +503,7 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
 
       <Segmented label="Devices to match" kind="tabs" options={tabs} value={tab} onChange={setTab} look="underline" />
 
-      <div role="tabpanel" aria-label={tabName} className="space-y-2">
+      <div role="tabpanel" aria-label={tabName} className="space-y-3">
         {tab === 'suggested' && (
           <TabList
             header={pickHeader(suggested)}
@@ -556,24 +549,33 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
         {tab === 'missing' && (
           <>
             <p className="text-muted">
-              Home Assistant’s devices that no device here is linked to: often ones whose codes aren’t saved yet. Add
-              one to scan its code, or link it to a device you’ve already saved.
+              Not linked to anything here yet. <strong className="font-medium text-soft">Add</strong> one to save its
+              code, or link it to a saved device from{' '}
+              {/* The row's ⋯ button, drawn small, so it reads as that button and not as "…". */}
+              <span
+                aria-hidden="true"
+                className="inline-flex items-center rounded-md border border-line-strong px-1 align-middle text-soft">
+                <Ellipsis className="size-3.5" />
+              </span>
+              <span className="sr-only">its More menu</span>.
             </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <TextInput
-                type="search"
-                size="sm"
-                aria-label="Search Home Assistant’s devices"
-                placeholder="Search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-48"
-              />
+            {/* The search, then its filter beside it, and Show ignored on the right; the search
+                on a line of its own on a phone. The field fills its width, so the box sets it. */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="w-full sm:w-64">
+                <TextInput
+                  type="search"
+                  size="sm"
+                  aria-label="Search Home Assistant’s devices"
+                  placeholder="Search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
               <CheckboxLabel
                 checked={withoutCodes}
                 onChange={setWithoutCodes}
-                title="Also devices that can’t have pairing codes, such as Hue lights or Chromecasts"
-                className="ml-1">
+                title="Also devices that can’t have pairing codes, such as Hue lights or Chromecasts">
                 Any protocol
               </CheckboxLabel>
               {(ignoredOfKind.length > 0 || showIgnored) && (
@@ -584,7 +586,7 @@ function MatchList({ banner, devices, areas, haUrl, haDevices, onDone }: MatchLi
             </div>
             {showIgnored && (
               <p className="text-muted">
-                Ignored: set aside, so they aren’t suggested or counted. Stop ignoring one to bring it back.
+                Ignored devices aren’t suggested or counted. Stop ignoring one to bring it back.
               </p>
             )}
             <TabList

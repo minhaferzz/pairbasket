@@ -4,6 +4,8 @@ import { cx } from '../lib/cx.js';
 export interface SegmentedOption<T extends string> {
   value: T;
   label: ReactNode;
+  /** How many it holds, in a pill after the label: a tab's list. None is shown for 0, a list that's done. */
+  count?: number;
 }
 
 interface SegmentedProps<T extends string> {
@@ -116,6 +118,15 @@ export function Segmented<T extends string>({
               optionClassName
             )}>
             {option.label}
+            {option.count !== undefined && option.count > 0 && (
+              <span
+                className={cx(
+                  'rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums leading-4',
+                  picked ? 'bg-brand-500/15 text-brand-700 dark:text-brand-300' : 'bg-line text-soft'
+                )}>
+                {option.count}
+              </span>
+            )}
           </button>
         );
       })}
