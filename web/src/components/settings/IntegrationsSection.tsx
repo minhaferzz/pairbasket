@@ -29,7 +29,8 @@ export function IntegrationsSection({ banner, page, subpage = null, onOpen }: In
   const { data: settings = null } = useServerSettings();
   const { haLoaded, summary: haSummary, parts: haParts } = useHomeAssistantStats();
 
-  if (page === 'zwave-js-ui') return <ZWaveJsUiPage banner={banner} />;
+  if (page === 'zwave-js-ui')
+    return <ZWaveJsUiPage banner={banner} onOpenHomeAssistant={() => onOpen('home-assistant')} />;
   if (page === 'matter-lookup') return <MatterLookupPage banner={banner} />;
   if (page === 'home-assistant') {
     return (

@@ -6,6 +6,7 @@ import {
   type ZWaveJsUiOutcome,
 } from '@pairbasket/shared';
 import { useRef, useState } from 'react';
+import { TextButton } from '../../Button.js';
 import { type ChipTone } from '../../Chip.js';
 import { FileDropZone } from '../../FileDropZone.js';
 import { useImportZWaveJsUi } from '../../../lib/mutations.js';
@@ -46,10 +47,19 @@ const toRow = (entry: ZWaveJsUiImportEntry): ImportRow<ZWaveJsUiOutcome> => ({
 });
 
 /**
- * Settings › Integrations › Z-Wave JS UI: its SmartStart list comes in as its exported file.
+ * Settings › Integrations › Z-Wave JS UI (standalone): its SmartStart list comes in as its exported file.
+ * For Z-Wave JS UI run without Home Assistant; with Home Assistant, its SmartStart list comes
+ * through the Home Assistant integration instead, whichever Z-Wave server is underneath.
  * Pick the entries, and each DSK becomes a device.
  */
-export function ZWaveJsUiPage({ banner }: { banner: Banner }) {
+export function ZWaveJsUiPage({
+  banner,
+  onOpenHomeAssistant,
+}: {
+  banner: Banner;
+  /** Opens the Home Assistant integration, for those who run Z-Wave through it. */
+  onOpenHomeAssistant: () => void;
+}) {
   const { runAction, setMessage } = banner;
   const importEntries = useImportZWaveJsUi();
   // Each chosen file has its own number, so its preview is never another file's.
@@ -90,6 +100,12 @@ export function ZWaveJsUiPage({ banner }: { banner: Banner }) {
 
   return (
     <div className="space-y-4">
+      <p className="text-muted leading-relaxed">
+        Using Home Assistant? Its SmartStart codes come through the{' '}
+        <TextButton onClick={onOpenHomeAssistant}>Home Assistant integration</TextButton>, even when Z-Wave JS UI is its
+        Z-Wave server. This page is for Z-Wave JS UI on its own, or for SmartStart entries whose devices haven’t joined
+        the network yet.
+      </p>
       <SettingsGroup title="Import your SmartStart list">
         {!file ? (
           <>

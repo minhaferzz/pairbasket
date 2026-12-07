@@ -730,7 +730,7 @@ describe('Settings · Mobile app', () => {
         name: /Z-Wave JS UI|Matter device lookup|Home Assistant|Your own scripts/,
       });
     expect(rows().map((r) => r.querySelector('.text-sm')!.textContent)).toEqual([
-      'Z-Wave JS UI',
+      'Z-Wave JS UI (standalone)',
       'Matter device lookup',
       'Home Assistant',
       'Your own scripts',
@@ -752,7 +752,7 @@ describe('Settings · Mobile app', () => {
     await user.click(screen.getByText('Embed on a dashboard'));
     expect(frameDetails.open).toBe(true);
     expect(screen.getByText(/set FRAME_ANCESTORS on the container/)).toBeTruthy();
-    expect(screen.queryByText('Z-Wave JS UI')).toBeNull();
+    expect(screen.queryByText('Z-Wave JS UI (standalone)')).toBeNull();
     expect(screen.getByText(/No devices are linked to Home Assistant yet/)).toBeTruthy();
 
     // The page's own way back, not the sidebar's.
@@ -1769,6 +1769,14 @@ describe('Settings · Mobile app', () => {
     await user.upload(screen.getByLabelText('Choose a Z-Wave JS UI SmartStart export'), file);
     expect(await screen.findByText(/vault.json isn’t a Z-Wave JS UI SmartStart export/)).toBeTruthy();
     expect(api.importZWaveJsUi).not.toHaveBeenCalled();
+  });
+
+  it('points Home Assistant users from the standalone Z-Wave JS UI page to Home Assistant', async () => {
+    const { user } = renderSettings();
+    await openZWaveJsUi(user);
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Z-Wave JS UI (standalone)');
+    await user.click(screen.getByRole('button', { name: 'Home Assistant integration' }));
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Home Assistant');
   });
 
   it('HomeAssistantConnectionGroup reports Saved, but couldn’t connect if the post-save test fails', async () => {

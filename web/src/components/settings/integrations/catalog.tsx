@@ -5,10 +5,11 @@ import type { ReactNode } from 'react';
 export const INTEGRATIONS = [
   {
     key: 'zwave-js-ui',
-    label: 'Z-Wave JS UI',
+    label: 'Z-Wave JS UI (standalone)',
     icon: <Waves className="w-5 h-5" />,
-    summary: 'Import your SmartStart list: DSKs, names and locations.',
-    intro: 'Bring in the Z-Wave devices on Z-Wave JS UI’s SmartStart list, so you don’t have to scan each one again.',
+    summary: 'Running it on its own? Import its SmartStart list: DSKs, names and locations.',
+    intro:
+      'For Z-Wave JS UI running on its own, without Home Assistant: bring in the Z-Wave devices on its SmartStart list, so you don’t have to scan each one again.',
   },
   {
     key: 'matter-lookup',
