@@ -70,6 +70,7 @@ beforeEach(() => {
     frameAncestors: [],
     hasApiKey: false,
     homeAssistant: { url: null, hasToken: false, ignored: [] },
+    zwaveJsServer: { url: null },
   });
   vi.mocked(api.listBackups).mockResolvedValue([]);
   vi.mocked(api.listPhoneKeys).mockResolvedValue([]);
@@ -572,6 +573,7 @@ describe('Settings · API key', () => {
       frameAncestors: [],
       hasApiKey: true,
       homeAssistant: { url: null, hasToken: false, ignored: [] },
+      zwaveJsServer: { url: null },
       apiKey: 'pb.new-secret-key',
     });
     const { user, client } = renderSettings();
@@ -722,6 +724,7 @@ describe('Settings · Mobile app', () => {
       frameAncestors: [],
       hasApiKey: false,
       homeAssistant: { url: null, hasToken: false, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     const { user } = renderSettings();
     await user.click(nav().getByRole('button', { name: /Integrations/ }));
@@ -929,6 +932,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     const haDevice = (id: string, name: string, model: string) => ({
       id,
@@ -1030,6 +1034,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     const haDevice = (id: string, name: string) => ({
       id,
@@ -1100,6 +1105,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
       url: HA,
@@ -1173,6 +1179,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
       url: HA,
@@ -1250,6 +1257,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
       url: HA,
@@ -1358,6 +1366,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
       url: HA,
@@ -1420,6 +1429,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
       url: HA,
@@ -1503,6 +1513,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
       url: HA,
@@ -1529,6 +1540,7 @@ describe('Settings · Mobile app', () => {
       frameAncestors: [],
       hasApiKey: true,
       homeAssistant: { url: null, hasToken: false, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     const { user } = renderSettings();
     const writeText = vi.fn(async (_text: string) => undefined);
@@ -1840,6 +1852,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
       url: HA,

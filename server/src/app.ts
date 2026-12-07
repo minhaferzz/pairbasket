@@ -30,10 +30,13 @@ import { registerSyncRoutes } from './routes/sync.js';
 import { registerSystemRoutes } from './routes/system.js';
 import { registerTaxonomyRoutes } from './routes/taxonomy.js';
 import { registerTrashRoutes } from './routes/trash.js';
+import { registerZWaveJsServerRoutes } from './routes/zwaveJsServer.js';
 import { BackupService } from './services/backup.js';
 import { DclService } from './services/dcl.js';
 import { DeviceTokenService } from './services/deviceTokens.js';
-import { HomeAssistantSettings, type WebSocketFactory } from './services/homeAssistant.js';
+import { HomeAssistantSettings } from './services/homeAssistant.js';
+import type { WebSocketFactory } from './services/webSocketClient.js';
+import { ZWaveJsServerSettings } from './services/zwaveJsServer.js';
 import { IntegrationCache } from './services/integrationCache.js';
 import { VaultMirrorService } from './services/mirror.js';
 import { TrashService } from './services/trash.js';
@@ -57,8 +60,8 @@ export interface ServerContext {
  */
 export function createPairBasketServer(
   config: AppConfig,
-  /** For tests: a stand-in for the WebSocket to Home Assistant. */
-  options: { homeAssistantWebSocket?: WebSocketFactory } = {}
+  /** For tests: stand-ins for the WebSockets to Home Assistant and to the Z-Wave JS server. */
+  options: { homeAssistantWebSocket?: WebSocketFactory; zwaveJsServerWebSocket?: WebSocketFactory } = {}
 ): ServerContext {
   fs.mkdirSync(config.dataDir, { recursive: true });
   fs.mkdirSync(config.uploadsDir, { recursive: true });
@@ -118,6 +121,7 @@ export function createPairBasketServer(
     uploads,
     deviceTokens,
     homeAssistant: { settings: new HomeAssistantSettings(sqlite), webSocket: options.homeAssistantWebSocket },
+    zwaveJsServer: { settings: new ZWaveJsServerSettings(sqlite), webSocket: options.zwaveJsServerWebSocket },
     integrationCache,
     vaultId,
     copyPhoto: (from, _id, kind) => {
@@ -179,6 +183,7 @@ export function createPairBasketServer(
   registerBackupRoutes(app, ctx);
   registerIntegrationRoutes(app, ctx);
   registerHomeAssistantRoutes(app, ctx);
+  registerZWaveJsServerRoutes(app, ctx);
 
   // Serve built React SPA if present
   if (fs.existsSync(config.webDistDir)) {

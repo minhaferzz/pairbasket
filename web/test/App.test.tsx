@@ -671,6 +671,7 @@ describe('App · Integrations strip and Linked filter', () => {
       autoBackupRetention: 14,
       frameAncestors: [],
       homeAssistant: { url: 'http://ha.local:8123', hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
       url: 'http://ha.local:8123',

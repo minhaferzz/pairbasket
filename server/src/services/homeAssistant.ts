@@ -1,14 +1,6 @@
 import type { HomeAssistantDevice, HomeAssistantSmartStart } from '@pairbasket/shared';
 import type Database from 'better-sqlite3';
-
-/** What the client needs of a WebSocket: Node's built-in one, or a fake in tests. */
-export interface WebSocketLike {
-  send(data: string): void;
-  close(): void;
-  addEventListener(type: 'open' | 'close' | 'error', listener: () => void): void;
-  addEventListener(type: 'message', listener: (event: { data: unknown }) => void): void;
-}
-export type WebSocketFactory = (url: string) => WebSocketLike;
+import { nodeWebSocket, type WebSocketFactory, type WebSocketLike } from './webSocketClient.js';
 
 export type HomeAssistantErrorCode = 'HA_UNREACHABLE' | 'HA_AUTH_FAILED' | 'HA_TIMEOUT' | 'HA_ERROR';
 
@@ -95,7 +87,7 @@ export function withHomeAssistant<T>(
   }) => Promise<T>,
   options: { webSocket?: WebSocketFactory; timeoutMs?: number } = {}
 ): Promise<T> {
-  const open: WebSocketFactory = options.webSocket ?? ((url) => new WebSocket(url) as unknown as WebSocketLike);
+  const open: WebSocketFactory = options.webSocket ?? nodeWebSocket;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   return new Promise<T>((resolve, reject) => {
@@ -366,35 +358,5 @@ export class HomeAssistantSettings {
 
   clear(): void {
     this.sqlite.prepare("DELETE FROM settings WHERE key IN ('ha_url', 'ha_token')").run();
-  }
-}
-
-/**
- * Limits connections out to Home Assistant: a few at once, and so many a minute. Each takes up
- * to the time limit, and the address can be any the server reaches, so this keeps the
- * connection test from being run in bulk.
- */
-export class ConnectionLimiter {
-  private active = 0;
-  private readonly started: number[] = [];
-
-  constructor(
-    private readonly limits: { concurrent: number; perMinute: number } = { concurrent: 2, perMinute: 20 },
-    private readonly now: () => number = Date.now
-  ) {}
-
-  /** A slot to connect, with the function that gives it back; null when the limit is reached. */
-  acquire(): (() => void) | null {
-    const now = this.now();
-    while (this.started.length && this.started[0]! <= now - 60_000) this.started.shift();
-    if (this.active >= this.limits.concurrent || this.started.length >= this.limits.perMinute) return null;
-    this.active++;
-    this.started.push(now);
-    let released = false;
-    return () => {
-      if (released) return;
-      released = true;
-      this.active--;
-    };
   }
 }

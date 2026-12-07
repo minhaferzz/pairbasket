@@ -5,12 +5,8 @@ import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createPairBasketServer, type ServerContext } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
-import {
-  ConnectionLimiter,
-  withHomeAssistant,
-  type WebSocketFactory,
-  type WebSocketLike,
-} from '../src/services/homeAssistant.js';
+import { withHomeAssistant } from '../src/services/homeAssistant.js';
+import { ConnectionLimiter, type WebSocketFactory, type WebSocketLike } from '../src/services/webSocketClient.js';
 
 const TOKEN = 'good-token';
 const LAMP = 'a'.repeat(32);

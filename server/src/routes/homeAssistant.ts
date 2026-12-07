@@ -17,7 +17,8 @@ import {
   type HomeAssistantLinksResult,
 } from '@pairbasket/shared';
 import { errorResponse, jsonBody, jsonError, jsonResponse } from '../http/openapi.js';
-import { ConnectionLimiter, HomeAssistantError, readHomeAssistantDevices } from '../services/homeAssistant.js';
+import { HomeAssistantError, readHomeAssistantDevices } from '../services/homeAssistant.js';
+import { ConnectionLimiter } from '../services/webSocketClient.js';
 import { fromPhoneKey, type App, type RouteContext } from './context.js';
 
 const BASE = '/api/v1/integrations/home-assistant';

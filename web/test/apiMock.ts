@@ -13,6 +13,7 @@ const SETTINGS: SettingsResponse = {
   frameAncestors: [],
   hasApiKey: false,
   homeAssistant: { url: null, hasToken: false, ignored: [] },
+  zwaveJsServer: { url: null },
 };
 
 /**

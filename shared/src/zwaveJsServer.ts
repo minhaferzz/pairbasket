@@ -1,0 +1,76 @@
+import { z } from 'zod';
+import { ZWaveJsUiEntrySchema } from './zwaveJsUi.js';
+
+/**
+ * A live connection to a Z-Wave JS server (Settings › Integrations › Z-Wave JS UI): the WebSocket
+ * API that Z-Wave JS UI serves when its WS Server is on, as do Home Assistant's Z-Wave JS add-on
+ * and a plain `zwave-js-server`. It has no login, so only the address is kept, and it's only read.
+ */
+
+/** The port the Z-Wave JS server listens on unless it's been changed. */
+export const ZWAVE_JS_SERVER_DEFAULT_PORT = 3000;
+
+const SCHEMES: Record<string, string> = { 'ws:': 'ws:', 'wss:': 'wss:', 'http:': 'ws:', 'https:': 'wss:' };
+
+/**
+ * The address to connect to, as an origin: `ws://` or `wss://`, with `http://` and `https://`
+ * turned into those, and a bare `host` or `host:port` taken as `ws://`. Without a port, `ws://`
+ * gets 3000, the server's own; `wss://` keeps 443, as it's usually behind a proxy. Null when it
+ * isn't such an address.
+ */
+export function normalizeZWaveJsServerUrl(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  const text = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `ws://${trimmed}`;
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return null;
+  }
+  const protocol = SCHEMES[url.protocol];
+  if (!protocol || !url.hostname || url.username || url.password) return null;
+  // A port written out stays, even one the URL parser drops as the scheme's default (`ws://h:80`).
+  const written = /^[a-z]+:\/\/(?:\[[^\]]*\]|[^/:?#]*):(\d+)/i.exec(text)?.[1];
+  const port = written ?? (protocol === 'ws:' ? String(ZWAVE_JS_SERVER_DEFAULT_PORT) : '');
+  const host = url.hostname;
+  return `${protocol}//${host}${port ? `:${Number(port)}` : ''}`;
+}
+
+const UrlSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(500)
+  .refine(
+    (s) => normalizeZWaveJsServerUrl(s) !== null,
+    'Use the Z-Wave JS server’s address, such as ws://192.168.1.10:3000.'
+  )
+  .describe('The Z-Wave JS server’s address: ws://, wss://, http://, https:// or host:port');
+
+/** In the settings answer: the saved address, if there is one. */
+export const ZWaveJsServerStatusSchema = z.object({
+  url: z.string().nullable().describe('The saved address of the Z-Wave JS server, as an origin'),
+});
+export type ZWaveJsServerStatus = z.infer<typeof ZWaveJsServerStatusSchema>;
+
+/** Saving the address. */
+export const ZWaveJsServerConnectionSchema = z.object({ url: UrlSchema });
+export type ZWaveJsServerConnection = z.infer<typeof ZWaveJsServerConnectionSchema>;
+
+/** Reading the SmartStart list: from the address sent, else the saved one. */
+export const ZWaveJsServerEntriesRequestSchema = z.object({ url: UrlSchema.optional() });
+export type ZWaveJsServerEntriesRequest = z.infer<typeof ZWaveJsServerEntriesRequestSchema>;
+
+/** The SmartStart list as read, in the shape the file import takes. */
+export const ZWaveJsServerEntriesResponseSchema = z.object({
+  url: z.string().describe('The address read from'),
+  serverVersion: z.string().describe('The Z-Wave JS server’s version'),
+  driverVersion: z.string().describe('The Z-Wave JS driver’s version'),
+  entries: z
+    .array(ZWaveJsUiEntrySchema)
+    .describe(
+      'The SmartStart entries with a DSK, with their name and location when set. Z-Wave JS UI sends no manufacturer or model.'
+    ),
+});
+export type ZWaveJsServerEntriesResponse = z.infer<typeof ZWaveJsServerEntriesResponseSchema>;
