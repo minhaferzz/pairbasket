@@ -373,9 +373,8 @@ export default function DevicesScreen() {
             ? undefined
             : () => (
                 <View style={styles.headerRight}>
-                  <HeaderButton onPress={flipThrough}>
-                    <GalleryHorizontalEnd size={18} color={colors.accentText} />
-                    <Text style={styles.headerAction}>Flip through</Text>
+                  <HeaderButton onPress={flipThrough} accessibilityLabel="Flip through">
+                    <GalleryHorizontalEnd size={19} color={colors.accentText} />
                   </HeaderButton>
                   {notifications.items.length > 0 ? (
                     <NotificationsBellButton
@@ -555,8 +554,7 @@ const makeStyles = (colors: Colors) =>
     clearAll: { color: colors.accentText, fontSize: 14, fontWeight: '600' },
     offline: { color: colors.amber, fontSize: 13 },
     sectionTitle: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginTop: 16, marginBottom: 8 },
-    headerRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    headerAction: { color: colors.accentText, fontSize: 16 },
+    headerRight: { flexDirection: 'row', alignItems: 'center', gap: 14 },
     empty: { alignItems: 'center', gap: 16, paddingTop: 48 },
     emptyTitle: { color: colors.textMuted, fontSize: 16 },
     // Lighter than the cards, with a green top edge: the same lift as the web app's bar.
