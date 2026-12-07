@@ -24,10 +24,11 @@ export const ZWaveJsUiImportRequestSchema = z.array(ZWaveJsUiEntrySchema).max(MA
 
 /**
  * What happens to one entry: `new` is added, `saved` is already in the vault (by its DSK)
- * and left as it is, `inTrash` comes back from Trash, `invalid` has no readable DSK, and
- * `repeat` has the same DSK as an earlier entry in the file.
+ * and left as it is, `inTrash` comes back from Trash, `trashBlocked` is on a device in Trash
+ * that can't come back because another of its codes is now on a live device, `invalid` has no
+ * readable DSK, and `repeat` has the same DSK as an earlier entry in the file.
  */
-export const ZWaveJsUiOutcomeSchema = z.enum(['new', 'saved', 'inTrash', 'invalid', 'repeat']);
+export const ZWaveJsUiOutcomeSchema = z.enum(['new', 'saved', 'inTrash', 'trashBlocked', 'invalid', 'repeat']);
 export type ZWaveJsUiOutcome = z.infer<typeof ZWaveJsUiOutcomeSchema>;
 
 export const ZWaveJsUiImportEntrySchema = z.object({
@@ -48,7 +49,7 @@ export const ZWaveJsUiImportResultSchema = z.object({
   dryRun: z.boolean(),
   totalInFile: z.number().int(),
   added: z.number().int(),
-  /** Already in the vault and left as they are, counting repeats within the file. */
+  /** Already in the vault and left as they are, counting repeats within the file and devices Trash can't give back. */
   skipped: z.number().int(),
   restored: z.number().int(),
   invalid: z.number().int(),

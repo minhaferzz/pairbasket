@@ -170,6 +170,52 @@ describe('Z-Wave JS UI SmartStart import', () => {
     expect(restored.codes[1]!.manualCode).toBe('482-91-357');
   });
 
+  it('leaves a device in Trash when another of its codes is on a live device, and says so', () => {
+    const trashed = store.createDevice({
+      name: 'Old',
+      codes: [
+        { payload: DSK_C, protocol: 'zwave' },
+        { payload: DSK_D, protocol: 'zwave' },
+      ],
+    });
+    store.softDelete([trashed.id]);
+    const live = store.createDevice({ name: 'Now has D', codes: [{ payload: DSK_D, protocol: 'zwave' }] });
+
+    const preview = run([{ dsk: DSK_C, name: 'Sensor', location: 'Hallway' }], true);
+    expect(preview.entries.map((e) => e.outcome)).toEqual(['trashBlocked']);
+
+    const result = run([{ dsk: DSK_C, name: 'Sensor', location: 'Hallway' }]);
+    expect(result.entries.map((e) => e.outcome)).toEqual(['trashBlocked']);
+    expect(result).toMatchObject({ added: 0, restored: 0, skipped: 1, areasCreated: 0 });
+    // Still in Trash, untouched; the live device keeps its code.
+    expect(store.getDevice(trashed.id, { includeDeleted: true })).toMatchObject({ name: 'Old' });
+    expect(store.getDevice(trashed.id, { includeDeleted: true })!.deletedAt).not.toBeNull();
+    expect(store.getDevice(live.id)!.codes[0]!.manualCode).toBe(DSK_D);
+    expect(store.listAreas()).toHaveLength(0);
+  });
+
+  it('brings back the device deleted last when several in Trash have the DSK', () => {
+    const ids: string[] = [];
+    for (const name of ['First', 'Second', 'Third']) {
+      const device = store.createDevice({ name, codes: [{ payload: DSK_C, protocol: 'zwave' }] });
+      store.softDelete([device.id]);
+      ids.push(device.id);
+    }
+    // Deleted out of creation order: the second one last.
+    store.restore(ids[1]!);
+    store.softDelete([ids[1]!]);
+
+    const result = run([{ dsk: DSK_C }]);
+    expect(result.entries.map((e) => e.outcome)).toEqual(['inTrash']);
+    expect(store.getDevice(ids[1]!)!.deletedAt).toBeNull();
+    expect(
+      store
+        .listTrash()
+        .map((d) => d.id)
+        .sort()
+    ).toEqual([ids[0]!, ids[2]!].sort());
+  });
+
   it('refuses a file that isn’t a list of entries', () => {
     expect(() => run({ schemaVersion: 2 })).toThrow();
     expect(() => run([{ name: 'No DSK' }])).toThrow();

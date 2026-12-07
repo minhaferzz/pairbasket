@@ -21,6 +21,7 @@ const PICKABLE: ReadonlySet<ZWaveJsUiOutcome> = new Set(['new', 'inTrash']);
 /** What a row says about an entry, beyond the section it's in. */
 const OUTCOME_LABELS: Partial<Record<ZWaveJsUiOutcome, { label: string; tone: ChipTone }>> = {
   inTrash: { label: 'Comes back from Trash', tone: 'brand' },
+  trashBlocked: { label: 'In Trash, and another device has one of its codes', tone: 'amber' },
   invalid: { label: 'DSK can’t be read', tone: 'amber' },
   repeat: { label: 'Listed twice in the file', tone: 'outline' },
 };
@@ -28,7 +29,7 @@ const OUTCOME_LABELS: Partial<Record<ZWaveJsUiOutcome, { label: string; tone: Ch
 /** The list's sections, top to bottom; each keeps the file's order. Empty ones aren't shown. */
 const SECTIONS: { title: string; outcomes: ZWaveJsUiOutcome[] }[] = [
   { title: 'New', outcomes: ['new', 'inTrash'] },
-  { title: 'Can’t be imported', outcomes: ['invalid', 'repeat'] },
+  { title: 'Can’t be imported', outcomes: ['trashBlocked', 'invalid', 'repeat'] },
   { title: 'Already saved', outcomes: ['saved'] },
 ];
 
