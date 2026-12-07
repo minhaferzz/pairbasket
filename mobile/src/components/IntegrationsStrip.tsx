@@ -70,15 +70,17 @@ export function IntegrationsStrip() {
   const items: StripRow[] = [];
   if (haSummary?.connected) {
     const { text, attention, hasAction } = homeAssistantSummaryParts(haSummary, { compact: true });
-    items.push({
-      key: 'home-assistant',
-      title: 'Home Assistant',
-      text,
-      attention,
-      actionLabel: hasAction ? 'Match & sync' : 'Sync',
-      path: HA_SYNC_PAGE,
-      alertTitle: 'Match & sync is in the web app',
-    });
+    if (hasAction) {
+      items.push({
+        key: 'home-assistant',
+        title: 'Home Assistant',
+        text,
+        attention,
+        actionLabel: 'Match & sync',
+        path: HA_SYNC_PAGE,
+        alertTitle: 'Match & sync is in the web app',
+      });
+    }
   }
   if (zwaveSummary?.connected) {
     const { text, attention, hasRow } = zwaveJsServerSummaryParts(zwaveSummary, { compact: true });

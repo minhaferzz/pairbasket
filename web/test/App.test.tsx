@@ -727,6 +727,41 @@ describe('App · Integrations strip and Linked filter', () => {
     window.history.replaceState(null, '', '/');
   });
 
+  it('hides the Home Assistant row when all devices are linked and nothing needs attention', async () => {
+    const HA_ID = 'a'.repeat(32);
+    const linked = makeDevice({
+      id: 'd1',
+      name: 'Pantry Light',
+      areaId: 'area-kitchen',
+      external: [{ source: 'homeassistant', id: HA_ID }],
+    });
+    vi.mocked(api.listDevices).mockResolvedValue([linked]);
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...(await (await import('./apiMock.js')).reads().getSettings()),
+      homeAssistant: { url: 'http://ha.local:8123', hasToken: true, ignored: [] },
+    });
+    vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
+      url: 'http://ha.local:8123',
+      version: '2026.12.1',
+      devices: [
+        {
+          id: HA_ID,
+          name: 'Pantry Light',
+          manufacturer: null,
+          model: null,
+          serialNumber: null,
+          area: 'Kitchen',
+          integration: 'matter',
+        },
+      ],
+    });
+    render(<App />);
+    await screen.findByText('Pantry Light');
+    await waitFor(() => expect(api.listHomeAssistantDevices).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole('region', { name: 'Connected integrations' })).toBeNull();
+  });
+
   it('shows new Z-Wave JS UI SmartStart entries, and Import reads the list straight into the preview', async () => {
     const ZWJS = 'ws://192.168.1.10:3000';
     const entries = [{ dsk: '18234-50219-33781-04456-29903-61127-08845-52390', name: 'Front door lock' }];

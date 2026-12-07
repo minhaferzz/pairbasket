@@ -21,21 +21,21 @@ export interface IntegrationStripItem {
 
 /**
  * Computes the Home Assistant status row for the Dashboard's Integrations home base.
- * Returns null when Home Assistant isn't connected; falls back gracefully to local linked
- * counts if HA's cache hasn't loaded or is temporarily unreachable.
+ * Returns null when Home Assistant isn't connected or there's nothing left to do (all devices
+ * linked, no suggestions, no unlinked Z-Wave SmartStart codes, and nothing needing repair).
  */
 function useHomeAssistantStripItem(devices: Device[], areas: Area[]): IntegrationStripItem | null {
   const { connected, parts } = useHomeAssistantStats(devices, areas);
 
   return useMemo(() => {
-    if (!connected) return null;
+    if (!connected || !parts.hasAction) return null;
     return {
       key: 'home-assistant',
       label: 'Home Assistant',
       icon: <House className="size-4 text-slate-400" />,
       summary: parts.text,
       attention: parts.attention,
-      actionLabel: parts.hasAction ? 'Match & sync' : 'Sync',
+      actionLabel: 'Match & sync',
       subpage: 'sync',
     };
   }, [connected, parts]);
