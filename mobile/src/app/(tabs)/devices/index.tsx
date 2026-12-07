@@ -373,6 +373,10 @@ export default function DevicesScreen() {
             ? undefined
             : () => (
                 <View style={styles.headerRight}>
+                  <HeaderButton onPress={flipThrough}>
+                    <GalleryHorizontalEnd size={18} color={colors.accentText} />
+                    <Text style={styles.headerAction}>Flip through</Text>
+                  </HeaderButton>
                   {notifications.items.length > 0 ? (
                     <NotificationsBellButton
                       count={notifications.items.length}
@@ -380,10 +384,6 @@ export default function DevicesScreen() {
                       onPress={() => setNotificationsOpen(true)}
                     />
                   ) : null}
-                  <HeaderButton onPress={flipThrough}>
-                    <GalleryHorizontalEnd size={18} color={colors.accentText} />
-                    <Text style={styles.headerAction}>Flip through</Text>
-                  </HeaderButton>
                 </View>
               ),
         }}
