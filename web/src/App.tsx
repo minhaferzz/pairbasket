@@ -19,7 +19,7 @@ import { EditDeviceModal } from './components/EditDeviceModal.js';
 import { FilterBar } from './components/FilterBar.js';
 import { FilterSheet } from './components/FilterSheet.js';
 import { FlipThrough } from './components/FlipThrough.js';
-import { IntegrationsStrip } from './components/IntegrationsStrip.js';
+import { NotificationsMenu } from './components/NotificationsMenu.js';
 import { MergeModal } from './components/MergeModal.js';
 import { Notice } from './components/Notice.js';
 import { PrintSheet } from './components/PrintSheet.js';
@@ -385,6 +385,17 @@ function AppContent() {
           setPrintMode(false);
           navigateSettings({ section: null });
         }}
+        notifications={
+          <NotificationsMenu
+            devices={devices}
+            areas={areas}
+            onOpen={(key, subpage) => {
+              selection.exit();
+              setPrintMode(false);
+              navigateSettings({ section: 'integrations', page: key, subpage });
+            }}
+          />
+        }
         onAdd={openAddModal}
       />
 
@@ -429,14 +440,6 @@ function AppContent() {
               placeholder="Search devices, areas, codes..."
             />
           </div>
-
-          {!filters.active && !criteria.search.trim() && !selection.selecting && (
-            <IntegrationsStrip
-              devices={devices}
-              areas={areas}
-              onOpen={(key, subpage) => navigateSettings({ section: 'integrations', page: key, subpage })}
-            />
-          )}
 
           <DeviceGrid
             loading={loading}

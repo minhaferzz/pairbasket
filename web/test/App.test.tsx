@@ -646,7 +646,7 @@ describe('App · a link to one device', () => {
   });
 });
 
-describe('App · Integrations strip and Linked filter', () => {
+describe('App · Header notifications and Linked filter', () => {
   const HA_ID = '3f2a9c0d8b7e4f6a9c1d2e3f4a5b6c7d';
   const linkedLamp = makeDevice({
     id: 'linked',
@@ -655,12 +655,18 @@ describe('App · Integrations strip and Linked filter', () => {
     external: [{ source: 'homeassistant', id: HA_ID }],
   });
 
-  it('hides the integrations strip when Home Assistant is not connected', async () => {
+  const openNotifications = async (user: ReturnType<typeof userEvent.setup>) => {
+    const bell = await screen.findByRole('button', { name: /^Notifications/ });
+    await user.click(bell);
+    return screen.getByRole('dialog', { name: 'Notifications' });
+  };
+
+  it('hides the notifications bell when no integration is connected', async () => {
     await renderApp();
-    expect(screen.queryByRole('region', { name: 'Connected integrations' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull();
   });
 
-  it('shows the integrations strip with summary counts, navigates to sync, and supports Linked filter', async () => {
+  it('shows Home Assistant in the notifications popover, navigates to sync, and supports Linked filter', async () => {
     vi.mocked(api.listDevices).mockResolvedValue([linkedLamp, plug]);
     vi.mocked(api.getSettings).mockResolvedValue({
       authMode: 'none',
@@ -703,31 +709,32 @@ describe('App · Integrations strip and Linked filter', () => {
     const user = userEvent.setup();
     render(<App />);
     await screen.findByText('Pantry Light');
-    const strip = await screen.findByRole('region', { name: 'Connected integrations' });
-    expect(within(strip).getByText('Home Assistant')).toBeTruthy();
-    expect(await within(strip).findByText(/1 of 2 devices linked · 1 suggested/)).toBeTruthy();
+    const menu = await openNotifications(user);
+    expect(within(menu).getByText('Home Assistant')).toBeTruthy();
+    expect(await within(menu).findByText(/1 of 2 devices linked · 1 suggested/)).toBeTruthy();
 
-    // Filtering by Linked hides the strip and narrows devices cleanly.
+    // Escape closes the popover cleanly.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull();
+
+    // Filtering by Linked narrows devices cleanly.
     await user.click(screen.getByRole('button', { name: 'Linked' }));
     await user.click(screen.getByRole('button', { name: /^Home Assistant/ }));
     expect(screen.getByText('Pantry Light')).toBeTruthy();
     expect(screen.queryByText('Kettle Plug')).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Connected integrations' })).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Clear all' }));
     expect(screen.getByText('Kettle Plug')).toBeTruthy();
 
-    // Clicking Match & sync opens Home Assistant sync directly, and Dismiss hides the strip.
-    await user.click(
-      within(screen.getByRole('region', { name: 'Connected integrations' })).getByRole('button', {
-        name: 'Match & sync',
-      })
-    );
+    // Clicking Match & sync opens Home Assistant sync directly and closes the popover.
+    const menu2 = await openNotifications(user);
+    await user.click(within(menu2).getByRole('button', { name: 'Match & sync' }));
     expect(await screen.findByRole('heading', { name: 'Match & sync with Home Assistant' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull();
     window.history.replaceState(null, '', '/');
   });
 
-  it('hides the Home Assistant row when all devices are linked and nothing needs attention', async () => {
+  it('hides the notifications bell when all Home Assistant devices are linked and nothing needs attention', async () => {
     const HA_ID = 'a'.repeat(32);
     const linked = makeDevice({
       id: 'd1',
@@ -759,7 +766,7 @@ describe('App · Integrations strip and Linked filter', () => {
     await screen.findByText('Pantry Light');
     await waitFor(() => expect(api.listHomeAssistantDevices).toHaveBeenCalled());
     await act(async () => {});
-    expect(screen.queryByRole('region', { name: 'Connected integrations' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull();
   });
 
   it('shows new Z-Wave JS UI SmartStart entries, and Import reads the list straight into the preview', async () => {
@@ -813,12 +820,12 @@ describe('App · Integrations strip and Linked filter', () => {
 
     const user = userEvent.setup();
     render(<App />);
-    const strip = await screen.findByRole('region', { name: 'Connected integrations' });
-    expect(await within(strip).findByText('2 new SmartStart entries')).toBeTruthy();
-    expect(within(strip).getByText('Z-Wave JS UI')).toBeTruthy();
+    const menu = await openNotifications(user);
+    expect(await within(menu).findByText('2 new SmartStart entries')).toBeTruthy();
+    expect(within(menu).getByText('Z-Wave JS UI')).toBeTruthy();
 
     const historyBefore = window.history.length;
-    await user.click(within(strip).getByRole('button', { name: 'Import' }));
+    await user.click(within(menu).getByRole('button', { name: 'Import' }));
     expect(await screen.findByText('Front door lock')).toBeTruthy();
     expect(api.readZWaveJsServerEntries).toHaveBeenCalledTimes(1);
     expect(api.readZWaveJsServerEntries).toHaveBeenCalledWith({});
@@ -831,7 +838,7 @@ describe('App · Integrations strip and Linked filter', () => {
   it.each([
     ['nothing new', 0],
     ['no count, and nothing wrong', null],
-  ])('shows no Z-Wave JS UI row when there’s %s', async (_case, newEntries) => {
+  ])('shows no Z-Wave JS UI notification when there’s %s', async (_case, newEntries) => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       zwaveJsServer: { url: 'ws://192.168.1.10:3000' },
@@ -845,10 +852,10 @@ describe('App · Integrations strip and Linked filter', () => {
     render(<App />);
     await waitFor(() => expect(api.getZWaveJsServerSummary).toHaveBeenCalled());
     await act(async () => {});
-    expect(screen.queryByRole('region', { name: 'Connected integrations' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull();
   });
 
-  it('shows the Z-Wave JS UI row when the WS Server can’t be reached, and Check reads the list again', async () => {
+  it('shows the Z-Wave JS UI notification when the WS Server can’t be reached, and Check reads the list again', async () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       zwaveJsServer: { url: 'ws://192.168.1.10:3000' },
@@ -865,11 +872,11 @@ describe('App · Integrations strip and Linked filter', () => {
 
     const user = userEvent.setup();
     render(<App />);
-    const strip = await screen.findByRole('region', { name: 'Connected integrations' });
-    expect(await within(strip).findByText('Can’t reach the WS Server')).toBeTruthy();
-    expect(within(strip).getByText('1 new SmartStart entry')).toBeTruthy();
+    const menu = await openNotifications(user);
+    expect(await within(menu).findByText('Can’t reach the WS Server')).toBeTruthy();
+    expect(within(menu).getByText('1 new SmartStart entry')).toBeTruthy();
 
-    await user.click(within(strip).getByRole('button', { name: 'Check' }));
+    await user.click(within(menu).getByRole('button', { name: 'Check' }));
     expect(await screen.findByText(/Turn on the WS Server in Z-Wave JS UI/)).toBeTruthy();
     expect(api.readZWaveJsServerEntries).toHaveBeenCalledWith({});
     window.history.replaceState(null, '', '/');
