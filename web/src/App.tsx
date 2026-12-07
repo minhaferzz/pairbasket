@@ -395,8 +395,8 @@ function AppContent() {
           section={settingsView.section}
           page={settingsView.page ?? null}
           subpage={settingsView.subpage ?? null}
-          onNavigate={(section, page, subpage) =>
-            navigateSettings(page ? (subpage ? { section, page, subpage } : { section, page }) : { section })
+          onNavigate={(section, page, subpage, options) =>
+            navigateSettings(page ? (subpage ? { section, page, subpage } : { section, page }) : { section }, options)
           }
           onClose={() => navigateSettings(null)}
         />

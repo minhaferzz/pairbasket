@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  ApiClientError,
   ScriptImportRequestSchema,
   ScriptImportResultSchema,
   type BackupLogItem,
@@ -32,6 +33,9 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       renameTag: vi.fn(),
       importBundle: vi.fn(),
       importZWaveJsUi: vi.fn(),
+      saveZWaveJsServer: vi.fn(),
+      clearZWaveJsServer: vi.fn(),
+      readZWaveJsServerEntries: vi.fn(),
       importDevices: vi.fn(),
       runBackupNow: vi.fn(),
       updateSettings: vi.fn(),
@@ -70,6 +74,7 @@ beforeEach(() => {
     frameAncestors: [],
     hasApiKey: false,
     homeAssistant: { url: null, hasToken: false, ignored: [] },
+    zwaveJsServer: { url: null },
   });
   vi.mocked(api.listBackups).mockResolvedValue([]);
   vi.mocked(api.listPhoneKeys).mockResolvedValue([]);
@@ -572,6 +577,7 @@ describe('Settings · API key', () => {
       frameAncestors: [],
       hasApiKey: true,
       homeAssistant: { url: null, hasToken: false, ignored: [] },
+      zwaveJsServer: { url: null },
       apiKey: 'pb.new-secret-key',
     });
     const { user, client } = renderSettings();
@@ -722,6 +728,7 @@ describe('Settings · Mobile app', () => {
       frameAncestors: [],
       hasApiKey: false,
       homeAssistant: { url: null, hasToken: false, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     const { user } = renderSettings();
     await user.click(nav().getByRole('button', { name: /Integrations/ }));
@@ -730,16 +737,18 @@ describe('Settings · Mobile app', () => {
         name: /Z-Wave JS UI|Matter device lookup|Home Assistant|Your own scripts/,
       });
     expect(rows().map((r) => r.querySelector('.text-sm')!.textContent)).toEqual([
-      'Z-Wave JS UI',
-      'Matter device lookup',
       'Home Assistant',
+      'Z-Wave JS UI (standalone)',
+      'Matter device lookup',
       'Your own scripts',
     ]);
+    expect(screen.getByRole('heading', { level: 4, name: 'Smart-home hubs' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 4, name: 'Tools' })).toBeTruthy();
     // What's set on the server says On or Off.
-    await waitFor(() => expect(rows()[1]!.textContent).toContain('On'));
-    expect(rows()[2]!.textContent).toContain('Off');
+    await waitFor(() => expect(rows()[0]!.textContent).toContain('Off'));
+    expect(rows()[2]!.textContent).toContain('On');
 
-    await user.click(rows()[2]!);
+    await user.click(rows()[0]!);
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Home Assistant');
     // Setup guides sit in collapsible disclosures rather than always-expanded walls of text.
     const cardDetails = screen.getByText('Dashboard link card').closest('details')!;
@@ -752,7 +761,7 @@ describe('Settings · Mobile app', () => {
     await user.click(screen.getByText('Embed on a dashboard'));
     expect(frameDetails.open).toBe(true);
     expect(screen.getByText(/set FRAME_ANCESTORS on the container/)).toBeTruthy();
-    expect(screen.queryByText('Z-Wave JS UI')).toBeNull();
+    expect(screen.queryByText('Z-Wave JS UI (standalone)')).toBeNull();
     expect(screen.getByText(/No devices are linked to Home Assistant yet/)).toBeTruthy();
 
     // The page's own way back, not the sidebar's.
@@ -929,6 +938,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     const haDevice = (id: string, name: string, model: string) => ({
       id,
@@ -1030,6 +1040,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     const haDevice = (id: string, name: string) => ({
       id,
@@ -1100,6 +1111,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
       url: HA,
@@ -1173,6 +1185,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
       url: HA,
@@ -1250,6 +1263,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
       url: HA,
@@ -1358,6 +1372,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
       url: HA,
@@ -1420,6 +1435,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
       url: HA,
@@ -1503,6 +1519,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
       url: HA,
@@ -1529,6 +1546,7 @@ describe('Settings · Mobile app', () => {
       frameAncestors: [],
       hasApiKey: true,
       homeAssistant: { url: null, hasToken: false, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     const { user } = renderSettings();
     const writeText = vi.fn(async (_text: string) => undefined);
@@ -1771,6 +1789,152 @@ describe('Settings · Mobile app', () => {
     expect(api.importZWaveJsUi).not.toHaveBeenCalled();
   });
 
+  describe('Connecting to Z-Wave JS UI’s WS Server', () => {
+    const ZWJS = 'ws://192.168.1.10:3000';
+    const entries = [
+      { dsk: '18234-50219-33781-04456-29903-61127-08845-52390', name: 'Front door lock', location: 'Entry' },
+      { dsk: '40001-11111-22222-33333-44444-55555-00666-07777' },
+    ];
+    const read = { url: ZWJS, serverVersion: '3.13.0', driverVersion: '15.34.0', entries };
+    const preview: ZWaveJsUiImportResult = {
+      dryRun: true,
+      totalInFile: 2,
+      added: 2,
+      skipped: 0,
+      restored: 0,
+      invalid: 0,
+      areasCreated: 1,
+      entries: [
+        {
+          index: 0,
+          name: 'Front door lock',
+          location: 'Entry',
+          manufacturer: null,
+          model: null,
+          pin: '18234',
+          outcome: 'new',
+        },
+        { index: 1, name: null, location: null, manufacturer: null, model: null, pin: '40001', outcome: 'new' },
+      ],
+    };
+    const connected = async () =>
+      vi.mocked(api.getSettings).mockResolvedValue({
+        ...(await vi.mocked(api.getSettings).getMockImplementation()!()),
+        zwaveJsServer: { url: ZWJS },
+      });
+    const helpLink = () => screen.getByRole('link', { name: 'How to turn it on' }) as HTMLAnchorElement;
+
+    it('connects, saves the address once the read works, and imports the picked entries', async () => {
+      vi.mocked(api.readZWaveJsServerEntries).mockResolvedValue(read);
+      vi.mocked(api.saveZWaveJsServer).mockResolvedValue({ url: ZWJS });
+      vi.mocked(api.importZWaveJsUi)
+        .mockResolvedValueOnce(preview)
+        .mockResolvedValueOnce({ ...preview, dryRun: false, entries: [] });
+      const { user } = renderSettings();
+      await openZWaveJsUi(user);
+
+      // Before connecting: how to turn the WS Server on, and the file import as the fallback.
+      expect(helpLink().href).toBe('https://zwave-js.github.io/zwave-js-ui/#/usage/setup?id=home-assistant');
+      expect(helpLink().target).toBe('_blank');
+      expect(screen.getByText('Or import an exported file')).toBeTruthy();
+
+      await user.type(screen.getByLabelText('WS Server address'), '192.168.1.10');
+      await user.click(screen.getByRole('button', { name: 'Connect' }));
+      expect(api.readZWaveJsServerEntries).toHaveBeenCalledWith({ url: '192.168.1.10' });
+      expect(api.saveZWaveJsServer).toHaveBeenCalledWith(ZWJS);
+      expect(await screen.findByText('Read 2 SmartStart entries from Z-Wave JS server 3.13.0.')).toBeTruthy();
+
+      // The same preview as a file, named for the server, saying what a live read lacks.
+      expect(await screen.findByText('Front door lock')).toBeTruthy();
+      expect(screen.getByText(ZWJS)).toBeTruthy();
+      expect(screen.getByText(/Manufacturer and model don’t/)).toBeTruthy();
+      expect(vi.mocked(api.importZWaveJsUi).mock.calls[0]!.slice(0, 2)).toEqual([entries, { dryRun: true }]);
+
+      await user.click(screen.getByRole('button', { name: 'Import 2 devices' }));
+      expect(vi.mocked(api.importZWaveJsUi).mock.calls[1]).toEqual([entries, { dryRun: false }]);
+      expect(await screen.findByText('Imported from Z-Wave JS UI: 2 devices added, 1 new area.')).toBeTruthy();
+    });
+
+    it('says why a connect failed, saves nothing, and keeps the WS Server help in view', async () => {
+      vi.mocked(api.readZWaveJsServerEntries).mockRejectedValue(
+        new ApiClientError(502, 'ZWJS_UNREACHABLE', 'Couldn’t reach a Z-Wave JS server at that address.')
+      );
+      const { user } = renderSettings();
+      await openZWaveJsUi(user);
+      // Not an address: Connect stays off.
+      await user.type(screen.getByLabelText('WS Server address'), 'ftp://x');
+      expect((screen.getByRole('button', { name: 'Connect' }) as HTMLButtonElement).disabled).toBe(true);
+
+      await user.clear(screen.getByLabelText('WS Server address'));
+      await user.type(screen.getByLabelText('WS Server address'), 'zwave.local{Enter}');
+      expect(await screen.findByText('Couldn’t reach a Z-Wave JS server at that address.')).toBeTruthy();
+      expect(api.saveZWaveJsServer).not.toHaveBeenCalled();
+      expect(helpLink()).toBeTruthy();
+    });
+
+    it('reads the saved address again, shows the help when it fails, and disconnects', async () => {
+      await connected();
+      vi.mocked(api.readZWaveJsServerEntries)
+        .mockRejectedValueOnce(new ApiClientError(502, 'ZWJS_TIMEOUT', 'The Z-Wave JS server didn’t answer.'))
+        .mockResolvedValueOnce(read);
+      vi.mocked(api.importZWaveJsUi).mockResolvedValue(preview);
+      vi.mocked(api.clearZWaveJsServer).mockResolvedValue({ url: null });
+      const { user } = renderSettings();
+      await openZWaveJsUi(user);
+      expect(await screen.findByText(ZWJS)).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'How to turn it on' })).toBeNull();
+
+      await user.click(screen.getByRole('button', { name: 'Read SmartStart list' }));
+      expect(await screen.findByText('The Z-Wave JS server didn’t answer.')).toBeTruthy();
+      expect(helpLink()).toBeTruthy();
+      expect(api.readZWaveJsServerEntries).toHaveBeenLastCalledWith({});
+
+      await user.click(screen.getByRole('button', { name: 'Read SmartStart list' }));
+      expect(await screen.findByText('Front door lock')).toBeTruthy();
+      expect(api.saveZWaveJsServer).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      await user.click(await screen.findByRole('button', { name: 'Disconnect' }));
+      expect(await answer(user, 'Disconnect')).toContain('forget the address');
+      expect(api.clearZWaveJsServer).toHaveBeenCalled();
+      expect(await screen.findByText('Disconnected from Z-Wave JS UI. Devices you’ve imported stay.')).toBeTruthy();
+      expect(screen.getByLabelText('WS Server address')).toBeTruthy();
+    });
+
+    it('shows the integration as On once connected, with new entries and any problem', async () => {
+      await connected();
+      vi.mocked(api.getZWaveJsServerSummary).mockResolvedValue({
+        connected: true,
+        newEntries: 2,
+        fetchedAt: '2026-12-07T12:00:00.000Z',
+        problem: { code: 'ZWJS_UNREACHABLE', message: 'Couldn’t reach a Z-Wave JS server.' },
+      });
+      const { user } = renderSettings();
+      await user.click(nav().getByRole('button', { name: /Integrations/ }));
+      const row = await screen.findByRole('button', { name: /Z-Wave JS UI/ });
+      await waitFor(() => expect(within(row).getByText('On')).toBeTruthy());
+      expect(await within(row).findByText('2 new SmartStart entries')).toBeTruthy();
+      expect(within(row).getByText('Can’t reach the WS Server')).toBeTruthy();
+    });
+
+    it('pre-fills the saved address when clicking Change', async () => {
+      await connected();
+      const { user } = renderSettings();
+      await openZWaveJsUi(user);
+      expect(await screen.findByText(ZWJS)).toBeTruthy();
+      await user.click(screen.getByRole('button', { name: 'Change' }));
+      expect((screen.getByLabelText('WS Server address') as HTMLInputElement).value).toBe(ZWJS);
+    });
+  });
+
+  it('points Home Assistant users from the standalone Z-Wave JS UI page to Home Assistant', async () => {
+    const { user } = renderSettings();
+    await openZWaveJsUi(user);
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Z-Wave JS UI (standalone)');
+    await user.click(screen.getByRole('button', { name: 'Home Assistant integration' }));
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Home Assistant');
+  });
+
   it('HomeAssistantConnectionGroup reports Saved, but couldn’t connect if the post-save test fails', async () => {
     const HA = 'http://ha.local:8123';
     vi.mocked(api.saveHomeAssistant).mockResolvedValue({ url: HA, hasToken: true, ignored: [] });
@@ -1832,6 +1996,7 @@ describe('Settings · Mobile app', () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       homeAssistant: { url: HA, hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
       url: HA,

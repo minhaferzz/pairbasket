@@ -32,6 +32,8 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       listTrash: vi.fn(async () => []),
       listPhoneKeys: vi.fn(async () => []),
       listHomeAssistantDevices: vi.fn(),
+      readZWaveJsServerEntries: vi.fn(),
+      importZWaveJsUi: vi.fn(),
       unlock: vi.fn(async () => ({ ok: true })),
     },
     // Captured so a test can play the part of a 401 arriving mid-session.
@@ -671,6 +673,7 @@ describe('App · Integrations strip and Linked filter', () => {
       autoBackupRetention: 14,
       frameAncestors: [],
       homeAssistant: { url: 'http://ha.local:8123', hasToken: true, ignored: [] },
+      zwaveJsServer: { url: null },
     });
     vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
       url: 'http://ha.local:8123',
@@ -721,6 +724,154 @@ describe('App · Integrations strip and Linked filter', () => {
       })
     );
     expect(await screen.findByRole('heading', { name: 'Match & sync with Home Assistant' })).toBeTruthy();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('hides the Home Assistant row when all devices are linked and nothing needs attention', async () => {
+    const HA_ID = 'a'.repeat(32);
+    const linked = makeDevice({
+      id: 'd1',
+      name: 'Pantry Light',
+      areaId: 'area-kitchen',
+      external: [{ source: 'homeassistant', id: HA_ID }],
+    });
+    vi.mocked(api.listDevices).mockResolvedValue([linked]);
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...(await (await import('./apiMock.js')).reads().getSettings()),
+      homeAssistant: { url: 'http://ha.local:8123', hasToken: true, ignored: [] },
+    });
+    vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
+      url: 'http://ha.local:8123',
+      version: '2026.12.1',
+      devices: [
+        {
+          id: HA_ID,
+          name: 'Pantry Light',
+          manufacturer: null,
+          model: null,
+          serialNumber: null,
+          area: 'Kitchen',
+          integration: 'matter',
+        },
+      ],
+    });
+    render(<App />);
+    await screen.findByText('Pantry Light');
+    await waitFor(() => expect(api.listHomeAssistantDevices).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole('region', { name: 'Connected integrations' })).toBeNull();
+  });
+
+  it('shows new Z-Wave JS UI SmartStart entries, and Import reads the list straight into the preview', async () => {
+    const ZWJS = 'ws://192.168.1.10:3000';
+    const entries = [{ dsk: '18234-50219-33781-04456-29903-61127-08845-52390', name: 'Front door lock' }];
+    vi.mocked(api.getSettings).mockResolvedValue({
+      authMode: 'none',
+      hasApiKey: false,
+      autoJsonMirror: true,
+      mirrorLastSyncedAt: null,
+      mirrorExists: false,
+      dclLookupEnabled: false,
+      autoBackupCron: '0 3 * * *',
+      autoBackupRetention: 14,
+      frameAncestors: [],
+      homeAssistant: { url: null, hasToken: false, ignored: [] },
+      zwaveJsServer: { url: ZWJS },
+    });
+    vi.mocked(api.getZWaveJsServerSummary).mockResolvedValue({
+      connected: true,
+      newEntries: 2,
+      fetchedAt: '2026-12-07T12:00:00.000Z',
+      problem: null,
+    });
+    vi.mocked(api.readZWaveJsServerEntries).mockResolvedValue({
+      url: ZWJS,
+      serverVersion: '3.13.0',
+      driverVersion: '15.34.0',
+      entries,
+    });
+    vi.mocked(api.importZWaveJsUi).mockResolvedValue({
+      dryRun: true,
+      totalInFile: 1,
+      added: 1,
+      skipped: 0,
+      restored: 0,
+      invalid: 0,
+      areasCreated: 0,
+      entries: [
+        {
+          index: 0,
+          name: 'Front door lock',
+          location: null,
+          manufacturer: null,
+          model: null,
+          pin: '18234',
+          outcome: 'new',
+        },
+      ],
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+    const strip = await screen.findByRole('region', { name: 'Connected integrations' });
+    expect(await within(strip).findByText('2 new SmartStart entries')).toBeTruthy();
+    expect(within(strip).getByText('Z-Wave JS UI')).toBeTruthy();
+
+    const historyBefore = window.history.length;
+    await user.click(within(strip).getByRole('button', { name: 'Import' }));
+    expect(await screen.findByText('Front door lock')).toBeTruthy();
+    expect(api.readZWaveJsServerEntries).toHaveBeenCalledTimes(1);
+    expect(api.readZWaveJsServerEntries).toHaveBeenCalledWith({});
+    // The address stops asking for a read via replaceState, so Back returns straight to the dashboard.
+    expect(window.location.hash).toBe('#settings/integrations/zwave-js-ui');
+    expect(window.history.length).toBe(historyBefore + 1);
+    window.history.replaceState(null, '', '/');
+  });
+
+  it.each([
+    ['nothing new', 0],
+    ['no count, and nothing wrong', null],
+  ])('shows no Z-Wave JS UI row when there’s %s', async (_case, newEntries) => {
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...(await (await import('./apiMock.js')).reads().getSettings()),
+      zwaveJsServer: { url: 'ws://192.168.1.10:3000' },
+    });
+    vi.mocked(api.getZWaveJsServerSummary).mockResolvedValue({
+      connected: true,
+      newEntries,
+      fetchedAt: null,
+      problem: null,
+    });
+    render(<App />);
+    await waitFor(() => expect(api.getZWaveJsServerSummary).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole('region', { name: 'Connected integrations' })).toBeNull();
+  });
+
+  it('shows the Z-Wave JS UI row when the WS Server can’t be reached, and Check reads the list again', async () => {
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...(await (await import('./apiMock.js')).reads().getSettings()),
+      zwaveJsServer: { url: 'ws://192.168.1.10:3000' },
+    });
+    vi.mocked(api.getZWaveJsServerSummary).mockResolvedValue({
+      connected: true,
+      newEntries: 1,
+      fetchedAt: '2026-12-07T12:00:00.000Z',
+      problem: { code: 'ZWJS_UNREACHABLE', message: 'Couldn’t reach a Z-Wave JS server at ws://192.168.1.10:3000.' },
+    });
+    vi.mocked(api.readZWaveJsServerEntries).mockRejectedValue(
+      new ApiClientError(502, 'ZWJS_UNREACHABLE', 'Couldn’t reach a Z-Wave JS server at ws://192.168.1.10:3000.')
+    );
+
+    const user = userEvent.setup();
+    render(<App />);
+    const strip = await screen.findByRole('region', { name: 'Connected integrations' });
+    expect(await within(strip).findByText('Can’t reach the WS Server')).toBeTruthy();
+    expect(within(strip).getByText('1 new SmartStart entry')).toBeTruthy();
+
+    await user.click(within(strip).getByRole('button', { name: 'Check' }));
+    expect(await screen.findByText(/Turn on the WS Server in Z-Wave JS UI/)).toBeTruthy();
+    expect(api.readZWaveJsServerEntries).toHaveBeenCalledWith({});
     window.history.replaceState(null, '', '/');
   });
 });

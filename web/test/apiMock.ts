@@ -13,6 +13,7 @@ const SETTINGS: SettingsResponse = {
   frameAncestors: [],
   hasApiKey: false,
   homeAssistant: { url: null, hasToken: false, ignored: [] },
+  zwaveJsServer: { url: null },
 };
 
 /**
@@ -32,4 +33,5 @@ export const reads = () => ({
   listBackups: vi.fn(async () => []),
   listPhoneKeys: vi.fn(async () => []),
   getSettings: vi.fn(async () => SETTINGS),
+  getZWaveJsServerSummary: vi.fn(async () => ({ connected: false, newEntries: null, fetchedAt: null, problem: null })),
 });

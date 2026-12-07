@@ -280,7 +280,8 @@ export class VaultStore extends ScriptImportStore {
   /**
    * Imports Z-Wave JS UI's SmartStart list (its `provisioningEntries.json`): one device per
    * DSK, named and placed from the entry. A DSK already in the vault, scanned or typed, is left
-   * as it is; one in Trash comes back, keeping its existing codes, notes, tags and category.
+   * as it is; one in Trash comes back, keeping its existing codes, notes, tags and category,
+   * unless another of its codes is on a live device now (`trashBlocked`).
    */
   importZWaveJsUi(rawEntries: unknown, options: { dryRun: boolean; appVersion: string }): ZWaveJsUiImportResult {
     const read = readZWaveJsUiEntries(ZWaveJsUiImportRequestSchema.parse(rawEntries));
@@ -332,7 +333,8 @@ export class VaultStore extends ScriptImportStore {
         if (match && match.deletedAt !== null) {
           const restored = this.restore(match.id);
           if (!restored.ok) {
-            outcomes.set(d.index, 'saved');
+            // Still in Trash, not saved: another of its codes is on a live device now.
+            outcomes.set(d.index, 'trashBlocked');
             continue;
           }
           outcomes.set(d.index, 'inTrash');
@@ -388,7 +390,7 @@ export class VaultStore extends ScriptImportStore {
       dryRun: options.dryRun,
       totalInFile: read.length,
       added: count('new'),
-      skipped: count('saved') + count('repeat'),
+      skipped: count('saved') + count('repeat') + count('trashBlocked'),
       restored: count('inTrash'),
       invalid: count('invalid'),
       areasCreated,
@@ -421,7 +423,10 @@ export class VaultStore extends ScriptImportStore {
     return ids;
   }
 
-  /** The device a file entry refers to: the same id, else a device holding one of its codes. Live wins over Trash. */
+  /**
+   * The device a file entry refers to: the same id, else a device holding one of its codes. Live
+   * wins over Trash, and of several in Trash, the one deleted last.
+   */
   protected findImportMatch(
     id: string,
     codes: ParsedPairingCode[]
@@ -437,7 +442,7 @@ export class VaultStore extends ScriptImportStore {
          FROM pairing_codes c JOIN devices d ON d.id = c.device_id
          WHERE c.protocol = ?
            AND ((c.qr_payload IS NOT NULL AND c.qr_payload = ?) OR (c.protocol <> 'homekit' AND c.manual_code = ?))
-         ORDER BY d.deleted_at IS NOT NULL
+         ORDER BY d.deleted_at IS NOT NULL, d.deleted_at DESC, d.id DESC
          LIMIT 1`,
         code.protocol,
         code.qrPayload,

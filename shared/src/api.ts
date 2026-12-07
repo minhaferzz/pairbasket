@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { HomeAssistantStatusSchema } from './homeAssistantApi.js';
+import { ZWaveJsServerStatusSchema } from './zwaveJsServer.js';
 import { ApiErrorSchema, DeviceSchema } from './schemas.js';
 
 /**
@@ -37,6 +38,8 @@ export const SettingsResponseSchema = z.object({
   apiKey: z.string().nullable().optional(),
   /** The connection to Home Assistant, if one is set up. */
   homeAssistant: HomeAssistantStatusSchema.default({ url: null, hasToken: false, ignored: [] }),
+  /** The saved address of a Z-Wave JS server, if there is one. */
+  zwaveJsServer: ZWaveJsServerStatusSchema.default({ url: null }),
 });
 export type SettingsResponse = z.infer<typeof SettingsResponseSchema>;
 

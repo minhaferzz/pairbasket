@@ -7,11 +7,13 @@ import { jsonError } from '../http/openapi.js';
 import type { BackupService } from '../services/backup.js';
 import type { DclService } from '../services/dcl.js';
 import type { DeviceTokenService } from '../services/deviceTokens.js';
-import type { ConnectionLimiter, HomeAssistantSettings, WebSocketFactory } from '../services/homeAssistant.js';
+import type { HomeAssistantSettings } from '../services/homeAssistant.js';
 import type { IntegrationCache } from '../services/integrationCache.js';
 import type { VaultMirrorService } from '../services/mirror.js';
 import type { TrashService } from '../services/trash.js';
 import type { UploadsFolder } from '../services/uploads.js';
+import type { ConnectionLimiter, WebSocketFactory } from '../services/webSocketClient.js';
+import type { ZWaveJsServerSettings } from '../services/zwaveJsServer.js';
 
 /** What every group of routes works with: the config, the store and the services around it. */
 export interface RouteContext {
@@ -27,6 +29,8 @@ export interface RouteContext {
   deviceTokens: DeviceTokenService;
   /** The saved connection to Home Assistant, and (in tests) a stand-in for its WebSocket. */
   homeAssistant: { settings: HomeAssistantSettings; webSocket?: WebSocketFactory; limiter?: ConnectionLimiter };
+  /** The saved address of a Z-Wave JS server, and (in tests) a stand-in for its WebSocket. */
+  zwaveJsServer: { settings: ZWaveJsServerSettings; webSocket?: WebSocketFactory; limiter?: ConnectionLimiter };
   integrationCache: IntegrationCache;
   /** This vault's id, made once (settings `vault_id`). */
   vaultId: string;

@@ -20,7 +20,7 @@ export function registerIntegrationRoutes(app: App, ctx: RouteContext): void {
       tags: ['Integrations'],
       summary: 'Import Z-Wave SmartStart entries exported from Z-Wave JS UI',
       description:
-        'Takes the `provisioningEntries.json` that Z-Wave JS UI’s SmartStart page exports: an array of entries, each with a `dsk` and optionally `name`, `location`, `manufacturer` and `label`. Each entry becomes a device with one Z-Wave code (the DSK), named from `name` (else `label`), in the area named by `location` (matched by name, else created). An entry whose DSK is already saved, scanned or typed, is left as it is; one in Trash comes back. `dryRun=true` reports what would happen to each entry without saving. To import some entries only, send just those.',
+        'Takes the `provisioningEntries.json` that Z-Wave JS UI’s SmartStart page exports: an array of entries, each with a `dsk` and optionally `name`, `location`, `manufacturer` and `label`. Each entry becomes a device with one Z-Wave code (the DSK), named from `name` (else `label`), in the area named by `location` (matched by name, else created). An entry whose DSK is already saved, scanned or typed, is left as it is; one in Trash comes back, unless another of that device’s codes is on a live device now (`trashBlocked`, left in Trash). Of several devices in Trash with the DSK, the one deleted last comes back. `dryRun=true` reports what would happen to each entry without saving. To import some entries only, send just those.',
       request: {
         query: z.object({
           dryRun: z.enum(['true', 'false']).optional().default('false'),

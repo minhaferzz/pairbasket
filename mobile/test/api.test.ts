@@ -137,6 +137,14 @@ describe('requests the app sends', () => {
       await call((api) => api.importBundle({ devices: [] }, { dryRun: false, strategy: 'overwrite' }), {})
     ).toMatchObject({ path: '/api/v1/import?dryRun=false&strategy=overwrite', body: { devices: [] } });
   });
+
+  it('reads the Z-Wave JS server summary for the dashboard strip', async () => {
+    const summary = { connected: true, newEntries: 2, fetchedAt: '2026-12-07T12:00:00.000Z', problem: null };
+    expect(await call((api) => api.getZWaveJsServerSummary(), summary)).toMatchObject({
+      path: '/api/v1/integrations/zwave-js-server/summary',
+      result: summary,
+    });
+  });
 });
 
 describe('parseConnectionLink', () => {

@@ -4,6 +4,7 @@ import type {
   HomeAssistantConnection,
   HomeAssistantStatus,
   ScriptDevice,
+  ZWaveJsServerStatus,
 } from '@pairbasket/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.js';
@@ -164,6 +165,18 @@ export function useHomeAssistantConnection() {
   return {
     save: useMutation({ mutationFn: (c: HomeAssistantConnection) => api.saveHomeAssistant(c), onSuccess }),
     remove: useMutation({ mutationFn: () => api.removeHomeAssistant(), onSuccess }),
+  };
+}
+/** Saving or forgetting the Z-Wave JS server's address: the settings show it. */
+export function useZWaveJsServerConnection() {
+  const client = useQueryClient();
+  const onSuccess = (zwaveJsServer: ZWaveJsServerStatus) => {
+    client.setQueryData(lists.settings.queryKey, (settings) => settings && { ...settings, zwaveJsServer });
+    client.removeQueries({ queryKey: keys.zwaveJsServerSummary });
+  };
+  return {
+    save: useMutation({ mutationFn: (url: string) => api.saveZWaveJsServer(url), onSuccess }),
+    remove: useMutation({ mutationFn: () => api.clearZWaveJsServer(), onSuccess }),
   };
 }
 /** Ignore, Stop ignoring: the list comes back with the connection, and goes into the settings. */
