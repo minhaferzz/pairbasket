@@ -38,7 +38,7 @@
     <main id="main" class="wrap">
       <article class="doc">
         <h1>Privacy policy</h1>
-        <p class="updated">Last updated December 3, 2026</p>
+        <p class="updated">Last updated December 6, 2026</p>
 
         <div class="summary">
           <p><strong>The short version:</strong> we don't collect anything.</p>
@@ -123,6 +123,12 @@
           network or Tailscale.
         </p>
 
+        <h3>Home Assistant</h3>
+        <p>
+          If you connect your PairBasket server to Home Assistant, the server talks directly to your Home Assistant
+          address using the access token you provide. The token stays on your server and is left out of backups.
+        </p>
+
         <h2>Permissions the app asks for</h2>
         <div class="table-scroll">
           <table>
@@ -152,6 +158,13 @@
               <tr>
                 <td>Local network (iPhone)</td>
                 <td>Connects to your PairBasket server at home, only if you add one</td>
+              </tr>
+              <tr>
+                <td>Bluetooth</td>
+                <td>
+                  Listens for nearby Matter devices in pairing mode to show their saved code (only while the screen is
+                  open; never used for location)
+                </td>
               </tr>
             </tbody>
           </table>
