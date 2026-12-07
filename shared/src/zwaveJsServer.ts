@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { plural } from './format.js';
 import { ZWaveJsUiEntrySchema } from './zwaveJsUi.js';
 
 /**
@@ -94,3 +95,42 @@ export const ZWaveJsServerSummaryResponseSchema = z.object({
     .describe('Why the last read of the saved address failed, until a read works; null when it worked'),
 });
 export type ZWaveJsServerSummaryResponse = z.infer<typeof ZWaveJsServerSummaryResponseSchema>;
+
+/** A failed read of the Z-Wave JS server, in a few words for the dashboard strip and Integrations list. */
+export function zwaveJsServerProblem(code: string): string {
+  switch (code) {
+    case 'ZWJS_UNREACHABLE':
+    case 'ZWJS_TIMEOUT':
+      return 'Can’t reach the WS Server';
+    case 'ZWJS_NOT_READY':
+      return 'Z-Wave JS isn’t ready';
+    case 'ZWJS_TOO_OLD':
+      return 'Needs a newer Z-Wave JS UI';
+    default:
+      return 'Couldn’t read the SmartStart list';
+  }
+}
+
+/**
+ * The Z-Wave JS server summary in words, as the dashboard strip shows it on the web and on a
+ * phone: "2 new SmartStart entries" (or "2 new SmartStart" with `compact` for a phone's one line),
+ * what needs attention when the last read failed, and whether there's anything to show.
+ */
+export function zwaveJsServerSummaryParts(
+  s: Pick<ZWaveJsServerSummaryResponse, 'newEntries' | 'problem'>,
+  { compact = false }: { compact?: boolean } = {}
+): {
+  text: string | null;
+  attention: string | null;
+  hasRow: boolean;
+} {
+  const fresh = s.newEntries ?? 0;
+  const text =
+    fresh > 0
+      ? compact
+        ? `${fresh} new SmartStart`
+        : plural(fresh, 'new SmartStart entry', 'new SmartStart entries')
+      : null;
+  const attention = s.problem ? zwaveJsServerProblem(s.problem.code) : null;
+  return { text, attention, hasRow: Boolean(text || attention) };
+}

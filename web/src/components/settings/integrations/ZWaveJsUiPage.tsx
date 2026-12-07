@@ -35,11 +35,14 @@ const SECTIONS: { title: string; outcomes: ZWaveJsUiOutcome[] }[] = [
 ];
 
 /** An entry as the preview shows it. */
-const toRow = (entry: ZWaveJsUiImportEntry): ImportRow<ZWaveJsUiOutcome> => ({
+const toRow = (entry: ZWaveJsUiImportEntry, live: boolean): ImportRow<ZWaveJsUiOutcome> => ({
   index: entry.index,
   outcome: entry.outcome,
   name: entry.name,
-  tag: OUTCOME_LABELS[entry.outcome],
+  tag:
+    entry.outcome === 'repeat' && live
+      ? { label: 'Listed twice on the list', tone: 'outline' }
+      : OUTCOME_LABELS[entry.outcome],
   details: [
     entry.location,
     [entry.manufacturer, entry.model].filter(Boolean).join(' '),
@@ -124,10 +127,8 @@ export function ZWaveJsUiPage({
   return (
     <div className="space-y-4">
       <p className="text-muted leading-relaxed">
-        Using Home Assistant? Its SmartStart codes come through the{' '}
-        <TextButton onClick={onOpenHomeAssistant}>Home Assistant integration</TextButton>, even when Z-Wave JS UI is its
-        Z-Wave server. This page is for Z-Wave JS UI on its own, or for SmartStart entries whose devices haven’t joined
-        the network yet.
+        Using Home Assistant? Use the <TextButton onClick={onOpenHomeAssistant}>Home Assistant integration</TextButton>{' '}
+        instead, which reads Z-Wave JS SmartStart codes directly.
       </p>
       {file ? (
         <SettingsGroup title="Import your SmartStart list">
@@ -135,9 +136,10 @@ export function ZWaveJsUiPage({
             key={file.id}
             fileName={file.name}
             count={plural(file.entries.length, 'entry', 'entries')}
+            source={file.live ? 'list' : 'file'}
             pending={previewQuery.isPending}
             error={previewQuery.error}
-            rows={preview?.entries.map(toRow) ?? null}
+            rows={preview?.entries.map((entry) => toRow(entry, file.live)) ?? null}
             sections={SECTIONS}
             options={
               file.live ? (
@@ -160,23 +162,22 @@ export function ZWaveJsUiPage({
         </SettingsGroup>
       ) : (
         <>
-          <ZWaveJsServerConnectionGroup
-            banner={banner}
-            status={settings?.zwaveJsServer ?? { url: null }}
-            readNow={readNow}
-            onReadStarted={onReadStarted}
-            onRead={(read) => choose({ name: read.url, entries: read.entries, live: true })}
-          />
+          {settings && (
+            <ZWaveJsServerConnectionGroup
+              banner={banner}
+              status={settings.zwaveJsServer ?? { url: null }}
+              readNow={readNow}
+              onReadStarted={onReadStarted}
+              onRead={(read) => choose({ name: read.url, entries: read.entries, live: true })}
+            />
+          )}
           <SettingsGroup title="Or import an exported file">
             <p className="text-soft leading-relaxed">
-              In Z-Wave JS UI, open <span className="font-medium">SmartStart</span> and use{' '}
-              <span className="font-medium">Export</span> to save the list, then drop that file here. Each DSK comes in
-              with its name, maker and model, and its location becomes an area. You’ll pick which entries to import
-              first.
+              In Z-Wave JS UI, export from <span className="font-medium">SmartStart › Export</span> and drop the file
+              here. Exported files also include manufacturer and model.
             </p>
             <p className="text-muted">
-              Codes you’ve already saved, scanned or typed, are left as they are. Devices added with only an S2 PIN
-              aren’t on the SmartStart list.
+              Already-saved codes are left as they are. Devices added with only an S2 PIN aren’t on the SmartStart list.
             </p>
             <FileDropZone
               accept="application/json,.json"

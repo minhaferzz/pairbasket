@@ -737,16 +737,18 @@ describe('Settings · Mobile app', () => {
         name: /Z-Wave JS UI|Matter device lookup|Home Assistant|Your own scripts/,
       });
     expect(rows().map((r) => r.querySelector('.text-sm')!.textContent)).toEqual([
+      'Home Assistant',
       'Z-Wave JS UI (standalone)',
       'Matter device lookup',
-      'Home Assistant',
       'Your own scripts',
     ]);
+    expect(screen.getByRole('heading', { level: 4, name: 'Smart-home hubs' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 4, name: 'Tools' })).toBeTruthy();
     // What's set on the server says On or Off.
-    await waitFor(() => expect(rows()[1]!.textContent).toContain('On'));
-    expect(rows()[2]!.textContent).toContain('Off');
+    await waitFor(() => expect(rows()[0]!.textContent).toContain('Off'));
+    expect(rows()[2]!.textContent).toContain('On');
 
-    await user.click(rows()[2]!);
+    await user.click(rows()[0]!);
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Home Assistant');
     // Setup guides sit in collapsible disclosures rather than always-expanded walls of text.
     const cardDetails = screen.getByText('Dashboard link card').closest('details')!;
@@ -1899,12 +1901,29 @@ describe('Settings · Mobile app', () => {
       expect(screen.getByLabelText('WS Server address')).toBeTruthy();
     });
 
-    it('shows the integration as On once connected', async () => {
+    it('shows the integration as On once connected, with new entries and any problem', async () => {
       await connected();
+      vi.mocked(api.getZWaveJsServerSummary).mockResolvedValue({
+        connected: true,
+        newEntries: 2,
+        fetchedAt: '2026-12-07T12:00:00.000Z',
+        problem: { code: 'ZWJS_UNREACHABLE', message: 'Couldn’t reach a Z-Wave JS server.' },
+      });
       const { user } = renderSettings();
       await user.click(nav().getByRole('button', { name: /Integrations/ }));
       const row = await screen.findByRole('button', { name: /Z-Wave JS UI/ });
       await waitFor(() => expect(within(row).getByText('On')).toBeTruthy());
+      expect(await within(row).findByText('2 new SmartStart entries')).toBeTruthy();
+      expect(within(row).getByText('Can’t reach the WS Server')).toBeTruthy();
+    });
+
+    it('pre-fills the saved address when clicking Change', async () => {
+      await connected();
+      const { user } = renderSettings();
+      await openZWaveJsUi(user);
+      expect(await screen.findByText(ZWJS)).toBeTruthy();
+      await user.click(screen.getByRole('button', { name: 'Change' }));
+      expect((screen.getByLabelText('WS Server address') as HTMLInputElement).value).toBe(ZWJS);
     });
   });
 

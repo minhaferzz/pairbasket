@@ -99,7 +99,9 @@ export function HomeAssistantConnectionGroup({ banner, status }: { banner: Banne
             Disconnect
           </TextButton>
         </ConnectedRow>
-        <p className="text-muted">PairBasket reads Home Assistant’s devices only when you match or link them.</p>
+        <p className="text-muted">
+          PairBasket checks Home Assistant’s devices when you open the app, and never changes anything there.
+        </p>
       </SettingsGroup>
     );
   }

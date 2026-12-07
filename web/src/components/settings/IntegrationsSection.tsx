@@ -4,7 +4,8 @@ import { NavRow } from '../NavRow.js';
 import { cx } from '../../lib/cx.js';
 import { useHomeAssistantStats } from '../../lib/homeAssistantStats.js';
 import { useServerSettings } from '../../lib/queries.js';
-import { INTEGRATIONS, type IntegrationKey } from './integrations/catalog.js';
+import { useZWaveJsServerStats } from '../../lib/zwaveJsServerStats.js';
+import { INTEGRATION_GROUPS, INTEGRATIONS, type IntegrationKey } from './integrations/catalog.js';
 import { HomeAssistantPage } from './integrations/HomeAssistantPage.js';
 import { MatterLookupPage } from './integrations/MatterLookupPage.js';
 import { ScriptsPage } from './integrations/ScriptsPage.js';
@@ -18,7 +19,7 @@ interface IntegrationsSectionProps {
   /** A subpage within an integration (such as Home Assistant's sync screen). */
   subpage?: string | null;
   /** Opens an integration's page or subpage. */
-  onOpen: (page: IntegrationKey, subpage?: string) => void;
+  onOpen: (page: IntegrationKey, subpage?: string, options?: { replace?: boolean }) => void;
 }
 
 /**
@@ -28,6 +29,7 @@ interface IntegrationsSectionProps {
 export function IntegrationsSection({ banner, page, subpage = null, onOpen }: IntegrationsSectionProps) {
   const { data: settings = null } = useServerSettings();
   const { haLoaded, summary: haSummary, parts: haParts } = useHomeAssistantStats();
+  const zwaveStats = useZWaveJsServerStats();
 
   if (page === 'zwave-js-ui')
     return (
@@ -35,7 +37,7 @@ export function IntegrationsSection({ banner, page, subpage = null, onOpen }: In
         banner={banner}
         onOpenHomeAssistant={() => onOpen('home-assistant')}
         readNow={subpage === 'read'}
-        onReadStarted={() => onOpen('zwave-js-ui')}
+        onReadStarted={() => onOpen('zwave-js-ui', undefined, { replace: true })}
       />
     );
   if (page === 'matter-lookup') return <MatterLookupPage banner={banner} />;
@@ -65,33 +67,50 @@ export function IntegrationsSection({ banner, page, subpage = null, onOpen }: In
   };
 
   return (
-    <ul className={cx(cardClass, 'divide-y divide-line overflow-hidden')}>
-      {INTEGRATIONS.map((i) => {
-        const on = status(i.key);
-        const haWork = Boolean(haSummary.suggested || haSummary.zwaveCodes || haSummary.needsRepair);
-        const description = i.key === 'home-assistant' && haLoaded && haWork ? haParts.text : i.summary;
-        const repairChip =
-          i.key === 'home-assistant' && haLoaded && haParts.attention ? (
-            <Chip tone="amber">{haParts.attention}</Chip>
-          ) : null;
-        return (
-          <NavRow
-            key={i.key}
-            icon={i.icon}
-            title={i.label}
-            description={description}
-            trailing={
-              on === null ? null : (
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {repairChip}
-                  <Chip tone={on ? 'brand' : 'neutral'}>{on ? 'On' : 'Off'}</Chip>
-                </div>
-              )
-            }
-            onClick={() => onOpen(i.key)}
-          />
-        );
-      })}
-    </ul>
+    <div className="space-y-4">
+      {INTEGRATION_GROUPS.map((group) => (
+        <section key={group.key} className={cx(cardClass, 'overflow-hidden divide-y divide-line')}>
+          <div className="px-4 py-3">
+            <h4 className="text-sm font-semibold">{group.title}</h4>
+          </div>
+          <ul className="divide-y divide-line">
+            {INTEGRATIONS.filter((i) => i.group === group.key).map((i) => {
+              const on = status(i.key);
+              const haWork = Boolean(haSummary.suggested || haSummary.zwaveCodes || haSummary.needsRepair);
+              const description =
+                i.key === 'home-assistant' && haLoaded && haWork
+                  ? haParts.text
+                  : i.key === 'zwave-js-ui' && zwaveStats.connected && zwaveStats.summaryText
+                    ? zwaveStats.summaryText
+                    : i.summary;
+              const attentionText =
+                i.key === 'home-assistant' && haLoaded
+                  ? haParts.attention
+                  : i.key === 'zwave-js-ui' && zwaveStats.connected
+                    ? zwaveStats.attention
+                    : null;
+              const attentionChip = attentionText ? <Chip tone="amber">{attentionText}</Chip> : null;
+              return (
+                <NavRow
+                  key={i.key}
+                  icon={i.icon}
+                  title={i.label}
+                  description={description}
+                  trailing={
+                    on === null ? null : (
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {attentionChip}
+                        <Chip tone={on ? 'brand' : 'neutral'}>{on ? 'On' : 'Off'}</Chip>
+                      </div>
+                    )
+                  }
+                  onClick={() => onOpen(i.key)}
+                />
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }

@@ -8,6 +8,7 @@ import {
   type Protocol,
   type RestoreResponse,
   type TrashedDevice,
+  type ZWaveJsServerSummaryResponse,
 } from '@pairbasket/shared';
 
 import type { BulkUpdateInput, Connection, CreateDeviceInput, ServerSettings, UpdateDeviceInput } from './api';
@@ -179,6 +180,9 @@ export function createVaultActions(deps: ActionDeps) {
     /** Linking to Home Assistant in numbers, for the Devices strip. Needs the server. */
     getHomeAssistantSummary: async (): Promise<HomeAssistantSummaryResponse> =>
       (await session.api()).getHomeAssistantSummary(),
+    /** New Z-Wave JS UI SmartStart entries in numbers, for the Devices strip. Needs the server. */
+    getZWaveJsServerSummary: async (): Promise<ZWaveJsServerSummaryResponse> =>
+      (await session.api()).getZWaveJsServerSummary(),
     /** Settings › Backups: the server's backup log, and a backup made now. Need the server. */
     listBackups: async (): Promise<BackupLogItem[]> => (await session.api()).listBackups(),
     backUpNow: async (): Promise<BackupLogItem> => (await session.api()).runBackupNow(),

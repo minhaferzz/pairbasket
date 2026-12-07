@@ -1,4 +1,4 @@
-import type { ZWaveJsUiEntry } from '@pairbasket/shared';
+import { MAX_ZWAVE_JS_UI_ENTRIES, type ZWaveJsUiEntry } from '@pairbasket/shared';
 import type Database from 'better-sqlite3';
 import { nodeWebSocket, type WebSocketFactory, type WebSocketLike } from './webSocketClient.js';
 
@@ -163,10 +163,16 @@ export function withZWaveJsServer<T>(
         driverVersion: String(message.driverVersion ?? ''),
       };
       const schemaVersion = Math.min(max, ZWAVE_JS_SERVER_MAX_SCHEMA);
-      if (schemaVersion < ZWAVE_JS_SERVER_MIN_SCHEMA || schemaVersion < min) {
+      if (schemaVersion < ZWAVE_JS_SERVER_MIN_SCHEMA) {
         return fail(
           'ZWJS_TOO_OLD',
           `This Z-Wave JS server (${versions.serverVersion || 'unknown version'}) is too old to share its SmartStart list. Update Z-Wave JS UI, then try again.`
+        );
+      }
+      if (schemaVersion < min) {
+        return fail(
+          'ZWJS_ERROR',
+          `This Z-Wave JS server (${versions.serverVersion || 'unknown version'}) needs a newer PairBasket to read its SmartStart list. Update PairBasket, then try again.`
         );
       }
       handshake(schemaVersion)
@@ -273,6 +279,12 @@ export async function readZWaveJsServerEntries(
         );
       }
       const entries = result.entries.map(toZWaveJsUiEntry).filter((e): e is ZWaveJsUiEntry => e !== null);
+      if (entries.length > MAX_ZWAVE_JS_UI_ENTRIES) {
+        throw new ZWaveJsServerError(
+          'ZWJS_ERROR',
+          'The Z-Wave JS server’s SmartStart list has more entries than PairBasket reads at once.'
+        );
+      }
       return { serverVersion, driverVersion, entries };
     },
     options

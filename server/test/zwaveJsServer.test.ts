@@ -197,8 +197,19 @@ describe('Reading the SmartStart list from a Z-Wave JS server', () => {
     expect(tooOld.sent).toEqual([]);
 
     // A server that no longer speaks schemas as old as PairBasket's newest.
-    const moved = fakeServer('ok', { version: { minSchemaVersion: 60, maxSchemaVersion: 70 } });
-    expect((await failure(readZWaveJsServerEntries(URL, { webSocket: moved.factory }))).code).toBe('ZWJS_TOO_OLD');
+    const moved = fakeServer('ok', { version: { minSchemaVersion: 60, maxSchemaVersion: 70, serverVersion: '9.0.0' } });
+    expect(await failure(readZWaveJsServerEntries(URL, { webSocket: moved.factory }))).toMatchObject({
+      code: 'ZWJS_ERROR',
+      message: expect.stringContaining('Update PairBasket'),
+    });
+  });
+
+  it('refuses a SmartStart list larger than the import limit', async () => {
+    const entries = Array.from({ length: 5001 }, () => ({
+      dsk: '18234-50219-33781-04456-29903-61127-08845-52390',
+    }));
+    const server = fakeServer('ok', { answers: { 'controller.get_provisioning_entries': { entries } } });
+    expect((await failure(readZWaveJsServerEntries(URL, { webSocket: server.factory }))).code).toBe('ZWJS_ERROR');
   });
 
   it('falls back to set_api_schema on a server without initialize', async () => {

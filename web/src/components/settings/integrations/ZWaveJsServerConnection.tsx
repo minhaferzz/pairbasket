@@ -10,6 +10,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { api } from '../../../lib/api.js';
 import { useZWaveJsServerConnection } from '../../../lib/mutations.js';
 import { keys } from '../../../lib/queries.js';
+import { useZWaveJsServerStats } from '../../../lib/zwaveJsServerStats.js';
 import { Button, TextButton, linkClass } from '../../Button.js';
 import { useConfirm } from '../../Confirm.js';
 import { Field, TextInput } from '../../Field.js';
@@ -27,12 +28,12 @@ const NEEDS_SERVER_HELP = new Set(['ZWJS_UNREACHABLE', 'ZWJS_TIMEOUT', 'ZWJS_NOT
 function WsServerHelp({ id }: { id?: string }) {
   return (
     <p id={id} className="text-muted leading-relaxed">
-      Turn on the WS Server in Z-Wave JS UI: <span className="font-medium">Settings › Home Assistant › WS Server</span>.
-      It listens on port 3000, and answers once Z-Wave JS UI shows the controller as ready.{' '}
+      Turn on the WS Server in Z-Wave JS UI (<span className="font-medium">Settings › Home Assistant › WS Server</span>,
+      port 3000) once the controller is ready.{' '}
       <a href={ZWAVE_JS_UI_SETUP_DOCS} target="_blank" rel="noreferrer" className={linkClass}>
         How to turn it on
       </a>
-      . It has no password, so keep it on your home network and never open it to the internet.
+      . Keep it on your home network, as it has no password.
     </p>
   );
 }
@@ -61,6 +62,7 @@ export function ZWaveJsServerConnectionGroup({
   const id = useId();
   const confirm = useConfirm();
   const { save, remove } = useZWaveJsServerConnection();
+  const stats = useZWaveJsServerStats();
   const [editing, setEditing] = useState(false);
   const [url, setUrl] = useState(status.url ?? '');
   const [reading, setReading] = useState(false);
@@ -83,7 +85,8 @@ export function ZWaveJsServerConnectionGroup({
           setUrl(result.url);
           setEditing(false);
         }
-        // The server kept this read: the dashboard's count can catch up.
+        // Refresh the dashboard count: the server kept a re-read of the saved address, and a new
+        // address will be read fresh once saved.
         void client.invalidateQueries({ queryKey: keys.zwaveJsServerSummary });
         banner.setMessage(
           `Read ${plural(result.entries.length, 'SmartStart entry', 'SmartStart entries')} from Z-Wave JS${result.serverVersion ? ` server ${result.serverVersion}` : ''}.`
@@ -131,13 +134,30 @@ export function ZWaveJsServerConnectionGroup({
 
   if (status.url && !editing) {
     return (
-      <SettingsGroup title="Connect to Z-Wave JS UI (recommended)">
+      <SettingsGroup title="Connection">
         <ConnectedRow url={status.url}>
-          <TextButton onClick={() => setEditing(true)}>Change</TextButton>
+          <TextButton
+            onClick={() => {
+              setUrl(status.url ?? '');
+              setEditing(true);
+            }}>
+            Change
+          </TextButton>
           <TextButton tone="muted" disabled={remove.isPending} onClick={() => void disconnect()}>
             Disconnect
           </TextButton>
         </ConnectedRow>
+        {stats.summaryText || stats.attention ? (
+          <p className="text-muted tabular-nums">
+            {stats.summaryText}
+            {stats.summaryText && stats.attention ? ' · ' : null}
+            {stats.attention && (
+              <span className="font-medium text-amber-700 dark:text-amber-400">{stats.attention}</span>
+            )}
+          </p>
+        ) : stats.loaded ? (
+          <p className="text-muted">All SmartStart entries are saved.</p>
+        ) : null}
         <div>
           <Button variant="primary" disabled={busy} onClick={() => void read({}, 'Couldn’t read the SmartStart list')}>
             {reading ? 'Reading…' : 'Read SmartStart list'}
@@ -147,7 +167,7 @@ export function ZWaveJsServerConnectionGroup({
           <WsServerHelp />
         ) : (
           <p className="text-muted">
-            PairBasket reads the list only when you ask, and never changes anything in Z-Wave JS UI.
+            PairBasket checks for new entries when you open the app, and never changes Z-Wave JS UI.
           </p>
         )}
       </SettingsGroup>
@@ -155,10 +175,10 @@ export function ZWaveJsServerConnectionGroup({
   }
 
   return (
-    <SettingsGroup title="Connect to Z-Wave JS UI (recommended)">
+    <SettingsGroup title="Connection">
       <p className="text-soft leading-relaxed">
-        Read the SmartStart list straight from Z-Wave JS UI, with each entry’s name and location. No password is needed,
-        and PairBasket never changes anything there.
+        Read your SmartStart list live, with each entry’s name and location. PairBasket only reads and never changes
+        Z-Wave JS UI.
       </p>
       <form
         className="space-y-3"

@@ -25,6 +25,8 @@ interface ImportPreviewProps<O extends string> {
   fileName: string;
   /** How much the file holds: "3 entries". */
   count: string;
+  /** Whether this preview came from an uploaded file or a live list. */
+  source?: 'file' | 'list';
   /** The answer for this file isn't in yet. */
   pending: boolean;
   /** The answer on show is for a choice just changed, still being checked: nothing can be imported. */
@@ -118,6 +120,7 @@ export function PreviewSection({
 export function ImportPreview<O extends string>({
   fileName,
   count,
+  source = 'file',
   pending,
   stale = false,
   error,
@@ -160,8 +163,12 @@ export function ImportPreview<O extends string>({
 
       {options}
 
-      {pending && <p className="text-muted">Checking the file…</p>}
-      {error && <Notice>{error.message || 'That file couldn’t be checked.'}</Notice>}
+      {pending && <p className="text-muted">{source === 'list' ? 'Checking the list…' : 'Checking the file…'}</p>}
+      {error && (
+        <Notice>
+          {error.message || (source === 'list' ? 'That list couldn’t be checked.' : 'That file couldn’t be checked.')}
+        </Notice>
+      )}
       {rows &&
         (rows.length === 0 ? (
           <p className="text-muted">{empty}</p>
@@ -196,7 +203,7 @@ export function ImportPreview<O extends string>({
         </Button>
         {/* Cancel can't stop an import under way: it waits, like Import. */}
         <Button onClick={onCancel} disabled={importing} variant="secondary">
-          Cancel
+          {rows && pickable.length === 0 ? 'Done' : 'Cancel'}
         </Button>
       </div>
     </div>

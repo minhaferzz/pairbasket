@@ -1,8 +1,8 @@
-import { plural, type Area, type Device } from '@pairbasket/shared';
+import type { Area, Device } from '@pairbasket/shared';
 import { House, Waves, X } from 'lucide-react';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { useHomeAssistantStats } from '../lib/homeAssistantStats.js';
-import { useServerSettings, useZWaveJsServerSummary } from '../lib/queries.js';
+import { useZWaveJsServerStats } from '../lib/zwaveJsServerStats.js';
 import { cx } from '../lib/cx.js';
 import { Button } from './Button.js';
 import { cardClass } from './Card.js';
@@ -41,21 +41,6 @@ function useHomeAssistantStripItem(devices: Device[], areas: Area[]): Integratio
   }, [connected, parts]);
 }
 
-/** A failed read of the Z-Wave JS server, in a few words for the strip. */
-function zwaveJsServerProblem(code: string): string {
-  switch (code) {
-    case 'ZWJS_UNREACHABLE':
-    case 'ZWJS_TIMEOUT':
-      return 'Can’t reach the WS Server';
-    case 'ZWJS_NOT_READY':
-      return 'Z-Wave JS isn’t ready';
-    case 'ZWJS_TOO_OLD':
-      return 'Needs a newer Z-Wave JS UI';
-    default:
-      return 'Couldn’t read the SmartStart list';
-  }
-}
-
 /**
  * The Z-Wave JS UI row, only when there's something to do: SmartStart entries an import would
  * add or bring back from Trash, from the server's saved copy of the list, or the last read of the
@@ -64,24 +49,20 @@ function zwaveJsServerProblem(code: string): string {
  * opens the page and reads the list at once: the page then says what's wrong, and how to fix it.
  */
 function useZWaveJsServerStripItem(): IntegrationStripItem | null {
-  const { data: settings } = useServerSettings();
-  const connected = Boolean(settings?.zwaveJsServer?.url);
-  const summary = useZWaveJsServerSummary({ enabled: connected }).data;
-  const fresh = summary?.newEntries ?? 0;
-  const problem = summary?.problem?.code ?? null;
+  const { connected, fresh, summaryText, attention } = useZWaveJsServerStats();
 
   return useMemo(() => {
-    if (!connected || (fresh <= 0 && !problem)) return null;
+    if (!connected || (fresh <= 0 && !attention)) return null;
     return {
       key: 'zwave-js-ui',
       label: 'Z-Wave JS UI',
       icon: <Waves className="size-4 text-slate-400" />,
-      summary: fresh > 0 ? plural(fresh, 'new SmartStart entry', 'new SmartStart entries') : null,
-      attention: problem && zwaveJsServerProblem(problem),
-      actionLabel: problem ? 'Check' : 'Import',
+      summary: summaryText,
+      attention,
+      actionLabel: attention ? 'Check' : 'Import',
       subpage: 'read',
     };
-  }, [connected, fresh, problem]);
+  }, [connected, fresh, summaryText, attention]);
 }
 
 /**

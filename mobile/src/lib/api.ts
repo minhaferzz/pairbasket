@@ -14,6 +14,7 @@ import {
   type SettingsResponse,
   type SyncOp,
   type SyncOpResult,
+  type ZWaveJsServerSummaryResponse,
 } from '@pairbasket/shared';
 
 /** Where PairBasket is and the key that opens it, from the web app's Connect the app QR. */
@@ -203,6 +204,9 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
     getSettings: () => request<ServerSettings>('/api/v1/settings'),
     /** Linking to Home Assistant in numbers, for the Devices strip: counts only, no codes. */
     getHomeAssistantSummary: () => request<HomeAssistantSummaryResponse>('/api/v1/integrations/home-assistant/summary'),
+    /** New Z-Wave JS UI SmartStart entries in numbers, for the Devices strip: counts only, no codes. */
+    getZWaveJsServerSummary: () =>
+      request<ZWaveJsServerSummaryResponse>('/api/v1/integrations/zwave-js-server/summary'),
     listBackups: () => request<BackupLogItem[]>('/api/v1/backups'),
     runBackupNow: () => request<BackupLogItem>('/api/v1/backups/now', { method: 'POST' }),
     importBundle: (bundle: unknown, opts: { dryRun: boolean; strategy: 'skip' | 'overwrite' }) =>

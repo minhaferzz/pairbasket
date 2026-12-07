@@ -52,7 +52,12 @@ interface SettingsPageProps {
   /** A subpage within a page, such as Home Assistant's sync screen; null for the page itself. */
   subpage?: string | null;
   /** Moves to a section, or back to the list (null). */
-  onNavigate: (section: SettingsSection | null, page?: string, subpage?: string) => void;
+  onNavigate: (
+    section: SettingsSection | null,
+    page?: string,
+    subpage?: string,
+    options?: { replace?: boolean }
+  ) => void;
   /** Back to the devices. */
   onClose: () => void;
 }
@@ -146,9 +151,14 @@ export function SettingsPage({
   }
 
   /** A banner belongs to the section it came from. */
-  const go = (next: SettingsSection | null, nextPage?: string, nextSubpage?: string) => {
+  const go = (
+    next: SettingsSection | null,
+    nextPage?: string,
+    nextSubpage?: string,
+    options?: { replace?: boolean }
+  ) => {
     clear();
-    onNavigate(next, nextPage, nextSubpage);
+    onNavigate(next, nextPage, nextSubpage, options);
   };
 
   const counts: Partial<Record<SettingsSection, number>> = {
@@ -335,7 +345,7 @@ export function SettingsPage({
               banner={banner}
               page={integration?.key ?? null}
               subpage={subpage ?? null}
-              onOpen={(key, nextSubpage) => go('integrations', key, nextSubpage)}
+              onOpen={(key, nextSubpage, options) => go('integrations', key, nextSubpage, options)}
             />
           )}
           {shown === 'trash' && <TrashSection retentionDays={trashRetentionDays} banner={banner} />}

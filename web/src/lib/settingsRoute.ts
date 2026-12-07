@@ -53,7 +53,7 @@ export function settingsHash(view: SettingsView): string {
  * Settings is a page with its own address, so the browser's Back button leaves it, and a
  * link such as `#settings/trash` opens Trash directly. Each move is a history entry.
  */
-export function useSettingsRoute(): [SettingsView, (view: SettingsView) => void] {
+export function useSettingsRoute(): [SettingsView, (view: SettingsView, options?: { replace?: boolean }) => void] {
   const [view, setView] = useState<SettingsView>(() => parseSettingsHash(window.location.hash));
 
   useEffect(() => {
@@ -66,10 +66,12 @@ export function useSettingsRoute(): [SettingsView, (view: SettingsView) => void]
     };
   }, []);
 
-  const navigate = useCallback((next: SettingsView) => {
+  const navigate = useCallback((next: SettingsView, options?: { replace?: boolean }) => {
     const hash = settingsHash(next);
     if (hash !== window.location.hash) {
-      window.history.pushState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
+      const url = `${window.location.pathname}${window.location.search}${hash}`;
+      if (options?.replace) window.history.replaceState(null, '', url);
+      else window.history.pushState(null, '', url);
     }
     setView(next);
   }, []);

@@ -4,6 +4,7 @@ import {
   ZWaveJsServerConnectionSchema,
   ZWaveJsServerEntriesRequestSchema,
   normalizeZWaveJsServerUrl,
+  zwaveJsServerSummaryParts,
 } from '../src/index.js';
 
 describe('normalizeZWaveJsServerUrl', () => {
@@ -62,5 +63,32 @@ describe('Z-Wave JS server schemas', () => {
       hasApiKey: false,
     });
     expect(settings.zwaveJsServer).toEqual({ url: null });
+  });
+});
+
+describe('zwaveJsServerSummaryParts', () => {
+  it('formats new entries and problems for both web and compact phone strips', () => {
+    expect(zwaveJsServerSummaryParts({ newEntries: 0, problem: null })).toEqual({
+      text: null,
+      attention: null,
+      hasRow: false,
+    });
+    expect(zwaveJsServerSummaryParts({ newEntries: 2, problem: null })).toEqual({
+      text: '2 new SmartStart entries',
+      attention: null,
+      hasRow: true,
+    });
+    expect(zwaveJsServerSummaryParts({ newEntries: 2, problem: null }, { compact: true })).toEqual({
+      text: '2 new SmartStart',
+      attention: null,
+      hasRow: true,
+    });
+    expect(
+      zwaveJsServerSummaryParts({ newEntries: null, problem: { code: 'ZWJS_UNREACHABLE', message: 'offline' } })
+    ).toEqual({
+      text: null,
+      attention: 'Can’t reach the WS Server',
+      hasRow: true,
+    });
   });
 });

@@ -782,12 +782,14 @@ describe('App · Integrations strip and Linked filter', () => {
     expect(await within(strip).findByText('2 new SmartStart entries')).toBeTruthy();
     expect(within(strip).getByText('Z-Wave JS UI')).toBeTruthy();
 
+    const historyBefore = window.history.length;
     await user.click(within(strip).getByRole('button', { name: 'Import' }));
     expect(await screen.findByText('Front door lock')).toBeTruthy();
     expect(api.readZWaveJsServerEntries).toHaveBeenCalledTimes(1);
     expect(api.readZWaveJsServerEntries).toHaveBeenCalledWith({});
-    // The address stops asking for a read, so going back doesn't read again.
+    // The address stops asking for a read via replaceState, so Back returns straight to the dashboard.
     expect(window.location.hash).toBe('#settings/integrations/zwave-js-ui');
+    expect(window.history.length).toBe(historyBefore + 1);
     window.history.replaceState(null, '', '/');
   });
 
