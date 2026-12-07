@@ -47,6 +47,8 @@ export function IntegrationsSection({ banner, page, subpage = null, onOpen }: In
   const status = (key: IntegrationKey): boolean | null => {
     if (!settings) return null;
     if (key === 'matter-lookup') return settings.dclLookupEnabled;
+    // On once connected; the file import needs nothing set, so there's no Off.
+    if (key === 'zwave-js-ui') return settings.zwaveJsServer?.url ? true : null;
     // Connected, or allowed to show PairBasket on a dashboard.
     if (key === 'home-assistant')
       return (

@@ -10,10 +10,11 @@ import { TextButton } from '../../Button.js';
 import { type ChipTone } from '../../Chip.js';
 import { FileDropZone } from '../../FileDropZone.js';
 import { useImportZWaveJsUi } from '../../../lib/mutations.js';
-import { useZWaveJsUiPreview } from '../../../lib/queries.js';
+import { useServerSettings, useZWaveJsUiPreview } from '../../../lib/queries.js';
 import { SettingsGroup } from '../SettingsGroup.js';
 import type { Banner } from '../useBanner.js';
 import { ImportPreview, type ImportRow } from './ImportPreview.js';
+import { ZWaveJsServerConnectionGroup } from './ZWaveJsServerConnection.js';
 
 /** Entries that would change something, and so can be picked. */
 const PICKABLE: ReadonlySet<ZWaveJsUiOutcome> = new Set(['new', 'inTrash']);
@@ -47,8 +48,19 @@ const toRow = (entry: ZWaveJsUiImportEntry): ImportRow<ZWaveJsUiOutcome> => ({
   pickable: PICKABLE.has(entry.outcome),
 });
 
+/** A SmartStart list to preview: a file chosen, or a read from the Z-Wave JS server (`live`). */
+interface ChosenList {
+  /** Each list has its own number, so its preview is never another's. */
+  id: number;
+  /** The file's name, or the server's address. */
+  name: string;
+  entries: ZWaveJsUiEntry[];
+  live: boolean;
+}
+
 /**
- * Settings › Integrations › Z-Wave JS UI (standalone): its SmartStart list comes in as its exported file.
+ * Settings › Integrations › Z-Wave JS UI (standalone): its SmartStart list comes in read live from
+ * its WS Server, or as its exported file. Either way it's previewed and imported the same way.
  * For Z-Wave JS UI run without Home Assistant; with Home Assistant, its SmartStart list comes
  * through the Home Assistant integration instead, whichever Z-Wave server is underneath.
  * Pick the entries, and each DSK becomes a device.
@@ -62,11 +74,16 @@ export function ZWaveJsUiPage({
   onOpenHomeAssistant: () => void;
 }) {
   const { runAction, setMessage } = banner;
+  const { data: settings = null } = useServerSettings();
   const importEntries = useImportZWaveJsUi();
-  // Each chosen file has its own number, so its preview is never another file's.
-  const filesChosen = useRef(0);
-  const [file, setFile] = useState<{ id: number; name: string; entries: ZWaveJsUiEntry[] } | null>(null);
+  const listsChosen = useRef(0);
+  const [file, setFile] = useState<ChosenList | null>(null);
   const previewQuery = useZWaveJsUiPreview(file);
+
+  const choose = (list: Omit<ChosenList, 'id'>) => {
+    listsChosen.current += 1;
+    setFile({ ...list, id: listsChosen.current });
+  };
   const preview = previewQuery.data ?? null;
 
   const chooseFile = (chosen: File) =>
@@ -79,8 +96,7 @@ export function ZWaveJsUiPage({
           `${chosen.name} isn’t a Z-Wave JS UI SmartStart export. In Z-Wave JS UI, open SmartStart and use Export to save the list.`
         );
       }
-      filesChosen.current += 1;
-      setFile({ id: filesChosen.current, name: chosen.name, entries });
+      choose({ name: chosen.name, entries, live: false });
     });
 
   const cancel = () => setFile(null);
@@ -107,13 +123,48 @@ export function ZWaveJsUiPage({
         Z-Wave server. This page is for Z-Wave JS UI on its own, or for SmartStart entries whose devices haven’t joined
         the network yet.
       </p>
-      <SettingsGroup title="Import your SmartStart list">
-        {!file ? (
-          <>
+      {file ? (
+        <SettingsGroup title="Import your SmartStart list">
+          <ImportPreview
+            key={file.id}
+            fileName={file.name}
+            count={plural(file.entries.length, 'entry', 'entries')}
+            pending={previewQuery.isPending}
+            error={previewQuery.error}
+            rows={preview?.entries.map(toRow) ?? null}
+            sections={SECTIONS}
+            options={
+              file.live ? (
+                <p className="text-muted">
+                  Names and locations come along. Manufacturer and model don’t: only Z-Wave JS UI’s Export file has
+                  them.
+                </p>
+              ) : undefined
+            }
+            empty={file.live ? 'Z-Wave JS UI has no SmartStart entries.' : 'The file has no SmartStart entries.'}
+            nothingToImport={
+              file.live
+                ? 'Everything on the SmartStart list is already saved.'
+                : 'Everything in this file is already saved.'
+            }
+            importing={importEntries.isPending}
+            onImport={(picked) => void runImport(picked)}
+            onCancel={cancel}
+          />
+        </SettingsGroup>
+      ) : (
+        <>
+          <ZWaveJsServerConnectionGroup
+            banner={banner}
+            status={settings?.zwaveJsServer ?? { url: null }}
+            onRead={(read) => choose({ name: read.url, entries: read.entries, live: true })}
+          />
+          <SettingsGroup title="Or import an exported file">
             <p className="text-soft leading-relaxed">
               In Z-Wave JS UI, open <span className="font-medium">SmartStart</span> and use{' '}
               <span className="font-medium">Export</span> to save the list, then drop that file here. Each DSK comes in
-              with its name, and its location becomes an area. You’ll pick which entries to import first.
+              with its name, maker and model, and its location becomes an area. You’ll pick which entries to import
+              first.
             </p>
             <p className="text-muted">
               Codes you’ve already saved, scanned or typed, are left as they are. Devices added with only an S2 PIN
@@ -126,24 +177,9 @@ export function ZWaveJsUiPage({
               inputLabel="Choose a Z-Wave JS UI SmartStart export"
               onFile={(f) => void chooseFile(f)}
             />
-          </>
-        ) : (
-          <ImportPreview
-            key={file.id}
-            fileName={file.name}
-            count={plural(file.entries.length, 'entry', 'entries')}
-            pending={previewQuery.isPending}
-            error={previewQuery.error}
-            rows={preview?.entries.map(toRow) ?? null}
-            sections={SECTIONS}
-            empty="The file has no SmartStart entries."
-            nothingToImport="Everything in this file is already saved."
-            importing={importEntries.isPending}
-            onImport={(picked) => void runImport(picked)}
-            onCancel={cancel}
-          />
-        )}
-      </SettingsGroup>
+          </SettingsGroup>
+        </>
+      )}
     </div>
   );
 }

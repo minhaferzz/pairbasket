@@ -7,9 +7,9 @@ export const INTEGRATIONS = [
     key: 'zwave-js-ui',
     label: 'Z-Wave JS UI (standalone)',
     icon: <Waves className="w-5 h-5" />,
-    summary: 'Running it on its own? Import its SmartStart list: DSKs, names and locations.',
+    summary: 'Running it on its own? Connect to read its SmartStart list live, or import its export.',
     intro:
-      'For Z-Wave JS UI running on its own, without Home Assistant: bring in the Z-Wave devices on its SmartStart list, so you don’t have to scan each one again.',
+      'For Z-Wave JS UI running on its own, without Home Assistant: connect to it, or import its exported file, to bring in the Z-Wave devices on its SmartStart list, so you don’t have to scan each one again.',
   },
   {
     key: 'matter-lookup',

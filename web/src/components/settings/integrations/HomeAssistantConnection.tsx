@@ -6,6 +6,7 @@ import { Button, TextButton } from '../../Button.js';
 import { useConfirm } from '../../Confirm.js';
 import { Field, TextInput } from '../../Field.js';
 import { SettingsGroup } from '../SettingsGroup.js';
+import { ConnectedRow } from './ConnectedRow.js';
 import type { Banner } from '../useBanner.js';
 
 /** What a test found, in a sentence. */
@@ -89,23 +90,15 @@ export function HomeAssistantConnectionGroup({ banner, status }: { banner: Banne
   if (connected && !editing) {
     return (
       <SettingsGroup title="Connection">
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4">
-          <p className="flex min-w-0 items-center gap-2 text-soft">
-            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-brand-500" />
-            <span className="min-w-0 truncate">
-              Connected to <span className="font-mono text-control">{status.url}</span>
-            </span>
-          </p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <TextButton disabled={testing} onClick={() => void test({})}>
-              {testing ? 'Testing…' : 'Test connection'}
-            </TextButton>
-            <TextButton onClick={() => setEditing(true)}>Change</TextButton>
-            <TextButton tone="muted" disabled={remove.isPending} onClick={() => void disconnect()}>
-              Disconnect
-            </TextButton>
-          </div>
-        </div>
+        <ConnectedRow url={status.url ?? ''}>
+          <TextButton disabled={testing} onClick={() => void test({})}>
+            {testing ? 'Testing…' : 'Test connection'}
+          </TextButton>
+          <TextButton onClick={() => setEditing(true)}>Change</TextButton>
+          <TextButton tone="muted" disabled={remove.isPending} onClick={() => void disconnect()}>
+            Disconnect
+          </TextButton>
+        </ConnectedRow>
         <p className="text-muted">PairBasket reads Home Assistant’s devices only when you match or link them.</p>
       </SettingsGroup>
     );
