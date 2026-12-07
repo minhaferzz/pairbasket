@@ -38,6 +38,7 @@ import {
   useHomeAssistantDevices,
   useHomeAssistantIgnored,
   useMeta,
+  useRefreshHomeAssistantDevices,
 } from '../../../lib/queries.js';
 import { api } from '../../../lib/api.js';
 import { cx } from '../../../lib/cx.js';
@@ -52,7 +53,7 @@ import { FindPicker } from '../../FindPicker.js';
 import { Notice } from '../../Notice.js';
 import { Segmented } from '../../Segmented.js';
 import { cardClass, panelClass } from '../../Card.js';
-import { HomeAssistantFillPanel } from './HomeAssistantFill.js';
+import { HomeAssistantDriftPanel, HomeAssistantFillPanel } from './HomeAssistantFill.js';
 import {
   MatchColumns,
   MatchHeader,
@@ -264,15 +265,34 @@ export function HomeAssistantMatch({ banner, onDone }: { banner: Banner; onDone:
   const devices = useDeviceList();
   const areas = useAreaList();
   const query = useHomeAssistantDevices();
+  const refreshHa = useRefreshHomeAssistantDevices();
+  const autoRefreshed = useRef(false);
+  const [refreshEpoch, setRefreshEpoch] = useState(0);
 
+  // Pull live data once when opening Match & sync if the server's cached snapshot is > 1 min old.
+  useEffect(() => {
+    if (autoRefreshed.current || !query.data?.fetchedAt) return;
+    autoRefreshed.current = true;
+    const ageMs = Date.now() - Date.parse(query.data.fetchedAt);
+    if (Number.isFinite(ageMs) && ageMs > 60_000) {
+      void refreshHa.mutateAsync().catch(() => undefined);
+    }
+  }, [query.data?.fetchedAt, refreshHa]);
+
+  const busy = query.isFetching || refreshHa.isPending;
   const refresh = (
     <TextButton
       tone="muted"
       title="Read Home Assistant’s devices again"
-      disabled={query.isFetching}
-      onClick={() => void query.refetch()}>
-      <RefreshCw aria-hidden="true" className={cx('size-3.5', query.isFetching && 'animate-spin')} />
-      {query.isFetching ? 'Refreshing…' : 'Refresh'}
+      disabled={busy}
+      onClick={() =>
+        void banner.runAction('Home Assistant’s devices couldn’t be read', async () => {
+          await refreshHa.mutateAsync();
+          setRefreshEpoch((n) => n + 1);
+        })
+      }>
+      <RefreshCw aria-hidden="true" className={cx('size-3.5', busy && 'animate-spin')} />
+      {busy ? 'Refreshing…' : 'Refresh'}
     </TextButton>
   );
 
@@ -296,8 +316,8 @@ export function HomeAssistantMatch({ banner, onDone }: { banner: Banner; onDone:
   }
   return (
     <MatchList
-      // Worked out again when Home Assistant's devices are read again, not after each link.
-      key={query.dataUpdatedAt}
+      // Worked out again on explicit Refresh, not on background auto-refresh or after each link.
+      key={refreshEpoch}
       refresh={refresh}
       banner={banner}
       devices={devices}
@@ -305,6 +325,7 @@ export function HomeAssistantMatch({ banner, onDone }: { banner: Banner; onDone:
       haUrl={query.data.url}
       haDevices={query.data.devices}
       smartStart={query.data.smartStart}
+      fetchedAt={query.data.fetchedAt}
     />
   );
 }
@@ -317,13 +338,14 @@ interface MatchListProps {
   haUrl: string;
   haDevices: HomeAssistantDevice[];
   smartStart: HomeAssistantSmartStart | undefined;
+  fetchedAt?: string;
 }
 
 /** What the picker is open for. */
 type Picking =
   { for: 'device'; device: Device; change: boolean } | { for: 'homeAssistant'; ha: HomeAssistantDevice } | null;
 
-function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartStart }: MatchListProps) {
+function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartStart, fetchedAt }: MatchListProps) {
   const link = useLinkHomeAssistant();
   const fillBlanksNow = useFillFromHomeAssistant();
   const importNow = useImportDevices();
@@ -751,6 +773,7 @@ function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartSta
           }
           ignored={haDevices.filter((ha) => ignored.has(ha.id)).length}
           pendingZwaveCodes={pendingSmartStart}
+          fetchedAt={fetchedAt}
           action={refresh}
         />
         <SmartStartNote smartStart={smartStart} />
@@ -948,6 +971,7 @@ function MatchList({ refresh, banner, devices, areas, haUrl, haDevices, smartSta
           {tab === 'linked' && (
             <div className="space-y-3">
               <HomeAssistantFillPanel banner={banner} devices={devices} areas={areas} haDevices={haDevices} />
+              <HomeAssistantDriftPanel banner={banner} devices={devices} areas={areas} haDevices={haDevices} />
               {linked.length > 0 && (
                 <div className="w-full sm:w-64">
                   <TextInput

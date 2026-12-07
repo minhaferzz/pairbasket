@@ -1,5 +1,13 @@
 import type { Area, Category, Device, ExportBundle, ScriptDevice, Tag, ZWaveJsUiEntry } from '@pairbasket/shared';
-import { MutationCache, QueryClient, queryOptions, useQuery, type QueryClient as Client } from '@tanstack/react-query';
+import {
+  MutationCache,
+  QueryClient,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient as Client,
+} from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { TagSuggestion } from '../components/TagInput.js';
 import { api } from './api.js';
@@ -82,19 +90,20 @@ export const useAreas = ({ enabled = true }: Live = {}) => useQuery({ ...lists.a
 export const useCategories = ({ enabled = true }: Live = {}) => useQuery({ ...lists.categories, enabled });
 export const useTags = ({ enabled = true }: Live = {}) => useQuery({ ...lists.tags, enabled });
 export const useTrash = () => useQuery(lists.trash);
-export const useServerSettings = () => useQuery(lists.settings);
+export const useServerSettings = ({ enabled = true }: Live = {}) => useQuery({ ...lists.settings, enabled });
 export const useBackups = () => useQuery(lists.backups);
 /**
  * The Home Assistant devices set aside on the matching screen (Ignore), kept on the server with
  * the settings: left out of suggestions and counts, and last in the picker.
  */
 export function useHomeAssistantIgnored(): ReadonlySet<string> {
-  const ids = useQuery({ ...lists.settings, select: (s) => s.homeAssistant.ignored }).data;
+  const ids = useQuery({ ...lists.settings, select: (s) => s.homeAssistant?.ignored }).data;
   return useMemo(() => new Set(ids ?? NONE), [ids]);
 }
 /**
- * Home Assistant's devices, read from it through the server when asked (`enabled`): the matching
- * screen, or linking a device in its Edit dialog. Read again after a minute, or on Try again.
+ * Home Assistant's devices, read from the server's cache when asked (`enabled`): the dashboard
+ * status strip, matching screen, or device links. Asked again after a minute: a cheap read, as the
+ * server reads Home Assistant itself at most every 5 minutes (or when forced).
  */
 export const useHomeAssistantDevices = ({ enabled = true }: Live = {}) =>
   useQuery({
@@ -104,6 +113,14 @@ export const useHomeAssistantDevices = ({ enabled = true }: Live = {}) =>
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });
+/** Forces a live fetch from Home Assistant (`?refresh=1`) and updates the shared query cache. */
+export function useRefreshHomeAssistantDevices() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.listHomeAssistantDevices(undefined, { refresh: true }),
+    onSuccess: (data) => queryClient.setQueryData(keys.homeAssistantDevices, data),
+  });
+}
 /** Reads Home Assistant's devices from the query cache without starting a network request. */
 export const useCachedHomeAssistantDevices = () =>
   useQuery({

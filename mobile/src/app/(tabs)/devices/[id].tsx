@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { CodeTray } from '@/components/CodeTray';
+import { DeviceLinks } from '@/components/DeviceLinks';
 import { Columns, capped, useColumnsWidth } from '@/components/Layout';
 import { LabelExport, type LabelExportHandle } from '@/components/LabelExport';
 import { PickerSheet } from '@/components/PickerSheet';
@@ -152,6 +153,8 @@ function SavedDeviceView({ deviceId }: { deviceId: string }) {
                   {device.notes ? <Text style={[styles.notesText, styles.notesMuted]}>{device.notes}</Text> : null}
                 </View>
               ) : null}
+              {/* Its ids in other systems, such as its Home Assistant device. */}
+              <DeviceLinks links={device.external} deviceName={title} />
             </>
           }
         />

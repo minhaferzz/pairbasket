@@ -55,3 +55,33 @@ export function externalLinkChange(
 export function externalSourceLabel(source: string): string {
   return source === HOME_ASSISTANT_SOURCE ? 'Home Assistant' : source || 'an import';
 }
+
+/**
+ * The short names people use for a system, where one is shorter than its name: Home Assistant is
+ * HA. Only ones in common use: a system without one goes by its whole name.
+ */
+const SHORT_LABELS: Readonly<Record<string, string>> = { [HOME_ASSISTANT_SOURCE]: 'HA' };
+
+/** A system's name for a small tag: its common short name (HA), else its whole name. */
+export function externalSourceShortLabel(source: string): string {
+  return SHORT_LABELS[source] ?? externalSourceLabel(source);
+}
+
+/** A device's page in Home Assistant, at its saved address. */
+export function homeAssistantDevicePage(url: string, haDeviceId: string): string {
+  return `${url}/config/devices/device/${encodeURIComponent(haDeviceId)}`;
+}
+
+/**
+ * A Markdown card for a Home Assistant dashboard that opens one linked device's codes in
+ * PairBasket at `origin`, titled with the device's name (brackets taken out, as they'd end the link).
+ */
+export function homeAssistantDashboardCard(origin: string, haDeviceId: string, deviceName?: string): string {
+  const title = (deviceName || 'Pairing codes').replace(/[[\]]/g, '');
+  return `type: markdown\ncontent: >-\n  [${title}](${origin}/#device/homeassistant/${haDeviceId})`;
+}
+
+/** A long id cut in the middle for a small space, keeping its first and last 8 characters. */
+export function shortExternalId(id: string): string {
+  return id.length > 20 ? `${id.slice(0, 8)}…${id.slice(-8)}` : id;
+}

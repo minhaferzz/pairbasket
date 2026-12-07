@@ -19,3 +19,15 @@ export function sanitizeFilename(name: string): string {
     .replace(/^_+|_+$/g, '');
   return cleaned || 'device';
 }
+
+/** Concise elapsed time from an ISO timestamp: "just now", "5m ago", "2h ago", "3d ago". */
+export function formatRelativeAge(iso: string, now = Date.now()): string {
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return '';
+  const mins = Math.max(0, Math.floor((now - ts) / 60_000));
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}

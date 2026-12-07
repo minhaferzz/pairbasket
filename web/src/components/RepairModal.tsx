@@ -298,7 +298,7 @@ export function RepairModal({ device, area, category, onClose, onEdit, onDelete 
       )}
 
       {/* Its ids in other systems, such as its Home Assistant device. */}
-      {device.external.length > 0 && <DeviceLinks links={device.external} />}
+      {device.external.length > 0 && <DeviceLinks links={device.external} deviceName={displayTitle} />}
 
       {/* Attached Sticker Photo */}
       {device.stickerImagePath && (

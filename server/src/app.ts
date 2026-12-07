@@ -34,6 +34,7 @@ import { BackupService } from './services/backup.js';
 import { DclService } from './services/dcl.js';
 import { DeviceTokenService } from './services/deviceTokens.js';
 import { HomeAssistantSettings, type WebSocketFactory } from './services/homeAssistant.js';
+import { IntegrationCache } from './services/integrationCache.js';
 import { VaultMirrorService } from './services/mirror.js';
 import { TrashService } from './services/trash.js';
 import { UploadsFolder } from './services/uploads.js';
@@ -103,6 +104,7 @@ export function createPairBasketServer(
   const sync = new SyncService(store, store.db);
   sync.capTombstones(config.syncTombstoneMax);
   const deviceTokens = new DeviceTokenService(sqlite);
+  const integrationCache = new IntegrationCache(sqlite);
 
   const ctx: RouteContext = {
     config,
@@ -116,6 +118,7 @@ export function createPairBasketServer(
     uploads,
     deviceTokens,
     homeAssistant: { settings: new HomeAssistantSettings(sqlite), webSocket: options.homeAssistantWebSocket },
+    integrationCache,
     vaultId,
     copyPhoto: (from, _id, kind) => {
       const src = uploads.tryFile(from);

@@ -1,4 +1,4 @@
-import { PROTOCOL_LABELS, UNASSIGNED, plural, type SortBy } from '@pairbasket/shared';
+import { PROTOCOL_LABELS, UNASSIGNED, UNLINKED, externalSourceLabel, plural, type SortBy } from '@pairbasket/shared';
 import { AlertCircle, SlidersHorizontal } from 'lucide-react';
 import type { DeviceFilters } from '../hooks/useDeviceFilters.js';
 import { isTouchDevice } from '../lib/secureScan.js';
@@ -98,6 +98,14 @@ export function FilterBar({
                 onChange={(protocols) => update({ protocols: protocols as typeof criteria.protocols })}
               />
             )}
+            {(choices.sources.length > 0 || criteria.sources.length > 0) && (
+              <MultiSelectDropdown
+                label="Linked"
+                options={choices.sources}
+                selected={criteria.sources}
+                onChange={(sources) => update({ sources })}
+              />
+            )}
             {choices.retired > 0 && (
               <ToolbarButton
                 onClick={() => update({ showRetired: !criteria.showRetired })}
@@ -157,6 +165,11 @@ export function FilterBar({
           {criteria.protocols.map((p) => (
             <RemoveChip key={p} onRemove={() => update({ protocols: without(criteria.protocols, p) })}>
               {`Protocol: ${PROTOCOL_LABELS[p]}`}
+            </RemoveChip>
+          ))}
+          {criteria.sources.map((s) => (
+            <RemoveChip key={s} onRemove={() => update({ sources: without(criteria.sources, s) })}>
+              {s === UNLINKED ? 'Unlinked' : `Linked: ${externalSourceLabel(s)}`}
             </RemoveChip>
           ))}
           <TextButton onClick={filters.clearFilters} tone="muted" className="px-2 py-1 text-[11px]">

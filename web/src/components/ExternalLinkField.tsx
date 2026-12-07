@@ -11,7 +11,6 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { deviceDetails, homeAssistantItems } from '../lib/homeAssistantItems.js';
 import {
   useAreaList,
-  useCachedHomeAssistantDevices,
   useDeviceList,
   useHomeAssistantDevices,
   useHomeAssistantIgnored,
@@ -87,14 +86,16 @@ function HomeAssistantLinkRow({
   const haId = externalIdFor(device, HOME_ASSISTANT_SOURCE);
   const { data: settings } = useServerSettings();
   const connected = Boolean(settings?.homeAssistant?.url && settings.homeAssistant.hasToken);
-  const cachedHa = useCachedHomeAssistantDevices();
   const areas = useAreaList();
   const devices = useDeviceList();
   const ignored = useHomeAssistantIgnored();
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pasteMode, setPasteMode] = useState(false);
-  const query = useHomeAssistantDevices({ enabled: connected && pickerOpen });
+  const parsed = draft.kind === 'link' && draft.text.trim() ? parseHomeAssistantDeviceId(draft.text.trim()) : null;
+  const activeHaId = draft.kind === 'link' ? parsed : draft.kind === 'keep' ? haId : null;
+  const query = useHomeAssistantDevices({ enabled: connected && (pickerOpen || Boolean(activeHaId)) });
+  const haDevice = activeHaId ? query.data?.devices.find((d) => d.id === activeHaId) : undefined;
 
   const areaName = (device.areaId && areas.find((a) => a.id === device.areaId)?.name) || null;
   const taken = useMemo(
@@ -123,10 +124,6 @@ function HomeAssistantLinkRow({
       onChange({ kind: 'link', text: '' });
     }
   };
-
-  const parsed = draft.kind === 'link' && draft.text.trim() ? parseHomeAssistantDeviceId(draft.text.trim()) : null;
-  const activeHaId = draft.kind === 'link' ? parsed : draft.kind === 'keep' ? haId : null;
-  const haDevice = activeHaId ? (cachedHa ?? query.data)?.devices.find((d) => d.id === activeHaId) : undefined;
 
   const pickerDialog = connected && pickerOpen && (
     <FindPicker

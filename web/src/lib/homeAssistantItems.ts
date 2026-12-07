@@ -1,5 +1,6 @@
 import {
   deviceTitle,
+  homeAssistantDevicePage,
   homeAssistantProtocol,
   homeAssistantScore,
   matchReason,
@@ -45,8 +46,7 @@ export const deviceDetails = (device: Device, areaName: string | null) =>
 
 /** The page of a Home Assistant device in Home Assistant. */
 // Encoded: an id from an import can be any text, and must stay one path segment.
-export const haPage = (url: string, haDeviceId: string) =>
-  `${url}/config/devices/device/${encodeURIComponent(haDeviceId)}`;
+export const haPage = homeAssistantDevicePage;
 
 /**
  * Home Assistant's devices to pick from for a device here, scored for it. `taken` says why one

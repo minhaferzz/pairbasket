@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createPairBasketServer, type ServerContext } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
@@ -272,7 +273,54 @@ describe('Connecting to Home Assistant', () => {
         },
       ],
       smartStart: { status: 'noZWave', codes: 0 },
+      fetchedAt: expect.any(String),
     });
+  });
+
+  it('caches devices on the server, refreshes on ?refresh=1, coalesces concurrent fetches, clears on save/delete, and excludes cache from backups', async () => {
+    const ha = fakeHomeAssistant();
+    const ctx = server(ha.factory);
+    await call(ctx, 'PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
+
+    const first = await call(ctx, 'GET', `${BASE}/devices`);
+    const second = await call(ctx, 'GET', `${BASE}/devices`);
+    expect(first.status).toBe(200);
+    expect(second.body.fetchedAt).toBe(first.body.fetchedAt);
+    expect(ha.opened).toHaveLength(1);
+
+    // Concurrent refresh=1 calls share one live WebSocket connection.
+    await new Promise((r) => setTimeout(r, 15));
+    const [r1, r2] = await Promise.all([
+      call(ctx, 'GET', `${BASE}/devices?refresh=1`),
+      call(ctx, 'GET', `${BASE}/devices?refresh=1`),
+    ]);
+    expect(r1.status).toBe(200);
+    expect(r2.status).toBe(200);
+    expect(r1.body.fetchedAt).toBe(r2.body.fetchedAt);
+    expect(r1.body.fetchedAt).not.toBe(first.body.fetchedAt);
+    expect(ha.opened).toHaveLength(2);
+
+    // Backup snapshot strips integration_cache rows.
+    const snapshot = await ctx.backup.runSnapshot();
+    expect(snapshot.status).toBe('success');
+    const snapDb = new Database(path.join(ctx.config.backupsDir, snapshot.filePath!), { readonly: true });
+    try {
+      const count = (snapDb.prepare('SELECT COUNT(*) AS n FROM integration_cache').get() as { n: number }).n;
+      expect(count).toBe(0);
+    } finally {
+      snapDb.close();
+    }
+
+    // Re-saving or disconnecting clears the cache so the next read fetches live.
+    await call(ctx, 'PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
+    await call(ctx, 'GET', `${BASE}/devices`);
+    expect(ha.opened).toHaveLength(3);
+
+    await call(ctx, 'DELETE', BASE);
+    const remaining = (
+      ctx.dbHandle.sqlite.prepare('SELECT COUNT(*) AS n FROM integration_cache').get() as { n: number }
+    ).n;
+    expect(remaining).toBe(0);
   });
 
   describe('Z-Wave codes from the SmartStart list', () => {
@@ -384,6 +432,81 @@ describe('Connecting to Home Assistant', () => {
       body: JSON.stringify({ add: [LAMP] }),
     });
     expect(ignore.status).toBe(403);
+  });
+});
+
+describe('The Home Assistant summary (dashboard strip)', () => {
+  it('counts devices and links, with Home Assistant’s counts from the saved copy, readable with a phone key', async () => {
+    const mainKey = 'main-key-0123456789abcdefghij';
+    const ctx = server(fakeHomeAssistant().factory, { authMode: 'apikey', apiKey: mainKey });
+    const as = (key: string) => async (method: string, url: string, body?: unknown) => {
+      const res = await ctx.app.request(url, {
+        method,
+        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      return { status: res.status, body: (await res.json()) as any };
+    };
+    const main = as(mainKey);
+    const phoneKey = (await main('POST', '/api/v1/auth/devices', { name: 'Phone' })).body.token as string;
+    const phone = as(phoneKey);
+
+    // Same name, maker and model as Home Assistant's desk lamp: a clear match, so suggested.
+    await main('POST', '/api/v1/devices', {
+      name: 'Desk lamp',
+      manufacturer: 'Signify',
+      model: 'LCA001',
+      codes: [{ payload: '3497-011-2332' }],
+    });
+    const plug = (await main('POST', '/api/v1/devices', { codes: [{ payload: '48291357' }] })).body.id as string;
+    // Linked to a Home Assistant device it no longer has.
+    await main('PATCH', `/api/v1/devices/${plug}`, { external: [{ source: 'homeassistant', id: 'e'.repeat(32) }] });
+
+    // Not connected: local counts only.
+    expect((await phone('GET', `${BASE}/summary`)).body).toEqual({
+      connected: false,
+      total: 2,
+      linked: 1,
+      suggested: null,
+      zwaveCodes: null,
+      needsRepair: null,
+      fetchedAt: null,
+    });
+
+    await main('PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
+    const summary = await phone('GET', `${BASE}/summary`);
+    expect(summary).toEqual({
+      status: 200,
+      body: {
+        connected: true,
+        total: 2,
+        linked: 1,
+        suggested: 1,
+        zwaveCodes: 0,
+        needsRepair: 1,
+        fetchedAt: expect.any(String),
+      },
+    });
+    // Numbers only: no Home Assistant names or ids reach the phone.
+    expect(JSON.stringify(summary.body)).not.toContain('Desk lamp');
+    expect(JSON.stringify(summary.body)).not.toContain(LAMP);
+    // The phone still can't read the device list itself.
+    expect((await phone('GET', `${BASE}/devices`)).status).toBe(403);
+  });
+
+  it('keeps the local counts when Home Assistant can’t be reached', async () => {
+    const ctx = server(fakeHomeAssistant('unreachable').factory);
+    await call(ctx, 'POST', '/api/v1/devices', { codes: [{ payload: '3497-011-2332' }] });
+    await call(ctx, 'PUT', BASE, { url: 'http://ha.local:8123', token: TOKEN });
+    expect((await call(ctx, 'GET', `${BASE}/summary`)).body).toEqual({
+      connected: true,
+      total: 1,
+      linked: 0,
+      suggested: null,
+      zwaveCodes: null,
+      needsRepair: null,
+      fetchedAt: null,
+    });
   });
 });
 

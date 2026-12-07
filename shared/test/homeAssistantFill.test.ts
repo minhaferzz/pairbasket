@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { describeHomeAssistantFill, homeAssistantFill, type FillableDevice } from '../src/index.js';
+import {
+  describeHomeAssistantDiff,
+  describeHomeAssistantFill,
+  homeAssistantDiff,
+  homeAssistantFill,
+  type FillableDevice,
+} from '../src/index.js';
 
 const EMPTY: FillableDevice = { manufacturer: null, model: null, serialNumber: null, areaId: null };
 const HA = { manufacturer: 'Aqara', model: 'Presence Sensor FP2', serialNumber: 'SN-1', area: 'Kitchen' };
@@ -72,5 +78,58 @@ describe('describeHomeAssistantFill', () => {
   it('reads as one line', () => {
     const { items } = homeAssistantFill({ ...EMPTY, serialNumber: 'X' }, HA, AREAS);
     expect(describeHomeAssistantFill(items)).toBe('Manufacturer: Aqara · Model: Presence Sensor FP2 · Area: Kitchen');
+  });
+});
+
+describe('homeAssistantDiff', () => {
+  it('detects rename and area drift only when both sides are non-empty and disagree', () => {
+    const diff = homeAssistantDiff(
+      { name: 'Desk Lamp', areaId: 'a2' },
+      { name: 'Reading Lamp', area: 'kitchen' },
+      AREAS
+    );
+    expect(diff.changes).toEqual({ name: 'Reading Lamp', areaId: 'a1' });
+    expect(diff.items).toEqual([
+      { field: 'name', from: 'Desk Lamp', to: 'Reading Lamp' },
+      { field: 'area', from: 'Garage', to: 'Kitchen' },
+    ]);
+    expect(diff.newArea).toBeNull();
+    expect(describeHomeAssistantDiff(diff.items)).toBe(
+      'Name: Desk Lamp \u2192 Reading Lamp · Area: Garage \u2192 Kitchen'
+    );
+  });
+
+  it('ignores matching values, case-only area differences, and empty fields', () => {
+    expect(homeAssistantDiff({ name: 'Lamp', areaId: 'a1' }, { name: 'Lamp', area: ' kitchen ' }, AREAS)).toEqual({
+      items: [],
+      changes: {},
+      newArea: null,
+      fromArea: null,
+    });
+    expect(homeAssistantDiff({ name: null, areaId: null }, { name: 'Reading Lamp', area: 'Kitchen' }, AREAS)).toEqual({
+      items: [],
+      changes: {},
+      newArea: null,
+      fromArea: null,
+    });
+  });
+
+  it('reports a moved-to area PairBasket lacks as newArea + fromArea', () => {
+    const diff = homeAssistantDiff({ name: 'Lamp', areaId: 'a1' }, { name: 'Lamp', area: 'Attic' }, AREAS);
+    expect(diff.items).toEqual([]);
+    expect(diff.changes).toEqual({});
+    expect(diff.newArea).toBe('Attic');
+    expect(diff.fromArea).toBe('Kitchen');
+  });
+
+  it('allows device names up to 150 chars without false drift', () => {
+    const longName = 'n'.repeat(140);
+    expect(homeAssistantDiff({ name: longName, areaId: null }, { name: longName, area: null }, AREAS).items).toEqual(
+      []
+    );
+    const overMax = 'n'.repeat(180);
+    expect(homeAssistantDiff({ name: 'Short', areaId: null }, { name: overMax, area: null }, AREAS).changes.name).toBe(
+      'n'.repeat(150)
+    );
   });
 });

@@ -110,6 +110,8 @@ export const HomeAssistantDevicesResponseSchema = z.object({
   version: z.string(),
   devices: z.array(HomeAssistantDeviceSchema),
   smartStart: HomeAssistantSmartStartSchema.optional(),
+  /** ISO timestamp of when the server fetched this snapshot from Home Assistant. */
+  fetchedAt: z.string().optional(),
 });
 export type HomeAssistantDevicesResponse = z.infer<typeof HomeAssistantDevicesResponseSchema>;
 
@@ -140,3 +142,19 @@ export const HomeAssistantLinksResultSchema = z.object({
   ),
 });
 export type HomeAssistantLinksResult = z.infer<typeof HomeAssistantLinksResultSchema>;
+
+/**
+ * Linking to Home Assistant in numbers, for the dashboard strip: phones may read it, as it holds
+ * no codes. Counts only Home Assistant can tell are null when its devices couldn't be read.
+ */
+export const HomeAssistantSummaryResponseSchema = z.object({
+  connected: z.boolean(),
+  total: z.number().int(),
+  linked: z.number().int(),
+  suggested: z.number().int().nullable(),
+  zwaveCodes: z.number().int().nullable(),
+  needsRepair: z.number().int().nullable(),
+  /** When the server last read Home Assistant's devices, if it has. */
+  fetchedAt: z.string().nullable(),
+});
+export type HomeAssistantSummaryResponse = z.infer<typeof HomeAssistantSummaryResponseSchema>;

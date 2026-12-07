@@ -4,6 +4,7 @@ import {
   type BackupLogItem,
   type Device,
   type ExternalChange,
+  type HomeAssistantSummaryResponse,
   type ImportSummary,
   type MetaResponse,
   type NewPhoneKey,
@@ -157,10 +158,13 @@ export function parseConnectionLink(params: { server?: unknown; code?: unknown }
   }
 }
 
-/** The server-wide settings the phone shows, as in the web app's Settings. */
+/**
+ * The server-wide settings the phone shows, as in the web app's Settings, and Home Assistant's
+ * address (to open a linked device's page there). Read only: a phone can't change them.
+ */
 export type ServerSettings = Pick<
   SettingsResponse,
-  'dclLookupEnabled' | 'hasApiKey' | 'autoBackupCron' | 'autoBackupRetention'
+  'dclLookupEnabled' | 'hasApiKey' | 'autoBackupCron' | 'autoBackupRetention' | 'homeAssistant'
 >;
 
 export function createApi(connection: Connection, fetchImpl: typeof fetch = fetch) {
@@ -197,6 +201,8 @@ export function createApi(connection: Connection, fetchImpl: typeof fetch = fetc
   return {
     getMeta: () => request<MetaResponse>('/api/v1/meta'),
     getSettings: () => request<ServerSettings>('/api/v1/settings'),
+    /** Linking to Home Assistant in numbers, for the Devices strip: counts only, no codes. */
+    getHomeAssistantSummary: () => request<HomeAssistantSummaryResponse>('/api/v1/integrations/home-assistant/summary'),
     listBackups: () => request<BackupLogItem[]>('/api/v1/backups'),
     runBackupNow: () => request<BackupLogItem>('/api/v1/backups/now', { method: 'POST' }),
     importBundle: (bundle: unknown, opts: { dryRun: boolean; strategy: 'skip' | 'overwrite' }) =>

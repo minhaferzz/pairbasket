@@ -39,11 +39,13 @@ export interface HomeAssistantFill {
 
 /** The longest manufacturer, model or serial number a device takes. */
 const MAX_TEXT = 120;
+/** The longest device name `CreateDeviceSchema` / `UpdateDeviceSchema` takes. */
+const MAX_NAME = 150;
 /** The longest area name `CreateAreaSchema` takes. */
 const MAX_AREA = 100;
 
 const blank = (value: string | null | undefined) => !value?.trim();
-const text = (value: string | null | undefined) => value?.trim().slice(0, MAX_TEXT) || null;
+const text = (value: string | null | undefined, max = MAX_TEXT) => value?.trim().slice(0, max) || null;
 const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
 /**
@@ -80,4 +82,71 @@ export function homeAssistantFill(
 /** "Manufacturer: Aqara · Model: P2": what a fill puts where, on one line. */
 export function describeHomeAssistantFill(items: readonly HomeAssistantFillItem[]): string {
   return items.map((item) => `${HOME_ASSISTANT_FILL_LABELS[item.field]}: ${item.value}`).join(' · ');
+}
+
+/** Rename & area drift detection: only non-empty fields where PairBasket and HA disagree. */
+export type HomeAssistantDiffField = 'name' | 'area';
+
+export const HOME_ASSISTANT_DIFF_LABELS: Record<HomeAssistantDiffField, string> = {
+  name: 'Name',
+  area: 'Area',
+};
+
+export interface DiffableDevice {
+  name: string | null;
+  areaId: string | null;
+}
+
+export interface HomeAssistantDiffItem {
+  field: HomeAssistantDiffField;
+  from: string;
+  to: string;
+}
+
+export interface HomeAssistantDiff {
+  items: HomeAssistantDiffItem[];
+  changes: { name?: string; areaId?: string };
+  newArea: string | null;
+  /** Current area name when `newArea` would replace it. */
+  fromArea: string | null;
+}
+
+/**
+ * Finds name or area changes on an already-linked device where both PairBasket and Home Assistant
+ * have a non-empty value that differs. Empty fields stay with `homeAssistantFill`.
+ */
+export function homeAssistantDiff(
+  device: DiffableDevice,
+  ha: Pick<HomeAssistantDevice, 'name' | 'area'>,
+  areas: readonly { id: string; name: string }[]
+): HomeAssistantDiff {
+  const diff: HomeAssistantDiff = { items: [], changes: {}, newArea: null, fromArea: null };
+  const currentName = device.name?.trim();
+  const haName = text(ha.name, MAX_NAME);
+  if (currentName && haName && currentName !== haName) {
+    diff.items.push({ field: 'name', from: currentName, to: haName });
+    diff.changes.name = haName;
+  }
+
+  const currentArea = device.areaId ? areas.find((a) => a.id === device.areaId) : undefined;
+  const haArea = ha.area?.trim();
+  if (currentArea && haArea && !sameName(currentArea.name, haArea)) {
+    const existing = areas.find((a) => sameName(a.name, haArea));
+    if (existing) {
+      diff.items.push({ field: 'area', from: currentArea.name, to: existing.name });
+      diff.changes.areaId = existing.id;
+    } else {
+      const capped = haArea.slice(0, MAX_AREA).trim();
+      if (capped) {
+        diff.newArea = capped;
+        diff.fromArea = currentArea.name;
+      }
+    }
+  }
+  return diff;
+}
+
+/** "Name: Desk Lamp -> Reading Lamp · Area: Office -> Living Room". */
+export function describeHomeAssistantDiff(items: readonly HomeAssistantDiffItem[]): string {
+  return items.map((item) => `${HOME_ASSISTANT_DIFF_LABELS[item.field]}: ${item.from} \u2192 ${item.to}`).join(' · ');
 }

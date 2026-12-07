@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DeviceCard, cardFromDevice, type CardData } from '@/components/DeviceCard';
 import { FilterSheet } from '@/components/FilterSheet';
+import { IntegrationsStrip } from '@/components/IntegrationsStrip';
 import { capped, readable, useAndroidTablet } from '@/components/Layout';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Button, HeaderButton } from '@/components/ui';
@@ -32,6 +33,9 @@ import {
   NO_CRITERIA,
   SORT_LABELS,
   UNASSIGNED,
+  UNLINKED,
+  activeFilterCount,
+  externalSourceLabel,
   filterDevices,
   filterOptions,
   hasActiveFilters,
@@ -206,6 +210,7 @@ export default function DevicesScreen() {
       ...criteria.categoryIds.map((id) => categoryName.get(id)),
       ...criteria.tagNames,
       ...criteria.protocols.map((p) => PROTOCOL_LABELS[p]),
+      ...criteria.sources.map((src) => (src === UNLINKED ? 'Unlinked' : externalSourceLabel(src))),
       criteria.incompleteOnly ? 'Incomplete' : null,
       criteria.search.trim() ? `“${criteria.search.trim()}”` : null,
     ]
@@ -268,13 +273,7 @@ export default function DevicesScreen() {
     router.push({ pathname, params: { ids: idsParam(selected.map((d) => d.id)) } });
   };
   const filtering = hasActiveFilters(criteria);
-  const activeCount =
-    criteria.areaIds.length +
-    criteria.categoryIds.length +
-    criteria.tagNames.length +
-    criteria.protocols.length +
-    (criteria.incompleteOnly ? 1 : 0) +
-    (criteria.showRetired ? 1 : 0);
+  const activeCount = activeFilterCount(criteria);
   const header = (
     <View style={styles.header}>
       <View style={styles.toolbar}>
@@ -335,6 +334,8 @@ export default function DevicesScreen() {
           </Pressable>
         </View>
       ) : null}
+      {/* How linking to Home Assistant stands, as on the web: out of the way while narrowing the list. */}
+      {!filtering && !criteria.search.trim() && !selecting ? <IntegrationsStrip /> : null}
       {lastSyncError && !syncing ? (
         <Text style={styles.offline} accessibilityLiveRegion="polite">
           {lastSyncError}

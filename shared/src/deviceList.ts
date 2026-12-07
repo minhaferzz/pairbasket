@@ -1,5 +1,6 @@
 import { PROTOCOL_LABELS } from './codes.js';
 import { hasProtocol, isIncomplete, matchesSearch } from './deviceFilters.js';
+import { HOME_ASSISTANT_SOURCE, externalSourceLabel } from './homeAssistant.js';
 import type { Device, Protocol } from './schemas.js';
 
 /**
@@ -19,6 +20,8 @@ export const SORT_LABELS: Readonly<Record<SortBy, string>> = {
 
 /** Picks a device without an area in the Areas filter. */
 export const UNASSIGNED = '__unassigned__';
+/** Picks a device with no external integration links in the Linked filter. */
+export const UNLINKED = '__unlinked__';
 
 /**
  * What to call a device: its name, else its model or maker, else its first code. A name of
@@ -40,6 +43,8 @@ export interface Criteria {
   categoryIds: string[];
   tagNames: string[];
   protocols: Protocol[];
+  /** External source keys (`homeassistant`, etc.) or `UNLINKED` (`__unlinked__`). */
+  sources: string[];
   incompleteOnly: boolean;
   showRetired: boolean;
 }
@@ -50,6 +55,7 @@ export const NO_CRITERIA: Criteria = {
   categoryIds: [],
   tagNames: [],
   protocols: [],
+  sources: [],
   incompleteOnly: false,
   showRetired: false,
 };
@@ -66,6 +72,7 @@ export function activeFilterCount(c: Criteria): number {
     c.categoryIds.length +
     c.tagNames.length +
     c.protocols.length +
+    c.sources.length +
     (c.incompleteOnly ? 1 : 0) +
     (c.showRetired ? 1 : 0)
   );
@@ -89,6 +96,11 @@ export function filterDevices<T extends Device>(devices: T[], c: Criteria, names
     if (c.categoryIds.length && (!d.categoryId || !c.categoryIds.includes(d.categoryId))) return false;
     if (c.tagNames.length && !d.tags.some((t) => c.tagNames.includes(t.name))) return false;
     if (c.protocols.length && !c.protocols.some((p) => hasProtocol(d, p))) return false;
+    if (c.sources.length) {
+      const matchesUnlinked = c.sources.includes(UNLINKED) && d.external.length === 0;
+      const matchesSource = d.external.some((e) => c.sources.includes(e.source));
+      if (!matchesUnlinked && !matchesSource) return false;
+    }
     if (c.search.trim()) {
       const ctx = {
         areaName: d.areaId ? names.areaName(d.areaId) : null,
@@ -129,6 +141,8 @@ export interface FilterChoices {
   tags: FilterOption[];
   /** Only the protocols some device has a code for. */
   protocols: FilterOption[];
+  /** Connected or linked external systems plus Unlinked; empty when none exist. */
+  sources: FilterOption[];
   incomplete: number;
   retired: number;
 }
@@ -140,6 +154,7 @@ export function filterOptions(
     areas: { id: string; name: string }[];
     categories: { id: string; name: string }[];
     tags: { name: string }[];
+    connectedSources?: readonly string[];
   }
 ): FilterChoices {
   const count = (pred: (d: Device) => boolean) => devices.filter(pred).length;
@@ -148,6 +163,25 @@ export function filterOptions(
     for (const p of new Set(d.codes.map((code) => code.protocol)))
       protocolCounts.set(p, (protocolCounts.get(p) ?? 0) + 1);
   }
+  const sourceSet = new Set<string>(lists.connectedSources ?? []);
+  for (const d of devices) {
+    for (const ext of d.external) sourceSet.add(ext.source);
+  }
+  const sortedSources = [...sourceSet].sort(
+    (a, b) =>
+      Number(b === HOME_ASSISTANT_SOURCE) - Number(a === HOME_ASSISTANT_SOURCE) ||
+      externalSourceLabel(a).localeCompare(externalSourceLabel(b))
+  );
+  const sources: FilterOption[] = sortedSources.length
+    ? [
+        ...sortedSources.map((source) => ({
+          value: source,
+          label: externalSourceLabel(source),
+          count: count((d) => d.external.some((e) => e.source === source)),
+        })),
+        { value: UNLINKED, label: 'Unlinked', count: count((d) => d.external.length === 0) },
+      ]
+    : [];
   return {
     areas: [
       { value: UNASSIGNED, label: 'Unassigned', count: count((d) => !d.areaId) },
@@ -166,6 +200,7 @@ export function filterOptions(
     protocols: (Object.keys(PROTOCOL_LABELS) as Protocol[])
       .filter((p) => protocolCounts.has(p))
       .map((p) => ({ value: p, label: PROTOCOL_LABELS[p], count: protocolCounts.get(p)! })),
+    sources,
     incomplete: count(isIncomplete),
     retired: count((d) => d.status === 'retired'),
   };

@@ -1,7 +1,15 @@
 import type { Device } from '../src/schemas.js';
 import { describe, expect, it } from 'vitest';
 
-import { NO_CRITERIA, UNASSIGNED, deviceTitle, filterDevices, filterOptions, sortDevices } from '../src/deviceList.js';
+import {
+  NO_CRITERIA,
+  UNASSIGNED,
+  UNLINKED,
+  deviceTitle,
+  filterDevices,
+  filterOptions,
+  sortDevices,
+} from '../src/deviceList.js';
 
 function device(id: string, extra: Partial<Device> = {}): Device {
   return {
@@ -25,6 +33,7 @@ function device(id: string, extra: Partial<Device> = {}): Device {
     deviceImagePath: null,
     purchaseDate: null,
     tags: [],
+    external: [],
     createdAt: '2026-11-01T00:00:00Z',
     updatedAt: '2026-11-01T00:00:00Z',
     deletedAt: null,
@@ -64,6 +73,21 @@ describe('filterDevices (same rules as the web app)', () => {
   it('finds incomplete devices', () => {
     expect(ids(filterDevices(devices, { ...NO_CRITERIA, incompleteOnly: true }, names))).toEqual(['loose']);
   });
+
+  it('filters by linked external source and Unlinked', () => {
+    const linkedList = [
+      device('ha', { external: [{ source: 'homeassistant', id: 'h1' }] }),
+      device('hub', { external: [{ source: 'hubitat', id: '42' }] }),
+      device('plain'),
+    ];
+    expect(ids(filterDevices(linkedList, { ...NO_CRITERIA, sources: ['homeassistant'] }, names))).toEqual(['ha']);
+    expect(ids(filterDevices(linkedList, { ...NO_CRITERIA, sources: ['hubitat'] }, names))).toEqual(['hub']);
+    expect(ids(filterDevices(linkedList, { ...NO_CRITERIA, sources: [UNLINKED] }, names))).toEqual(['plain']);
+    expect(ids(filterDevices(linkedList, { ...NO_CRITERIA, sources: ['homeassistant', UNLINKED] }, names))).toEqual([
+      'ha',
+      'plain',
+    ]);
+  });
 });
 
 describe('sortDevices', () => {
@@ -87,7 +111,20 @@ describe('filterOptions', () => {
     expect(o.areas.find((a) => a.value === UNASSIGNED)?.count).toBe(1);
     expect(o.tags[0]?.count).toBe(1);
     expect(o.protocols.map((p) => p.value)).toEqual(['matter', 'homekit']);
+    expect(o.sources).toEqual([]);
     expect([o.incomplete, o.retired]).toEqual([1, 1]);
+
+    const withLinks = filterOptions([device('a', { external: [{ source: 'hubitat', id: '42' }] }), device('b')], {
+      areas: [],
+      categories: [],
+      tags: [],
+      connectedSources: ['homeassistant'],
+    });
+    expect(withLinks.sources).toEqual([
+      { value: 'homeassistant', label: 'Home Assistant', count: 0 },
+      { value: 'hubitat', label: 'hubitat', count: 1 },
+      { value: UNLINKED, label: 'Unlinked', count: 1 },
+    ]);
   });
 });
 

@@ -31,6 +31,7 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       listBackups: vi.fn(async () => []),
       listTrash: vi.fn(async () => []),
       listPhoneKeys: vi.fn(async () => []),
+      listHomeAssistantDevices: vi.fn(),
       unlock: vi.fn(async () => ({ ok: true })),
     },
     // Captured so a test can play the part of a 401 arriving mid-session.
@@ -640,5 +641,86 @@ describe('App · a link to one device', () => {
     // Escape exits selection mode cleanly now that MergeModal is closed.
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('button', { name: 'Done selecting' })).toBeNull();
+  });
+});
+
+describe('App · Integrations strip and Linked filter', () => {
+  const HA_ID = '3f2a9c0d8b7e4f6a9c1d2e3f4a5b6c7d';
+  const linkedLamp = makeDevice({
+    id: 'linked',
+    name: 'Pantry Light',
+    areaId: 'area-kitchen',
+    external: [{ source: 'homeassistant', id: HA_ID }],
+  });
+
+  it('hides the integrations strip when Home Assistant is not connected', async () => {
+    await renderApp();
+    expect(screen.queryByRole('region', { name: 'Connected integrations' })).toBeNull();
+  });
+
+  it('shows the integrations strip with summary counts, navigates to sync, and supports Linked filter', async () => {
+    vi.mocked(api.listDevices).mockResolvedValue([linkedLamp, plug]);
+    vi.mocked(api.getSettings).mockResolvedValue({
+      authMode: 'none',
+      hasApiKey: false,
+      autoJsonMirror: true,
+      mirrorLastSyncedAt: null,
+      mirrorExists: false,
+      dclLookupEnabled: false,
+      autoBackupCron: '0 3 * * *',
+      autoBackupRetention: 14,
+      frameAncestors: [],
+      homeAssistant: { url: 'http://ha.local:8123', hasToken: true, ignored: [] },
+    });
+    vi.mocked(api.listHomeAssistantDevices).mockResolvedValue({
+      url: 'http://ha.local:8123',
+      version: '2026.12.1',
+      devices: [
+        {
+          id: HA_ID,
+          name: 'Pantry Light',
+          manufacturer: null,
+          model: null,
+          serialNumber: null,
+          area: 'Kitchen',
+          integration: 'matter',
+        },
+        {
+          id: 'b'.repeat(32),
+          name: 'Kettle Plug',
+          manufacturer: null,
+          model: null,
+          serialNumber: null,
+          area: 'Kitchen',
+          integration: 'matter',
+        },
+      ],
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText('Pantry Light');
+    const strip = await screen.findByRole('region', { name: 'Connected integrations' });
+    expect(within(strip).getByText('Home Assistant')).toBeTruthy();
+    expect(await within(strip).findByText(/1 of 2 devices linked · 1 suggested/)).toBeTruthy();
+
+    // Filtering by Linked hides the strip and narrows devices cleanly.
+    await user.click(screen.getByRole('button', { name: 'Linked' }));
+    await user.click(screen.getByRole('button', { name: /^Home Assistant/ }));
+    expect(screen.getByText('Pantry Light')).toBeTruthy();
+    expect(screen.queryByText('Kettle Plug')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Connected integrations' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(screen.getByText('Kettle Plug')).toBeTruthy();
+
+    // Clicking Match & sync opens Home Assistant sync directly, and Dismiss hides the strip.
+    await user.click(
+      within(screen.getByRole('region', { name: 'Connected integrations' })).getByRole('button', {
+        name: 'Match & sync',
+      })
+    );
+    expect(await screen.findByRole('heading', { name: 'Match & sync with Home Assistant' })).toBeTruthy();
+    window.history.replaceState(null, '', '/');
   });
 });

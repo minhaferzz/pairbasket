@@ -2,6 +2,7 @@ import { Chip } from '../Chip.js';
 import { cardClass } from '../Card.js';
 import { NavRow } from '../NavRow.js';
 import { cx } from '../../lib/cx.js';
+import { useHomeAssistantStats } from '../../lib/homeAssistantStats.js';
 import { useServerSettings } from '../../lib/queries.js';
 import { INTEGRATIONS, type IntegrationKey } from './integrations/catalog.js';
 import { HomeAssistantPage } from './integrations/HomeAssistantPage.js';
@@ -26,6 +27,7 @@ interface IntegrationsSectionProps {
  */
 export function IntegrationsSection({ banner, page, subpage = null, onOpen }: IntegrationsSectionProps) {
   const { data: settings = null } = useServerSettings();
+  const { haLoaded, summary: haSummary, parts: haParts } = useHomeAssistantStats();
 
   if (page === 'zwave-js-ui') return <ZWaveJsUiPage banner={banner} />;
   if (page === 'matter-lookup') return <MatterLookupPage banner={banner} />;
@@ -56,13 +58,26 @@ export function IntegrationsSection({ banner, page, subpage = null, onOpen }: In
     <ul className={cx(cardClass, 'divide-y divide-line overflow-hidden')}>
       {INTEGRATIONS.map((i) => {
         const on = status(i.key);
+        const haWork = Boolean(haSummary.suggested || haSummary.zwaveCodes || haSummary.needsRepair);
+        const description = i.key === 'home-assistant' && haLoaded && haWork ? haParts.text : i.summary;
+        const repairChip =
+          i.key === 'home-assistant' && haLoaded && haParts.attention ? (
+            <Chip tone="amber">{haParts.attention}</Chip>
+          ) : null;
         return (
           <NavRow
             key={i.key}
             icon={i.icon}
             title={i.label}
-            description={i.summary}
-            trailing={on === null ? null : <Chip tone={on ? 'brand' : 'neutral'}>{on ? 'On' : 'Off'}</Chip>}
+            description={description}
+            trailing={
+              on === null ? null : (
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {repairChip}
+                  <Chip tone={on ? 'brand' : 'neutral'}>{on ? 'On' : 'Off'}</Chip>
+                </div>
+              )
+            }
             onClick={() => onOpen(i.key)}
           />
         );

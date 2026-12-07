@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
-import { plural } from '@pairbasket/shared';
+import { useEffect, useState, type ReactNode } from 'react';
+import { formatRelativeAge, plural } from '@pairbasket/shared';
 
 /**
  * Compact summary strip at the top of the Match & sync workspace: PairBasket link progress,
- * Home Assistant device totals (with quiet pending SmartStart count), and Refresh action.
+ * Home Assistant device totals (with quiet pending SmartStart count), cache age, and Refresh action.
  */
 export function MatchSummary({
   devices,
@@ -12,6 +12,7 @@ export function MatchSummary({
   haWithCodes,
   ignored = 0,
   pendingZwaveCodes = 0,
+  fetchedAt,
   action,
 }: {
   devices: number;
@@ -23,9 +24,19 @@ export function MatchSummary({
   ignored?: number;
   /** Unlinked, non-ignored Home Assistant devices that have a Z-Wave SmartStart DSK. */
   pendingZwaveCodes?: number;
+  /** ISO timestamp when the server fetched the snapshot from Home Assistant. */
+  fetchedAt?: string;
   action?: ReactNode;
 }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!fetchedAt) return;
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, [fetchedAt]);
+
   const left = devices - linked;
+  const age = fetchedAt ? formatRelativeAge(fetchedAt, now) : '';
   const parts = [
     left === 0 ? 'Every device here is linked' : `${left} left to link`,
     `${haDevices} in HA (${haWithCodes} eligible)`,
@@ -34,11 +45,16 @@ export function MatchSummary({
   ].filter(Boolean);
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-semibold tabular-nums">
           {linked} of {plural(devices, 'device')} linked
         </span>
-        {action && <div className="shrink-0">{action}</div>}
+        {(age || action) && (
+          <div className="flex shrink-0 items-center gap-2.5">
+            {age && <span className="text-muted tabular-nums">Updated {age}</span>}
+            {action}
+          </div>
+        )}
       </div>
       <div
         role="progressbar"

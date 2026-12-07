@@ -3,6 +3,7 @@ import {
   parsePairingInput,
   type BackupLogItem,
   type Device,
+  type HomeAssistantSummaryResponse,
   type ImportSummary,
   type Protocol,
   type RestoreResponse,
@@ -175,6 +176,9 @@ export function createVaultActions(deps: ActionDeps) {
     // Backups and files
     /** The server's settings, for its backup schedule (Settings › Backups). Needs the server. */
     getServerSettings: async (): Promise<ServerSettings> => (await session.api()).getSettings(),
+    /** Linking to Home Assistant in numbers, for the Devices strip. Needs the server. */
+    getHomeAssistantSummary: async (): Promise<HomeAssistantSummaryResponse> =>
+      (await session.api()).getHomeAssistantSummary(),
     /** Settings › Backups: the server's backup log, and a backup made now. Need the server. */
     listBackups: async (): Promise<BackupLogItem[]> => (await session.api()).listBackups(),
     backUpNow: async (): Promise<BackupLogItem> => (await session.api()).runBackupNow(),

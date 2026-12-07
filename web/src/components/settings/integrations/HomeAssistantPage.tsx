@@ -1,6 +1,7 @@
 import { HOME_ASSISTANT_SOURCE, externalIdFor, plural } from '@pairbasket/shared';
 import { ChevronDown } from 'lucide-react';
 import { cx } from '../../../lib/cx.js';
+import { useHomeAssistantStats } from '../../../lib/homeAssistantStats.js';
 import { useDeviceList, useServerSettings } from '../../../lib/queries.js';
 import { Button } from '../../Button.js';
 import { cardClass } from '../../Card.js';
@@ -38,6 +39,11 @@ export function HomeAssistantPage({
   const left = total - linked;
   const connection = settings?.homeAssistant ?? { url: null, hasToken: false, ignored: [] };
   const connected = Boolean(connection.url && connection.hasToken);
+  const { haLoaded, summary, parts } = useHomeAssistantStats(devices);
+  const hubItems = [
+    summary.suggested ? `${summary.suggested} suggested` : null,
+    summary.zwaveCodes ? plural(summary.zwaveCodes, 'Z-Wave code') : null,
+  ].filter(Boolean);
 
   if (subpage === 'sync' && connected) {
     return <HomeAssistantMatch banner={banner} onDone={() => onSubpage(null)} />;
@@ -76,6 +82,15 @@ export function HomeAssistantPage({
             ? 'Open the workspace to match devices, import Z-Wave SmartStart codes, or fill blank details.'
             : 'Connect above to match devices, import Z-Wave SmartStart codes, or fill blank details.'}
         </p>
+        {connected && haLoaded && (hubItems.length > 0 || parts.attention) && (
+          <p className="text-muted tabular-nums">
+            {hubItems.join(' · ')}
+            {hubItems.length > 0 && parts.attention ? ' · ' : null}
+            {parts.attention && (
+              <span className="font-medium text-amber-700 dark:text-amber-400">{parts.attention}</span>
+            )}
+          </p>
+        )}
         {connected && (
           <div>
             <Button variant="primary" onClick={() => onSubpage('sync')}>
