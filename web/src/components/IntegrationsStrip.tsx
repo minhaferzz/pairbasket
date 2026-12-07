@@ -41,37 +41,33 @@ function useHomeAssistantStripItem(devices: Device[], areas: Area[]): Integratio
 }
 
 /**
- * The Z-Wave JS UI row, once a WS Server address is saved: how many SmartStart entries are new,
- * from the server's saved copy of the list. Import opens the page and reads the list at once.
+ * The Z-Wave JS UI row, only when there's something to do: SmartStart entries an import would
+ * add or bring back from Trash, from the server's saved copy of the list. With none, or when the
+ * list can't be read (most often Z-Wave JS UI restarting), there's no row: the page says why when
+ * the list is read there. Import opens the page and reads the list at once.
  */
 function useZWaveJsServerStripItem(): IntegrationStripItem | null {
   const { data: settings } = useServerSettings();
   const connected = Boolean(settings?.zwaveJsServer?.url);
-  const summary = useZWaveJsServerSummary({ enabled: connected }).data;
+  const fresh = useZWaveJsServerSummary({ enabled: connected }).data?.newEntries ?? 0;
 
   return useMemo(() => {
-    if (!connected) return null;
-    const fresh = summary?.newEntries ?? null;
+    if (!connected || fresh <= 0) return null;
     return {
       key: 'zwave-js-ui',
       label: 'Z-Wave JS UI',
       icon: <Waves className="size-4 text-slate-400" />,
-      summary: !summary
-        ? 'Connected'
-        : fresh === null
-          ? 'Couldn’t read the SmartStart list'
-          : fresh === 0
-            ? 'Nothing new to import'
-            : `${plural(fresh, 'new SmartStart entry', 'new SmartStart entries')}`,
-      actionLabel: fresh ? 'Import' : 'Open',
-      subpage: fresh ? 'read' : undefined,
+      summary: plural(fresh, 'new SmartStart entry', 'new SmartStart entries'),
+      actionLabel: 'Import',
+      subpage: 'read',
     };
-  }, [connected, summary]);
+  }, [connected, fresh]);
 }
 
 /**
  * Compact Dashboard card surfacing connected smart-home integrations above the device grid.
- * Hidden completely when no live integration is connected or when dismissed for the session.
+ * Shows only what needs a look or an action; hidden completely when no row has anything to show,
+ * or when dismissed for the session.
  */
 export function IntegrationsStrip({
   devices,

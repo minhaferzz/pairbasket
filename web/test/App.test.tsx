@@ -790,15 +790,18 @@ describe('App · Integrations strip and Linked filter', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('says when there’s nothing new on the Z-Wave JS UI SmartStart list', async () => {
+  it.each([
+    ['nothing new', 0],
+    ['the list can’t be read', null],
+  ])('shows no Z-Wave JS UI row when there’s %s', async (_case, newEntries) => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       zwaveJsServer: { url: 'ws://192.168.1.10:3000' },
     });
-    vi.mocked(api.getZWaveJsServerSummary).mockResolvedValue({ connected: true, newEntries: 0, fetchedAt: null });
+    vi.mocked(api.getZWaveJsServerSummary).mockResolvedValue({ connected: true, newEntries, fetchedAt: null });
     render(<App />);
-    const strip = await screen.findByRole('region', { name: 'Connected integrations' });
-    expect(await within(strip).findByText('Nothing new to import')).toBeTruthy();
-    expect(within(strip).getByRole('button', { name: 'Open' })).toBeTruthy();
+    await waitFor(() => expect(api.getZWaveJsServerSummary).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole('region', { name: 'Connected integrations' })).toBeNull();
   });
 });
