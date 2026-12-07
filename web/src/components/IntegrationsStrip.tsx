@@ -1,7 +1,8 @@
-import type { Area, Device } from '@pairbasket/shared';
-import { House, X } from 'lucide-react';
+import { plural, type Area, type Device } from '@pairbasket/shared';
+import { House, Waves, X } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useHomeAssistantStats } from '../lib/homeAssistantStats.js';
+import { useServerSettings, useZWaveJsServerSummary } from '../lib/queries.js';
 import { cx } from '../lib/cx.js';
 import { Button } from './Button.js';
 import { cardClass } from './Card.js';
@@ -40,6 +41,35 @@ function useHomeAssistantStripItem(devices: Device[], areas: Area[]): Integratio
 }
 
 /**
+ * The Z-Wave JS UI row, once a WS Server address is saved: how many SmartStart entries are new,
+ * from the server's saved copy of the list. Import opens the page and reads the list at once.
+ */
+function useZWaveJsServerStripItem(): IntegrationStripItem | null {
+  const { data: settings } = useServerSettings();
+  const connected = Boolean(settings?.zwaveJsServer?.url);
+  const summary = useZWaveJsServerSummary({ enabled: connected }).data;
+
+  return useMemo(() => {
+    if (!connected) return null;
+    const fresh = summary?.newEntries ?? null;
+    return {
+      key: 'zwave-js-ui',
+      label: 'Z-Wave JS UI',
+      icon: <Waves className="size-4 text-slate-400" />,
+      summary: !summary
+        ? 'Connected'
+        : fresh === null
+          ? 'Couldn’t read the SmartStart list'
+          : fresh === 0
+            ? 'Nothing new to import'
+            : `${plural(fresh, 'new SmartStart entry', 'new SmartStart entries')}`,
+      actionLabel: fresh ? 'Import' : 'Open',
+      subpage: fresh ? 'read' : undefined,
+    };
+  }, [connected, summary]);
+}
+
+/**
  * Compact Dashboard card surfacing connected smart-home integrations above the device grid.
  * Hidden completely when no live integration is connected or when dismissed for the session.
  */
@@ -54,7 +84,8 @@ export function IntegrationsStrip({
 }) {
   const [dismissed, setDismissed] = useState(false);
   const haItem = useHomeAssistantStripItem(devices, areas);
-  const items = [haItem].filter((x): x is IntegrationStripItem => x !== null);
+  const zwaveItem = useZWaveJsServerStripItem();
+  const items = [haItem, zwaveItem].filter((x): x is IntegrationStripItem => x !== null);
 
   if (dismissed || items.length === 0) return null;
 

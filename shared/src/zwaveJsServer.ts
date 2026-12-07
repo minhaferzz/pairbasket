@@ -74,3 +74,18 @@ export const ZWaveJsServerEntriesResponseSchema = z.object({
     ),
 });
 export type ZWaveJsServerEntriesResponse = z.infer<typeof ZWaveJsServerEntriesResponseSchema>;
+
+/**
+ * The Z-Wave JS server in numbers, for the dashboard strip: phones may read it, as it holds no
+ * codes. Read from the server's saved copy of the SmartStart list.
+ */
+export const ZWaveJsServerSummaryResponseSchema = z.object({
+  connected: z.boolean().describe('Whether an address is saved'),
+  newEntries: z
+    .number()
+    .int()
+    .nullable()
+    .describe('SmartStart entries an import would add or bring back from Trash; null when the list couldn’t be read'),
+  fetchedAt: z.string().nullable().describe('When the server last read the list, if it has'),
+});
+export type ZWaveJsServerSummaryResponse = z.infer<typeof ZWaveJsServerSummaryResponseSchema>;

@@ -30,6 +30,7 @@ import {
   type HomeAssistantTestResult,
   type ZWaveJsServerEntriesResponse,
   type ZWaveJsServerStatus,
+  type ZWaveJsServerSummaryResponse,
 } from '@pairbasket/shared';
 
 /**
@@ -319,6 +320,9 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(from),
     }),
+  /** How many SmartStart entries are new, from the server's saved copy of the list. */
+  getZWaveJsServerSummary: (signal?: AbortSignal) =>
+    request<ZWaveJsServerSummaryResponse>('/api/v1/integrations/zwave-js-server/summary', { signal }),
   listHomeAssistantDevices: (signal?: AbortSignal, opts?: { refresh?: boolean }) =>
     request<HomeAssistantDevicesResponse>(
       `/api/v1/integrations/home-assistant/devices${opts?.refresh ? '?refresh=1' : ''}`,

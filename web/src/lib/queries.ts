@@ -31,6 +31,7 @@ export const keys = {
   backups: ['backups'],
   phoneKeys: ['phoneKeys'],
   homeAssistantDevices: ['homeAssistantDevices'],
+  zwaveJsServerSummary: ['zwaveJsServerSummary'],
 } as const;
 
 export function createQueryClient(): Client {
@@ -119,6 +120,22 @@ export function useRefreshHomeAssistantDevices() {
   return useMutation({
     mutationFn: () => api.listHomeAssistantDevices(undefined, { refresh: true }),
     onSuccess: (data) => queryClient.setQueryData(keys.homeAssistantDevices, data),
+  });
+}
+/**
+ * How many entries on the Z-Wave JS server's SmartStart list are new, for the dashboard strip
+ * (`enabled` once an address is saved). Keyed by when the vault last changed, so an import, a
+ * delete or a restore counts again; otherwise asked again after a minute, a cheap read, as the
+ * server reads the list itself at most every 5 minutes.
+ */
+export function useZWaveJsServerSummary({ enabled = true }: Live = {}) {
+  const meta = useQuery({ ...lists.meta, enabled }).data;
+  return useQuery({
+    queryKey: [...keys.zwaveJsServerSummary, meta?.lastModified ?? null, meta?.trashCount ?? null],
+    queryFn: ({ signal }) => api.getZWaveJsServerSummary(signal),
+    enabled,
+    staleTime: 60_000,
+    placeholderData: (previous) => previous,
   });
 }
 /** Reads Home Assistant's devices from the query cache without starting a network request. */

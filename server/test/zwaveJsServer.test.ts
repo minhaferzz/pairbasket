@@ -400,6 +400,72 @@ describe('The Z-Wave JS server routes', () => {
     });
   });
 
+  it('counts new SmartStart entries for the dashboard from a saved copy, read again when needed', async () => {
+    const fake = fakeServer();
+    const ctx = server(fake.factory);
+    const SUMMARY = `${BASE}/summary`;
+    expect((await call(ctx, 'GET', SUMMARY)).body).toEqual({ connected: false, newEntries: null, fetchedAt: null });
+    expect(fake.opened).toEqual([]);
+
+    await call(ctx, 'PUT', BASE, { url: 'zwave.local' });
+    const first = await call(ctx, 'GET', SUMMARY);
+    expect(first.body).toMatchObject({ connected: true, newEntries: 2, fetchedAt: expect.any(String) });
+    // The saved copy answers again, without connecting.
+    expect((await call(ctx, 'GET', SUMMARY)).body.newEntries).toBe(2);
+    expect(fake.opened).toHaveLength(1);
+
+    // An import, a delete or a restore counts again from the same copy.
+    const imported = await call(ctx, 'POST', '/api/v1/import/zwave-js-ui?dryRun=false', [ENTRIES[0]]);
+    expect(imported.body.added).toBe(1);
+    expect((await call(ctx, 'GET', SUMMARY)).body.newEntries).toBe(1);
+    const devices = await call(ctx, 'GET', '/api/v1/devices');
+    await call(ctx, 'DELETE', `/api/v1/devices/${devices.body[0].id}`);
+    // Back from Trash counts as new.
+    expect((await call(ctx, 'GET', SUMMARY)).body.newEntries).toBe(2);
+    expect(fake.opened).toHaveLength(1);
+
+    // Reading the saved address's list reads it live, and keeps it.
+    expect((await call(ctx, 'POST', `${BASE}/entries`, {})).status).toBe(200);
+    expect(fake.opened).toHaveLength(2);
+    await call(ctx, 'GET', SUMMARY);
+    expect(fake.opened).toHaveLength(2);
+
+    // Another address's list isn't kept.
+    await call(ctx, 'POST', `${BASE}/entries`, { url: 'other.local' });
+    expect(fake.opened).toHaveLength(3);
+    await call(ctx, 'GET', SUMMARY);
+    expect(fake.opened).toHaveLength(3);
+
+    // A new address, or none, starts again.
+    await call(ctx, 'PUT', BASE, { url: 'zwave2.local' });
+    await call(ctx, 'GET', SUMMARY);
+    expect(fake.opened.at(-1)).toBe('ws://zwave2.local:3000');
+    await call(ctx, 'DELETE', BASE);
+    expect((await call(ctx, 'GET', SUMMARY)).body).toEqual({ connected: false, newEntries: null, fetchedAt: null });
+  });
+
+  it('answers the summary without a count when the list can’t be read', async () => {
+    const ctx = server(fakeServer('unreachable').factory);
+    await call(ctx, 'PUT', BASE, { url: 'zwave.local' });
+    expect(await call(ctx, 'GET', `${BASE}/summary`)).toEqual({
+      status: 200,
+      body: { connected: true, newEntries: null, fetchedAt: null },
+    });
+  });
+
+  it('lets a phone read the summary, which holds no codes', async () => {
+    const mainKey = 'main-key-0123456789abcdefghij';
+    const ctx = server(fakeServer().factory, { authMode: 'apikey', apiKey: mainKey });
+    const main = { Authorization: `Bearer ${mainKey}` };
+    await call(ctx, 'PUT', BASE, { url: 'zwave.local' }, main);
+    const made = await call(ctx, 'POST', '/api/v1/auth/devices', { name: 'Phone' }, main);
+    const summary = await call(ctx, 'GET', `${BASE}/summary`, undefined, {
+      Authorization: `Bearer ${made.body.token}`,
+    });
+    expect(summary).toMatchObject({ status: 200, body: { connected: true, newEntries: 2 } });
+    expect(JSON.stringify(summary.body)).not.toContain('18234');
+  });
+
   it('limits connections: past 20 a minute, 429 without connecting', async () => {
     const fake = fakeServer();
     const ctx = server(fake.factory);

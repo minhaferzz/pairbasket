@@ -170,8 +170,10 @@ export function useHomeAssistantConnection() {
 /** Saving or forgetting the Z-Wave JS server's address: the settings show it. */
 export function useZWaveJsServerConnection() {
   const client = useQueryClient();
-  const onSuccess = (zwaveJsServer: ZWaveJsServerStatus) =>
+  const onSuccess = (zwaveJsServer: ZWaveJsServerStatus) => {
     client.setQueryData(lists.settings.queryKey, (settings) => settings && { ...settings, zwaveJsServer });
+    client.removeQueries({ queryKey: keys.zwaveJsServerSummary });
+  };
   return {
     save: useMutation({ mutationFn: (url: string) => api.saveZWaveJsServer(url), onSuccess }),
     remove: useMutation({ mutationFn: () => api.clearZWaveJsServer(), onSuccess }),

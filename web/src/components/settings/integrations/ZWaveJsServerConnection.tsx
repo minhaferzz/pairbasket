@@ -5,9 +5,11 @@ import {
   type ZWaveJsServerEntriesResponse,
   type ZWaveJsServerStatus,
 } from '@pairbasket/shared';
-import { useId, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useId, useRef, useState } from 'react';
 import { api } from '../../../lib/api.js';
 import { useZWaveJsServerConnection } from '../../../lib/mutations.js';
+import { keys } from '../../../lib/queries.js';
 import { Button, TextButton, linkClass } from '../../Button.js';
 import { useConfirm } from '../../Confirm.js';
 import { Field, TextInput } from '../../Field.js';
@@ -44,12 +46,18 @@ export function ZWaveJsServerConnectionGroup({
   banner,
   status,
   onRead,
+  readNow = false,
+  onReadStarted,
 }: {
   banner: Banner;
   status: ZWaveJsServerStatus;
   /** The list as read, for the import preview. */
   onRead: (read: ZWaveJsServerEntriesResponse) => void;
+  /** Read the saved address's list as soon as it's known (the dashboard strip's Import). */
+  readNow?: boolean;
+  onReadStarted?: () => void;
 }) {
+  const client = useQueryClient();
   const id = useId();
   const confirm = useConfirm();
   const { save, remove } = useZWaveJsServerConnection();
@@ -75,6 +83,8 @@ export function ZWaveJsServerConnectionGroup({
           setUrl(result.url);
           setEditing(false);
         }
+        // The server kept this read: the dashboard's count can catch up.
+        void client.invalidateQueries({ queryKey: keys.zwaveJsServerSummary });
         banner.setMessage(
           `Read ${plural(result.entries.length, 'SmartStart entry', 'SmartStart entries')} from Z-Wave JS${result.serverVersion ? ` server ${result.serverVersion}` : ''}.`
         );
@@ -101,6 +111,17 @@ export function ZWaveJsServerConnectionGroup({
       setNeedsHelp(false);
       banner.setMessage('Disconnected from Z-Wave JS UI. Devices you’ve imported stay.');
     });
+
+  // Once per visit: the dashboard strip's Import lands here to read the list.
+  const readStarted = useRef(false);
+  useEffect(() => {
+    if (!readNow || !status.url || readStarted.current) return;
+    readStarted.current = true;
+    onReadStarted?.();
+    void read({}, 'Couldn’t read the SmartStart list');
+    // `read` and `onReadStarted` are new each render; this runs once, when the address is known.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readNow, status.url]);
 
   const cancel = () => {
     setUrl(status.url ?? '');

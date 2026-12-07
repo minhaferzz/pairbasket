@@ -32,6 +32,8 @@ vi.mock('../src/lib/api.js', async (importOriginal) => {
       listTrash: vi.fn(async () => []),
       listPhoneKeys: vi.fn(async () => []),
       listHomeAssistantDevices: vi.fn(),
+      readZWaveJsServerEntries: vi.fn(),
+      importZWaveJsUi: vi.fn(),
       unlock: vi.fn(async () => ({ ok: true })),
     },
     // Captured so a test can play the part of a 401 arriving mid-session.
@@ -723,5 +725,80 @@ describe('App · Integrations strip and Linked filter', () => {
     );
     expect(await screen.findByRole('heading', { name: 'Match & sync with Home Assistant' })).toBeTruthy();
     window.history.replaceState(null, '', '/');
+  });
+
+  it('shows new Z-Wave JS UI SmartStart entries, and Import reads the list straight into the preview', async () => {
+    const ZWJS = 'ws://192.168.1.10:3000';
+    const entries = [{ dsk: '18234-50219-33781-04456-29903-61127-08845-52390', name: 'Front door lock' }];
+    vi.mocked(api.getSettings).mockResolvedValue({
+      authMode: 'none',
+      hasApiKey: false,
+      autoJsonMirror: true,
+      mirrorLastSyncedAt: null,
+      mirrorExists: false,
+      dclLookupEnabled: false,
+      autoBackupCron: '0 3 * * *',
+      autoBackupRetention: 14,
+      frameAncestors: [],
+      homeAssistant: { url: null, hasToken: false, ignored: [] },
+      zwaveJsServer: { url: ZWJS },
+    });
+    vi.mocked(api.getZWaveJsServerSummary).mockResolvedValue({
+      connected: true,
+      newEntries: 2,
+      fetchedAt: '2026-12-07T12:00:00.000Z',
+    });
+    vi.mocked(api.readZWaveJsServerEntries).mockResolvedValue({
+      url: ZWJS,
+      serverVersion: '3.13.0',
+      driverVersion: '15.34.0',
+      entries,
+    });
+    vi.mocked(api.importZWaveJsUi).mockResolvedValue({
+      dryRun: true,
+      totalInFile: 1,
+      added: 1,
+      skipped: 0,
+      restored: 0,
+      invalid: 0,
+      areasCreated: 0,
+      entries: [
+        {
+          index: 0,
+          name: 'Front door lock',
+          location: null,
+          manufacturer: null,
+          model: null,
+          pin: '18234',
+          outcome: 'new',
+        },
+      ],
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+    const strip = await screen.findByRole('region', { name: 'Connected integrations' });
+    expect(await within(strip).findByText('2 new SmartStart entries')).toBeTruthy();
+    expect(within(strip).getByText('Z-Wave JS UI')).toBeTruthy();
+
+    await user.click(within(strip).getByRole('button', { name: 'Import' }));
+    expect(await screen.findByText('Front door lock')).toBeTruthy();
+    expect(api.readZWaveJsServerEntries).toHaveBeenCalledTimes(1);
+    expect(api.readZWaveJsServerEntries).toHaveBeenCalledWith({});
+    // The address stops asking for a read, so going back doesn't read again.
+    expect(window.location.hash).toBe('#settings/integrations/zwave-js-ui');
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('says when there’s nothing new on the Z-Wave JS UI SmartStart list', async () => {
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...(await (await import('./apiMock.js')).reads().getSettings()),
+      zwaveJsServer: { url: 'ws://192.168.1.10:3000' },
+    });
+    vi.mocked(api.getZWaveJsServerSummary).mockResolvedValue({ connected: true, newEntries: 0, fetchedAt: null });
+    render(<App />);
+    const strip = await screen.findByRole('region', { name: 'Connected integrations' });
+    expect(await within(strip).findByText('Nothing new to import')).toBeTruthy();
+    expect(within(strip).getByRole('button', { name: 'Open' })).toBeTruthy();
   });
 });

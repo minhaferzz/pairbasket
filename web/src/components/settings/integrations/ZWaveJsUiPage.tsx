@@ -68,10 +68,16 @@ interface ChosenList {
 export function ZWaveJsUiPage({
   banner,
   onOpenHomeAssistant,
+  readNow = false,
+  onReadStarted,
 }: {
   banner: Banner;
   /** Opens the Home Assistant integration, for those who run Z-Wave through it. */
   onOpenHomeAssistant: () => void;
+  /** Read the saved address's list at once (the dashboard strip's Import). */
+  readNow?: boolean;
+  /** Called as that read starts, so the page's address stops asking for it. */
+  onReadStarted?: () => void;
 }) {
   const { runAction, setMessage } = banner;
   const { data: settings = null } = useServerSettings();
@@ -157,6 +163,8 @@ export function ZWaveJsUiPage({
           <ZWaveJsServerConnectionGroup
             banner={banner}
             status={settings?.zwaveJsServer ?? { url: null }}
+            readNow={readNow}
+            onReadStarted={onReadStarted}
             onRead={(read) => choose({ name: read.url, entries: read.entries, live: true })}
           />
           <SettingsGroup title="Or import an exported file">
