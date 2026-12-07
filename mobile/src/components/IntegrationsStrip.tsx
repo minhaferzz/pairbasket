@@ -119,10 +119,27 @@ export function IntegrationsStrip() {
     );
   };
 
+  const multi = items.length > 1;
+  const dismissButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Close the integrations summary"
+      onPress={() => setDismissed(true)}
+      hitSlop={10}>
+      <X size={16} color={colors.textMuted} />
+    </Pressable>
+  );
+
   return (
     <View style={styles.strip} accessibilityLabel="Connected integrations">
+      {multi ? (
+        <View style={styles.header}>
+          <Text style={styles.headerText}>Integrations</Text>
+          {dismissButton}
+        </View>
+      ) : null}
       {items.map((item, idx) => (
-        <View key={item.key} style={[styles.row, idx > 0 && styles.rowDivider]}>
+        <View key={item.key} style={[styles.row, (multi || idx > 0) && styles.rowDivider]}>
           <View style={styles.text}>
             <Text style={styles.title} numberOfLines={1}>
               {item.title}
@@ -144,15 +161,7 @@ export function IntegrationsStrip() {
             <Text style={styles.actionText}>{item.actionLabel}</Text>
             <ArrowUpRight size={15} color={colors.accentText} />
           </Pressable>
-          {idx === 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Close the integrations summary"
-              onPress={() => setDismissed(true)}
-              hitSlop={10}>
-              <X size={16} color={colors.textMuted} />
-            </Pressable>
-          ) : null}
+          {!multi ? dismissButton : null}
         </View>
       ))}
     </View>
@@ -168,6 +177,14 @@ const makeStyles = (colors: Colors) =>
       borderRadius: 14,
       overflow: 'hidden',
     },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 7,
+      paddingHorizontal: 14,
+    },
+    headerText: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
     row: {
       flexDirection: 'row',
       alignItems: 'center',

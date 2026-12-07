@@ -86,10 +86,32 @@ export function IntegrationsStrip({
 
   if (dismissed || items.length === 0) return null;
 
+  const multi = items.length > 1;
+  const dismissButton = (
+    <button
+      type="button"
+      onClick={() => setDismissed(true)}
+      aria-label="Dismiss integrations summary"
+      className="cursor-pointer rounded p-1 text-muted transition-colors hover:text-control">
+      <X aria-hidden="true" className="size-3.5" />
+    </button>
+  );
+
   return (
-    <section aria-label="Connected integrations" className={cx(cardClass, 'divide-y divide-line')}>
-      {items.map((item, idx) => (
-        <div key={item.key} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 text-xs">
+    <section aria-label="Connected integrations" className={cx(cardClass, 'divide-y divide-line overflow-hidden')}>
+      {multi && (
+        <div className="flex items-center justify-between px-4 py-1 text-[11px] font-medium text-muted">
+          <span>Integrations</span>
+          {dismissButton}
+        </div>
+      )}
+      {items.map((item) => (
+        <div
+          key={item.key}
+          className={cx(
+            'flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 text-xs',
+            multi ? 'py-2' : 'py-2.5'
+          )}>
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <span aria-hidden="true" className="shrink-0">
               {item.icon}
@@ -114,18 +136,14 @@ export function IntegrationsStrip({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Button size="sm" variant="secondary" onClick={() => onOpen(item.key, item.subpage)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              className={multi ? 'min-w-28 py-1!' : undefined}
+              onClick={() => onOpen(item.key, item.subpage)}>
               {item.actionLabel}
             </Button>
-            {idx === 0 && (
-              <button
-                type="button"
-                onClick={() => setDismissed(true)}
-                aria-label="Dismiss integrations summary"
-                className="cursor-pointer rounded p-1 text-muted transition-colors hover:text-control">
-                <X aria-hidden="true" className="size-3.5" />
-              </button>
-            )}
+            {!multi && dismissButton}
           </div>
         </div>
       ))}
