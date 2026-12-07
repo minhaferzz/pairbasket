@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-06
+
 ### Added
 
 - **Find this device** (phone app): on **Scan**, **Find a device in pairing mode** listens over Bluetooth for Matter
@@ -33,41 +35,38 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   pair it again; **Settings › Integrations › Home Assistant** has one to copy. An id from an import shows in the same
   place and can be forgotten there. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
 - **Connect to Home Assistant and match devices:** **Settings › Integrations › Home Assistant** saves Home Assistant's
-  address and a long-lived access token on the server (never sent back, and not in backups). **Match devices** reads
-  its device list and sorts your devices into tabs: **Suggested** (matched by serial number, maker and model with a
-  close name or the same area, or name and area, ticked to link), **Pick by hand**, **Linked** and **Not in PairBasket**. A Home Assistant device is found
-  in a search with filters for its area and for devices that can have codes (Matter, Z-Wave, HomeKit), likeliest
-  first. A device linked to a Home Assistant device that's gone is flagged to pick again. From Home Assistant's side,
-  a device can be added to PairBasket (its name, maker, model and area filled in, and linked on Save) or linked to one
-  already saved, or **Ignored**: set aside so it isn't suggested or counted, listed under **Show ignored**, and kept
-  on the server and in backups. A device's Edit dialog uses the same search. Home Assistant is only asked when you
-  match or pick: there's no connection kept open. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
-- **Match Z-Wave devices by code with Home Assistant:** **Match devices** also reads Z-Wave JS's SmartStart list
-  in Home Assistant, the one place Home Assistant keeps pairing codes: the DSKs of devices added by scanning their QR
-  code. A device here with the same DSK is suggested first (**Same Z-Wave code**), and **Add to PairBasket** on one
-  fills its code in. Under **Not in PairBasket**, devices with a code can be ticked (or all at once) and imported
-  together with their code, name, maker, model and area, no scanning needed; the footer's button links and imports in
-  one go ("Link 15 · Import 5"), after a preview of what happens to each. The screen says how many codes Home Assistant had, and why there are none when it can't read them:
-  only an administrator's token may read that list. Z-Wave devices added another way still match by name, model and
-  area.
-- **Fill blanks from Home Assistant:** a linked device's empty manufacturer, model, serial number and area can be
-  filled in from its Home Assistant device, in the web app while connected. Only empty fields are filled: nothing
-  with a value is changed. The area is matched to one in PairBasket by name; one PairBasket doesn't have is only
-  added when you say so. In a device's Edit dialog, **Fill blanks from Home Assistant** shows what each field would
-  get, and **Fill** puts it in the form, saved with **Save**. **Settings › Integrations › Home Assistant › Fill
-  blanks** lists every linked device with blanks to fill and what it would get, to tick and fill together.
-  **Match devices** fills them as it links, with **Fill blanks from Home Assistant** (on unless you untick it); an
-  area PairBasket doesn't have is left for **Fill blanks**, which asks.
-- **Links in a device's details:** under **Linked to**, a card for each system the device is linked to, Home
-  Assistant first, with its whole id there and a button to copy it. Home Assistant's card has **Open** to go to the
-  device's page there, once Home Assistant's address is saved.
+  address and a long-lived access token on the server (never sent back, and not in backups). **Match & sync** reads its
+  device list into a 3-tab workspace (**Link**, **Not in PairBasket**, **Linked**) with a server-side 5-minute cache
+  (migration v9, excluded from backups) and live refresh (`?refresh=1`) plus relative cache age (**Updated …**):
+  - **Link:** groups devices into **Needs repair**, **Suggested matches** (matched by Z-Wave code, serial number, maker
+    and model, name/acronym overlap, and area), and **Pick manually**, with a searchable picker filtered by area and
+    code-capable protocols (Matter, Z-Wave, HomeKit).
+  - **Not in PairBasket:** lists unlinked Home Assistant devices to **Add**, **Link**, or **Ignore** (kept on the
+    server and in backups, with **Undo** and **Show ignored**), plus a dedicated **Ready to import · Z-Wave SmartStart**
+    block that dry-run previews and imports devices with their DSKs in one step.
+  - **Linked:** searchable list of linked devices with inline **Fill empty fields** (fills blank manufacturer, model,
+    serial number, and area without overwriting existing values) and an opt-in **Review changes** panel for devices
+    renamed or moved to another area in Home Assistant.
+  - A device's Edit dialog uses the same searchable picker and inline **Fill blanks** action. Home Assistant is only
+    asked when refreshing or when the 5-minute cache expires: there's no persistent connection kept open. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
+- **Dashboard integrations strip & Linked filter (web and phone):**
+  - A compact **Home Assistant** strip above the device list shows link progress, suggested matches, pending Z-Wave
+    SmartStart codes, and links needing repair, with one-click jump to **Match & sync** (on the phone, backed by the
+    counts-only `/summary` endpoint and opening the web app in the browser).
+  - **Settings › Integrations** and the Home Assistant hub show the same live sync status and repair badges.
+  - A **Linked** filter (`Home Assistant` / other sources / `Unlinked`) in both the web filter bar/sheet and the mobile
+    filter sheet.
+- **Links in a device's details (web and phone):** under **Linked to**, a card for each system the device is linked to,
+  Home Assistant first, showing its Home Assistant device name (on web), shortened id (`HA · …`) with copy button, and a
+  `⋯` menu with **Open in Home Assistant** and **Copy dashboard card**.
 - **API:** `external` in `PATCH /api/v1/devices/{id}` is a list of changes to a device's ids in other systems, one per
   system: `{ source, id }` sets its id from that system, `{ source, id: null }` forgets it, and ids from systems not
   listed stay. An id another device has from that system is refused with `409 EXTERNAL_ID_TAKEN`.
 - **API:** `/api/v1/integrations/home-assistant`: `PUT` and `DELETE` the connection, `POST …/test` it,
-  `GET …/devices` for Home Assistant's devices, `POST …/links` to link many devices at once, and `POST …/ignored` to
-  ignore Home Assistant devices or stop. The settings answer has `homeAssistant: { url, hasToken, ignored }`, and
-  exports and JSON backups have `homeAssistantIgnored`, which an import adds to the list.
+  `GET …/devices` (cached with `?refresh=1` for live fetch), `GET …/summary` (counts only, readable with a phone key),
+  `POST …/links` to link many devices at once, and `POST …/ignored` to ignore Home Assistant devices or stop. The
+  settings answer has `homeAssistant: { url, hasToken, ignored }`, and exports and JSON backups have
+  `homeAssistantIgnored`, which an import adds to the list.
 - The same list can be imported from a file in **Settings › Integrations › Your own scripts**, with the same
   per-device preview as the Z-Wave JS UI import, and a **Default source** for ids whose device doesn't give one.
 - **A device can be in several systems at once:** it keeps one id per system (Home Assistant, Hubitat, a script's
@@ -108,6 +107,9 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   kept. Open in Home Assistant keeps an imported id to one path segment.
 - **Import a list of devices** (web): saved devices with an id are sent too, so their ids are linked as when a script
   sends the file; Cancel waits while an import is under way, and a finishing import no longer clears the next file.
+- **Security & reliability hardening:** tightened server API key rotation, sync merges, imports, and Home Assistant
+  backend error handling; hardened web auth state, code capture, and Home Assistant sync UI; hardened mobile AppLock,
+  sync engine, photo sync, and BLE scanning. ([#49](https://github.com/minhaferzz/pairbasket/pull/49))
 
 ## [1.0.0] - 2026-12-05
 

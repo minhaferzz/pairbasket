@@ -1,6 +1,6 @@
 {
   "name": "@pairbasket/shared",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "The pairing-code decoders, schemas, vault store and sync shared by the PairBasket server, web app and phone app.",
   "license": "Apache-2.0",
   "private": true,
