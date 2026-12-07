@@ -140,7 +140,7 @@ export function NotificationsBellButton({
   return (
     <HeaderButton onPress={onPress} accessibilityLabel={`Notifications (${count})`}>
       <View style={styles.bellWrap}>
-        <Bell size={18} color={colors.accentText} />
+        <Bell size={20} color={colors.accentText} />
         <View style={[styles.dot, { backgroundColor: hasAttention ? colors.amber : colors.accent }]} />
       </View>
     </HeaderButton>
