@@ -747,6 +747,7 @@ describe('App · Integrations strip and Linked filter', () => {
       connected: true,
       newEntries: 2,
       fetchedAt: '2026-12-07T12:00:00.000Z',
+      problem: null,
     });
     vi.mocked(api.readZWaveJsServerEntries).mockResolvedValue({
       url: ZWJS,
@@ -792,16 +793,48 @@ describe('App · Integrations strip and Linked filter', () => {
 
   it.each([
     ['nothing new', 0],
-    ['the list can’t be read', null],
+    ['no count, and nothing wrong', null],
   ])('shows no Z-Wave JS UI row when there’s %s', async (_case, newEntries) => {
     vi.mocked(api.getSettings).mockResolvedValue({
       ...(await (await import('./apiMock.js')).reads().getSettings()),
       zwaveJsServer: { url: 'ws://192.168.1.10:3000' },
     });
-    vi.mocked(api.getZWaveJsServerSummary).mockResolvedValue({ connected: true, newEntries, fetchedAt: null });
+    vi.mocked(api.getZWaveJsServerSummary).mockResolvedValue({
+      connected: true,
+      newEntries,
+      fetchedAt: null,
+      problem: null,
+    });
     render(<App />);
     await waitFor(() => expect(api.getZWaveJsServerSummary).toHaveBeenCalled());
     await act(async () => {});
     expect(screen.queryByRole('region', { name: 'Connected integrations' })).toBeNull();
+  });
+
+  it('shows the Z-Wave JS UI row when the WS Server can’t be reached, and Check reads the list again', async () => {
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...(await (await import('./apiMock.js')).reads().getSettings()),
+      zwaveJsServer: { url: 'ws://192.168.1.10:3000' },
+    });
+    vi.mocked(api.getZWaveJsServerSummary).mockResolvedValue({
+      connected: true,
+      newEntries: 1,
+      fetchedAt: '2026-12-07T12:00:00.000Z',
+      problem: { code: 'ZWJS_UNREACHABLE', message: 'Couldn’t reach a Z-Wave JS server at ws://192.168.1.10:3000.' },
+    });
+    vi.mocked(api.readZWaveJsServerEntries).mockRejectedValue(
+      new ApiClientError(502, 'ZWJS_UNREACHABLE', 'Couldn’t reach a Z-Wave JS server at ws://192.168.1.10:3000.')
+    );
+
+    const user = userEvent.setup();
+    render(<App />);
+    const strip = await screen.findByRole('region', { name: 'Connected integrations' });
+    expect(await within(strip).findByText('Can’t reach the WS Server')).toBeTruthy();
+    expect(within(strip).getByText('1 new SmartStart entry')).toBeTruthy();
+
+    await user.click(within(strip).getByRole('button', { name: 'Check' }));
+    expect(await screen.findByText(/Turn on the WS Server in Z-Wave JS UI/)).toBeTruthy();
+    expect(api.readZWaveJsServerEntries).toHaveBeenCalledWith({});
+    window.history.replaceState(null, '', '/');
   });
 });

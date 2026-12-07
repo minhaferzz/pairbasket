@@ -404,7 +404,12 @@ describe('The Z-Wave JS server routes', () => {
     const fake = fakeServer();
     const ctx = server(fake.factory);
     const SUMMARY = `${BASE}/summary`;
-    expect((await call(ctx, 'GET', SUMMARY)).body).toEqual({ connected: false, newEntries: null, fetchedAt: null });
+    expect((await call(ctx, 'GET', SUMMARY)).body).toEqual({
+      connected: false,
+      newEntries: null,
+      fetchedAt: null,
+      problem: null,
+    });
     expect(fake.opened).toEqual([]);
 
     await call(ctx, 'PUT', BASE, { url: 'zwave.local' });
@@ -441,7 +446,12 @@ describe('The Z-Wave JS server routes', () => {
     await call(ctx, 'GET', SUMMARY);
     expect(fake.opened.at(-1)).toBe('ws://zwave2.local:3000');
     await call(ctx, 'DELETE', BASE);
-    expect((await call(ctx, 'GET', SUMMARY)).body).toEqual({ connected: false, newEntries: null, fetchedAt: null });
+    expect((await call(ctx, 'GET', SUMMARY)).body).toEqual({
+      connected: false,
+      newEntries: null,
+      fetchedAt: null,
+      problem: null,
+    });
   });
 
   it('answers the summary without a count when the list can’t be read', async () => {
@@ -449,8 +459,46 @@ describe('The Z-Wave JS server routes', () => {
     await call(ctx, 'PUT', BASE, { url: 'zwave.local' });
     expect(await call(ctx, 'GET', `${BASE}/summary`)).toEqual({
       status: 200,
-      body: { connected: true, newEntries: null, fetchedAt: null },
+      body: {
+        connected: true,
+        newEntries: null,
+        fetchedAt: null,
+        problem: { code: 'ZWJS_UNREACHABLE', message: expect.any(String) },
+      },
     });
+  });
+
+  it('says in the summary why the saved address can’t be read, until a read works', async () => {
+    const ok = fakeServer();
+    const down = fakeServer('unreachable');
+    let current = ok;
+    const ctx = server((url) => current.factory(url));
+    const SUMMARY = `${BASE}/summary`;
+    await call(ctx, 'PUT', BASE, { url: 'zwave.local' });
+    expect((await call(ctx, 'GET', SUMMARY)).body).toMatchObject({ newEntries: 2, problem: null });
+
+    current = down;
+    // Another address failing says nothing about the saved one.
+    expect((await call(ctx, 'POST', `${BASE}/entries`, { url: 'other.local' })).status).toBe(502);
+    expect((await call(ctx, 'GET', SUMMARY)).body.problem).toBeNull();
+
+    expect((await call(ctx, 'POST', `${BASE}/entries`, {})).status).toBe(502);
+    // The saved copy still counts, and the summary says the last read failed.
+    expect((await call(ctx, 'GET', SUMMARY)).body).toMatchObject({
+      newEntries: 2,
+      problem: { code: 'ZWJS_UNREACHABLE' },
+    });
+
+    current = ok;
+    expect((await call(ctx, 'POST', `${BASE}/entries`, {})).status).toBe(200);
+    expect((await call(ctx, 'GET', SUMMARY)).body.problem).toBeNull();
+
+    // Saving the address again starts afresh.
+    current = down;
+    await call(ctx, 'POST', `${BASE}/entries`, {});
+    await call(ctx, 'PUT', BASE, { url: 'zwave.local' });
+    current = ok;
+    expect((await call(ctx, 'GET', SUMMARY)).body.problem).toBeNull();
   });
 
   it('lets a phone read the summary, which holds no codes', async () => {

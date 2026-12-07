@@ -1,6 +1,6 @@
 import { plural, type Area, type Device } from '@pairbasket/shared';
 import { House, Waves, X } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { useHomeAssistantStats } from '../lib/homeAssistantStats.js';
 import { useServerSettings, useZWaveJsServerSummary } from '../lib/queries.js';
 import { cx } from '../lib/cx.js';
@@ -12,7 +12,8 @@ export interface IntegrationStripItem {
   key: IntegrationKey;
   label: string;
   icon: ReactNode;
-  summary: string;
+  /** What there is, when there's anything besides `attention`. */
+  summary: string | null;
   attention?: string | null;
   actionLabel: string;
   subpage?: string;
@@ -40,28 +41,47 @@ function useHomeAssistantStripItem(devices: Device[], areas: Area[]): Integratio
   }, [connected, parts]);
 }
 
+/** A failed read of the Z-Wave JS server, in a few words for the strip. */
+function zwaveJsServerProblem(code: string): string {
+  switch (code) {
+    case 'ZWJS_UNREACHABLE':
+    case 'ZWJS_TIMEOUT':
+      return 'Can’t reach the WS Server';
+    case 'ZWJS_NOT_READY':
+      return 'Z-Wave JS isn’t ready';
+    case 'ZWJS_TOO_OLD':
+      return 'Needs a newer Z-Wave JS UI';
+    default:
+      return 'Couldn’t read the SmartStart list';
+  }
+}
+
 /**
  * The Z-Wave JS UI row, only when there's something to do: SmartStart entries an import would
- * add or bring back from Trash, from the server's saved copy of the list. With none, or when the
- * list can't be read (most often Z-Wave JS UI restarting), there's no row: the page says why when
- * the list is read there. Import opens the page and reads the list at once.
+ * add or bring back from Trash, from the server's saved copy of the list, or the last read of the
+ * list failing (the WS Server turned off, Z-Wave JS UI down or moved), which the user has to fix
+ * before new entries can show. With nothing new and nothing wrong, there's no row. Its button
+ * opens the page and reads the list at once: the page then says what's wrong, and how to fix it.
  */
 function useZWaveJsServerStripItem(): IntegrationStripItem | null {
   const { data: settings } = useServerSettings();
   const connected = Boolean(settings?.zwaveJsServer?.url);
-  const fresh = useZWaveJsServerSummary({ enabled: connected }).data?.newEntries ?? 0;
+  const summary = useZWaveJsServerSummary({ enabled: connected }).data;
+  const fresh = summary?.newEntries ?? 0;
+  const problem = summary?.problem?.code ?? null;
 
   return useMemo(() => {
-    if (!connected || fresh <= 0) return null;
+    if (!connected || (fresh <= 0 && !problem)) return null;
     return {
       key: 'zwave-js-ui',
       label: 'Z-Wave JS UI',
       icon: <Waves className="size-4 text-slate-400" />,
-      summary: plural(fresh, 'new SmartStart entry', 'new SmartStart entries'),
-      actionLabel: 'Import',
+      summary: fresh > 0 ? plural(fresh, 'new SmartStart entry', 'new SmartStart entries') : null,
+      attention: problem && zwaveJsServerProblem(problem),
+      actionLabel: problem ? 'Check' : 'Import',
       subpage: 'read',
     };
-  }, [connected, fresh]);
+  }, [connected, fresh, problem]);
 }
 
 /**
@@ -95,14 +115,21 @@ export function IntegrationsStrip({
             </span>
             <p className="min-w-0 truncate text-muted tabular-nums">
               <strong className="font-semibold text-control">{item.label}</strong>
-              <span className="mx-1.5">·</span>
-              <span>{item.summary}</span>
-              {item.attention && (
-                <>
-                  <span className="mx-1.5">·</span>
-                  <span className="font-medium text-amber-700 dark:text-amber-400">{item.attention}</span>
-                </>
-              )}
+              {[
+                item.summary && <span key="summary">{item.summary}</span>,
+                item.attention && (
+                  <span key="attention" className="font-medium text-amber-700 dark:text-amber-400">
+                    {item.attention}
+                  </span>
+                ),
+              ]
+                .filter(Boolean)
+                .map((part, i) => (
+                  <Fragment key={i}>
+                    <span className="mx-1.5">·</span>
+                    {part}
+                  </Fragment>
+                ))}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">

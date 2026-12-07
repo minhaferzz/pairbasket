@@ -38,16 +38,32 @@ export function registerZWaveJsServerRoutes(app: App, ctx: RouteContext): void {
   // Its own limiter, so Home Assistant and the Z-Wave JS server can't starve each other.
   const limiter = ctx.zwaveJsServer.limiter ?? new ConnectionLimiter();
 
-  /** Reads the list from `url`, within the limiter. */
+  /**
+   * Why the last read of the saved address failed, until one works: for the dashboard, which
+   * otherwise answers from the saved copy and wouldn't know. Kept in memory: after a restart it's
+   * known again at the next read. Being too busy to connect isn't a failure of the server's.
+   */
+  let lastProblem: { url: string; code: string; message: string } | null = null;
+
+  /** Reads the list from `url`, within the limiter, noting how a read of the saved address went. */
   const readList = async (url: string): Promise<ZWaveJsServerEntriesResponse> => {
     const release = limiter.acquire();
     if (!release) throw new BusyError();
     try {
-      return { url, ...(await readZWaveJsServerEntries(url, { webSocket })) };
+      const read = { url, ...(await readZWaveJsServerEntries(url, { webSocket })) };
+      if (url === settings.read()) lastProblem = null;
+      return read;
+    } catch (err) {
+      if (err instanceof ZWaveJsServerError && url === settings.read()) {
+        lastProblem = { url, code: err.code, message: err.message };
+      }
+      throw err;
     } finally {
       release();
     }
   };
+  const problemFor = (url: string) =>
+    lastProblem?.url === url ? { code: lastProblem.code, message: lastProblem.message } : null;
 
   /** The saved address's list, from the saved copy (or live when old, or when `refresh`). */
   const cachedList = (url: string, refresh: boolean) =>
@@ -71,6 +87,7 @@ export function registerZWaveJsServerRoutes(app: App, ctx: RouteContext): void {
       if (fromPhoneKey(c)) return c.json(phoneForbidden(), 403);
       settings.save(normalizeZWaveJsServerUrl(c.req.valid('json').url)!);
       ctx.integrationCache.clear(CACHE_KEY);
+      lastProblem = null;
       return c.json(settings.status(), 200);
     }
   );
@@ -91,6 +108,7 @@ export function registerZWaveJsServerRoutes(app: App, ctx: RouteContext): void {
       if (fromPhoneKey(c)) return c.json(phoneForbidden(), 403);
       settings.clear();
       ctx.integrationCache.clear(CACHE_KEY);
+      lastProblem = null;
       return c.json(settings.status(), 200);
     }
   );
@@ -136,22 +154,25 @@ export function registerZWaveJsServerRoutes(app: App, ctx: RouteContext): void {
       tags: ['Integrations'],
       summary: 'How many SmartStart entries are new',
       description:
-        'For the dashboard strip, on the web and on a phone (phone keys may read it: it holds no codes or names). Whether an address is saved, and how many entries on the saved address’s SmartStart list an import would add or bring back from Trash (`newEntries`), from the server’s saved copy of the list, read again when it’s over 5 minutes old (the old copy answers meanwhile). `newEntries` is null when the list couldn’t be read. Not connected: `connected` is false. Nothing is imported.',
+        'For the dashboard strip, on the web and on a phone (phone keys may read it: it holds no codes or names). Whether an address is saved, and how many entries on the saved address’s SmartStart list an import would add or bring back from Trash (`newEntries`), from the server’s saved copy of the list, read again when it’s over 5 minutes old (the old copy answers meanwhile). `newEntries` is null when the list couldn’t be read. `problem` says why the last read of the saved address failed (its error code and message, as `POST …/entries` gives them), until a read works; the count may then be from an older copy. Not connected: `connected` is false. Nothing is imported.',
       responses: {
         200: jsonResponse('The SmartStart list, in numbers', ZWaveJsServerSummaryResponseSchema),
       },
     }),
     async (c) => {
       const url = settings.read();
-      if (!url) return c.json({ connected: false, newEntries: null, fetchedAt: null }, 200);
+      if (!url) return c.json({ connected: false, newEntries: null, fetchedAt: null, problem: null }, 200);
       try {
         const { payload, fetchedAt } = await cachedList(url, false);
         const preview = store.importZWaveJsUi(payload.entries, { dryRun: true, appVersion: config.appVersion });
-        return c.json({ connected: true, newEntries: preview.added + preview.restored, fetchedAt }, 200);
+        return c.json(
+          { connected: true, newEntries: preview.added + preview.restored, fetchedAt, problem: problemFor(url) },
+          200
+        );
       } catch (err) {
-        // Unreachable, busy or starting: connected, but no count.
+        // Unreachable, busy or starting, with no saved copy: connected, but no count.
         if (!(err instanceof BusyError || err instanceof ZWaveJsServerError)) throw err;
-        return c.json({ connected: true, newEntries: null, fetchedAt: null }, 200);
+        return c.json({ connected: true, newEntries: null, fetchedAt: null, problem: problemFor(url) }, 200);
       }
     }
   );

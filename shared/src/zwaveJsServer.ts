@@ -87,5 +87,10 @@ export const ZWaveJsServerSummaryResponseSchema = z.object({
     .nullable()
     .describe('SmartStart entries an import would add or bring back from Trash; null when the list couldn’t be read'),
   fetchedAt: z.string().nullable().describe('When the server last read the list, if it has'),
+  problem: z
+    .object({ code: z.string(), message: z.string() })
+    .nullable()
+    .default(null)
+    .describe('Why the last read of the saved address failed, until a read works; null when it worked'),
 });
 export type ZWaveJsServerSummaryResponse = z.infer<typeof ZWaveJsServerSummaryResponseSchema>;
