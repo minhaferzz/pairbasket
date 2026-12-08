@@ -25,7 +25,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DeviceCard, cardFromDevice, type CardData } from '@/components/DeviceCard';
 import { FilterSheet } from '@/components/FilterSheet';
-import { IntegrationsStrip } from '@/components/IntegrationsStrip';
+import {
+  NotificationsBellButton,
+  NotificationsSheet,
+  useIntegrationNotifications,
+} from '@/components/NotificationsSheet';
 import { capped, readable, useAndroidTablet } from '@/components/Layout';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Button, HeaderButton } from '@/components/ui';
@@ -87,6 +91,8 @@ export default function DevicesScreen() {
     }
   }, [sync]);
   const [sortOpen, setSortOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const notifications = useIntegrationNotifications();
   // Selecting several devices: Select in the toolbar, or press and hold a device.
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -334,8 +340,6 @@ export default function DevicesScreen() {
           </Pressable>
         </View>
       ) : null}
-      {/* How linking to Home Assistant stands, as on the web: out of the way while narrowing the list. */}
-      {!filtering && !criteria.search.trim() && !selecting ? <IntegrationsStrip /> : null}
       {lastSyncError && !syncing ? (
         <Text style={styles.offline} accessibilityLiveRegion="polite">
           {lastSyncError}
@@ -368,10 +372,18 @@ export default function DevicesScreen() {
           headerRight: firstRun
             ? undefined
             : () => (
-                <HeaderButton onPress={flipThrough}>
-                  <GalleryHorizontalEnd size={18} color={colors.accentText} />
-                  <Text style={styles.headerAction}>Flip through</Text>
-                </HeaderButton>
+                <View style={styles.headerRight}>
+                  {notifications.items.length > 0 ? (
+                    <NotificationsBellButton
+                      count={notifications.items.length}
+                      hasAttention={notifications.hasAttention}
+                      onPress={() => setNotificationsOpen(true)}
+                    />
+                  ) : null}
+                  <HeaderButton onPress={flipThrough} accessibilityLabel="Flip through">
+                    <GalleryHorizontalEnd size={20} color={colors.accentText} />
+                  </HeaderButton>
+                </View>
               ),
         }}
       />
@@ -496,6 +508,12 @@ export default function DevicesScreen() {
         onSelect={(v) => setSortBy((v ?? 'updated') as SortBy)}
         onClose={() => setSortOpen(false)}
       />
+      <NotificationsSheet
+        visible={notificationsOpen}
+        items={notifications.items}
+        onOpen={notifications.openItem}
+        onClose={() => setNotificationsOpen(false)}
+      />
     </>
   );
 }
@@ -536,7 +554,7 @@ const makeStyles = (colors: Colors) =>
     clearAll: { color: colors.accentText, fontSize: 14, fontWeight: '600' },
     offline: { color: colors.amber, fontSize: 13 },
     sectionTitle: { color: colors.textMuted, fontSize: 13, fontWeight: '600', marginTop: 16, marginBottom: 8 },
-    headerAction: { color: colors.accentText, fontSize: 16 },
+    headerRight: { flexDirection: 'row', alignItems: 'center' },
     empty: { alignItems: 'center', gap: 16, paddingTop: 48 },
     emptyTitle: { color: colors.textMuted, fontSize: 16 },
     // Lighter than the cards, with a green top edge: the same lift as the web app's bar.

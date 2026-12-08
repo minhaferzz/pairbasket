@@ -1,4 +1,5 @@
 import { GalleryHorizontalEnd, Plus, Printer, Search, Settings } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { BrandMark } from './BrandMark.js';
 import { Button } from './Button.js';
 
@@ -16,6 +17,7 @@ export function AppHeader({
   onPrint,
   inSettings,
   onSettings,
+  notifications,
   onAdd,
 }: {
   /** "v1.0.0 · 21 devices". */
@@ -29,6 +31,7 @@ export function AppHeader({
   onPrint: () => void;
   inSettings: boolean;
   onSettings: () => void;
+  notifications?: ReactNode;
   onAdd: () => void;
 }) {
   return (
@@ -62,6 +65,8 @@ export function AppHeader({
             <Printer className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">{printing ? 'Devices' : 'Print sheet'}</span>
           </Button>
+
+          {notifications}
 
           <button
             type="button"
