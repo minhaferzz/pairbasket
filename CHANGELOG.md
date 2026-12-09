@@ -5,7 +5,7 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
 
 ## [Unreleased]
 
-## [1.1.0] - 2026-12-06
+## [1.1.0] - 2026-12-09
 
 ### Added
 
@@ -15,12 +15,18 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
   11-digit code narrows it to the devices it could be. For a device whose sticker is gone, among several alike. Listens
   for a minute at a time, only while the screen is open. Needs Bluetooth permission (on Android 12 and later, not
   location).
-- **Settings › Integrations** in the web app: a list of integrations, each with a page of its own.
-  - **Z-Wave JS UI:** drop in the SmartStart list it exports (`provisioningEntries.json`) and tick the entries you
-    want. Each DSK becomes a device with its name, and its location becomes an area. DSKs already saved are left
-    alone, and the list shows new entries first and those already saved last.
+- **Settings › Integrations** in the web app: a list of integrations, each with a page of its own, grouped into
+  **Smart-home hubs** (Home Assistant first) and **Tools**.
+  - **Z-Wave JS UI (standalone),** for setups without Home Assistant (with it, SmartStart codes already come through
+    the Home Assistant integration, and the page links there). **Connect to Z-Wave JS UI** (recommended) reads the
+    SmartStart list live from its WS Server (`ws://host:3000`, Z-Wave JS UI's, Home Assistant's add-on or a plain
+    `zwave-js-server`): enter its address, and it's saved once a read works. Only read commands are sent, there's no
+    login to store, and no connection is kept open. A failed read says how to turn the WS Server on. Dropping in the
+    list it exports (`provisioningEntries.json`) still works as the fallback. Either way, tick the entries you want:
+    each DSK becomes a device with its name, and its location becomes an area. DSKs already saved are left alone, and
+    the list shows new entries first and those already saved last. ([#30](https://github.com/minhaferzz/pairbasket/issues/30))
   - **Matter device lookup:** the switch for looking up a Matter device's maker and model, moved here from General.
-  - **Home Assistant:** whether PairBasket can be shown on a dashboard (`FRAME_ANCESTORS`), and how to set it up. ([#30](https://github.com/minhaferzz/pairbasket/issues/30))
+  - **Home Assistant:** whether PairBasket can be shown on a dashboard (`FRAME_ANCESTORS`), and how to set it up.
   - **Your own scripts:** how to send codes to PairBasket from a script, with copyable commands for your server.
 - **Import from a script:** `POST /api/v1/import/devices` takes a list of devices in a short form (only `codes` is
   required; areas, categories and tags by name) and matches each to what's saved, so a script can send its whole
@@ -49,11 +55,14 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
     renamed or moved to another area in Home Assistant.
   - A device's Edit dialog uses the same searchable picker and inline **Fill blanks** action. Home Assistant is only
     asked when refreshing or when the 5-minute cache expires: there's no persistent connection kept open. ([#41](https://github.com/minhaferzz/pairbasket/issues/41))
-- **Dashboard integrations strip & Linked filter (web and phone):**
-  - A compact **Home Assistant** strip above the device list shows link progress, suggested matches, pending Z-Wave
-    SmartStart codes, and links needing repair, with one-click jump to **Match & sync** (on the phone, backed by the
-    counts-only `/summary` endpoint and opening the web app in the browser).
-  - **Settings › Integrations** and the Home Assistant hub show the same live sync status and repair badges.
+- **Notifications bell & Linked filter (web and phone):**
+  - A bell in the header shows only when an integration needs you: Home Assistant devices to link, suggested
+    matches, pending Z-Wave SmartStart codes or links needing repair (**Match & sync**), and new Z-Wave JS UI
+    SmartStart entries (**Import**) or a WS Server that can't be reached (**Check**, with an amber dot). On the phone
+    it reads the counts-only `/summary` endpoints and opens the web app in the browser. Nothing is read on a timer:
+    the counts come from the 5-minute integration cache.
+  - **Settings › Integrations**, the Home Assistant hub and the Z-Wave JS UI page show the same live status and
+    problems.
   - A **Linked** filter (`Home Assistant` / other sources / `Unlinked`) in both the web filter bar/sheet and the mobile
     filter sheet.
 - **Links in a device's details (web and phone):** under **Linked to**, a card for each system the device is linked to,
@@ -81,6 +90,10 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
 - **Docs:** [Importing from a script](IMPORT_FORMAT.md) describes the three ways in, with examples.
 - **API:** `POST /api/v1/import/zwave-js-ui`, with `dryRun` reporting what happens to each entry; `frameAncestors`
   in `GET /api/v1/settings`.
+- **API:** `/api/v1/integrations/zwave-js-server`: `PUT` and `DELETE` the WS Server's address, `POST …/entries` to
+  read its SmartStart list in the shape the file import takes, and `GET …/summary` (counts only, readable with a
+  phone key). Every address that isn't a Z-Wave JS server gets the same error, and connections out are limited. The
+  settings answer has `zwaveJsServer`.
 
 ### Changed
 
@@ -89,6 +102,9 @@ versions follow [Semantic Versioning](https://semver.org/). Docker images are ta
 
 ### Fixed
 
+- **SmartStart import:** an entry whose device is in Trash but can't come back, because another of its codes is on
+  a live device, is reported under **Can't be imported** (`trashBlocked`) rather than as saved. When several devices
+  in Trash hold the same code, the one deleted last comes back.
 - Restoring a backup with **Overwrite** no longer replaces a device that only shares an id with one in the file, when
   none of their codes match. It's skipped, so its codes aren't lost.
 - **Import from a script:** a device the vault refuses part way through is now undone whole, so it's no longer brought
