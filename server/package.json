@@ -14,9 +14,9 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
-    "@hono/zod-openapi": "^1.6.3",
+    "@hono/zod-openapi": "^1.6.4",
     "@pairbasket/shared": "*",
-    "@scalar/hono-api-reference": "^0.12.27",
+    "@scalar/hono-api-reference": "^0.12.30",
     "better-sqlite3": "^13.2.0",
     "fflate": "^0.8.2",
     "hono": "^4.13.23",
