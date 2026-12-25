@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPairBasketServer, type ServerContext } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { withHomeAssistant } from '../src/services/homeAssistant.js';
@@ -703,8 +703,13 @@ describe('Ignoring Home Assistant devices', () => {
 
     // POST /ignored schedules vault.json mirror.
     await call(ctx, 'POST', `${BASE}/ignored`, { add: [SWITCH] });
-    await new Promise((r) => setTimeout(r, 250));
-    const mirror = JSON.parse(fs.readFileSync(ctx.config.mirrorPath, 'utf8'));
-    expect(mirror.homeAssistantIgnored).toEqual([SWITCH]);
+    await vi.waitFor(
+      () => {
+        expect(fs.existsSync(ctx.config.mirrorPath)).toBe(true);
+        const mirror = JSON.parse(fs.readFileSync(ctx.config.mirrorPath, 'utf8'));
+        expect(mirror.homeAssistantIgnored).toEqual([SWITCH]);
+      },
+      { timeout: 2000, interval: 25 }
+    );
   });
 });

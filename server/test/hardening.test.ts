@@ -319,6 +319,7 @@ describe('vault.json mirror', () => {
       // Someone waiting for it (shutdown) is told.
       await expect(ctx.mirror.flushNow()).rejects.toThrow();
       expect(fs.existsSync(`${blocked}.tmp`)).toBe(false);
+      logged.mockClear();
 
       // After a change nobody waits: the write fails quietly, and is only logged.
       const res = await ctx.app.request('/api/v1/areas', {
@@ -327,9 +328,13 @@ describe('vault.json mirror', () => {
         body: JSON.stringify({ name: 'Garage' }),
       });
       expect(res.status).toBe(201);
-      await new Promise((r) => setTimeout(r, 400));
+      await vi.waitFor(
+        () => {
+          expect(logged).toHaveBeenCalledWith('[VaultMirror] Failed to write vault.json:', expect.anything());
+        },
+        { timeout: 2000, interval: 25 }
+      );
       expect(unhandled).toEqual([]);
-      expect(logged).toHaveBeenCalledWith('[VaultMirror] Failed to write vault.json:', expect.anything());
       expect(fs.existsSync(`${blocked}.tmp`)).toBe(false);
     } finally {
       process.off('unhandledRejection', onUnhandled);
